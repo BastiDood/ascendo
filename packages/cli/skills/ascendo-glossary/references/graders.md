@@ -101,7 +101,7 @@ export default {
 } satisfies Grader;
 ```
 
-The evaluator gets what the Run left behind:
+The evaluator selects the evidence it needs:
 
 - `runtime`: the Agent Runtime that ran the Run (`claude` or `codex`).
 - `trace`: what the agents did.
@@ -112,7 +112,30 @@ The evaluator gets what the Run left behind:
   - `session` tells how the whole session went: `outcome`, `errors`, `turns`, `durationMs`, `costUsd`, and `usage`.
   - `gaps` lists what is missing.
 - `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
-- `db`: the final database of each Fake Server. It is read-only.
+- `db`: a read-only database for one Fake Server. Select it with `database('server-name')`.
+- `databases`: a read-only map of connected Fake Servers and their databases.
+
+Run `asc sync` and include `.ascendo/+local/+types/**/*.d.ts` in `tsconfig.json` to type the database handles. Without these declarations, a handle has type `never`.
+
+`assertion` and `metric` each take one selection object and one evaluator. The evaluator receives only the selected values, under the keys you chose. Select any combination of `database('name')`, `databases`, `runtime`, `trace`, and `workspace`. An empty `{}` selection is valid. Name several databases when one check needs more than one. Ascendo validates database names against the effective Server Set during Discovery. It includes inherited servers. This check happens before paid Runs start.
+
+```ts
+import { assertion, database, fail, pass } from '@ascendo/core/presets';
+
+// This Suite uses the default SQLite client.
+const check = assertion(
+	{ orders: database('orders'), billing: database('billing') },
+	({ orders, billing }) => {
+		const order = orders.prepare('SELECT total FROM orders WHERE id = ?').get(42);
+		const invoice = billing.prepare('SELECT total FROM invoices WHERE order_id = ?').get(42);
+		if (!order || !invoice) return fail('Missing order or invoice.');
+
+		return order.total === invoice.total ? pass('Totals match.') : fail('Totals differ.');
+	},
+);
+```
+
+Ascendo loads selected Evidence only when an evaluated check needs it. A short-circuited check does not load its Evidence. Checks in one Session share loaded Evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn. A cached score is not reused across Sessions.
 
 ## Presets
 
@@ -167,17 +190,21 @@ import {
 	metric,
 	pass,
 	threshold,
+	trace,
 	unavailable,
 } from '@ascendo/core/presets';
 
-const clean = assertion(({ trace }) =>
+const clean = assertion({ trace }, ({ trace }) =>
 	trace.session.errors.length === 0 ? pass('No session errors.') : fail('Session errors.'),
 );
 
-const coverage = metric(({ trace }) => {
-	if (trace.reply === undefined) return unavailable('No final reply.');
+const coverage = metric({ trace }, ({ trace: { reply } }) => {
+	if (typeof reply === 'undefined') return unavailable('No final reply.');
 	const topics = ['refund', 'timeline'];
-	const found = topics.filter(topic => trace.reply?.includes(topic)).length;
+	const found = topics
+		.values()
+		.filter(topic => reply.includes(topic))
+		.reduce(count => count + 1, 0);
 	return measured(found / topics.length, 'Topics covered in the reply.');
 });
 ```
@@ -240,7 +267,7 @@ const check = tool('lookup').withInput(input).requested;
 
 ## Judges
 
-A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only Session. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. The front matter of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
+A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric. Evidence is read-only. Each Vote has a private temporary directory for analysis scripts and their output. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. The front matter of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
 
 A Judge can inspect a connected Fake Server when `+schema.ts` generates nonblank SQL or `+schema.sql` contains nonblank text. SQL comments count. Without a qualifying Fake Server the Judge receives neither database Tool. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier Turns. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
 
@@ -248,6 +275,8 @@ Each Judge inherits the Case's effective `judge.votes`. For example, set `judge:
 
 The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `enforcement`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
-A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
+A Judge scores 1 when more than half of its Votes are `PASS`. A tie fails.
+
+By default, the Agent Runtime that runs the agent casts the Votes. It uses the Judge defaults independently of the agent settings. Set `judge` on the agent's Harness in `+config.ts` to choose its Agent Runtime or override its defaults. For example, `claude({ judge: codex() })` runs the agent on Claude Code and uses the Codex Judge defaults. Settings passed to the `codex()` call override those defaults. The Judge's front matter takes precedence under the ID of the Harness that casts the Votes.
 
 When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `enforcement` reuses the stored votes.

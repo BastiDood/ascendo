@@ -140,7 +140,7 @@ Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligi
 
 ```ts
 import type { Grader } from '@ascendo/core';
-import { assertion, fail, pass } from '@ascendo/core/presets';
+import { assertion, database, fail, pass } from '@ascendo/core/presets';
 import { and, eq } from 'drizzle-orm';
 
 import { items } from '#evals/+servers/support/+schema.ts';
@@ -148,8 +148,8 @@ import { items } from '#evals/+servers/support/+schema.ts';
 export default {
 	zeroOnFailure: true,
 	enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } },
-	check: assertion(({ db }) => {
-		const item = db.support
+	check: assertion({ db: database('support') }, ({ db }) => {
+		const item = db
 			.select({ refunded: items.refunded })
 			.from(items)
 			.where(and(eq(items.orderId, 'order-42'), eq(items.itemId, 'tea-tin')))
@@ -165,7 +165,7 @@ export default {
 
 [Suite Design](/docs/suite-design/#grade-the-final-state) explains how to choose graders and their failure settings.
 
-The evaluator gets what the run left behind:
+The evaluator can select the evidence it needs:
 
 - `runtime`: the agent runtime that ran the run (`claude` or `codex`).
 - `trace`: what the agents did.
@@ -176,7 +176,30 @@ The evaluator gets what the run left behind:
   - `session` tells how the whole session went: `outcome`, `errors`, `turns`, `durationMs`, `costUsd`, and `usage`.
   - `gaps` lists what is missing.
 - `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
-- `db`: the final database of each fake server. It is read-only.
+- `db`: a read-only database for one fake server. Select it with `database('server-name')`.
+- `databases`: a read-only map of connected fake servers and their databases.
+
+Run `asc sync` and include `.ascendo/+local/+types/**/*.d.ts` in `tsconfig.json` to type the database handles. Without these declarations, a handle has type `never`.
+
+`assertion` and `metric` each take one selection object and one evaluator. The evaluator receives only the selected values, under the keys you chose. Select any combination of `database('name')`, `databases`, `runtime`, `trace`, and `workspace`. An empty `{}` selection is valid. Name several databases when a check needs more than one. Ascendo validates database names against the effective Server Set during Discovery, including inherited servers, before it starts paid Runs.
+
+```ts
+import { assertion, database, fail, pass } from '@ascendo/core/presets';
+
+// This Suite uses the default SQLite client.
+const check = assertion(
+	{ orders: database('orders'), billing: database('billing') },
+	({ orders, billing }) => {
+		const order = orders.prepare('SELECT total FROM orders WHERE id = ?').get(42);
+		const invoice = billing.prepare('SELECT total FROM invoices WHERE order_id = ?').get(42);
+		if (!order || !invoice) return fail('Missing order or invoice.');
+
+		return order.total === invoice.total ? pass('Totals match.') : fail('Totals differ.');
+	},
+);
+```
+
+Ascendo loads selected evidence only when an evaluated check needs it. Short-circuited checks do not load their evidence. Checks in one Session share loaded evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn. A cached score is not reused across Sessions.
 
 ## Presets
 
@@ -259,19 +282,23 @@ import {
 	metric,
 	pass,
 	threshold,
+	trace,
 	unavailable,
 } from '@ascendo/core/presets';
 
-const clean = assertion(({ trace }) =>
+const clean = assertion({ trace }, ({ trace }) =>
 	trace.session.errors.length === 0 ? pass('No session errors.') : fail('Session errors.'),
 );
 
 // Give equal credit for each topic the reply covers.
-const coverage = metric(({ trace: { reply } }) => {
+const coverage = metric({ trace }, ({ trace: { reply } }) => {
 	if (typeof reply === 'undefined') return unavailable('No final reply.');
 
 	const topics = ['refund', 'timeline'];
-	const found = topics.filter(topic => reply.includes(topic)).length;
+	const found = topics
+		.values()
+		.filter(topic => reply.includes(topic))
+		.reduce(count => count + 1, 0);
 	return measured(found / topics.length, 'Topics covered in the reply.');
 });
 
@@ -378,7 +405,7 @@ Ascendo [reuses the score](/docs/cache-reuse/#grader-scores-and-judge-votes) of 
 
 ## Judges
 
-A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The judge can inspect the transcript, the final workspace, and an index of the agents and gaps. It receives the rules of [Order](#order) and can look up field definitions as needed.
+A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric. The judge has read-only access to the transcript, the final workspace, and an index of the agents and gaps. It receives the rules of [Order](#order) and can look up field definitions as needed.
 
 A judge can inspect the final database of a connected fake server, including changes from earlier turns. The server must have nonblank SQL generated from `+schema.ts` or nonblank text in `+schema.sql`. SQL comments count. If no server qualifies, the judge receives neither database tool. The `describe_database` tool provides definitions and SQL comments. The `query_database` tool runs a read-only SQLite query. Neither tool requires a shell or an installed interpreter. The judge can use a query error to correct the SQL and retry. A failed query does not prove that a row is absent. Ask the judge to cite the relevant rows when the rubric depends on persisted state. Use a code grader for exact row checks.
 

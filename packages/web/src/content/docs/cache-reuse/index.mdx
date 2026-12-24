@@ -46,11 +46,13 @@ Why not rerun only the attempts that called an edited tool? That would bias the 
 
 Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
 
+Code graders select the evidence they read. Ascendo loads it only for checks that run. A short-circuited check does not load its evidence. Checks in one Session share loaded evidence. Code grader scores cache independently and can be reused for the same stored Session. Ascendo does not reuse a score across Sessions. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn.
+
 Changing only the suite, group, or case defaults for `grader.zeroOnFailure` or `grader.enforcement` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A change to any grader's effective weight or `zeroOnFailure` removes the case from the [pin comparison](/docs/reports/#pins). Enforcement alone preserves the comparison. If a pin used a different set of inputs to compute its case digests, the affected cases appear under `changed`. Review a new full report before selecting it as a reference.
 
 Moving a vote count from a judge to the case preserves the comparison if every judge still casts the same number of votes. Source edits count separately. A code grader with `cache: false` can read every file in `+graders/`. In that case even an equivalent edit to judge front matter changes the case definition.
 
-- **Code graders** store a score. Reuse depends on the normalization version, the grader, its imports, shared files in `+graders/`, and the tool names across all [fake servers](/docs/glossary/#fake-server). A grader with `cache: false` runs every time.
+- **Code graders** store a score. Ascendo automatically digests the grader source, its tracked local imports, and shared files in `+graders/`. Reuse also depends on the scoring contract and selected evidence. Only checks that select the trace depend on the normalization version. The current tool catalog of an unrelated fake server cannot invalidate a score. A grader with `cache: false` runs every time.
 - **Judges** store votes and rationales. The vote digest includes the rubric, vote count, judging runtime and ID, and effective judge settings after defaults and overrides. Changes to a judge's `weight`, `zeroOnFailure`, or `enforcement` apply to the stored votes.
 
 Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glossary/#role) or expected [trigger](/docs/glossary/#trigger) leave stored sessions valid.
