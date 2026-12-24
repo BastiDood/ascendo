@@ -40,9 +40,9 @@ export function IntervalPlot({
 	const { position, ticks } = axisOf(domain);
 	const at = position(floor);
 	const point =
-		typeof estimate === 'number'
-			? { x: position(estimate), label: formatChange(estimate) }
-			: null;
+		typeof estimate === 'undefined'
+			? null
+			: { x: position(estimate), label: formatChange(estimate) };
 	return (
 		<div class="h-10 w-full min-w-0 text-xs">
 			<svg class="size-full overflow-visible" dominant-baseline="central">

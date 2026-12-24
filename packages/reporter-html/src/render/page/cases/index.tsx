@@ -124,9 +124,10 @@ export function CaseList({ report }: { report: Report }) {
 				({ runs, triggers }) => runs > 0 && triggers.length > 0,
 			);
 			const graders = graderComparisons(summary, report.pin);
+			const { comparisons } = summary.enforcement;
 			const requirements =
 				graders.some(({ allowances }) => allowances.length > 0) ||
-				(summary.enforcement.comparisons?.length ?? 0) > 0;
+				(typeof comparisons !== 'undefined' && comparisons.length > 0);
 			return { row, triggerRows, graders, findings, severity, requirements };
 		})
 		.toArray();

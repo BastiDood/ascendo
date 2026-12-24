@@ -1104,7 +1104,10 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 }
 
 function hasSpent({ costUsd, ...tokens }: KindTotals) {
-	return (costUsd ?? 0) > 0 || Object.values(tokens).some(value => value > 0);
+	return (
+		(typeof costUsd !== 'undefined' && costUsd > 0) ||
+		Object.values(tokens).some(value => value > 0)
+	);
 }
 
 function usageRow(label: string, totals: KindTotals, bold: boolean) {

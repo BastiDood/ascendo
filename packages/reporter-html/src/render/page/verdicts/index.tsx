@@ -236,9 +236,9 @@ function VerdictCells({
 function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
 	const { cases, test, margin, excluded, detectable, waves } = verdict;
 	const needed =
-		typeof waves !== 'undefined' && 'needed' in waves && typeof waves.needed === 'number'
-			? { runs: waves.runs, needed: waves.needed }
-			: null;
+		typeof waves === 'undefined' || !('needed' in waves) || typeof waves.needed === 'undefined'
+			? null
+			: { runs: waves.runs, needed: waves.needed };
 	return (
 		<div class="flex flex-col gap-3 text-xs">
 			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center justify-between gap-6')}>

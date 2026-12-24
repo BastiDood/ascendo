@@ -24,7 +24,12 @@ export function passBounds(
 	to: PassCount | undefined,
 	historical = false,
 ) {
-	if ((from?.unavailable ?? 0) === 0 && (to?.unavailable ?? 0) === 0) return null;
+	if (
+		(typeof from?.unavailable === 'undefined' || from.unavailable === 0) &&
+		(typeof to?.unavailable === 'undefined' || to.unavailable === 0)
+	) {
+		return null;
+	}
 
 	const rows: PassRange[] = [];
 	const [left, right] = historical

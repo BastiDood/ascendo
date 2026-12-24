@@ -222,7 +222,7 @@ function Outcome(props: { result: Check['result']; count?: number }) {
 			{({ tone, icon, label }) => (
 				<Badge class={tone} title={label} icon={icon}>
 					{props.count}
-					<span class={typeof props.count === 'number' ? 'sr-only' : ''}>{label}</span>
+					<span class={typeof props.count === 'undefined' ? '' : 'sr-only'}>{label}</span>
 				</Badge>
 			)}
 		</Show>
