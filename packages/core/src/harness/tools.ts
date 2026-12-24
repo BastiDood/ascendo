@@ -1,4 +1,4 @@
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, WritableDeep } from 'type-fest';
 
 import type { ResponseContent } from '#contract/mcp.ts';
 import type { ToolMetadata } from '#contract/tool.ts';
@@ -34,12 +34,13 @@ export interface JudgeDatabase {
 /** The Runner records Fake Server calls before validating their arguments. */
 export interface ToolServer {
 	readonly id: string;
-	readonly tools: readonly ToolDefinition[];
+	/** MCP SDKs require mutable arrays. Treat the shared listing as read-only. */
+	readonly tools: WritableDeep<ToolDefinition[]>;
 	readonly resources?: ResourceServer;
 	/** The arguments come from the agent as they are. The tool validates them. */
 	readonly call: (
 		tool: string,
 		args: unknown,
 		origin?: { readonly toolUseId: string; readonly threadId?: string },
-	) => Promise<ToolResponse>;
+	) => Promise<WritableDeep<ToolResponse>>;
 }

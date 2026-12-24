@@ -1,5 +1,4 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from '@ascendo/adapter/mcp';
 import type { ToolServer } from '@ascendo/core/harness';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
@@ -35,14 +34,15 @@ export function exposeServers(resources: AsyncDisposableStack, servers: readonly
 }
 
 function exposeServer(stack: AsyncDisposableStack, { id, tools, call, resources }: ToolServer) {
-	const listing = tools.map(tool => mcpToolOf(tool) satisfies Tool);
 	const capabilities =
 		typeof resources === 'undefined' ? { tools: {} } : { tools: {}, resources: {} };
 	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities });
 	stack.defer(async () => {
 		await mcp.close();
 	});
-	mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: listing }));
+	mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({
+		tools: tools satisfies Tool[],
+	}));
 	mcp.server.setRequestHandler(
 		CallToolRequestSchema,
 		async ({ params: { _meta: meta, name, arguments: input } }) => {
@@ -52,20 +52,20 @@ function exposeServer(stack: AsyncDisposableStack, { id, tools, call, resources 
 				typeof id === 'string'
 					? await call(name, args, { toolUseId: id })
 					: await call(name, args);
-			return mcpResultOf(response) satisfies CallToolResult;
+			return response satisfies CallToolResult;
 		},
 	);
 	if (typeof resources !== 'undefined') {
 		mcp.server.setRequestHandler(ListResourcesRequestSchema, () => ({
-			resources: resources.resources.map(mcpResourceOf),
+			resources: resources.resources,
 		}));
 		mcp.server.setRequestHandler(ListResourceTemplatesRequestSchema, () => ({
-			resourceTemplates: resources.templates.map(mcpResourceOf),
+			resourceTemplates: resources.templates,
 		}));
 		mcp.server.setRequestHandler(ReadResourceRequestSchema, async ({ params: { uri } }) => {
 			const content = await resources.read(uri);
 			if (typeof content === 'undefined') throw new ResourceNotFoundError(uri);
-			return { contents: [mcpContentOf(content)] };
+			return { contents: [content] };
 		});
 	}
 

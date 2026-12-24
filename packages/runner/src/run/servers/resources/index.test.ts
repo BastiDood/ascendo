@@ -1,6 +1,5 @@
-import { mcpContentOf, mcpResourceOf } from '@ascendo/adapter/mcp';
 import { resourceTemplate, type ResourceData, type Resources, formatError } from '@ascendo/core';
-import { assert, describe, expect, expectTypeOf, test } from 'vitest';
+import { describe, expect, expectTypeOf, test } from 'vitest';
 import type { z } from 'zod';
 
 import {
@@ -56,14 +55,22 @@ describe(ServedResources, () => {
 	test('advertises static metadata without the payload and resolves exact URIs first', async () => {
 		expect.assertions(3);
 		const uri = 'tracker://issues/7';
+		const metadata = { ui: { theme: 'light' } };
 		const server = open({
 			resources: {
-				[uri]: { name: 'guide', mimeType: 'text/plain', text: 'Issue tracker guide' },
+				[uri]: {
+					name: 'guide',
+					mimeType: 'text/plain',
+					text: 'Issue tracker guide',
+					_meta: metadata,
+				},
 			},
 			templates: [issue],
 		});
 
-		expect(server.resources).toStrictEqual([{ uri, name: 'guide', mimeType: 'text/plain' }]);
+		expect(server.resources).toStrictEqual([
+			{ uri, name: 'guide', mimeType: 'text/plain', _meta: metadata },
+		]);
 		expect(server.templates).toStrictEqual([
 			{
 				uriTemplate: 'tracker://issues/{id}{?view,related*}',
@@ -75,6 +82,7 @@ describe(ServedResources, () => {
 			uri,
 			mimeType: 'text/plain',
 			text: 'Issue tracker guide',
+			_meta: metadata,
 		});
 	});
 
@@ -144,47 +152,6 @@ describe(ServedResources, () => {
 			await expect(server.read(`tracker://issues/7?${query}`)).resolves.toBeUndefined();
 		},
 	);
-
-	test('keeps SDK mutations out of other Sessions', async () => {
-		expect.assertions(4);
-		const uri = 'tracker://guide';
-		const metadata = { ui: { theme: 'light' } };
-		const catalog = prepare({
-			resources: { [uri]: { name: 'guide', text: 'hello', _meta: metadata } },
-			templates: [issue],
-		});
-		const first = serve(catalog);
-		// oxlint-disable-next-line slopstopper/no-premature-declaration -- both Sessions must exist before the SDK mutates the first
-		const second = serve(catalog);
-		const [listing] = first.resources;
-		const [template] = first.templates;
-		const body = await first.read(uri);
-
-		const mutable = mcpResourceOf(required(template));
-		Object.assign(mutable, { mimeType: 'text/plain' });
-		const { _meta: listed } = mcpResourceOf(required(listing));
-		const { _meta: returned } = mcpContentOf(required(body));
-
-		assert(typeof listed !== 'undefined');
-		assert(typeof returned !== 'undefined');
-
-		const ui = required(listed.ui);
-		const data = required(returned.ui);
-		expect(ui).not.toBe(data);
-		changeTheme(ui);
-		changeTheme(data);
-		expect(second.resources).toStrictEqual([
-			{ uri, name: 'guide', _meta: { ui: { theme: 'light' } } },
-		]);
-		await expect(second.read(uri)).resolves.toStrictEqual({
-			uri,
-			text: 'hello',
-			_meta: { ui: { theme: 'light' } },
-		});
-		await expect(second.read('tracker://issues/7')).resolves.toMatchObject({
-			mimeType: 'application/json',
-		});
-	});
 
 	test('reports invalid asynchronous content as a Session failure', async () => {
 		expect.assertions(2);
@@ -287,16 +254,6 @@ describe(ServedResources, () => {
 function open(resources: Resources) {
 	const catalog = prepare(resources);
 	return serve(catalog);
-}
-
-function changeTheme(value: unknown) {
-	if (typeof value !== 'object' || value === null) throw new TypeError('Missing UI metadata.');
-	Object.assign(value, { theme: 'dark' });
-}
-
-function required<Value>(value: Value | undefined) {
-	if (typeof value === 'undefined') throw new TypeError('Missing Resource data.');
-	return value;
 }
 
 function prepare(resources: Resources) {

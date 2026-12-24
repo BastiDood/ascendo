@@ -6,14 +6,14 @@ import {
 	ERROR_TAG,
 	STRUCTURED_TAG,
 } from '@ascendo/core/harness';
-import type { Writable } from 'type-fest';
+import type { Writable, WritableDeep } from 'type-fest';
 
 import type { JsonObject } from '#run/servers/metadata.ts';
 
 import type { ReadBlock, ReadResult } from './files.ts';
 
 export interface Converted {
-	readonly response: ToolResponse;
+	readonly response: WritableDeep<ToolResponse>;
 	/** What graders see in `trace.calls`. */
 	readonly recorded: CallResult<unknown>;
 	/** The value of a `structured()` result. The output schema validates it. */
@@ -71,7 +71,7 @@ function toMcpBlock(block: ReadBlock): ResponseContent {
 		case 'audio':
 			return { type: block.type, data: block.data, mimeType: block.mimeType };
 		case 'resource':
-			return { type: block.type, resource: { ...block.resource } };
+			return { type: block.type, resource: block.resource };
 		case 'resource_link': {
 			const mcp: Writable<LinkContent> = {
 				type: block.type,

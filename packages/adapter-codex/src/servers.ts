@@ -3,7 +3,6 @@ import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { callbackify } from 'node:util';
 
-import { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from '@ascendo/adapter/mcp';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { ToolServer } from '@ascendo/core/harness';
 import { toNodeHandler } from '@modelcontextprotocol/node';
@@ -90,11 +89,12 @@ function portOf(listener: HttpServer) {
  * tools, which `registerTool` would validate again.
  */
 function mcpServerOf({ id, tools, call, resources }: ToolServer) {
-	const listing = tools.map(tool => mcpToolOf(tool) satisfies Tool);
 	const capabilities =
 		typeof resources === 'undefined' ? { tools: {} } : { tools: {}, resources: {} };
 	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities });
-	mcp.server.setRequestHandler('tools/list', () => ({ tools: listing }));
+	mcp.server.setRequestHandler('tools/list', () => ({
+		tools: tools satisfies Tool[],
+	}));
 	mcp.server.setRequestHandler(
 		'tools/call',
 		async ({ params: { _meta: meta, name, arguments: input } }) => {
@@ -104,20 +104,20 @@ function mcpServerOf({ id, tools, call, resources }: ToolServer) {
 				typeof id === 'string' && typeof thread === 'string'
 					? await call(name, args, { toolUseId: id, threadId: thread })
 					: await call(name, args);
-			return mcpResultOf(response) satisfies CallToolResult;
+			return response satisfies CallToolResult;
 		},
 	);
 	if (typeof resources !== 'undefined') {
 		mcp.server.setRequestHandler('resources/list', () => ({
-			resources: resources.resources.map(mcpResourceOf),
+			resources: resources.resources,
 		}));
 		mcp.server.setRequestHandler('resources/templates/list', () => ({
-			resourceTemplates: resources.templates.map(mcpResourceOf),
+			resourceTemplates: resources.templates,
 		}));
 		mcp.server.setRequestHandler('resources/read', async ({ params: { uri } }) => {
 			const content = await resources.read(uri);
 			if (typeof content === 'undefined') throw new ResourceNotFoundError(uri);
-			return { contents: [mcpContentOf(content)] };
+			return { contents: [content] };
 		});
 	}
 	return mcp;

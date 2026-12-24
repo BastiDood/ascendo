@@ -1,4 +1,5 @@
-import type { ListedResourceTemplate, Resource, ReadResourceContent } from '@ascendo/core';
+import type { ReadResourceContent } from '@ascendo/core';
+import type { ResourceServer } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
@@ -6,9 +7,7 @@ import { Static, Reader } from './data.ts';
 import { Template } from './template.ts';
 
 /** Discovery prepares only data shared by all Sessions. */
-export interface ResourceCatalog {
-	readonly resources: readonly Resource[];
-	readonly templates: readonly ListedResourceTemplate[];
+export interface ResourceCatalog extends Pick<ResourceServer, 'resources' | 'templates'> {
 	readonly bodies: ReadonlyMap<string, ReadResourceContent>;
 	readonly routes: readonly z.infer<typeof Template>[];
 	readonly fallback: Reader | undefined;
@@ -29,7 +28,7 @@ function prepareResources(
 	{ issues }: z.RefinementCtx,
 ) {
 	const advertised = new Set<string>();
-	const templateListings: ListedResourceTemplate[] = [];
+	const templateListings: ResourceServer['templates'] = [];
 	for (const { listing } of templates) {
 		const { uriTemplate } = listing;
 		if (advertised.has(uriTemplate)) {
@@ -45,7 +44,7 @@ function prepareResources(
 		templateListings.push(listing);
 	}
 
-	const listings: Resource[] = [];
+	const listings: ResourceServer['resources'] = [];
 	const bodies = new Map<string, ReadResourceContent>();
 	for (const [uri, { text, blob, ...metadata }] of Object.entries(resources)) {
 		const body: Writable<ReadResourceContent> =
