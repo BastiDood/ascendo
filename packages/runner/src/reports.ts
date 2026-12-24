@@ -72,7 +72,7 @@ export async function readReport({
 	}
 
 	const prefix = id.toLowerCase();
-	const entry = uniqueMatch(await entries(root, harness, { prefix }), prefix);
+	const entry = uniqueMatch(prefix, await entries(root, harness, { prefix }));
 	const document = await loadReport(harness, entry, signal);
 	if (typeof document === 'undefined') {
 		throw new AscendoError(`Invalid report at \`${entry.file}\`.`);

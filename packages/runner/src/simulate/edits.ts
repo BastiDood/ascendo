@@ -34,14 +34,14 @@ export function successiveEdits(random: Random) {
 		);
 		const digests = new Map([[EXCERPT, edit]]);
 		const counted = history.map(({ plugin }, index) => {
-			const reused = reusableAfter(plugin, digests);
+			const reused = reusableAfter(digests, plugin);
 			let runs = reused;
 			// A new Run that reads the edited body rules out the older ones.
 			while (runs.length < FIRST_WAVE) {
 				for (let missing = FIRST_WAVE - runs.length; missing > 0; --missing) {
-					plugin.push(freshAttempt(fresh, index, own(plugin, edit)));
+					plugin.push(freshAttempt(index, own(edit, plugin), fresh));
 				}
-				runs = reusableAfter(plugin, digests);
+				runs = reusableAfter(digests, plugin);
 			}
 			return { reused: new Set(reused), runs };
 		});
@@ -68,7 +68,7 @@ export function successiveEdits(random: Random) {
 					return { ...stored.draw, reused: known.reused.has(stored) };
 				}
 
-				const current = freshAttempt(fresh, index, own(chain.plugin, edit));
+				const current = freshAttempt(index, own(edit, chain.plugin), fresh);
 				chain.plugin.push(current);
 				return current.draw;
 			},
@@ -83,7 +83,7 @@ export function successiveEdits(random: Random) {
 					return attempt < storedRuns ? { ...PASS, reused: true } : PASS;
 				}
 
-				const { draw } = freshAttempt(fresh, index, attempt);
+				const { draw } = freshAttempt(index, attempt, fresh);
 				return draw;
 			},
 		});
@@ -93,12 +93,12 @@ export function successiveEdits(random: Random) {
 	return outcomes;
 }
 
-function reusableAfter(sessions: readonly Attempt[], digests: ReadonlyMap<string, string>) {
+function reusableAfter(digests: ReadonlyMap<string, string>, sessions: readonly Attempt[]) {
 	return reusableSessions({ sessions, reached: new Set<string>(), broken: [] }, digests);
 }
 
 /** The Attempts that ran after the edit. */
-function own(attempts: readonly Attempt[], edit: string) {
+function own(edit: string, attempts: readonly Attempt[]) {
 	const { length } = attempts.filter(({ state }) => state[EXCERPT] === edit);
 	return length;
 }
@@ -117,7 +117,7 @@ function attemptOf(triggered: boolean, digest: string, score: number) {
 	} satisfies Attempt;
 }
 
-function freshAttempt(attempts: readonly Attempt[][], index: number, attempt: number) {
+function freshAttempt(index: number, attempt: number, attempts: readonly Attempt[][]) {
 	const drawn = attempts[index]?.[attempt];
 	if (typeof drawn === 'undefined') {
 		throw new TypeError(`No draw for Attempt \`${attempt}\` of Case \`${index}\`.`);

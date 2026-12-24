@@ -72,7 +72,7 @@ export function reportFilesOf(directory: string, names: Iterable<string>, prefix
 }
 
 /** A report ID prefix selects one report. Several matches never resolve to one of them. */
-export function uniqueMatch(matches: readonly ReportFile[], prefix: string) {
+export function uniqueMatch(prefix: string, matches: readonly ReportFile[]) {
 	const [entry, ...rest] = matches;
 	if (typeof entry === 'undefined') throw new AscendoError(`No report matches \`${prefix}\`.`);
 	if (rest.length === 0) return entry;

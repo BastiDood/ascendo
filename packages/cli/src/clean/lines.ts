@@ -9,7 +9,7 @@ const SIZE_WIDTH = 7;
 const INDENT = ' '.repeat(COMMAND_WIDTH + SIZE_WIDTH + 4);
 
 /** The cleanups in the given order. One that would free nothing recedes as a whole. */
-export function cleanupLines(kinds: readonly Cleanup[], measured: Measured, paint: Paint) {
+export function cleanupLines(measured: Measured, paint: Paint, kinds: Iterable<Cleanup>) {
 	const lines = [
 		`${paint('bold', 'Disk Space')}  ${paint('dim', 'Nothing was deleted. The cleanups go from safe to costly.')}`,
 	];

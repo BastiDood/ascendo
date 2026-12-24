@@ -57,7 +57,7 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 		completed: 0,
 	};
 
-	const { runs, final } = runWaves(cases, (from, to) => drawWave(sample, draw, from, to));
+	const { runs, final } = runWaves(cases, (from, to) => drawWave(draw, from, to, sample));
 	const { scores, ...counts } = sample;
 	const judged = scores.map(
 		({ baseline, plugin }, index) =>
@@ -87,7 +87,7 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 }
 
 /** Append only the new Attempts. The planner counts Cases with completed Runs on both sides. */
-function drawWave(sample: Sample, draw: Trial['draw'], from: number, to: number) {
+function drawWave(draw: Trial['draw'], from: number, to: number, sample: Sample) {
 	for (const [index, scores] of sample.scores.entries()) {
 		for (const condition of CONDITIONS) {
 			for (let attempt = from; attempt < to; ++attempt) {

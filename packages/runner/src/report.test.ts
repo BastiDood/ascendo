@@ -41,8 +41,8 @@ test('a report ID prefix resolves only to its one match', () => {
 		`2026-01-01T000000Z-full-${first}.json`,
 		`2026-01-02T000000Z-lite-${second}.json`,
 	];
-	const { id } = uniqueMatch(reportFilesOf('reports', names, 'ab'), 'ab');
+	const { id } = uniqueMatch('ab', reportFilesOf('reports', names, 'ab'));
 	expect(id).toBe(first);
-	expect(() => uniqueMatch(reportFilesOf('reports', names, 'a'), 'a')).toThrow(/Ambiguous/v);
-	expect(() => uniqueMatch(reportFilesOf('reports', names, 'f'), 'f')).toThrow(/No report/v);
+	expect(() => uniqueMatch('a', reportFilesOf('reports', names, 'a'))).toThrow(/Ambiguous/v);
+	expect(() => uniqueMatch('f', reportFilesOf('reports', names, 'f'))).toThrow(/No report/v);
 });

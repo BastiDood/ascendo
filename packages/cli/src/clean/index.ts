@@ -27,6 +27,6 @@ export async function cleanSuite(options: CleanOptions) {
 
 /** Shows what each cleanup would free and what it costs. It deletes nothing. */
 export async function showCleanups(source: SuiteSource) {
-	const lines = cleanupLines(CLEANUPS, await measure(source), paint);
+	const lines = cleanupLines(await measure(source), paint, CLEANUPS);
 	stdout.write(`${lines.join('\n')}\n`);
 }

@@ -60,7 +60,7 @@ describe(runGate, () => {
 	const clean = { harness: 'c', report: { cases: [evidence] } };
 	const regression = {
 		harness: 'd',
-		report: { ...clean.report, pin: pinWith([verdict('target', 'REGRESSED')]) },
+		report: { ...clean.report, pin: pinWith(verdict('target', 'REGRESSED')) },
 	};
 
 	test('blocks without a Pin and keeps every reason across Harnesses', () => {
@@ -147,7 +147,7 @@ test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 test('reports only Plugin regressions against the Pin on a complete report', () => {
 	expect.assertions(3);
 	const pin = {
-		...pinWith([verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')]),
+		...pinWith(verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')),
 		baseline: [verdict('canary', 'REGRESSED')],
 	};
 	const report = { cases: [], pin };
@@ -164,7 +164,7 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 	expect(stops.values().toArray()).toStrictEqual(['Aborted.']);
 });
 
-function pinWith(plugin: readonly RoleVerdict[]) {
+function pinWith(...plugin: readonly RoleVerdict[]) {
 	return {
 		report: '3f2a9c1e0000000000000000000000aa',
 		startedAt: '2026-11-20T00:00:00Z',

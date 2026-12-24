@@ -72,7 +72,7 @@ export function* recordingScenarios() {
 }
 
 /** Each group shares one first Turn even when its Cases continue different child Turns. */
-export function simulatedRoots(sizes: readonly number[]) {
+export function simulatedRoots(sizes: Iterable<number>) {
 	const roots = new Map<string, PlannedTurn>();
 	for (const size of sizes) {
 		const root: PlannedTurn = {};

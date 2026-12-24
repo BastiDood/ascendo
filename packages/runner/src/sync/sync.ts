@@ -37,7 +37,7 @@ export async function sync({ root, suite, share = DEFAULT_SHARE }: SyncOptions) 
 		file: toPosix(relative(root, join(suite, '+config.ts'))),
 		from: toPosix(dirname(OUTPUT)),
 	});
-	const servers = planServers(imports, root, suite, paths);
+	const servers = planServers(root, suite, imports, paths);
 	const source = renderServers(config, servers);
 	const output = join(root, OUTPUT);
 	await locks.request(output, async () => {

@@ -67,7 +67,7 @@ function pinRegression() {
 	);
 
 	function draw(from: number, to: number) {
-		drawWave(branches, random, { from, to });
+		drawWave(random, { from, to }, branches);
 		if (to === FIRST_WAVE && regressed()) ++first;
 
 		return branches;
@@ -176,7 +176,7 @@ function onboarding(starts: number, scenario: Scenario) {
 		}
 
 		runWaves(branches.length, (from, to) => {
-			drawWave(branches, random, { from, to });
+			drawWave(random, { from, to }, branches);
 			return branches;
 		});
 
@@ -236,9 +236,9 @@ function generator(seed: number) {
 
 /** Each plan uses the same First Wave draws. */
 function drawWave(
-	branches: readonly Branch[],
 	random: () => number,
 	{ from, to }: { from: number; to: number },
+	branches: Iterable<Branch>,
 ) {
 	for (const { plugin, baseline, pluginRate, baselineRate } of branches) {
 		plugin.length = from;

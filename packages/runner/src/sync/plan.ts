@@ -17,9 +17,9 @@ const FROM = posix.dirname(OUTPUT);
  * imports. `paths` are the server module paths relative to the Suite.
  */
 export function planServers(
-	imports: readonly SubpathImport[],
 	root: string,
 	suite: string,
+	imports: readonly SubpathImport[],
 	paths: readonly string[],
 ) {
 	return groupServerFiles(paths).map(({ id, schema, tools }) => {
