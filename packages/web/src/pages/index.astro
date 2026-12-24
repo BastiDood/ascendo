@@ -290,15 +290,15 @@ const branch = tv({
 					href="/docs/quickstart/#write-the-configuration"
 					code={{ text: CONFIG, lang: 'ts' }}
 				>
-					Set the model in <code>evals/+config.ts</code>. Supply the credential and write
-					your first cases.
+					Choose your agent runtime in <code>evals/+config.ts</code>. Ascendo supplies
+					separate model defaults for agents and judges.
 				</TimelineStep>
 				<TimelineStep
 					index={3}
 					title="Run the Suite"
 					href="/docs/quickstart/#run-the-first-wave"
 					code={{
-						text: 'asc run lite\nasc run full\nasc pin set codex <report-id>',
+						text: 'asc run lite\nasc run full\nasc pin set claude <report-id>',
 						lang: 'sh',
 					}}
 				>

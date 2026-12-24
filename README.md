@@ -72,9 +72,8 @@ import type { Config } from '@ascendo/core';
 import { DRIZZLE } from '@ascendo/state-drizzle';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	database: DRIZZLE,
-	concurrency: 4, // default: 1
 } satisfies Config;
 ```
 
@@ -119,12 +118,12 @@ Ascendo stores every run in `.ascendo/`. Your agent can investigate the transcri
 
 ```sh
 asc run full
-asc pin set codex "<report-id>"  # Replace both IDs with those from your report.
+asc pin set claude "<report-id>"  # Replace both IDs with those from your report.
 ```
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
 
-`asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin set codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
+`asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list claude` to see the history and `asc pin set claude <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
 
 A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.plugin.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 

@@ -51,7 +51,7 @@ Changing only the suite, group, or case defaults for `grader.zeroOnFailure` or `
 Moving a vote count from a judge to the case preserves the comparison if every judge still casts the same number of votes. Source edits count separately. A code grader with `cache: false` can read every file in `+graders/`. In that case even an equivalent edit to judge front matter changes the case definition.
 
 - **Code graders** store a score. Reuse depends on the normalization version, the grader, its imports, shared files in `+graders/`, and the tool names across all [fake servers](/docs/glossary/#fake-server). A grader with `cache: false` runs every time.
-- **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight`, `zeroOnFailure`, or `enforcement` apply to the stored votes.
+- **Judges** store votes and rationales. The vote digest includes the rubric, vote count, judging runtime and ID, and effective judge settings after defaults and overrides. Changes to a judge's `weight`, `zeroOnFailure`, or `enforcement` apply to the stored votes.
 
 Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glossary/#role) or expected [trigger](/docs/glossary/#trigger) leave stored sessions valid.
 
@@ -61,9 +61,9 @@ Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glos
 
 A **chain key** identifies the inputs common to a group of attempts or recordings. For a case, these include:
 
-- The case ID, condition, prompt, agent runtime settings, and overrides.
+- The case ID, condition, prompt, agent runtime and its ID, and effective agent settings after defaults and overrides.
 - The initial [world](/docs/glossary/#world) and workspace or the recording the case resumes.
-- The selected fake servers, ordered tool catalog, manifests, database schemas, [resources](/docs/glossary/#resource), and their transitive imports. A tool description can influence the agent even if it never calls the tool.
+- The selected fake servers, ordered tool catalog, manifests, database schemas, effective database adapter ID and settings, [resources](/docs/glossary/#resource), and their transitive imports. A tool description can influence the agent even if it never calls the tool.
 - For the plugin condition, the selected plugins, their [always-loaded files](/docs/glossary/#always-loaded-files), and the rules for tracking their dependencies.
 
 A change to these inputs selects a different chain. Ascendo can reuse an existing chain when its inputs match again, including after a branch switch.
@@ -175,4 +175,4 @@ The [report](/docs/reports/#reruns) lists the reason under `reuse` for each case
 > None of these commands asks for confirmation. If you share the cache, your next commit also deletes the same runs or transcripts for your team. A teammate on another branch may still need them.
 
 > [!WARNING] Changes Outside the Store's Checks
-> A runtime upgrade can cause a version mismatch on reused runs. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.
+> A runtime upgrade can cause a version mismatch on reused runs. If you change harness or database adapter implementation in `+config.ts` or its external dependencies and keep its identity and resolved settings, Ascendo can reuse prior results. It also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` with the affected case globs when those changes matter. Use `--refresh baseline` or `--refresh plugin` to replace results for one condition.

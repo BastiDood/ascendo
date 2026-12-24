@@ -117,7 +117,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
 			'hooks/guard-shell.sh': ['hooks/guard.py', 'rules/shell.json'],

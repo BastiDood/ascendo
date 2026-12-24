@@ -50,7 +50,9 @@ In `+config.ts`, `harness` is a list even if you use only one agent runtime. Eac
 
 In [case front matter](/docs/cases/#front-matter), `harness` maps the IDs you want to run to the settings you want to change. A turn can change settings without selecting runtimes. The settings apply to both conditions.
 
-Use `judge.votes` to choose how many votes each judge casts. The `judge` option on an agent runtime lets you choose which runtime casts them.
+If you provide a custom database adapter, give it a stable `id` and include any resolved options that affect the database in its optional `settings` object. Ascendo includes these values in the digests of the fake servers that use the adapter. See [Cache Reuse](/docs/cache-reuse/#refresh-or-clean) for implementation edits that require a refresh.
+
+Use `judge.votes` to choose how many votes each judge casts. To choose which runtime casts them or override its defaults, [configure the judge](/docs/graders/#judges).
 
 This example runs the `support` plugin on Claude Code with the `orders` fake server. Each judge casts three votes. If any grader fails, the run scores zero.
 
@@ -59,7 +61,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	maxRuns: 5,
 	session: { plugins: ['support'], servers: ['orders'] },
 	judge: { votes: 3 },
@@ -83,7 +85,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
 			'scripts/refund.py': ['scripts/policy.py'],
@@ -124,7 +126,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
 			'hooks/hooks.json': ['hooks/', 'rules/'],

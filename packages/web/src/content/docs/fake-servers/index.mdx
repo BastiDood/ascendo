@@ -156,7 +156,7 @@ When you adapt this handler to your own server, preserve the contract the agent 
 Add `+resources.ts` to advertise resources from a fake server. Default-export an object that satisfies `Resources` from `@ascendo/core`.
 
 1. **Fixed resources.** Give each entry in `resources` its exact URI as the key. Supply its metadata and either `text` or a base64 `blob`.
-2. **Templates.** Use `resourceTemplate()` from `@ascendo/core`. Set `baseUri` to the scheme and authority. For `template` syntax, see the [Route0 README](https://raw.githubusercontent.com/1gr14/route0/main/README.md). Start with `/` and URL-encode literal segments. Ascendo requires named path parameters and rejects optional segments, wildcards, and the query name `__proto__`. The first matching template in declaration order receives the inferred `params` and `search`.
+2. **Templates.** Use `resourceTemplate()` from `@ascendo/core`. Set `baseUri` to the scheme and authority. For `template` syntax, see the [Route0 README](https://github.com/1gr14/route0#readme). Start with `/` and URL-encode literal segments. Ascendo requires named path parameters and rejects optional segments, wildcards, and the query name `__proto__`. The first matching template in declaration order receives the inferred `params` and `search`.
 3. **Raw reads.** Add a top-level `read({ uri, db })` if you need to handle other URIs. Ascendo passes the original URI. If a declared path rejects the query and no later template accepts it, the read reports a missing resource.
 
 A reader returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing resource. It can provide `mimeType` and `_meta`. If the result of a template omits `mimeType`, Ascendo uses the advertised MIME type.

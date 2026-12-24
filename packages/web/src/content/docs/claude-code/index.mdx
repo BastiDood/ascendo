@@ -5,21 +5,15 @@ section: Plugins
 order: 1
 ---
 
-`claude({ ... })` from `@ascendo/adapter-claude` runs your suite on Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
+`claude()` from `@ascendo/adapter-claude` runs your suite on Claude Code through the Claude Agent SDK. Its ID defaults to `claude`. Pass an options object to override settings.
 
 ## Settings
 
-| Setting          | Value                                                   |
-| ---------------- | ------------------------------------------------------- |
-| `model`          | Required. A model ID or alias.                          |
-| `effort`         | The reasoning effort.                                   |
-| `thinking`       | The thinking mode.                                      |
-| `maxTurns`       | The most agent turns per run.                           |
-| `maxBudgetUsd`   | The most a single run may spend, in USD.                |
-| `tools`          | A list of built-ins, `default`, or `{ except: [...] }`. |
-| `allowedDomains` | Exact hostnames, `[]` (offline), or `null` (online).    |
+Ascendo uses `claude-sonnet-5-6` at `medium` effort for agent sessions and `claude-haiku-5-5` at `low` effort for judge votes. See [Claude models](https://platform.claude.com/docs/en/models/overview) to choose a different model.
 
-Omitted settings use the Claude Agent SDK defaults except for `allowedDomains`. A judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools` and `allowedDomains`.
+You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for either role. See the [Claude Agent SDK reference](https://code.claude.com/docs/en/agent-sdk/typescript) for accepted values.
+
+Only agents accept `tools` and `allowedDomains`. A judge can use `Read`, `Grep`, `Glob`, `Write`, `Edit`, and `Bash`. It can create and correct analysis scripts only in the private temporary directory of its vote.
 
 To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this agent runtime, use the following front matter.
 
@@ -39,7 +33,6 @@ To exclude both web tools, set `tools` in the Claude Code adapter settings in `+
 import { claude } from '@ascendo/adapter-claude';
 
 const harness = claude({
-	model: 'sonnet',
 	// Keep the other built-in tools available.
 	tools: { except: ['WebFetch', 'WebSearch'] },
 });

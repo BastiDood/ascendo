@@ -9,8 +9,8 @@ interface Props {
 }
 const { step } = Astro.props;
 const RUNTIMES = [
-	{ label: 'Claude Code', adapter: 'claude', model: 'claude-sonnet-5-5' },
-	{ label: 'Codex', adapter: 'codex', model: 'YOUR_CODEX_MODEL' },
+	{ label: 'Claude Code', adapter: 'claude' },
+	{ label: 'Codex', adapter: 'codex' },
 ] as const;
 
 const example = tv({
@@ -41,7 +41,7 @@ const example = tv({
 		))}
 	</fieldset>
 ) : null}
-{RUNTIMES.map(({ label, adapter, model }) => {
+{RUNTIMES.map(({ label, adapter }) => {
 	const { caption, lang, code } =
 		step === 'install'
 			? {
@@ -62,9 +62,8 @@ import type { Config } from '@ascendo/core';
 import { DRIZZLE } from '@ascendo/state-drizzle';
 
 export default {
-    harness: ${adapter}({ model: '${model}' }),
+    harness: [${adapter}()],
     database: DRIZZLE,
-    concurrency: 4, // default: 1
 } satisfies Config;`,
 				};
 	return (

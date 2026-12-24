@@ -394,7 +394,9 @@ The judge's front matter can set `votes` (a positive integer), `weight` (default
 
 Each vote is `PASS` or `FAIL`. The judge scores 1 if more than half the votes are `PASS`. A tie fails.
 
-Each agent runtime judges its own runs. To have another agent runtime judge them (e.g., one with a stronger model), name it in `judge`. On Claude Code, a judge vote can only use `Read`, `Grep`, and `Glob`.
+By default, the runtime that runs the agent also casts the votes. It uses the judge defaults independently of the agent settings. To choose a different runtime or override the judge defaults, set `judge` on the agent's harness in `+config.ts`. For example, `claude({ judge: codex() })` runs the agent on Claude Code and uses the Codex judge defaults. Pass settings to the `codex()` call to override those defaults. A judge's front matter takes precedence under the ID of the harness that casts the votes.
+
+A [Claude Code judge](/docs/claude-code/) can save analysis scripts in the private temporary directory of its vote.
 
 When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, or `enforcement` reuses the stored votes.
 

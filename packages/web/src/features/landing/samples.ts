@@ -3,8 +3,7 @@ export const CONFIG = `import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
-	concurrency: 4, // default: 1
+	harness: [claude()],
 } satisfies Config;`;
 
 /** Both cases continue the same turn. Only the requested remedy changes. */
