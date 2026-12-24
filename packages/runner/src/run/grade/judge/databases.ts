@@ -20,13 +20,17 @@ export function judgeDatabases({ ddl, world, snapshots }: DatabaseInputs) {
 	} of world) {
 		const definition: string[] = [];
 		const generated = ddl[id];
-		if (Object.hasOwn(ddl, id) && typeof generated !== 'undefined') definition.push(generated);
+		if (Object.hasOwn(ddl, id) && typeof generated !== 'undefined' && generated !== '') {
+			definition.push(generated);
+		}
+
 		if (typeof sql !== 'undefined') definition.push(sql);
-		if (definition.length === 0) definition.push('No schema was defined.');
+		if (definition.length === 0) continue;
 
 		databases.set(id, { definition, query: queryDatabase.bind(null, snapshots, id) });
 	}
-	return databases;
+
+	if (databases.size > 0) return databases;
 }
 
 async function queryDatabase(snapshots: DatabaseInputs['snapshots'], id: string, sql: string) {

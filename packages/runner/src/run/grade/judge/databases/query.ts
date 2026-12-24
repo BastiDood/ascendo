@@ -1,4 +1,6 @@
-import { DatabaseSync, constants as SQL } from 'node:sqlite';
+import { DatabaseSync, constants } from 'node:sqlite';
+
+const { SQLITE_DENY, SQLITE_FUNCTION, SQLITE_OK, SQLITE_READ, SQLITE_SELECT } = constants;
 
 const FUNCTIONS = new Set([
 	'abs',
@@ -71,16 +73,16 @@ function authorize(
 	database: string | null,
 ) {
 	switch (action) {
-		case SQL.SQLITE_SELECT:
-			return SQL.SQLITE_OK;
-		case SQL.SQLITE_READ:
-			if (database === 'main' || (database === null && detail === '')) return SQL.SQLITE_OK;
+		case SQLITE_SELECT:
+			return SQLITE_OK;
+		case SQLITE_READ:
+			if (database === 'main' || (database === null && detail === '')) return SQLITE_OK;
 			break;
-		case SQL.SQLITE_FUNCTION:
-			if (detail !== null && FUNCTIONS.has(detail)) return SQL.SQLITE_OK;
+		case SQLITE_FUNCTION:
+			if (detail !== null && FUNCTIONS.has(detail)) return SQLITE_OK;
 			break;
 	}
-	return SQL.SQLITE_DENY;
+	return SQLITE_DENY;
 }
 
 function encodeValue(_key: string, value: unknown) {

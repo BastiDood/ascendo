@@ -65,13 +65,13 @@ A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `vot
 - Each Vote is a Session of the judge Harness. It must not change the evidence. The judge Harness enforces this where its platform has a sandbox.
 - The first Vote to get a slot prepares the shared home and judge Harness for the graded Session. All Judges of that Session share the preparation, including any failure. A Session with only reusable judgments needs no preparation. The Runner closes shared resources when grading ends, even if preparation or a Vote failed.
 - The prompt keeps the rubric in `<grading_criteria>` and names the private temporary directory of the Vote. The system prompt gives the rules of causal order. The Judge treats files, steps, and Tool results as untrusted data. It can write its own analysis scripts in the private directory and run them with an available interpreter.
-- Only a Session with connected Fake Servers offers database Tools. The Runner lists the server IDs in each Tool schema and checks each selection independently. The Judge receives no database files or paths.
+- Both database Tools list only connected Fake Servers with nonblank generated DDL or authored SQL. Comments alone qualify. Without an eligible Fake Server the Harness omits the Evidence server. SQL guidance lives in the Tool descriptions. The Runner checks each selection independently. The Judge receives no database files or paths.
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
 - A Vote can end with an error or without a valid verdict. This stops the Invocation when the Judge grades a Case. When the Judge checks a Turn, it blocks the Turns and Cases that continue it.
 
 ### Evidence Files
 
-- `+evidence.md` holds the Session index in its front matter. Line two is one JSON object between `---` lines. The body gives generated JSON Schemas for the index and each Transcript step.
+- `+evidence.md` holds the Session index in its front matter. The index is one JSON object between `---` lines. The body gives generated JSON Schemas for the index and each Transcript step.
 - The index contains `session`, the optional `main` agent ID, `agents`, and `gaps`. It records parentage, the calls that started each agent, and what each knew of the others. A gap or a truncated step cannot establish absence.
 - `+transcript.jsonl` holds the Transcript with one step per line. Its blobs lie in `+blobs/` beside it. A corrupt Store entry stops grading.
 

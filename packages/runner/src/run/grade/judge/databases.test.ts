@@ -50,33 +50,56 @@ test('the Judge snapshot retains mutations from the Turn and the resumed Attempt
 	);
 });
 
-test('definitions include authored comments without opening a snapshot', () => {
+test('no database Tools are offered without a nonblank definition', () => {
 	expect.assertions(1);
-	const ddl = 'CREATE TABLE assets (id INTEGER);';
-	const sql = '-- Identifiers are local to each branch.';
 	const databases = judgeDatabases({
-		ddl: { library: ddl },
-		world: [{ server: { id: 'library', sql } }],
+		ddl: { blank: '' },
+		world: [{ server: { id: 'empty' } }, { server: { id: 'blank' } }],
 		snapshots: {
 			get() {
 				throw new TypeError('Unexpected snapshot read.');
 			},
 		},
 	});
-	const library = databases?.get('library');
+	expect(databases).toBeUndefined();
+});
+
+test('definitions include authored comments without opening a snapshot', () => {
+	expect.assertions(3);
+	const ddl = 'CREATE TABLE assets (id INTEGER);';
+	const sql = '-- Identifiers are local to each branch.';
+	const databases = judgeDatabases({
+		ddl: { library: ddl, notes: '', blank: '' },
+		world: [
+			{ server: { id: 'library', sql } },
+			{ server: { id: 'notes', sql } },
+			{ server: { id: 'blank' } },
+		],
+		snapshots: {
+			get() {
+				throw new TypeError('Unexpected snapshot read.');
+			},
+		},
+	});
+	assert(typeof databases !== 'undefined');
+	const library = databases.get('library');
+	const notes = databases.get('notes');
 	expect(library?.definition).toStrictEqual([ddl, sql]);
+	expect(notes?.definition).toStrictEqual([sql]);
+	expect(databases.has('blank')).toBe(false);
 });
 
 test('the Judge can aggregate rows but cannot modify state or reach another database', async () => {
 	expect.assertions(8);
+	const schema = 'CREATE TABLE items (id INTEGER); INSERT INTO items VALUES (1);';
 	const template = createTemplate({
 		schema: {},
 		stateful: false,
-		sql: 'CREATE TABLE items (id INTEGER); INSERT INTO items VALUES (1);',
+		sql: schema,
 	});
 	const databases = judgeDatabases({
 		ddl: {},
-		world: [{ server: { id: 'inventory' } }],
+		world: [{ server: { id: 'inventory', sql: schema } }],
 		snapshots: {
 			async get() {
 				const { bytes } = await template;

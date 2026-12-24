@@ -261,7 +261,7 @@ async function loadServer(
 	{ id, schema, sql, tools, resources }: ServerFiles,
 	adapter: DatabaseAdapter | undefined,
 ) {
-	const [exports, statements, catalog, ...loaded] = await Promise.all([
+	const [exports, source, catalog, ...loaded] = await Promise.all([
 		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
 		typeof sql === 'undefined' ? sql : importText(suite, sql),
 		typeof resources === 'undefined'
@@ -288,7 +288,8 @@ async function loadServer(
 		stateful: typeof schema !== 'undefined',
 		tools: loaded,
 	};
-	if (typeof statements !== 'undefined') server.sql = statements;
+	const statements = source?.trim();
+	if (typeof statements !== 'undefined' && statements !== '') server.sql = statements;
 	if (typeof catalog !== 'undefined') server.resources = catalog.default;
 
 	return server;

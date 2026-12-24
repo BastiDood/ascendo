@@ -82,7 +82,7 @@ export type StoredSession = Readonly<z.infer<typeof StoredSession>>;
 /** The rest of the record. It is a part of the evidence, which can stay on this machine. */
 export const SessionDetails = z.strictObject({
 	/** The generated definitions of each Fake Server database. */
-	ddl: z.record(z.string(), z.string()),
+	ddl: z.record(z.string(), z.string().trim()),
 	changes: z.array(Change),
 	errors: z.array(z.string()),
 	pessimized: StoredSession.shape.pessimized,

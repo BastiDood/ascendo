@@ -236,7 +236,7 @@ export interface HarnessSessions {
 		sink: EvidenceSink,
 	) => Promise<SessionIndex>;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
-	/** Prepare database Tools only for connected Fake Servers. Concurrent Votes may come from different Judges. */
+	/** Prepare database Tools only for the databases supplied in `setup`. Concurrent Votes may come from different Judges. */
 	readonly prepareJudge: (setup: JudgeSetup) => CastVote | Promise<CastVote>;
 	/**
 	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner

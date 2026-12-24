@@ -44,7 +44,7 @@ export async function createTemplate({ schema, stateful, sql }: Schema, adapter?
 	if (typeof sql !== 'undefined') database.exec(sql);
 
 	let ddl: string | undefined;
-	if (stateful) ddl = statements.join('\n');
+	if (stateful) ddl = statements.join('\n').trim();
 
 	return { bytes: database.serialize(), ddl } satisfies DatabaseTemplate;
 }

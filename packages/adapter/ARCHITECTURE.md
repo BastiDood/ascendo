@@ -16,6 +16,6 @@ The history that continues a Recording keeps its locations. In it, the package r
 
 The Harness adapters pass validated Tool and Resource data directly to the MCP SDKs. A Harness must treat shared listings and results as read-only.
 
-The Harness adapters share the Zod schemas for database Tools. Each MCP SDK uses those schemas to advertise the Tools and validate calls. The Runner supplies read-only operations for connected Fake Servers only.
+The Harness adapters share the Zod schemas for database Tools. Each MCP SDK uses those schemas to advertise the Tools and validate calls. The Runner supplies read-only operations only for connected Fake Servers with non-blank schema definitions.
 
 Each Harness normalizes its native evidence once when a Session ends. It can use the shared operations to decode a log, to reduce Tool outputs to known parts, and to resolve a read against the recorded working directory. The Runner owns Session scheduling, Fake Server state, the Store, and Grader execution. Each Harness adapter owns interaction with its SDK.
