@@ -66,7 +66,7 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `session.plugins` sets the default Plugin Set of the Cases and the root Turns. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Invocation.
 - `dangerouslyDeclaredReads` declares what the programs of each Plugin can read. It maps the name of a Plugin to its programs. Each program has the list of files that running it can read. A listed Plugin must declare every program that a hook names and every program that a shell runs by its bare name. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
-The `harness` map in YAML front matter keys overrides by Harness ID. Cases and Turns use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Only the Case selects which Harnesses run. A Turn or Judge can override individual Harnesses without restricting the others.
+The `harness` map in YAML front matter keys overrides by Harness ID. Cases and Turns use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Judge Harnesses that share an ID must use the same Vote override schema. Sessions use the checked values directly. Only the Case selects which Harnesses run. A Turn or Judge can override individual Harnesses without restricting the others.
 
 ### Group Configuration
 

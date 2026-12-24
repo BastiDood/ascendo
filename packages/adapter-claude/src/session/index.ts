@@ -14,11 +14,11 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { redact } from '@ascendo/adapter/redact';
 import type { LoadedPlugin, RateLimit, Spell, Totals } from '@ascendo/core/harness';
-import type { Except, JsonObject } from 'type-fest';
+import type { Except } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { WATCHED } from '#events.ts';
-import { checkTools, Overrides, type ClaudeSettings } from '#settings.ts';
+import { checkTools, type ClaudeSettings } from '#settings.ts';
 
 import { isolationOf, type Machine, type SessionIsolation } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
@@ -64,8 +64,11 @@ export interface Sandbox {
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrides: JsonObject) {
-	return { ...settings, ...Overrides.parse(overrides) };
+export function sessionSettings(
+	{ settings }: Pick<Sandbox, 'settings'>,
+	overrides: Partial<ClaudeSettings>,
+) {
+	return { ...settings, ...overrides };
 }
 
 /**

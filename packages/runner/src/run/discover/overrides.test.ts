@@ -10,7 +10,10 @@ import {
 	parseTurn,
 } from './parse.ts';
 
-const CLAUDE = { id: 'claude', overrides: z.strictObject({ effort: z.string().exactOptional() }) };
+const CLAUDE = {
+	id: 'claude',
+	overrides: z.strictObject({ effort: z.string().toLowerCase().exactOptional() }),
+};
 const CODEX = { ...CLAUDE, id: 'codex' };
 const harnesses = [CLAUDE, CODEX];
 
@@ -19,7 +22,7 @@ describe(resolveHarnesses, () => {
 		{ fields: {}, ids: ['claude', 'codex'], expected: {} },
 		{ fields: { harness: { claude: {} } }, ids: ['claude'], expected: {} },
 		{
-			fields: { harness: { claude: { effort: 'high' } } },
+			fields: { harness: { claude: { effort: 'HIGH' } } },
 			ids: ['claude'],
 			expected: { effort: 'high' },
 		},

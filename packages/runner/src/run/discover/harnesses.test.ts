@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import {
 	checkHarnessIds,
+	ConflictingJudgeHarnessError,
 	selectHarnesses,
 	DuplicateHarnessError,
 	judgesOf,
@@ -295,6 +296,20 @@ describe(judgesOf, () => {
 		]);
 
 		expect(judges.map(({ id }) => id)).toStrictEqual(['opus', 'solo']);
+	});
+
+	test('rejects different Vote override schemas for the same Judge Harness ID', () => {
+		expect.assertions(1);
+		const judge = harnessOf('judge');
+		expect(() =>
+			judgesOf([
+				{ ...harnessOf('claude'), judge },
+				{
+					...harnessOf('codex'),
+					judge: { ...judge, voting: { settings: {}, overrides: z.strictObject({}) } },
+				},
+			]),
+		).toThrow(ConflictingJudgeHarnessError);
 	});
 });
 

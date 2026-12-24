@@ -78,9 +78,10 @@ describe('built-ins of Codex', () => {
 		expect.assertions(6);
 		const harness = codex({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
 		const { allowedDomains: inherited } = sessionSettings(harness, {});
-		const { allowedDomains: replaced } = sessionSettings(harness, {
-			allowedDomains: ['example.org'],
-		});
+		const { allowedDomains: replaced } = sessionSettings(
+			harness,
+			harness.overrides.parse({ allowedDomains: ['EXAMPLE.ORG'] }),
+		);
 		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
 		expect(inherited).toStrictEqual(['registry.npmjs.org']);
 		expect(replaced).toStrictEqual(['example.org']);
@@ -89,7 +90,7 @@ describe('built-ins of Codex', () => {
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);
-		expect(() => sessionSettings(harness, { allowedDomains: ['https://example.org'] })).toThrow(
+		expect(() => harness.overrides.parse({ allowedDomains: ['https://example.org'] })).toThrow(
 			'allowedDomains',
 		);
 	});
@@ -143,11 +144,11 @@ describe('built-ins of Codex', () => {
 		expect.assertions(3);
 
 		const harness = codex({ model: 'm' });
-		expect(() => sessionSettings(harness, { tools: ['WebFetch'] })).toThrow('tools');
-		expect(() => sessionSettings(harness, { webSearchMode: 'enabled' })).toThrow(
+		expect(() => harness.overrides.parse({ tools: ['WebFetch'] })).toThrow('tools');
+		expect(() => harness.overrides.parse({ webSearchMode: 'enabled' })).toThrow(
 			'webSearchMode',
 		);
-		expect(() => sessionSettings(harness, { networkAccessEnabled: true })).toThrow(
+		expect(() => harness.overrides.parse({ networkAccessEnabled: true })).toThrow(
 			'networkAccessEnabled',
 		);
 	});

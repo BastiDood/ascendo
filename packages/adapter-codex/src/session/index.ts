@@ -17,7 +17,7 @@ import type { JsonObject } from 'type-fest';
 
 import type { Install, InstallManifests } from '#agent/plugins/index.ts';
 import { CACHE } from '#plugin/layout.ts';
-import { Overrides, type CodexSettings } from '#settings.ts';
+import type { CodexSettings } from '#settings.ts';
 
 import { TurnRecord } from './turn.ts';
 
@@ -73,8 +73,11 @@ export function hostVariables(env: Readonly<Record<string, string | undefined>>)
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrides: JsonObject) {
-	return { ...settings, ...Overrides.parse(overrides) };
+export function sessionSettings(
+	{ settings }: Pick<Sandbox, 'settings'>,
+	overrides: Partial<CodexSettings>,
+) {
+	return { ...settings, ...overrides };
 }
 
 /**

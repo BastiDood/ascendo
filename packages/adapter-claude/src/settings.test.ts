@@ -25,9 +25,10 @@ describe('built-ins of Claude Code', () => {
 		expect.assertions(6);
 		const harness = claude({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
 		const { allowedDomains: inherited } = sessionSettings(harness, {});
-		const { allowedDomains: replaced } = sessionSettings(harness, {
-			allowedDomains: ['example.org'],
-		});
+		const { allowedDomains: replaced } = sessionSettings(
+			harness,
+			harness.overrides.parse({ allowedDomains: ['EXAMPLE.ORG'] }),
+		);
 		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
 		expect(inherited).toStrictEqual(['registry.npmjs.org']);
 		expect(replaced).toStrictEqual(['example.org']);
@@ -36,7 +37,7 @@ describe('built-ins of Claude Code', () => {
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);
-		expect(() => sessionSettings(harness, { allowedDomains: ['https://example.org'] })).toThrow(
+		expect(() => harness.overrides.parse({ allowedDomains: ['https://example.org'] })).toThrow(
 			'allowedDomains',
 		);
 	});
@@ -46,7 +47,9 @@ describe('built-ins of Claude Code', () => {
 
 		const harness = claude({ model: 'sonnet', tools: { except: ['WebSearch', 'WebFetch'] } });
 		const tools = ['Skill', 'Read', 'WebSearch'];
-		expect(agentOptions(sessionSettings(harness, { tools }))).toStrictEqual({
+		expect(
+			agentOptions(sessionSettings(harness, harness.overrides.parse({ tools }))),
+		).toStrictEqual({
 			model: 'sonnet',
 			tools,
 		});
@@ -76,10 +79,10 @@ describe('built-ins of Claude Code', () => {
 		expect.assertions(4);
 
 		const harness = claude({ model: 'sonnet' });
-		expect(() => sessionSettings(harness, { tools: ['mcp__docs__get'] })).toThrow('tools');
-		expect(() => sessionSettings(harness, { tools: ['Websearch'] })).toThrow('tools');
-		expect(() => sessionSettings(harness, { tools: { except: ['Bash(*)'] } })).toThrow('tools');
-		expect(() => sessionSettings(harness, { allowedTools: ['Bash'] })).toThrow('allowedTools');
+		expect(() => harness.overrides.parse({ tools: ['mcp__docs__get'] })).toThrow('tools');
+		expect(() => harness.overrides.parse({ tools: ['Websearch'] })).toThrow('tools');
+		expect(() => harness.overrides.parse({ tools: { except: ['Bash(*)'] } })).toThrow('tools');
+		expect(() => harness.overrides.parse({ allowedTools: ['Bash'] })).toThrow('allowedTools');
 	});
 
 	test('checks the actual selection separately from the fake servers', () => {

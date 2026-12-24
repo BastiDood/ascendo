@@ -35,12 +35,29 @@ export class UnknownHarnessError extends AscendoError {
 	}
 }
 
-/** The judge harnesses of `harnesses`, each ID once, whose sections the front matter of a judge can hold. */
+/** Two Judge Harnesses with one ID would validate the same section with different schemas. */
+export class ConflictingJudgeHarnessError extends AscendoError {
+	override readonly name = 'ConflictingJudgeHarnessError';
+	readonly harness: string;
+
+	constructor(harness: string) {
+		super(
+			`\`+config.ts\` uses different Vote override schemas for the Judge Harness ID \`${harness}\`. Give each Judge Harness another ID or share one configuration.`,
+		);
+		this.harness = harness;
+	}
+}
+
+/** The Judge Harnesses whose sections the front matter of a Judge can hold. */
 export function judgesOf(harnesses: readonly Harness[]) {
 	const byId = new Map<string, Harness>();
 	for (const harness of harnesses) {
 		const judge = judgeOf(harness);
-		byId.getOrInsert(judge.id, { ...judge, ...judge.voting });
+		const voting = { ...judge, ...judge.voting };
+		const previous = byId.getOrInsert(judge.id, voting);
+		if (previous.overrides !== voting.overrides) {
+			throw new ConflictingJudgeHarnessError(judge.id);
+		}
 	}
 	return byId.values().toArray();
 }
