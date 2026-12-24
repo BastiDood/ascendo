@@ -41,6 +41,9 @@ const Output = z.discriminatedUnion('type', [
 	Opaque,
 ]) satisfies z.ZodType<OutputPart>;
 
+export const STEP_ORDER =
+	'Step A came before step B of the same agent only if `A.order.end < B.order.start`. The agent then had the result of A when it started B. Otherwise, the two are unordered, such as two parallel calls. Never compare the numbers or the times of two different agents. Use `horizons` of the agent of B instead.';
+
 const Order = z
 	.strictObject({
 		start: z
@@ -57,9 +60,7 @@ const Order = z
 				'When the agent had the result. When the operation ended for a tool step without `requested`. Absent when the agent never got the final result.',
 			),
 	})
-	.describe(
-		'Step A came before step B of the same agent only if `A.order.end < B.order.start`. The agent then had the result of A when it started B. Otherwise, the two are unordered, such as two parallel calls. Never compare the numbers or the times of two different agents. Use `horizons` of the agent of B instead.',
-	);
+	.describe(STEP_ORDER);
 
 const Time = z
 	.string()
@@ -310,6 +311,9 @@ const StoredPeriod = z
 		'A time in which the agent worked. An agent can go on later. Two agents worked in parallel where their periods overlap.',
 	) satisfies z.ZodType<Period>;
 
+export const AGENT_ORDER =
+	'One agent. Step A of another agent came before step B of this agent only if the last entry of `horizons` with `order < B.order.start` has `agents[A.agentId] >= A.order.end`. This knowledge passes on when an agent starts another one, when a parent learns of the end of a subagent, and with each message. In every other case the two are unordered, whatever their numbers or times say. Never claim an order then.';
+
 export const StoredAgent = z
 	.strictObject({
 		id: z.string().describe('`agentId` of its steps.'),
@@ -341,9 +345,7 @@ export const StoredAgent = z
 			)
 			.describe('What the agent could know of the others from its step `order` on.'),
 	})
-	.describe(
-		'One agent. Step A of another agent came before step B of this agent only if the last entry of `horizons` with `order < B.order.start` has `agents[A.agentId] >= A.order.end`. This knowledge passes on when an agent starts another one, when a parent learns of the end of a subagent, and with each message. In every other case the two are unordered, whatever their numbers or times say. Never claim an order then.',
-	) satisfies z.ZodType<AgentInfo>;
+	.describe(AGENT_ORDER) satisfies z.ZodType<AgentInfo>;
 
 export const StoredGap = z
 	.discriminatedUnion('kind', [

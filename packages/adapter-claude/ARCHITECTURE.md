@@ -4,7 +4,7 @@ This package is the Harness of Claude Code through the Claude Agent SDK. It deri
 
 ## Settings
 
-The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed tools and accept only `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
+The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed built-in tools and accept only `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
 
 `allowedDomains` lists exact hostnames for sandboxed shell commands. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
 
@@ -178,7 +178,9 @@ Auto mode refuses an action that its safety check could not judge. The Session t
 
 ## Judges
 
-A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It requests `Read`, `Grep`, `Glob`, and `Bash` on every platform. The host supplies the shell and runtimes. On native Windows, Bash runs without a sandbox. The host must protect evidence, isolate Vote directories, and block network access. On other platforms, the native sandbox blocks network access and writes to evidence. It permits writes to the private Vote directory.
+A Vote uses its own system prompt and the permission mode `dontAsk`. It requests `Read`, `Grep`, `Glob`, and `Bash` on every platform. When the Runner supplies the Evidence server, the Harness permits its `describe_database` and `query_database` tools by name. An in-process MCP server accepts one active transport. Each Vote opens its own server and closes it when the Vote ends.
+
+The Vote can read its own private temporary directory. Its instructions name that directory by its literal relative path so a shell call can write and run an analysis script there. The host supplies the shell and runtimes. On native Windows, Bash runs without a sandbox. The host must protect Evidence, isolate Vote directories, and block network access. On other platforms, the native sandbox blocks network access and writes to Evidence. It permits writes to the private Vote directory.
 
 ## Session Evidence
 

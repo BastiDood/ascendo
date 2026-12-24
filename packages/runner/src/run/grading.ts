@@ -11,16 +11,15 @@ import { filesOf, readEvidence } from './evidence/index.ts';
 import {
 	castJudge,
 	checkGrader,
-	databaseEvidence,
 	GraderError,
-	prepareEvidence,
+	prepareJudge,
 	SCORE,
 	scrubJudgement,
 	scrubScore,
 	StoredJudgement,
 	tally,
 	type GradedRun,
-	type PreparedEvidence,
+	type JudgeContext,
 } from './grade/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
@@ -120,16 +119,16 @@ export async function gradeSession<Subject extends Case | Turn>(input: GradeInpu
 }
 
 async function evaluate<Subject extends Case | Turn>(graded: GradeTarget<Subject>) {
-	const { job, invocation, entry } = graded;
+	const { job, invocation } = graded;
 	const { judges, graders } = job.subject;
 	await using resources = new AsyncDisposableStack();
 	const session = once(readSession.bind(null, resources, graded));
-	const evidence = once(async () => prepareEvidence(resources, await judgeInputs(graded)));
+	const prepare = once(openJudge.bind(null, resources, graded, session));
 	// Only a code grader that runs needs databases. They close when every grade settles.
 	const context = once(openContext.bind(null, resources, graded, session));
 
 	const [judging, checking] = await Promise.allSettled([
-		collectGrades(judges.map(async judge => await judgeSession(graded, evidence, judge))),
+		collectGrades(judges.map(async judge => await judgeSession(graded, prepare, judge))),
 		collectGrades(graders.map(async named => await runCheck(named))),
 	]);
 	const { values: checked, errors: checkErrors } = settledValue(checking);
@@ -162,27 +161,25 @@ async function evaluate<Subject extends Case | Turn>(graded: GradeTarget<Subject
 			return await checkGrader(graded.run, await context(), named);
 		}
 	}
+}
 
-	async function judgeInputs({ start, snapshots }: GradeTarget) {
-		const { directory, ddl } = evidenceOf(entry);
-		const [shared, databases] = await Promise.allSettled([
-			session(),
-			databaseEvidence({
-				ddl,
-				world: start.world,
-				snapshots,
-			}),
-		]);
-		const { input, workspace } = settledValue(shared);
-		return {
-			directory,
-			workspace,
-			restore: invocation.restore,
-			target: judgePathsOf(invocation, entry),
-			databases: settledValue(databases),
-			session: input,
-		};
-	}
+async function openJudge(
+	resources: AsyncDisposableStack,
+	{ invocation, entry, start, snapshots }: GradeTarget,
+	session: () => Promise<GradedSession>,
+) {
+	const { directory, ddl } = evidenceOf(entry);
+	const { input, workspace } = await session();
+	return await prepareJudge(resources, invocation.sandbox, {
+		directory,
+		workspace,
+		restore: invocation.restore,
+		target: judgePathsOf(invocation, entry),
+		ddl,
+		world: start.world,
+		snapshots,
+		session: input,
+	});
 }
 
 async function openContext(
@@ -233,7 +230,7 @@ async function collectGrades<T>(tasks: Promise<T>[]) {
 
 async function judgeSession<Subject extends Case | Turn>(
 	graded: GradeTarget<Subject>,
-	evidence: () => Promise<PreparedEvidence>,
+	prepare: JudgeContext['prepare'],
 	judge: Rubric,
 ) {
 	const { invocation, job, entry } = graded;
@@ -248,7 +245,6 @@ async function judgeSession<Subject extends Case | Turn>(
 		{ digest, schema: StoredJudgement, scrub: scrubJudgement },
 		async () => {
 			const { scheduler, versions, sandbox, signal, store } = invocation;
-			const { paths, schemaPrompt } = await evidence();
 			const steps = voteSteps(ballot.votes, job.voteOrder);
 			const cast = await castJudge(
 				graded.run,
@@ -262,8 +258,7 @@ async function judgeSession<Subject extends Case | Turn>(
 							signal,
 							vote,
 						),
-					paths,
-					schemaPrompt,
+					prepare,
 					sandbox,
 					signal,
 				},

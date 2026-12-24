@@ -4,7 +4,14 @@ import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
 import { serveTools } from '#servers.ts';
-import { codexFor, runTurn, sessionSettings, threadOptions, type Sandbox } from '#session/index.ts';
+import {
+	codexFor,
+	configureCodex,
+	runTurn,
+	sessionSettings,
+	threadOptions,
+	type Sandbox,
+} from '#session/index.ts';
 
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, writeHistory } from './recording.ts';
@@ -50,13 +57,14 @@ export async function runAgent(
 	}
 
 	const settings = sessionSettings(sandbox, overrides);
-	const codex = await codexFor(
+	const environment = await configureCodex(
 		sandbox,
-		{ home, state, temp, roots },
+		{ home, state, roots },
 		{ ...config, mcp_servers: mcpServers },
 		settings,
 	);
 
+	const codex = codexFor(environment, temp);
 	const options = threadOptions(settings, cwd, 'workspace-write');
 	const { thread, restored } = await threadFor(codex, options, state, continues);
 

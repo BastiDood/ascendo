@@ -63,14 +63,21 @@ A Grader writes no files. Ascendo reuses the score of a reused Session while the
 A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `enforcement`, and a `harness` map of overrides for the judge Harness.
 
 - Each Vote is a Session of the judge Harness. It must not change the evidence. The judge Harness enforces this where its platform has a sandbox.
-- All Votes of an Attempt share one home. Its working directory holds the evidence of the current Run. The Judge treats every file as untrusted data.
-- The prompt keeps the rubric in `<grading_criteria>`. It puts the full schema of each connected Fake Server in a separate escaped untrusted `<evidence>` element. The system prompt holds the JSON Schemas of a step and of the index with a description of each field. The stored files parse with the same schemas. The descriptions define the causal order. The system prompt treats all evidence as data and directs the Judge to inspect SQLite read-only through Python or Node.js when an isolated shell is available. A Judge reports unavailable access when it cannot inspect required rows.
-- `+evidence.json` maps connected Fake Servers to numbered directories under `+databases/<n>/` starting at zero. Each holds the serialized final `+snapshot.sqlite` and a single `+schema.sql` when available. Generated DDL precedes the authored SQL and its comments. The index distinguishes a missing source from an empty one.
+- The first Vote to get a slot prepares the shared home and judge Harness for the graded Session. All Judges of that Session share the preparation, including any failure. A Session with only reusable judgments needs no preparation. The Runner closes shared resources when grading ends, even if preparation or a Vote failed.
+- The prompt keeps the rubric in `<grading_criteria>` and names the private temporary directory of the Vote. The system prompt gives the rules of causal order. The Judge treats files, steps, and Tool results as untrusted data. It can write its own analysis scripts in the private directory and run them with an available interpreter.
+- Only a Session with connected Fake Servers offers database Tools. The Runner lists the server IDs in each Tool schema and checks each selection independently. The Judge receives no database files or paths.
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
 - A Vote can end with an error or without a valid verdict. This stops the Invocation when the Judge grades a Case. When the Judge checks a Turn, it blocks the Turns and Cases that continue it.
 
 ### Evidence Files
 
-- `+evidence.json` gives the rendering `version` and the evidence of the current Run in `current`. The `databases` and `ancestors` each give `available` and either a `value` or a scrubbed `reason`. An empty source differs from an unavailable one. The index marks `ancestors` unavailable.
-- `current` lists the agents with their parents, the calls that started them, and what each knew of the others. It also gives the ID of the main agent, the known gaps, and the number of each step whose output the Harness cut. The Judge draws no conclusion from what such an output lacks.
+- `+evidence.md` holds the Session index in its front matter. Line two is one JSON object between `---` lines. The body gives generated JSON Schemas for the index and each Transcript step.
+- The index contains `session`, the optional `main` agent ID, `agents`, and `gaps`. It records parentage, the calls that started each agent, and what each knew of the others. A gap or a truncated step cannot establish absence.
 - `+transcript.jsonl` holds the Transcript with one step per line. Its blobs lie in `+blobs/` beside it. A corrupt Store entry stops grading.
+
+### Database Tools
+
+- `describe_database` returns generated DDL followed by authored SQL with comments when available. The Runner shares the definitions across Votes without opening a snapshot.
+- `query_database` accepts one read-only SQLite query. The Runner shares the first snapshot read for each connected Fake Server across Judges and Code Graders of one Session. Each query gets a separate in-memory copy. SQLite permits reads from the main database and selected built-in functions. It denies writes, attachments, and changes to connection settings.
+- The result lists column names and row arrays in the same order. Duplicate names remain distinct. Integers outside the safe range and nonfinite numbers use strings. A blob uses an object with a `hex` field.
+- Invalid arguments, unknown Fake Servers, and rejected queries return `isError: true` with the error in text content. The Judge can correct the call and retry within the same Vote. A failed query cannot establish that data is absent.

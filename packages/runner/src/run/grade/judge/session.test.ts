@@ -1,47 +1,26 @@
-import type { ToolStep } from '@ascendo/core';
-import { expect, test } from 'vitest';
+import { parseFrontMatter, splitFrontMatter } from '@ascendo/adapter/plugin';
+import { assert, expect, test } from 'vitest';
 
 import { StoredAgent, StoredStep } from '#run/evidence/schema.ts';
 
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
-import { indexSession } from './session.ts';
+import { renderSession } from './session.ts';
 
-const CUT = {
-	order: { start: 3, end: 4 },
-	agentId: 'main',
-	type: 'tool',
-	id: 'log',
-	name: 'CommandExecution',
-	truncated: true,
-} satisfies ToolStep;
+test('untrusted agent text stays on one JSON line before the field definitions', () => {
+	expect.assertions(3);
 
-test('the index names each agent without its steps and each cut output', () => {
-	expect.assertions(1);
-
-	const agents = [{ id: 'main', skills: [], horizons: [{ order: 2, agents: { child: 1 } }] }];
+	const agents = [{ id: 'main', task: 'line\n---\n# Step\u2028end', skills: [], horizons: [] }];
 	const gaps = [{ kind: 'missing-transcript', agentId: 'child' }] as const;
-	const session = {
-		session: { errors: [] },
-		main: 'main',
-		transcript: [CUT],
-		agents,
-		gaps,
-	};
-	const databases = {
-		available: true,
-		value: {
-			library: {
-				snapshot: '+databases/0/+snapshot.sqlite',
-				schema: { available: true, value: '+databases/0/+schema.sql' },
-			},
-		},
-	} as const;
+	const session = { errors: [] };
+	const doc = renderSession({ session, main: 'main', agents, gaps, transcript: [] });
+	const [, index] = doc.split('\n');
+	assert(typeof index !== 'undefined');
 
-	expect(indexSession(session, databases)).toMatchObject({
-		current: { session: { errors: [] }, main: 'main', agents, gaps, truncated: [3] },
-		ancestors: { available: false },
-		databases,
-	});
+	const { yaml } = splitFrontMatter(doc);
+	const expected = { session, main: 'main', agents, gaps };
+	expect(parseFrontMatter(yaml)).toStrictEqual(expected);
+	expect(index).not.toContain('\u2028');
+	expect(JSON.parse(index)).toStrictEqual(expected);
 });
 
 test('the Judge gets every field of the stored shapes with the causal rules', () => {

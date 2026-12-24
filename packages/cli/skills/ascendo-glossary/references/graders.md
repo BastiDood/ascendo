@@ -240,9 +240,9 @@ const check = tool('lookup').withInput(input).requested;
 
 ## Judges
 
-A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only session. The working directory of that session holds the transcript and a copy of the final Workspace. The Judge gets a description of every field and the rules of [Order](#order).
+A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only Session. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. Line two of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
 
-The Judge can also read schema references for connected Fake Servers. `+evidence.json` maps each one to its final `+snapshot.sqlite` and a single `+schema.sql` when available. Each Vote receives the full schema in its prompt. Generated definitions come first. Authored SQL follows with its comments intact. A snapshot includes changes carried forward from earlier Turns. Inspecting rows requires an isolated shell with SQLite support in Python or Node.js. Use a code Grader for exact row checks or when the Harness lacks that access.
+A Judge can inspect each connected Fake Server with two read-only Tools. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier Turns. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
 
 Each Judge inherits the Case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a Group and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges inherit five unless their Cases override the Group default.
 

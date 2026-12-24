@@ -7,7 +7,7 @@ import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
 
 import type { SessionRecord, Thread } from './records.ts';
 import type { HarnessDescription, Totals } from './session.ts';
-import type { ToolServer } from './tools.ts';
+import type { JudgeDatabase, ToolServer } from './tools.ts';
 
 /** What every session of one invocation shares. */
 export interface HarnessHost {
@@ -17,14 +17,12 @@ export interface HarnessHost {
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
 
-/** What every session of a harness takes. */
-interface SessionRun {
+/** Directories shared by all Votes on the same Evidence. */
+interface SessionHome {
 	/**
 	 * `HOME` of the Session. Votes of one Attempt share it.
 	 */
 	readonly home: string;
-	/** A private temporary directory for this Session. The caller removes it. */
-	readonly temp: string;
 	/** The working directory, below `home`, which the caller prepares. */
 	readonly cwd: string;
 	/**
@@ -32,6 +30,12 @@ interface SessionRun {
 	 * harness that keeps state outside the home keeps it here, such as `CODEX_HOME` of `codex()`.
 	 */
 	readonly state: string;
+}
+
+/** Inputs specific to one agent Session or one Vote. */
+interface SessionRun {
+	/** A private temporary directory for this Session. The caller removes it. */
+	readonly temp: string;
 	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
 	readonly raw: string;
 	readonly signal: AbortSignal;
@@ -43,13 +47,13 @@ interface SessionRun {
 	readonly onTotals: (totals: Totals) => void;
 }
 
-export interface AgentRun extends SessionRun {
+export interface AgentRun extends SessionHome, SessionRun {
+	readonly servers: readonly ToolServer[];
 	readonly prompt: string;
-	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
+	/** The output of the Harness override schema for the Case or Turn. An omitted section gives no overrides. */
 	readonly overrides: JsonObject;
 	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
 	readonly plugins: readonly AgentPlugin[];
-	readonly servers: readonly ToolServer[];
 	/** The recorded turn that this session continues. */
 	readonly continues?: ContinuedHistory;
 	/** A recorded turn keeps its history, which the outcome returns as `recording`. */
@@ -74,7 +78,7 @@ export interface ContinuedHistory extends ResumableHistory {
 }
 
 /** A history keeps naming files in the directories of the session that recorded it. Both are gone. */
-export interface RecordedPlace extends Pick<SessionRun, 'cwd'> {
+export interface RecordedPlace extends Pick<SessionHome, 'cwd'> {
 	readonly state: string;
 }
 
@@ -156,15 +160,23 @@ export interface Invoked extends SkillRun {
 	readonly excerpt?: ExcerptId;
 }
 
-export interface JudgeRun extends SessionRun {
-	readonly prompt: string;
+export interface JudgeSetup extends SessionHome {
+	readonly databases: ReadonlyMap<string, JudgeDatabase> | undefined;
+	/** Register shared resources here as they open. The Runner closes them after grading. */
+	readonly resources: Pick<AsyncDisposableStack, 'use' | 'defer'>;
 	/** The system prompt of the judge. */
 	readonly instructions: string;
 	/** The verdict that the session must return. */
 	readonly output: StandardJSONSchemaV1;
-	/** The overrides that the harness accepts for a vote. */
+}
+
+export interface JudgeRun extends SessionRun {
+	readonly prompt: string;
+	/** The output of the active Vote override schema. An omitted section gives no overrides. */
 	readonly overrides: JsonObject;
 }
+
+export type CastVote = (run: JudgeRun) => Promise<JudgeOutcome>;
 
 export interface JudgeOutput {
 	readonly type: 'output';
@@ -224,7 +236,8 @@ export interface HarnessSessions {
 		sink: EvidenceSink,
 	) => Promise<SessionIndex>;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
-	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
+	/** Prepare database Tools only for connected Fake Servers. Concurrent Votes may come from different Judges. */
+	readonly prepareJudge: (setup: JudgeSetup) => CastVote | Promise<CastVote>;
 	/**
 	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner
 	 * therefore redacts every text that it stores of a session. It never changes a file or a database. The harness redacts its raw log.

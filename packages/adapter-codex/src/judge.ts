@@ -1,45 +1,76 @@
-import type { JudgeFailure, JudgeOutcome, JudgeOutput, JudgeRun } from '@ascendo/core/harness';
-import type { ThreadItem } from '@openai/codex-sdk';
-import type { Writable } from 'type-fest';
+import { databaseTools, type DatabaseTools } from '@ascendo/adapter/mcp';
+import type {
+	JudgeFailure,
+	JudgeOutcome,
+	JudgeOutput,
+	JudgeRun,
+	JudgeSetup,
+} from '@ascendo/core/harness';
+import { McpServer } from '@modelcontextprotocol/server';
+import type { ThreadItem, TurnOptions } from '@openai/codex-sdk';
+import type { JsonObject, Writable } from 'type-fest';
 
+import { listen } from './servers.ts';
 import {
 	codexFor,
+	configureCodex,
 	runTurn,
 	sessionSettings,
 	threadOptions,
+	type CodexEnvironment,
 	type Sandbox,
 } from './session/index.ts';
 
-/** Read-only, so that a judge cannot change the evidence it grades. */
-export async function runJudge(
+/** All Votes on the same Evidence use the same endpoints and config. */
+export async function prepareJudge(
 	sandbox: Sandbox,
-	{
-		prompt,
-		instructions,
-		output,
-		overrides,
-		home,
-		temp,
-		cwd,
-		state,
-		raw,
-		signal,
-		onTotals,
-	}: JudgeRun,
+	{ instructions, output, home, cwd, state, databases, resources }: JudgeSetup,
 ) {
-	const settings = sessionSettings(sandbox, overrides);
-	// The votes of one attempt share the home and the state directory. They therefore share
-	// `CODEX_HOME`.
-	const codex = await codexFor(
+	const mcpServers: JsonObject = {};
+	if (typeof databases !== 'undefined') {
+		const tools = databaseTools(databases);
+		mcpServers.evidence = await listen(resources, evidenceServer.bind(null, tools));
+	}
+
+	const environment = await configureCodex(
 		sandbox,
-		{ home, state, temp },
-		{ developer_instructions: instructions },
+		{ home, state },
+		{ developer_instructions: instructions, mcp_servers: mcpServers },
 	);
-	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));
 	// The API takes a strict JSON schema without its `$schema` keyword.
 	const { $schema: _, ...outputSchema } = output['~standard'].jsonSchema.output({
 		target: 'draft-07',
 	});
+
+	return castVote.bind(null, { sandbox, environment, cwd, outputSchema });
+}
+
+function evidenceServer({ describe, query }: DatabaseTools) {
+	const mcp = new McpServer({ name: 'evidence', version: '0.0.0' });
+	mcp.registerTool(...describe, ({ server }) => ({
+		content: server.definition.map(text => ({ type: 'text', text })),
+	}));
+	mcp.registerTool(...query, async ({ server, sql }) => {
+		const text = await server.query(sql);
+		return { content: [{ type: 'text', text }] };
+	});
+	return mcp;
+}
+
+interface PreparedJudge {
+	readonly sandbox: Sandbox;
+	readonly environment: CodexEnvironment;
+	readonly cwd: string;
+	readonly outputSchema: TurnOptions['outputSchema'];
+}
+
+async function castVote(
+	{ sandbox, environment, cwd, outputSchema }: PreparedJudge,
+	{ prompt, overrides, temp, raw, signal, onTotals }: JudgeRun,
+) {
+	const settings = sessionSettings(sandbox, overrides);
+	const codex = codexFor(environment, temp);
+	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));
 
 	const turn = await runTurn({
 		sandbox,

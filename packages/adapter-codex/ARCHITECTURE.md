@@ -90,7 +90,7 @@ The Harness reads the API key from `CODEX_API_KEY` when the invocation starts. W
 A Codex process serves one Session. The config of a Codex process applies to all its threads. The environment of a Session is:
 
 - `CODEX_API_KEY`.
-- `CODEX_HOME` set to the state directory of the Session beside its home. A shell command that searches `~` therefore does not reach the installed Plugins. Codex reads its Plugins and writes its rollouts there. The Harness writes the config of the Session into `config.toml` there. Windows limits the length of a command line. The instructions of a Vote or a long list of skills could exceed it. All Votes of an Attempt share one file. It holds nothing of a single Vote. The first Vote writes it. The others wait until it is complete.
+- `CODEX_HOME` set to the state directory of the Session beside its home. A shell command that searches `~` therefore does not reach the installed Plugins. Codex reads its Plugins and writes its rollouts there. All Votes on one graded Session share a single `CODEX_HOME` and `config.toml`. The Harness finishes writing the file before it starts any of those Votes. Windows limits the length of a command line. The instructions of a Vote or a long list of skills could exceed it.
 - `HOME` and `USERPROFILE` set to the home of the Session.
 - `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. On Windows, MXC redirects `TEMP` and `TMP` for sandboxed commands to its own temporary directory. `TMPDIR` still names the directory in the Session home.
 - `PATH` of the host. The shell commands of the agent find their programs through it.
@@ -120,7 +120,7 @@ Two writes leave the directory of the invocation:
 
 ## Judges
 
-The permission profile keeps the evidence read-only and the native shell offline. Every Vote can write to its private `TMPDIR`. The host supplies any installed runtimes. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
+The permission profile keeps the Evidence read-only and the native shell offline. Every Vote can write to its private `TMPDIR`. The host supplies any installed runtimes. When database Tools are available, all Judges of the same Session share one loopback listener for Streamable HTTP. Each request has its own MCP protocol instance. The listener closes when grading ends. Each Vote starts a fresh thread with its own overrides. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
 
 ## Session Evidence
 

@@ -4,7 +4,7 @@ import type { Harness } from '@ascendo/core/harness';
 import { runAgent } from './agent/index.ts';
 import type { Install } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
-import { runJudge } from './judge.ts';
+import { prepareJudge } from './judge.ts';
 import { normalize } from './normalize/index.ts';
 import { scope } from './plugin/scope.ts';
 import { hostVariables, userSkills } from './session/index.ts';
@@ -27,7 +27,7 @@ export interface CodexOptions extends CodexSettings {
 
 /**
  * Codex through the Codex SDK with the fake servers in this process. A case or turn overrides
- * the defaults under the harness ID. Votes have fixed tools. Codex reports tokens but no price.
+ * the defaults under the harness ID. Votes have fixed built-in tools. Codex reports tokens but no price.
  */
 export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);
@@ -55,14 +55,13 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				host: hostVariables(env),
 				userSkills: userSkills(env),
 				installs: new Map<string, Promise<Install>>(),
-				configs: new Map<string, Promise<void>>(),
 				settings,
 			};
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				normalize,
 				agent: runAgent.bind(null, sandbox),
-				judge: runJudge.bind(null, judgeSandbox),
+				prepareJudge: prepareJudge.bind(null, judgeSandbox),
 				credential: key,
 				spell,
 			};

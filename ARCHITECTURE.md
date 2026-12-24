@@ -88,13 +88,13 @@ Every Grader reads the same Transcript. No part of it is stored a second time in
 
 - the Transcript
 - the final Workspace
-- the final SQLite snapshots with schema references for connected Fake Servers
+- read-only Tool results from the final SQLite snapshots and schema definitions of connected Fake Servers
 - an index of the agents, what each knew of the others, and the gaps
 
 ## Scope
 
 - Ascendo is a library, its adapters, its reporters, and a CLI (`asc`) for developers on their local machines.
-- Every MCP server of a Session is a Fake Server. A Harness can also expose built-in tools. Web tools can send data outside the Session. Their answers can change independently of the Suite.
+- An agent Session receives Fake Servers. A Judge can receive a separate MCP server for inspecting Evidence. A Harness can also expose built-in tools. Web tools can send data outside the Session. Their answers can change independently of the Suite.
 - The CLI resolves paths relative to the current directory, parses arguments, and renders the report through the reporters. It does nothing else. Another frontend, such as a web UI, uses the same Runner API.
 - The CLI passes the base directories and the environment of the host to the Runner as explicit options. The Runner assumes no base directory. It owns the layout below them.
 - The Runner owns the domain defaults, the Conditions of each Mode, the rule that sizes the Waves, the pass threshold of 1, and the parameters of the Verdicts.

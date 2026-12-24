@@ -13,9 +13,6 @@ export const SESSION_SCHEMA = compactSchema(
 		main: z.string().exactOptional().describe('The ID of the agent that got the prompt.'),
 		agents: z.array(StoredAgent),
 		gaps: z.array(StoredGap),
-		truncated: z
-			.array(z.int().positive())
-			.describe('`order.start` of every step whose output lacks its middle.'),
 	}),
 );
 

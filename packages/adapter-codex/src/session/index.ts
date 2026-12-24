@@ -46,8 +46,6 @@ export interface Sandbox {
 	 * sessions that continue it share each install.
 	 */
 	readonly installs: Map<string, Promise<Install>>;
-	/** The config files that are being written by their path. */
-	readonly configs: Map<string, Promise<void>>;
 }
 
 /**
@@ -100,52 +98,38 @@ export function userSkills({ USERPROFILE: profile }: Readonly<Record<string, str
 	});
 }
 
-/**
- * A Codex process for one session. The config of a Codex instance applies to all its
- * threads. `CODEX_HOME` is the state directory of the session, which the Runner creates.
- */
-export async function codexFor(
-	{ key, host, userSkills, configs }: Sandbox,
-	{ home, state, temp, roots = [] }: CodexHome,
+export type CodexEnvironment = Awaited<ReturnType<typeof configureCodex>>;
+
+/** Write one config per Codex home. Long instructions can exceed the Windows command line limit. */
+export async function configureCodex(
+	{ key, host, userSkills }: Sandbox,
+	{ home, state, roots = [] }: CodexHome,
 	config: JsonObject,
 	tools?: AgentSettings,
 ) {
-	await writeConfig(configs, join(state, 'config.toml'), {
-		...config,
-		...isolation(await userSkills(), tools ?? { shellTool: true }),
-		...permissionProfile(roots, tools),
-	});
+	await writeFile(
+		join(state, 'config.toml'),
+		stringify({
+			...config,
+			...isolation(await userSkills(), tools ?? { shellTool: true }),
+			...permissionProfile(roots, tools),
+		}),
+		{ flag: 'wx' },
+	);
 
-	return new Codex({
-		env: {
-			...host,
-			TMPDIR: temp,
-			TMP: temp,
-			TEMP: temp,
-			CODEX_API_KEY: key,
-			CODEX_HOME: state,
-			HOME: home,
-			USERPROFILE: home,
-		},
-	});
+	return {
+		...host,
+		CODEX_API_KEY: key,
+		CODEX_HOME: state,
+		HOME: home,
+		USERPROFILE: home,
+	};
 }
 
-/**
- * Codex loads this file from `CODEX_HOME`. The SDK would pass every setting on the command line, which
- * Windows limits to 32,767 characters. The Votes of one Attempt share the file and its content. The first
- * one writes it. The others wait for it, since Codex would also start with a part of it.
- */
-async function writeConfig(configs: Sandbox['configs'], file: string, config: JsonObject) {
-	try {
-		await configs.getOrInsertComputed(file, async path => {
-			await writeFile(path, stringify(config), { flag: 'wx' });
-		});
-	} catch (error) {
-		// An earlier Vote left the whole file.
-		if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') throw error;
-	} finally {
-		configs.delete(file);
-	}
+/** Each process gets its own temporary directory even when Votes share a Codex home. */
+export function codexFor(environment: CodexEnvironment, temp: string) {
+	const env = { ...environment, TMPDIR: temp, TMP: temp, TEMP: temp };
+	return new Codex({ env });
 }
 
 /**
@@ -222,7 +206,7 @@ function hostsOf(allowedDomains: CodexSettings['allowedDomains'] = []) {
 	return allowedDomains ?? ['*'];
 }
 
-interface CodexHome extends Pick<AgentRun, 'home' | 'state' | 'temp'> {
+interface CodexHome extends Pick<AgentRun, 'home' | 'state'> {
 	/** Each Codex home whose installed plugins the agent can read. */
 	readonly roots?: readonly string[];
 }

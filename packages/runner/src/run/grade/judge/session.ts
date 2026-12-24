@@ -1,24 +1,26 @@
-import type { Writable } from 'type-fest';
-
-import { JUDGE_RENDERING, type EvidenceIndex, type SessionEvidence } from '#run/grade/evidence.ts';
 import type { TraceInput } from '#run/trace/index.ts';
 
-/** The index of the Judge. The transcript has a file of its own. */
-export function indexSession(
-	{ session, main, transcript, agents, gaps }: TraceInput,
-	databases: EvidenceIndex['databases'],
-) {
-	const truncated: number[] = [];
-	for (const step of transcript) {
-		if (step.type === 'tool' && step.truncated === true) truncated.push(step.order.start);
-	}
+import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
 
-	const current: Writable<SessionEvidence> = { session, agents, gaps, truncated };
-	if (typeof main === 'string') current.main = main;
-	return {
-		version: JUDGE_RENDERING,
-		current,
-		ancestors: { available: false, reason: 'Only the current Run is included.' },
-		databases,
-	} satisfies EvidenceIndex;
+export const REFERENCE = [
+	'# Session Index',
+	'```json',
+	SESSION_SCHEMA,
+	'```',
+	'',
+	'# Transcript Step',
+	'```json',
+	STEP_SCHEMA,
+	'```',
+	'',
+].join('\n');
+
+/** Front matter readers can close at any triple dash. Line readers also split on Unicode separators. */
+export function renderSession({ session, main, agents, gaps }: TraceInput) {
+	const index = JSON.stringify({ session, main, agents, gaps })
+		.replaceAll('---', String.raw`\u002d\u002d\u002d`)
+		.replaceAll('\u0085', String.raw`\u0085`)
+		.replaceAll('\u2028', String.raw`\u2028`)
+		.replaceAll('\u2029', String.raw`\u2029`);
+	return `---\n${index}\n---\n\n${REFERENCE}`;
 }

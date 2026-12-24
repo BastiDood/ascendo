@@ -5,7 +5,7 @@ import type { Harness } from '@ascendo/core/harness';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
-import { runJudge } from './judge.ts';
+import { prepareJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
 import { Overrides, Settings, VoteOverrides, type ClaudeSettings } from './settings.ts';
@@ -27,7 +27,7 @@ export interface ClaudeOptions extends ClaudeSettings {
 
 /**
  * Claude Code through the Claude Agent SDK with the fake servers in this process.
- * A case or turn overrides the defaults under the harness ID. Votes have fixed tools.
+ * A Case or Turn overrides the defaults under the Harness ID. Votes have fixed built-in tools.
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
@@ -56,7 +56,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			return {
 				normalize,
 				agent: runAgent.bind(null, sandbox),
-				judge: runJudge.bind(null, judgeSandbox),
+				prepareJudge: prepareJudge.bind(null, judgeSandbox),
 				credential: secretOf(credentials),
 				spell,
 			};

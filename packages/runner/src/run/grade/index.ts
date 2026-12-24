@@ -8,15 +8,8 @@ import { judge, type Ballot, type JudgeContext } from './judge.ts';
 
 export { tally } from './judge.ts';
 
-export { databaseEvidence } from './databases.ts';
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export {
-	judgeDigests,
-	prepareEvidence,
-	StoredJudgement,
-	scrubJudgement,
-	type PreparedEvidence,
-} from './judge.ts';
+export { judgeDigests, prepareJudge, StoredJudgement, scrubJudgement } from './judge.ts';
 export { SCORE, scrubScore } from './score.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
