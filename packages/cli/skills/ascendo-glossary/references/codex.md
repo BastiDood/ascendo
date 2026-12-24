@@ -1,34 +1,18 @@
 # Codex
 
-`codex({ ... })` from `@ascendo/adapter-codex` runs Codex through the Codex SDK. Its ID defaults to `codex`.
+`codex()` from `@ascendo/adapter-codex` runs Codex through the Codex SDK. Its ID defaults to `codex`. Pass an options object to override settings.
 
 ## Settings
 
-| Setting          | Value                                                           |
-| ---------------- | --------------------------------------------------------------- |
-| `model`          | Required. A model of the Codex catalog.                         |
-| `effort`         | The reasoning effort.                                           |
-| `webSearchMode`  | `disabled` (default), `cached`, `indexed`, or `live`.           |
-| `shellTool`      | Boolean. Controls the native shell tools.                       |
-| `viewImage`      | Boolean. Controls the local image viewer.                       |
-| `updatePlan`     | Boolean. Controls the plan update tool.                         |
-| `allowedDomains` | Exact hostnames, `[]` (offline by default), or `null` (online). |
+Ascendo defaults to `gpt-6.1-terra` at `medium` effort for agent Sessions and `gpt-6-luna` at `low` effort for Votes. See [Codex models](https://learn.chatgpt.com/docs/models.md) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference.md).
 
-Omitted settings use the Codex defaults except for `webSearchMode` and `allowedDomains`. Hosted search is independent of shell access. Ascendo cannot verify which tools Codex exposes. There is no general tool allowlist or separate fetch switch.
+For both roles, you can set `model` and `effort`. Only agents accept `allowedDomains`, `webSearchMode`, `shellTool`, `viewImage`, and `updatePlan`. Use these keys in Ascendo even when the Codex configuration file uses different names.
 
-To let a skill download npm packages, set `allowedDomains: ['registry.npmjs.org']` in `codex({ ... })` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A Case or Turn replaces the whole list under the Harness ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this Harness, use the following front matter.
+Ascendo disables hosted search by default. Enabling it is independent of shell network access. Ascendo cannot verify which tools Codex exposes. A Judge runs read-only with search disabled. Codex reports tokens without a price.
 
-```yaml
-harness:
-  codex:
-    allowedDomains: []
-```
+See [shell network access](./config.md#shell-network-access) for `allowedDomains`. The Codex proxy permits all public hosts when you set `allowedDomains: null`. Filesystem restrictions still apply.
 
-Codex uses its experimental network proxy for listed hosts. Programs that ignore the proxy may fail. A Judge cannot use this setting. The agent can write the Workspace and its temporary directory. It can read installed Plugins. Programs outside the system paths may be unavailable.
-
-A Judge runs read-only with search disabled. Its front matter accepts only `model` and `effort` as Codex overrides. Codex reports tokens without a price.
-
-See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic.md#web-search-mode) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference.md).
+Codex uses its experimental network proxy for listed hosts. Programs that ignore the proxy may fail. The agent can write the Workspace and its temporary directory. It can read installed Plugins. Programs outside the system paths may be unavailable.
 
 ## Tool Names
 

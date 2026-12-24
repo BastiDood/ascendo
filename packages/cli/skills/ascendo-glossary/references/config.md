@@ -32,7 +32,9 @@ The list covers the First Wave of the selection. It cannot predict a Second Wave
 
 Give each Agent Runtime a unique `id`. Claude Code defaults to `claude`. Codex defaults to `codex`. Ascendo uses the ID for reports and Pins. In [Case front matter](./cases.md#front-matter), `harness` maps the selected IDs to overrides. A Turn can override settings without selecting Agent Runtimes. Overrides apply to both Conditions.
 
-Set `judge.votes` to choose how many Votes each Judge casts. The `judge` option of an Agent Runtime selects the Agent Runtime that casts them.
+A custom database adapter requires a stable `id` and can provide a `settings` object with its resolved options. Ascendo includes these values in the digests of the Fake Servers that use the adapter.
+
+Set `judge.votes` to choose how many Votes each Judge casts. To choose which Agent Runtime casts them or override its defaults, [configure the Judge](./graders.md#judges).
 
 This Suite loads the `support` plugin and the `orders` Fake Server. Each Judge casts three Votes. A failed Grader sets the Run Score to zero.
 
@@ -41,13 +43,19 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	maxRuns: 5,
 	session: { plugins: ['support'], servers: ['orders'] },
 	judge: { votes: 3 },
 	grader: { zeroOnFailure: true },
 } satisfies Config;
 ```
+
+## Shell Network Access
+
+Set `allowedDomains` in `claude()` or `codex()` to control shell downloads. For example, use `allowedDomains: ['registry.npmjs.org']` for npm. Include each redirect host. Use exact hostnames without schemes, ports, paths, or wildcards.
+
+A Case or Turn inherits the list unless its front matter replaces it under the Harness ID. Use `[]` for offline access or `null` for unrestricted public hosts. Check the [Claude Code limits on native Windows](./claude-code.md#settings) before relying on a list. Hosted web tools have separate controls.
 
 ## Declared Reads
 
@@ -62,7 +70,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
 			'scripts/refund.py': ['scripts/policy.py'],
@@ -111,7 +119,7 @@ import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
 
 export default {
-	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
 			'hooks/hooks.json': ['hooks/', 'rules/'],

@@ -1,34 +1,18 @@
 # Claude Code
 
-`claude({ ... })` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
+`claude()` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`. Pass an options object to override settings.
 
 ## Settings
 
-| Setting          | Value                                                   |
-| ---------------- | ------------------------------------------------------- |
-| `model`          | Required. A model ID or alias.                          |
-| `effort`         | The reasoning effort.                                   |
-| `thinking`       | The thinking mode.                                      |
-| `maxTurns`       | The most agent turns per Run.                           |
-| `maxBudgetUsd`   | The most a single Run may spend, in USD.                |
-| `tools`          | A list of built-ins, `default`, or `{ except: [...] }`. |
-| `allowedDomains` | Exact hostnames, `[]` (offline), or `null` (online).    |
+Ascendo defaults to `claude-sonnet-5-6` at `medium` effort for agent Sessions and `claude-haiku-5-5` at `low` effort for Votes. See [Claude models](https://platform.claude.com/docs/en/models/overview.md) and the [Agent SDK options](https://code.claude.com/docs/en/agent-sdk/typescript.md).
 
-Omitted settings use the Claude Agent SDK defaults except for `allowedDomains`. A Judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools` and `allowedDomains`.
+For both roles, you can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`. Only agents accept `tools` and `allowedDomains`. A Judge can use `Write` and `Edit` only in the private temporary directory of its Vote. Run saved scripts with `Bash`.
 
-To let a skill download npm packages, set `allowedDomains: ['registry.npmjs.org']` in `claude({ ... })` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A Case or Turn replaces the whole list under the Harness ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this Harness, use the following front matter.
+`tools` replaces the entire selection. List [built-in tool names](https://code.claude.com/docs/en/tools-reference.md), use `default` to restore the usual tools, or use `{ except: [...] }` to exclude specific ones. Ascendo stops the Run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
 
-```yaml
-harness:
-  claude:
-    allowedDomains: []
-```
+See [shell network access](./config.md#shell-network-access) for `allowedDomains`. Claude Code can still block a connection in `auto` mode.
 
 **Web Tools can still send data.** `WebFetch` and `WebSearch` run outside the shell sandbox. To exclude them, use `tools: { except: ['WebFetch', 'WebSearch'] }`. Plugin hooks also run outside the sandbox. Sandboxed commands default to offline access. On native Windows, the shell runs without a sandbox when you omit `allowedDomains` or set it to `null`. Any list (including `[]`) stops the run. Use WSL2 to enforce a list.
-
-`tools` replaces the entire selection. Use `default` to restore the usual tools or `{ except: [...] }` to exclude specific ones. Ascendo accepts only built-in names and stops the Run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
-
-See [Claude Code tools](https://code.claude.com/docs/en/tools-reference.md) and [tool access](https://code.claude.com/docs/en/agent-sdk/custom-tools.md#control-tool-access).
 
 ## Triggers
 
