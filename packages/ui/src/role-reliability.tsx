@@ -27,7 +27,7 @@ export function RoleReliability({ curves, x }: { curves: readonly Reliability[];
 				label="Any pass, pass at k: the chance that at least one of k attempts passes."
 				x={x}
 				xLabel={<K />}
-				curves={linesOf(curves, 'any')}
+				curves={linesOf('any', curves)}
 			/>
 			<CurvePlot
 				title={
@@ -39,7 +39,7 @@ export function RoleReliability({ curves, x }: { curves: readonly Reliability[];
 				label="All pass, pass to the k: the chance that all k attempts pass."
 				x={x}
 				xLabel={<K />}
-				curves={linesOf(curves, 'every')}
+				curves={linesOf('every', curves)}
 			/>
 		</>
 	);
@@ -64,7 +64,7 @@ function K() {
 }
 
 /** One rate of each condition as a line. */
-function linesOf(curves: readonly Reliability[], rate: 'any' | 'every') {
+function linesOf(rate: 'any' | 'every', curves: readonly Reliability[]) {
 	return curves.map(curve => ({
 		condition: curve.condition,
 		label: curve.label,

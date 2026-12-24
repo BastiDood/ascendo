@@ -202,13 +202,13 @@ function roleSections(report: Report, paint: Paint) {
 		.map(([role, entries]) => {
 			const verdict = verdicts.find(({ role: id }) => id === role);
 			return typeof verdict === 'undefined'
-				? incompleteRoleLines(role, entries, paint)
+				? incompleteRoleLines(role, paint, entries)
 				: comparedRoleLines(
 						verdict,
-						waveLines(report, verdict),
-						entries,
 						confidence,
 						paint,
+						waveLines(report, verdict),
+						entries,
 					);
 		})
 		.toArray();
@@ -216,8 +216,8 @@ function roleSections(report: Report, paint: Paint) {
 
 function incompleteRoleLines(
 	role: ComparedCaseSummary['role'],
-	entries: readonly ComparedCaseSummary[],
 	paint: Paint,
+	entries: Iterable<ComparedCaseSummary>,
 ) {
 	const lines = [paint('yellow', `${roleTitle(role)} - Incomplete. No Verdict is available.`)];
 	for (const { id, baseline, plugin } of entries) {
@@ -231,10 +231,10 @@ function incompleteRoleLines(
 /** The baseline and plugin columns of both tables line up. */
 function comparedRoleLines(
 	verdict: RoleVerdict,
-	waves: readonly string[],
-	members: readonly ComparedCaseSummary[],
 	confidence: number,
 	paint: Paint,
+	waves: readonly string[],
+	members: readonly ComparedCaseSummary[],
 ) {
 	const cases = prepareTable({
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Change', 'Note'],
@@ -576,7 +576,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 		}
 	}
 
-	return entryLines('Runs to Check', entries, paint);
+	return entryLines('Runs to Check', paint, entries);
 }
 
 function isClean(run: RunRecord, expected: readonly string[]) {
@@ -768,11 +768,11 @@ function warnedRunLines(
 			details,
 		}))
 		.toArray();
-	return entryLines(title, entries, paint);
+	return entryLines(title, paint, entries);
 }
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
-export function formatAttempts(attempts: readonly number[]) {
+export function formatAttempts(attempts: Iterable<number>) {
 	const ranges: { first: number; last: number }[] = [];
 	for (const attempt of attempts) {
 		const range = ranges.at(-1);
@@ -786,7 +786,7 @@ export function formatAttempts(attempts: readonly number[]) {
 }
 
 /** A titled section with one row for each entry. Its first detail follows the label. The other details indent under it. */
-function entryLines(title: string, entries: readonly Entry[], paint: Paint) {
+function entryLines(title: string, paint: Paint, entries: readonly Entry[]) {
 	if (entries.length === 0) return [];
 
 	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;

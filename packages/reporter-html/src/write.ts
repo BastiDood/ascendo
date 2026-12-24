@@ -17,8 +17,8 @@ export interface WrittenReport {
 
 export async function writeReports(
 	directory: string,
-	reports: readonly WrittenReport[],
 	{ assets, renderDocument }: Pick<typeof renderer, 'assets' | 'renderDocument'>,
+	reports: readonly WrittenReport[],
 ) {
 	const destination = join(directory, ASSETS);
 	await mkdir(destination, { recursive: true });

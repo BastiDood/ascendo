@@ -527,8 +527,8 @@ function CaseLine({
 													<Show when={first.source === 'Pin'}>Pin</Show>
 													<TriggerSummary
 														{...triggerTotals(
-															first.triggers,
 															first.runs,
+															first.triggers,
 														)}
 													/>
 												</>

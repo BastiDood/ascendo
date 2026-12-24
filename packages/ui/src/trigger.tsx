@@ -36,7 +36,7 @@ interface TriggerProps {
 export function TriggerButton({ id, results, runs }: TriggerProps) {
 	if (results.length === 0) return <span />;
 
-	const totals = triggerTotals(results, runs);
+	const totals = triggerTotals(runs, results);
 	const { expected, fired, unexpected } = totals;
 	const label = [`Open triggers. ${fired} of ${expected} expected firings.`];
 	if (unexpected > 0) label.push(`${unexpected} unexpected.`);
@@ -59,7 +59,7 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 export type TriggerTotals = ReturnType<typeof triggerTotals>;
 
 /** Unexpected firings never offset a miss. */
-export function triggerTotals(results: readonly Firing[], runs: number) {
+export function triggerTotals(runs: number, results: Iterable<Firing>) {
 	let expected = 0;
 	let fired = 0;
 	let unexpected = 0;

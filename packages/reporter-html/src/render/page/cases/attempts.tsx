@@ -399,7 +399,7 @@ function AttemptTriggers({
 									PILL_BUTTON,
 									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:*:px-0.75 @max-2xl/detail:*:gap-0.5 @max-xs/detail:*:px-0.5 @max-xs/detail:*:gap-px',
 								)}
-								trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
+								trigger={<TriggerSummary {...triggerTotals(1, group)} />}
 							/>
 							<TriggerPanel placement="beside" id={target} results={group} runs={1} />
 						</>

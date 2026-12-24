@@ -22,9 +22,9 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 	const { grader } = finding;
 	return (
 		<>
-			<For each={evidenceGroups(runs, finding).toArray()}>
+			<For each={evidenceGroups(finding, runs).toArray()}>
 				{({ kind, attempts }) => {
-					const details = attemptDetails(attempts, grader);
+					const details = attemptDetails(grader, attempts);
 					const common = details.length === 1 ? details.at(0) : null;
 					const { icon, badge } = evidenceStyle({ kind });
 					const tone = badge();

@@ -20,7 +20,7 @@ export interface PessimizationWarning extends Warning {
 }
 
 /** One warning for each plugin and reason of each session of a run. Each warning lists its causes in their order. */
-export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
+export function pessimizationWarnings(pessimized: Iterable<RunPessimization>) {
 	const warnings = new Map<string, PessimizationWarning>();
 	for (const pessimization of pessimized) {
 		const { turn, plugin, reason } = pessimization;
@@ -41,7 +41,7 @@ export interface DisclosureWarning extends Warning {
 }
 
 /** One warning for each plugin and set of scripts of each session of a run. Each warning lists its causes in their order. */
-export function disclosureWarnings(disclosed: readonly RunDisclosure[]) {
+export function disclosureWarnings(disclosed: Iterable<RunDisclosure>) {
 	const warnings = new Map<string, DisclosureWarning>();
 	for (const disclosure of disclosed) {
 		const { turn, plugin } = disclosure;

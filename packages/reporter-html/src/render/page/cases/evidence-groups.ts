@@ -2,8 +2,8 @@ import type { Finding, GraderOutcome, RunRecord } from '@ascendo/reporter';
 
 /** Unavailable Attempts are a subset of incomplete Attempts. Show each Attempt once. */
 export function* evidenceGroups<T extends Pick<RunRecord, 'attempt'>>(
-	runs: readonly T[],
 	{ misses, incomplete, unavailable }: Pick<Finding, 'misses' | 'incomplete' | 'unavailable'>,
+	runs: Iterable<T>,
 ) {
 	const failed = new Set(misses);
 	const gaps = new Set(incomplete);
@@ -27,7 +27,7 @@ interface AttemptGrades {
 }
 
 /** A shared explanation applies to every listed Attempt. Keep individual Judge Votes separate. */
-export function attemptDetails(attempts: readonly AttemptGrades[], grader: string) {
+export function attemptDetails(grader: string, attempts: readonly AttemptGrades[]) {
 	const runs = attempts.map(({ attempt, status, graders }) => ({
 		attempt,
 		status,

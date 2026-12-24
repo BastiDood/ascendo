@@ -16,5 +16,5 @@ export async function writeHtmlReports(directory: string, reports: readonly Writ
 	if (reports.length === 0) return [];
 
 	const renderer = await import('./render/index.ts');
-	return await writeReports(directory, reports, renderer);
+	return await writeReports(directory, renderer, reports);
 }
