@@ -3,6 +3,7 @@ import type { AgentOutcome, AgentRun, History } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import { secretOf } from '#credentials.ts';
+import { exposeServers } from '#servers.ts';
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
 import { agentOptions } from '#settings.ts';
 
@@ -10,7 +11,6 @@ import { invokedOf } from './invoked.ts';
 import { completeLog, readMissed, type MissedContext, type MissedMessage } from './missed.ts';
 import { lostReasoning } from './reasoning.ts';
 import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
-import { exposeServers } from './servers.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,

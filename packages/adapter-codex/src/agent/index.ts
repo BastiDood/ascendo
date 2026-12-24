@@ -3,12 +3,12 @@ import type { AgentOutcome, AgentRun, ContinuedHistory } from '@ascendo/core/har
 import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
+import { serveTools } from '#servers.ts';
 import { codexFor, runTurn, sessionSettings, threadOptions, type Sandbox } from '#session/index.ts';
 
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, writeHistory } from './recording.ts';
 import { listRollouts } from './rollouts.ts';
-import { serveTools } from './servers.ts';
 import { readThreads } from './threads/index.ts';
 
 export async function runAgent(

@@ -26,7 +26,7 @@ class ResourceNotFoundError extends ProtocolError {
 	}
 }
 
-/** Codex reaches each Fake Server over its own loopback port. */
+/** Codex reaches each MCP server over its own loopback port for the life of the Session. */
 export async function serveTools(resources: AsyncDisposableStack, servers: readonly ToolServer[]) {
 	const entries = await settleAll(
 		servers.map(async server => {
