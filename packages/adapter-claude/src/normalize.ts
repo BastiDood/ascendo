@@ -750,7 +750,8 @@ class ThreadIndex {
 			Object.assign(thread, metadata({ parentToolUseId: call, agent, task, model }));
 			// Each report repeats every attempt so far.
 			thread.periods ??= [];
-			const index = typeof run.attempt === 'number' ? run.attempt - 1 : 0;
+			const index =
+				typeof run.attempt === 'undefined' || run.attempt === null ? 0 : run.attempt - 1;
 			thread.periods[index] = periodOf(run, state === 'done');
 			if (state !== 'done') continue;
 			yield {

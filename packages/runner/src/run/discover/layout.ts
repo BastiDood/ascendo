@@ -65,9 +65,9 @@ export class MissingPromptError extends AscendoError {
 export function promptFiles(subjectId: string, files: readonly EntryFile[], conversation?: string) {
 	const prompt = files.find(({ role }) => role === '+prompt.md');
 	if (typeof prompt === 'undefined') {
-		throw typeof conversation === 'string'
-			? new MissingPromptError(`${conversation}/${subjectId}`, 'Turn')
-			: new MissingPromptError(subjectId);
+		throw typeof conversation === 'undefined'
+			? new MissingPromptError(subjectId)
+			: new MissingPromptError(`${conversation}/${subjectId}`, 'Turn');
 	}
 
 	const graders: GraderFile[] = [];

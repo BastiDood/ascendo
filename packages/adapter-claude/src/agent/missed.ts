@@ -127,9 +127,9 @@ export function factsOf(entries: Iterable<StoredEntry>) {
 		const fact = facts.getOrInsertComputed(id, () => ({}));
 		Object.assign(
 			fact,
-			typeof source === 'string'
-				? metadata({ queuedAt: timestamp })
-				: metadata({ timestamp }),
+			typeof source === 'undefined'
+				? metadata({ timestamp })
+				: metadata({ queuedAt: timestamp }),
 		);
 		if (typeof author !== 'undefined') {
 			const { kind, from, runId = run } = author;

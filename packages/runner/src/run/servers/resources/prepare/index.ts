@@ -48,7 +48,7 @@ function prepareResources(
 	const bodies = new Map<string, ReadResourceContent>();
 	for (const [uri, { text, blob, ...metadata }] of Object.entries(resources)) {
 		const body: Writable<ReadResourceContent> =
-			typeof text === 'string' ? { uri, text } : { uri, blob };
+			typeof text === 'undefined' ? { uri, blob } : { uri, text };
 		if (typeof metadata.mimeType !== 'undefined') body.mimeType = metadata.mimeType;
 
 		const { _meta: meta } = metadata;

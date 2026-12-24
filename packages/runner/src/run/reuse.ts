@@ -82,9 +82,9 @@ export function rerunOf(
 	}
 
 	const [first, ...rest] = closest.changed.sort(ascending);
-	return typeof first === 'string'
-		? { type: 'changed', excerpts: [first, ...rest] }
-		: { type: 'errored' };
+	return typeof first === 'undefined'
+		? { type: 'errored' }
+		: { type: 'changed', excerpts: [first, ...rest] };
 }
 
 interface Started {
