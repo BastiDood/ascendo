@@ -186,8 +186,8 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const serverFiles = groupServerFiles(serverPaths);
 	const [cases, conversations, ...servers] = await Promise.all([
-		loadCases(suite, casePaths, defaults),
-		loadConversations(suite, conversationPaths, defaults),
+		loadCases(suite, defaults, casePaths),
+		loadConversations(suite, defaults, conversationPaths),
 		...serverFiles.values().map(async files => await loadServer(suite, files, config.database)),
 	]);
 	checkAdapters(servers, config.database);
@@ -202,7 +202,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const scopes = new Map(
 		plugins.values().map(({ name, contents }) => {
-			const own = scopesOf(harnesses, contents);
+			const own = scopesOf(contents, harnesses);
 			return [name, resolveScopes(contents, own, dangerouslyDeclaredReads[name])];
 		}),
 	);
@@ -241,7 +241,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		for (const plugin of turn.plugins) used.add(plugin);
 	}
 
-	checkFakes(plugins, used, new Set(servers.values().map(({ id }) => id)));
+	checkFakes(used, new Set(servers.values().map(({ id }) => id)), plugins);
 
 	return { config, servers, cases: linked, scopes };
 }
@@ -293,7 +293,7 @@ async function loadServer(
 
 type LoadedCases = Awaited<ReturnType<typeof loadCases>>;
 
-async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
+async function loadCases(suite: string, defaults: CaseDefaults, paths: readonly string[]) {
 	const { cases, groups } = groupCaseFiles(paths);
 	const loaded: LoadedCase[] = [];
 	const [, ...overrides] = await Promise.all([
@@ -320,11 +320,19 @@ async function loadCase(
 	{ id, prompt, world, workspace, graders, judges }: PromptFiles,
 	{ harnesses, judgeHarnesses }: Pick<CaseDefaults, 'harnesses' | 'judgeHarnesses'>,
 ) {
-	const [{ frontMatter, overrides, body, selected }, loadedWorld, [loadedGraders, loadedJudges]] =
+	const [{ frontMatter, overrides, body, selected }, loadedWorld, loadedGraders, loadedJudges] =
 		await Promise.all([
 			loadMarkdown(suite, prompt, parsePrompt, harnesses),
 			loadWorld(suite, world),
-			loadGraders(suite, graders, judges, judgeHarnesses),
+			Promise.all(
+				graders.values().map(async ({ id, file }) => {
+					const { default: grader } = await importModule(suite, file, GraderModule);
+					return { id, grader, file };
+				}),
+			),
+			Promise.all(
+				judges.values().map(async judge => await loadJudge(suite, judge, judgeHarnesses)),
+			),
 		]);
 
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
@@ -352,7 +360,7 @@ interface LoadedConversation extends Conversation {
 	readonly turns: LoadedTurn[];
 }
 
-async function loadConversations(suite: string, paths: readonly string[], defaults: CaseDefaults) {
+async function loadConversations(suite: string, defaults: CaseDefaults, paths: readonly string[]) {
 	const loaded: LoadedConversation[] = [];
 
 	if (paths.length === 0) return loaded;
@@ -440,25 +448,6 @@ async function loadTurn(
 	};
 }
 
-type LoadedGraders = Awaited<ReturnType<typeof loadGraders>>;
-
-async function loadGraders(
-	suite: string,
-	graders: readonly GraderFile[],
-	judges: readonly GraderFile[],
-	judgeHarnesses: readonly HarnessSection[],
-) {
-	return await Promise.all([
-		Promise.all(
-			graders.map(async ({ id, file }) => {
-				const { default: grader } = await importModule(suite, file, GraderModule);
-				return { id, grader, file };
-			}),
-		),
-		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
-	]);
-}
-
 async function loadJudge(
 	suite: string,
 	{ id, file }: GraderFile,
@@ -484,7 +473,7 @@ async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
 	const attrs = parseSuiteFile(file, () => parseFrontMatter(yaml));
 	const { harness, ...frontMatter } = parseSuiteFile(file, () => parse(attrs));
-	const { selected, overrides } = await resolveHarnesses(file, harnesses, harness);
+	const { selected, overrides } = await resolveHarnesses(file, harness, harnesses);
 	return { frontMatter, selected, overrides, body: body.trim() };
 }
 
@@ -508,8 +497,8 @@ async function importModule<Output>(
 
 function resolveGraders(
 	effective: GradingDefaults,
-	graders: LoadedGraders[0],
-	judges: LoadedGraders[1],
+	graders: LoadedCase['graders'],
+	judges: LoadedCase['judges'],
 ) {
 	return {
 		graders: graders.map(({ id, grader, file }) => ({
@@ -531,7 +520,6 @@ function linkConversation(
 
 	return linkTurns<LoadedTurn, Turn>(
 		id,
-		turns,
 		({ id: turnId, prompt, overrides, session, graders, judges }, parent) => {
 			const path = join(directory, turnId);
 
@@ -564,6 +552,7 @@ function linkConversation(
 				world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 			} satisfies Turn;
 		},
+		turns,
 	);
 }
 
@@ -587,7 +576,7 @@ function linkCase(
 			...evalCase,
 			role,
 			plugins: set,
-			triggers: resolveTriggers(evalCase.id, triggers, set, { scopes, harnesses: harness }),
+			triggers: resolveTriggers(evalCase.id, triggers, { scopes, harnesses: harness }, set),
 			world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 		};
 		if (typeof workspace !== 'undefined') linked.workspace = workspace;
@@ -599,10 +588,15 @@ function linkCase(
 		...evalCase,
 		role,
 		plugins: continues.plugins,
-		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, {
-			scopes,
-			harnesses: harness,
-		}),
+		triggers: resolveTriggers(
+			evalCase.id,
+			triggers,
+			{
+				scopes,
+				harnesses: harness,
+			},
+			continues.plugins,
+		),
 		world: resolveWorld(
 			owner,
 			world,

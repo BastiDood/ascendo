@@ -44,10 +44,10 @@ describe(checkFakes, () => {
 		const fakes = new Set(['tracker', 'clock']);
 
 		expect(() => {
-			checkFakes(PLUGINS, new Set(['reviews', 'workflows']), fakes);
+			checkFakes(new Set(['reviews', 'workflows']), fakes, PLUGINS);
 		}).not.toThrow();
 		expect(() => {
-			checkFakes(PLUGINS, new Set(['remote']), fakes);
+			checkFakes(new Set(['remote']), fakes, PLUGINS);
 		}).toThrow(MissingFakeServerError);
 	});
 });
@@ -69,10 +69,10 @@ describe(scopesOf, () => {
 		const accepting = { id: 'codex', scope: () => SURFACE };
 
 		expect(() => {
-			scopesOf([accepting], FILES);
+			scopesOf(FILES, [accepting]);
 		}).not.toThrow();
 		expect(() => {
-			scopesOf([accepting, rejecting], FILES);
+			scopesOf(FILES, [accepting, rejecting]);
 		}).toThrow(
 			expect.objectContaining({
 				name: 'PluginRejectedError',

@@ -68,8 +68,8 @@ export class InvalidOverridesError extends AscendoError {
 /** A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. */
 export async function resolveHarnesses(
 	file: string,
+	selection: HarnessSelection | undefined,
 	harnesses: readonly HarnessSection[],
-	selection?: HarnessSelection,
 ) {
 	const ids = new Set(harnesses.values().map(({ id }) => id));
 	const selected = selectHarnesses(file, ids, selection?.keys());

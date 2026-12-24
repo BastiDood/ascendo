@@ -49,7 +49,7 @@ export class ConflictingJudgeHarnessError extends AscendoError {
 export type HarnessSection = Pick<Harness, 'id' | 'overrides'>;
 
 /** The Judge Harnesses whose sections the front matter of a Judge can hold. */
-export function judgesOf(harnesses: readonly Harness[]) {
+export function judgesOf(harnesses: Iterable<Harness>) {
 	const byId = new Map<string, HarnessSection>();
 	for (const harness of harnesses) {
 		const { id, voting, overrides } = harness.judge ?? harness;
@@ -63,7 +63,7 @@ export function judgesOf(harnesses: readonly Harness[]) {
 }
 
 /** Each harness ID names directories and front matter sections. No two harnesses may thus share one. */
-export function checkHarnessIds(harnesses: readonly Harness[]) {
+export function checkHarnessIds(harnesses: Iterable<Harness>) {
 	const seen = new Set<string>();
 	for (const { id } of harnesses) {
 		if (seen.has(id)) throw new DuplicateHarnessError(id);

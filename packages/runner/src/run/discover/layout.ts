@@ -23,11 +23,10 @@ export interface GroupedFile extends EntryFile {
  * that `entryOf` reads no entry from belongs to no entry. An ID with a private segment is private.
  */
 export function groupEntries(
-	paths: readonly string[],
 	entryOf: (path: string) => GroupedFile | undefined,
+	paths: Iterable<string>,
 ) {
-	const files = paths
-		.values()
+	const files = Iterator.from(paths)
 		.map(path => entryOf(path))
 		.filter(file => typeof file !== 'undefined');
 	return Map.groupBy(files, ({ id }) => id)
@@ -82,7 +81,7 @@ export function promptFiles(subjectId: string, files: readonly EntryFile[], conv
 				subject.workspace = path;
 				break;
 			case '+graders':
-				if (typeof name !== 'undefined') addGrader(graders, judges, name, path);
+				if (typeof name !== 'undefined') addGrader(name, path, graders, judges);
 				break;
 			default:
 				break;
@@ -94,7 +93,7 @@ export function promptFiles(subjectId: string, files: readonly EntryFile[], conv
 	return subject;
 }
 
-function addGrader(graders: GraderFile[], judges: GraderFile[], id: string, file: string) {
+function addGrader(id: string, file: string, graders: GraderFile[], judges: GraderFile[]) {
 	switch (graderKindOf(id)) {
 		case 'check':
 			graders.push({ id, file });

@@ -66,11 +66,11 @@ describe(linkTurns, () => {
 		expect.assertions(1);
 
 		expect(
-			link([
+			link(
 				{ id: 'upload', after: 'greet' },
 				{ id: 'greet' },
 				{ id: 'refuse', after: 'greet' },
-			]),
+			),
 		).toStrictEqual(['greet -> upload', 'greet', 'greet -> refuse']);
 	});
 
@@ -80,11 +80,11 @@ describe(linkTurns, () => {
 		let built = 0;
 		linkTurns(
 			'intake',
-			[{ id: 'greet' }, { id: 'upload', after: 'greet' }, { id: 'refuse', after: 'greet' }],
 			({ id }) => {
 				++built;
 				return id;
 			},
+			[{ id: 'greet' }, { id: 'upload', after: 'greet' }, { id: 'refuse', after: 'greet' }],
 		);
 
 		expect(built).toBe(3);
@@ -93,24 +93,23 @@ describe(linkTurns, () => {
 	test('rejects a turn that continues an unknown turn', () => {
 		expect.assertions(1);
 
-		expect(() => link([{ id: 'upload', after: 'greet' }])).toThrow(TurnReferenceError);
+		expect(() => link({ id: 'upload', after: 'greet' })).toThrow(TurnReferenceError);
 	});
 
 	test('rejects a cycle and names it', () => {
 		expect.assertions(1);
 
-		expect(() =>
-			link([
-				{ id: 'a', after: 'b' },
-				{ id: 'b', after: 'a' },
-			]),
-		).toThrow(new TurnCycleError('intake', ['a', 'b', 'a']));
+		expect(() => link({ id: 'a', after: 'b' }, { id: 'b', after: 'a' })).toThrow(
+			new TurnCycleError('intake', ['a', 'b', 'a']),
+		);
 	});
 });
 
 /** Builds each turn as its ID and the ID of the parent it was handed. */
-function link(turns: readonly TurnLink[]) {
-	return linkTurns<TurnLink, string>('intake', turns, ({ id }, parent) =>
-		typeof parent === 'undefined' ? id : `${parent} -> ${id}`,
+function link(...turns: readonly TurnLink[]) {
+	return linkTurns<TurnLink, string>(
+		'intake',
+		({ id }, parent) => (typeof parent === 'undefined' ? id : `${parent} -> ${id}`),
+		turns,
 	);
 }

@@ -22,11 +22,13 @@ export interface AdaptedServer {
 
 /** Fails before any session, so that a missing adapter never surfaces mid-run. */
 export function checkAdapters(
-	servers: readonly AdaptedServer[],
+	servers: Iterable<AdaptedServer>,
 	database?: ConfigExport['database'],
 ) {
-	const stateful = servers.find(({ stateful }) => stateful);
-	if (typeof stateful !== 'undefined' && typeof database === 'undefined') {
+	if (typeof database !== 'undefined') return;
+
+	const stateful = Iterator.from(servers).find(({ stateful }) => stateful);
+	if (typeof stateful !== 'undefined') {
 		throw new MissingAdapterError(`Server \`${stateful.id}\` has a \`+schema.ts\``);
 	}
 }

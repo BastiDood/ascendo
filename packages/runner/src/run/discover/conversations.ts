@@ -69,7 +69,7 @@ export class TurnCycleError extends AscendoError {
 }
 
 export function groupConversationFiles(paths: readonly string[]) {
-	return groupEntries(paths, conversationFileOf).map(([id, files]) => toConversation(id, files));
+	return groupEntries(conversationFileOf, paths).map(([id, files]) => toConversation(id, files));
 }
 
 /** The ID of a conversation is one segment because a turn reference is `<conversation>/<turn>`. */
@@ -86,7 +86,7 @@ function conversationFileOf(path: string) {
 	return { id, path, role } satisfies GroupedFile;
 }
 
-function toConversation(conversationId: string, files: readonly EntryFile[]) {
+function toConversation(conversationId: string, files: Iterable<EntryFile>) {
 	const turns: PromptFiles[] = [];
 	const conversation: Writable<ConversationFiles> = { id: conversationId, turns };
 	const grouped = new Map<string, EntryFile[]>();
@@ -124,10 +124,10 @@ type BuildTurn<Link, Linked> = (turn: Link, parent: Linked | undefined) => Linke
  */
 export function linkTurns<Link extends TurnLink, Linked>(
 	conversation: string,
-	turns: readonly Link[],
 	build: BuildTurn<Link, Linked>,
+	turns: readonly Link[],
 ) {
-	const linker = new TurnLinker(conversation, turns, build);
+	const linker = new TurnLinker(conversation, build, turns);
 	return turns.map(turn => linker.visit(turn));
 }
 
@@ -139,9 +139,9 @@ class TurnLinker<Link extends TurnLink, Linked> {
 	/** The chain of Turns that the current visit descends through. */
 	readonly #visiting: string[] = [];
 
-	constructor(conversation: string, turns: readonly Link[], build: BuildTurn<Link, Linked>) {
+	constructor(conversation: string, build: BuildTurn<Link, Linked>, turns: Iterable<Link>) {
 		this.#conversation = conversation;
-		this.#byId = new Map(turns.values().map(turn => [turn.id, turn]));
+		this.#byId = new Map(Iterator.from(turns).map(turn => [turn.id, turn]));
 		this.#build = build;
 	}
 

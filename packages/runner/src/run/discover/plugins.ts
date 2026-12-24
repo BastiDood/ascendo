@@ -72,9 +72,9 @@ export function pluginSetOf(
  * same server thus share its fake.
  */
 export function checkFakes(
-	plugins: readonly DeclaringPlugin[],
 	used: ReadonlySet<string>,
 	fakes: ReadonlySet<string>,
+	plugins: Iterable<DeclaringPlugin>,
 ) {
 	for (const { name, servers } of plugins) {
 		if (!used.has(name)) continue;
@@ -88,7 +88,7 @@ export function checkFakes(
  * The checked plugin scope of a plugin by harness ID. It calls each scope before any session, so that a
  * plugin that a harness cannot load fails early. A suite without that harness never sees the rejection.
  */
-export function scopesOf(harnesses: readonly Pick<Harness, 'id' | 'scope'>[], plugin: PluginFiles) {
+export function scopesOf(plugin: PluginFiles, harnesses: readonly Pick<Harness, 'id' | 'scope'>[]) {
 	return new Map(
 		harnesses.values().map(harness => {
 			const scope = scopeOf(harness, plugin);

@@ -78,8 +78,8 @@ export class UnknownTriggerError extends AscendoError implements UnknownTrigger 
 export function resolveTriggers(
 	evalCase: string,
 	{ skills, agents }: CaseTriggers,
-	plugins: readonly string[],
 	{ scopes, harnesses }: CaseHarnesses,
+	plugins: Iterable<string>,
 ) {
 	const loaded = new Set(plugins);
 	const triggers = [

@@ -281,7 +281,7 @@ describe(judgesOf, () => {
 		};
 		const harness = { ...harnessOf('agent'), judge };
 		await expect(
-			resolveHarnesses('vote.md', judgesOf([harness]), new Map([['judge', { tools: [] }]])),
+			resolveHarnesses('vote.md', new Map([['judge', { tools: [] }]]), judgesOf([harness])),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 

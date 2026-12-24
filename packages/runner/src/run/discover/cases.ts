@@ -53,7 +53,7 @@ export class EmptyGroupError extends AscendoError {
 export function groupCaseFiles(paths: readonly string[]) {
 	const cases: PromptFiles[] = [];
 	const groups = new Map<string, string>();
-	for (const [id, files] of groupEntries(paths, caseTreeFileOf)) {
+	for (const [id, files] of groupEntries(caseTreeFileOf, paths)) {
 		const entries: EntryFile[] = [];
 		for (const file of files) {
 			if (file.role === '+config.ts' && typeof file.name === 'undefined') {

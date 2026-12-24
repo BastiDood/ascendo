@@ -149,13 +149,13 @@ function resolveServer<Server extends WorldServer>(
 
 	// Typed by the suite server, so that each start keeps the full tool of the suite and not only its name.
 	const list: readonly Server['tools'][number][] = server.tools;
-	return { server, inserts, tools: faultTools(list, faults) } satisfies ServerStart<Server>;
+	return { server, inserts, tools: faultTools(faults, list) } satisfies ServerStart<Server>;
 }
 
 /** A tool that the world names no faults for answers every call. */
 function faultTools<Tool extends WorldTool>(
-	tools: readonly Tool[],
 	faults: NonNullable<ServerWorld['faults']>,
+	tools: readonly Tool[],
 ) {
 	return tools.map(
 		tool => ({ tool, faults: faults[tool.name] ?? [] }) satisfies FaultedTool<Tool>,
