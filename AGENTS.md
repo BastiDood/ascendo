@@ -53,4 +53,4 @@ After a feature, a fix, a refactor, or any other notable change:
 
 Put temporary outputs and artifacts of the project (e.g., sample reports) in `.scratchpad/`.
 
-Write each commit message as a Conventional Commit.
+Write each commit message as a Conventional Commit. Commit package code, Agent Skills, docs, and `@ascendo/web` separately. Use the scope that the `AGENTS.md` of the package states.
