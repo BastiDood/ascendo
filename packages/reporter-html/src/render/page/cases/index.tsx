@@ -42,6 +42,8 @@ import {
 	DIAGNOSTIC,
 } from './diagnostics.tsx';
 import { GraderDots, GraderTable, Metric } from './graders.tsx';
+import { historiesOf, type CaseHistory } from './histories.ts';
+import { appearanceOf, HistoryButton, TURN_MARKS } from './history.tsx';
 import { CELL_INTERRUPTED, CELL_ERRORED, ReuseBadge, ReuseIcon, RunCell } from './marks.tsx';
 import { passSample, scoreSample } from './metrics.ts';
 import {
@@ -108,6 +110,7 @@ const FACETS = cn(
  */
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
+	const histories = historiesOf(report);
 	const dropsByCase = Map.groupBy(passDrops(report), ({ id }) => id);
 
 	const lines = rows
@@ -213,6 +216,7 @@ export function CaseList({ report }: { report: Report }) {
 											graders={graders}
 											findings={findings}
 											requirements={requirements}
+											history={histories.get(row.summary.id)}
 										/>
 									)}
 								</For>
@@ -372,6 +376,7 @@ function CaseLine({
 	triggerRows,
 	findings,
 	requirements,
+	history,
 }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
 	const {
@@ -425,7 +430,7 @@ function CaseLine({
 			</Show>
 			<span
 				class={cn(
-					'case-name row-start-1 whitespace-normal wrap-anywhere',
+					'case-name row-start-1 flex flex-wrap items-center gap-x-1.5 whitespace-normal wrap-anywhere',
 					// An empty first column would still indent the name by its gap.
 					findings.length > 0 || requirements
 						? 'col-start-2'
@@ -433,6 +438,15 @@ function CaseLine({
 				)}
 			>
 				<code class={DIAGNOSTIC.caseId({ severity })}>{summary.id}</code>
+				<Show when={history} keyed>
+					{history => (
+						<HistoryButton
+							id={summary.id}
+							history={history}
+							runs={{ baseline: baseline.runs, plugin: runs }}
+						/>
+					)}
+				</Show>
 			</span>
 			<Show when={columns.has('measured')}>
 				<div class={metric({ kind: 'score' })}>
@@ -632,6 +646,8 @@ interface CaseLineProps {
 	readonly triggerRows: readonly PluginReading[];
 	readonly findings: readonly Finding[];
 	readonly requirements: boolean;
+	/** Absent for a Case that continues no Turn. */
+	readonly history: CaseHistory | undefined;
 }
 
 interface RolePanelProps {
@@ -687,6 +703,17 @@ export function CaseLegendPanel() {
 					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
 					<KeyMark mark={<UnavailableMark />}>Check Evidence Unavailable</KeyMark>
+				</dd>
+				<dt class="font-medium">History</dt>
+				<dd class={KEY_LIST}>
+					<For each={TURN_MARKS}>
+						{mark => {
+							const { icon, color, label } = appearanceOf(mark);
+							return (
+								<KeyMark mark={<span class={cn(icon, color)} />}>{label}</KeyMark>
+							);
+						}}
+					</For>
 				</dd>
 				<dt class="font-medium">Diagnostics</dt>
 				<dd class={KEY_LIST}>
