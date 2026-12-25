@@ -6,7 +6,7 @@ import { invokedOf, type ThreadMessage } from './invoked.ts';
 import type { Listed } from './names.ts';
 
 /** Claude Code lists a skill by its directory. It leaves out the `name` of its front matter. */
-const init = {
+const INIT = {
 	skills: ['probe:triage-v2'],
 	agents: ['general-purpose', 'probe:code-reviewer'],
 	slash_commands: ['compact', 'probe:triage-v2', 'probe:hello'],
@@ -44,7 +44,9 @@ describe(invokedOf, () => {
 	test('resolves each invoked skill and agent to its excerpt', () => {
 		expect.assertions(1);
 
-		const { invoked } = invokedOf({ messages, expansions: [], init, started: [] }, [PROBE]);
+		const { invoked } = invokedOf({ messages, expansions: [], init: INIT, started: [] }, [
+			PROBE,
+		]);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'skill',
@@ -65,7 +67,7 @@ describe(invokedOf, () => {
 		expect.assertions(1);
 
 		const { invoked } = invokedOf(
-			{ messages: messagesWith('Task'), expansions: [], init, started: [] },
+			{ messages: messagesWith('Task'), expansions: [], init: INIT, started: [] },
 			[PROBE],
 		);
 		expect(invoked).toContainEqual(
@@ -82,7 +84,7 @@ describe(invokedOf, () => {
 		];
 		const notice = { type: 'user', message: { content: 'The workflow finished.' } } as const;
 		expect(
-			invokedOf({ messages: [notice], expansions: [], init, started }, [PROBE]),
+			invokedOf({ messages: [notice], expansions: [], init: INIT, started }, [PROBE]),
 		).toStrictEqual({
 			invoked: [
 				{
@@ -100,7 +102,9 @@ describe(invokedOf, () => {
 		expect.assertions(1);
 
 		const expansions = [{ command_name: 'probe:hello' }, { command_name: 'compact' }];
-		expect(invokedOf({ messages: [], expansions, init, started: [] }, [PROBE])).toStrictEqual({
+		expect(
+			invokedOf({ messages: [], expansions, init: INIT, started: [] }, [PROBE]),
+		).toStrictEqual({
 			invoked: [
 				{
 					kind: 'skill',
@@ -117,10 +121,10 @@ describe(invokedOf, () => {
 		expect.assertions(2);
 
 		const expansions = [{ command_name: 'probe:missing' }];
-		const { invoked, unmapped } = invokedOf({ messages: [], expansions, init, started: [] }, [
-			PROBE,
-			OTHER,
-		]);
+		const { invoked, unmapped } = invokedOf(
+			{ messages: [], expansions, init: INIT, started: [] },
+			[PROBE, OTHER],
+		);
 		expect(invoked).toStrictEqual([{ kind: 'skill', name: 'probe:missing' }]);
 		expect(unmapped).toBe(true);
 	});
@@ -133,9 +137,10 @@ describe(invokedOf, () => {
 			rejection('guess', 'Unknown skill: triage.'),
 			toolUse('Skill', { skill: 'probe:triage-issues' }, 'retry'),
 		];
-		const { invoked } = invokedOf({ messages: session, expansions: [], init, started: [] }, [
-			PROBE,
-		]);
+		const { invoked } = invokedOf(
+			{ messages: session, expansions: [], init: INIT, started: [] },
+			[PROBE],
+		);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'skill',
@@ -153,9 +158,10 @@ describe(invokedOf, () => {
 			toolUse('Agent', { subagent_type: 'probe:code-reviewer' }, 'review'),
 			rejection('review', 'Error calling tool: aborted'),
 		];
-		const { invoked } = invokedOf({ messages: session, expansions: [], init, started: [] }, [
-			PROBE,
-		]);
+		const { invoked } = invokedOf(
+			{ messages: session, expansions: [], init: INIT, started: [] },
+			[PROBE],
+		);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'agent',

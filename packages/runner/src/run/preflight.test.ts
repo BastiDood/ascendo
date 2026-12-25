@@ -4,9 +4,9 @@ import { assert, expect, test } from 'vitest';
 import { checkStart } from './preflight.ts';
 import { stopOf } from './stop.ts';
 
-const conversation = { id: 'setup', directory: 'setup' };
+const CONVERSATION = { id: 'setup', directory: 'setup' };
 const recording = {
-	job: { turn: { id: 'ask', conversation }, condition: 'plugin' },
+	job: { turn: { id: 'ask', conversation: CONVERSATION }, condition: 'plugin' },
 } as const;
 
 test('an invalid Recording stops the other Harness before its first Wave', async () => {

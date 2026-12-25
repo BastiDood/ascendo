@@ -6,13 +6,13 @@ interface Turn extends PlannedTurn {
 	readonly id: string;
 }
 
-const greet: Turn = { id: 'greet' };
-const upload: Turn = { id: 'upload', parent: greet };
+const GREET: Turn = { id: 'greet' };
+const upload: Turn = { id: 'upload', parent: GREET };
 
 describe(planChains, () => {
 	test('counts the longest continuation of a shared root beyond 1000 Turns', () => {
 		expect.assertions(1);
-		let turn: Turn = greet;
+		let turn: Turn = GREET;
 		for (let i = 0; i < 1001; ++i) turn = { id: String(i), parent: turn };
 
 		const [, long] = planChains({
@@ -60,7 +60,7 @@ describe(planChains, () => {
 
 		expect(first.turn).toBe(second.turn);
 		expect(first.turn.turn).toBe(upload);
-		expect(first.turn.parent.turn).toBe(greet);
+		expect(first.turn.parent.turn).toBe(GREET);
 		expect(first.turn.parent.parent).toBeUndefined();
 	});
 
@@ -105,7 +105,7 @@ describe(planChains, () => {
 		const parent: Turn = { id: 'check', judges: [one, many] };
 		const [plain, judged, branch] = planChains({
 			cases: [
-				{ judges: [], continues: greet },
+				{ judges: [], continues: GREET },
 				{ judges: [many], continues: {} },
 				{ judges: [], continues: { parent } },
 			],

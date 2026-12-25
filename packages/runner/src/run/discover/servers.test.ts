@@ -9,10 +9,10 @@ import {
 	UnknownServerError,
 } from './servers.ts';
 
-const docs = { id: 'docs' };
-const mail = { id: 'mail' };
-const tracker = { id: 'tracker' };
-const SUITE = [docs, mail, tracker];
+const DOCS = { id: 'docs' };
+const MAIL = { id: 'mail' };
+const TRACKER = { id: 'tracker' };
+const SUITE = [DOCS, MAIL, TRACKER];
 const ALL = { suite: SUITE, set: SUITE };
 
 test('a skipped branch still requires its databases in the inherited Server Set', () => {
@@ -27,7 +27,7 @@ test('a skipped branch still requires its databases in the inherited Server Set'
 		AssertionModule.parse({ default: { check } }),
 	);
 	const graders = [{ id, grader }];
-	const world = [{ server: docs }];
+	const world = [{ server: DOCS }];
 
 	expect(() => checkGraderDatabases('Turn `chat/reply`', { graders, world })).toThrow(
 		'Grader `delivery.ts` requires Fake Server `mail` outside the Server Set of Turn `chat/reply`.',
@@ -56,8 +56,8 @@ describe(selectServers, () => {
 		const { set: replaced } = selectServers('Turn b', defaults, ['docs']);
 		const { set: cleared } = selectServers('Case c', defaults, []);
 
-		expect(inherited).toStrictEqual([mail]);
-		expect(replaced).toStrictEqual([docs]);
+		expect(inherited).toStrictEqual([MAIL]);
+		expect(replaced).toStrictEqual([DOCS]);
 		expect(cleared).toStrictEqual([]);
 	});
 
@@ -67,7 +67,7 @@ describe(selectServers, () => {
 		const { set: declared } = selectServers('Case a', ALL, ['tracker', 'docs', 'tracker']);
 		const { set: empty } = selectServers('Case a', ALL, []);
 
-		expect(declared).toStrictEqual([docs, tracker]);
+		expect(declared).toStrictEqual([DOCS, TRACKER]);
 		expect(empty).toStrictEqual([]);
 	});
 

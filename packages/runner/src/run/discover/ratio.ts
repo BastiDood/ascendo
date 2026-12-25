@@ -3,8 +3,11 @@ export interface Bounds {
 	readonly max: number;
 }
 
+// oxlint-disable-next-line slopstopper/prefer-scalar-constants -- the parser passes the whole `Bounds`
 export const UNIT_INTERVAL = { min: 0, max: 1 } as const;
+// oxlint-disable-next-line slopstopper/prefer-scalar-constants -- as above
 export const PASS_RATE_CHANGE = { min: -1, max: 1 } as const;
+// oxlint-disable-next-line slopstopper/prefer-scalar-constants -- as above
 export const EFFECT_DROP = { min: 0, max: 2 } as const;
 
 /** Equivalent ratios have one representation in reports. */

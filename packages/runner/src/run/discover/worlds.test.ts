@@ -3,15 +3,19 @@ import { assert, describe, expect, test } from 'vitest';
 import { MissingAdapterError } from './adapters.ts';
 import { ExcludedServerError, resolveWorld, ViewRowsError, WorldReferenceError } from './worlds.ts';
 
-const issues = { kind: 'table' };
-const search = { kind: 'view' };
+const ISSUES = { kind: 'table' };
+const SEARCH = { kind: 'view' };
 
-const database = { isTable: (value: unknown) => value === issues };
+const database = { isTable: (value: unknown) => value === ISSUES };
 
-const tracker = { id: 'tracker', schema: { issues, search }, tools: [{ name: 'get_issue' }] };
-const mail = { id: 'mail', schema: {}, tools: [] };
+const tracker = {
+	id: 'tracker',
+	schema: { issues: ISSUES, search: SEARCH },
+	tools: [{ name: 'get_issue' }],
+};
+const MAIL = { id: 'mail', schema: {}, tools: [] };
 
-const ALL = { suite: [tracker, mail], set: [tracker, mail] };
+const ALL = { suite: [tracker, MAIL], set: [tracker, MAIL] };
 const TRACKER = { suite: [tracker], set: [tracker] };
 
 describe(resolveWorld, () => {
@@ -33,7 +37,7 @@ describe(resolveWorld, () => {
 
 		assert(typeof mailStart !== 'undefined');
 
-		expect(mailStart.server).toBe(mail);
+		expect(mailStart.server).toBe(MAIL);
 		expect(mailStart.inserts).toStrictEqual([]);
 	});
 
@@ -43,11 +47,11 @@ describe(resolveWorld, () => {
 		const starts = resolveWorld(
 			'Case a',
 			{},
-			{ suite: [tracker, mail], set: [mail] },
+			{ suite: [tracker, MAIL], set: [MAIL] },
 			database,
 		);
 
-		expect(starts.map(({ server }) => server)).toStrictEqual([mail]);
+		expect(starts.map(({ server }) => server)).toStrictEqual([MAIL]);
 	});
 
 	test('rejects a world that seeds a server outside the set', () => {
@@ -57,7 +61,7 @@ describe(resolveWorld, () => {
 			resolveWorld(
 				'Case a',
 				{ tracker: { faults: { get_issue: [] } } },
-				{ suite: [tracker, mail], set: [mail] },
+				{ suite: [tracker, MAIL], set: [MAIL] },
 				database,
 			),
 		).toThrow(new ExcludedServerError('Case a', 'tracker'));
