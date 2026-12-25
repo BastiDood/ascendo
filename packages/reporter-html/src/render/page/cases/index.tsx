@@ -59,7 +59,7 @@ import { shiftsOf } from './shift.ts';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:max-w-24 @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:empty:hidden @max-case-table:max-w-24 @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
 const SCORE = '@case-table:col-start-3 @case-table:ms-3 @6xl:ms-6';
 const COST = '@case-table:col-span-4 @case-table:col-start-4 @case-table:ms-3 @6xl:ms-6';
 const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
@@ -424,7 +424,15 @@ function CaseLine({
 					</Show>
 				</div>
 			</Show>
-			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere">
+			<span
+				class={cn(
+					'case-name row-start-1 whitespace-normal wrap-anywhere',
+					// An empty first column would still indent the name by its gap.
+					findings.length > 0 || requirements
+						? 'col-start-2'
+						: 'col-span-2 col-start-1 @case-table:col-span-1 @case-table:col-start-2',
+				)}
+			>
 				<code class={DIAGNOSTIC.caseId({ severity })}>{summary.id}</code>
 			</span>
 			<Show when={columns.has('measured')}>
@@ -472,8 +480,13 @@ function CaseLine({
 							available={runs.length + baseline.runs.length > 0}
 							preview={
 								<span class="flex flex-col gap-0.5">
-									<RunStrip runs={baseline.runs} />
-									<RunStrip runs={runs} />
+									<For each={[baseline.runs, runs]}>
+										{own => (
+											<Show when={own.length > 0}>
+												<RunStrip runs={own} />
+											</Show>
+										)}
+									</For>
 								</span>
 							}
 						>
