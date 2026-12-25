@@ -117,7 +117,7 @@ export function VerdictTable({
 						<Show when={showMean}>
 							<th class={HEAD}>Mean Score</th>
 						</Show>
-						<th class="w-full px-10 pb-1 font-normal">
+						<th class="w-full px-14 pb-1 font-normal">
 							<span class="flex min-w-64 flex-col">
 								<span class="text-center font-medium">Change in Mean Score</span>
 								<IntervalAxis domain={domain} />
@@ -208,7 +208,7 @@ function VerdictCells({
 					<Shift from={referenceMean} to={subjectMean} />
 				</td>
 			</Show>
-			<td class="px-10">
+			<td class="px-14">
 				<IntervalPlot
 					domain={domain}
 					floor={-margin}
