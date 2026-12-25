@@ -5,6 +5,7 @@ interface Spread {
 	readonly within: number;
 }
 
+// oxlint-disable-next-line slopstopper/prefer-scalar-constants -- the precision explorer passes the whole `Spread`
 export const DEFAULT_SPREAD: Spread = { between: 0.15, within: 0.4 };
 
 /** The 0.975 quantile of the standard normal distribution. */
