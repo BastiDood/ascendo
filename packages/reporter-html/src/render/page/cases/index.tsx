@@ -592,18 +592,13 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 				id={target}
 				label={title}
 				panelClass="@max-case-table:border-foreground/20 @max-case-table:shadow-xl @max-case-table:@container/detail @max-case-table:w-184 @max-case-table:max-w-[calc(100dvw-1.5rem)] @max-case-table:max-h-[88dvh] @max-case-table:before:hidden"
-				class={cn(
-					slot,
-					'case-facet flex min-h-7 w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-muted',
-					'@max-case-table:min-w-0 @max-case-table:justify-center @max-case-table:py-1 @max-xl:flex-col @max-xl:px-1 @max-xl:basis-22 @max-xs:basis-18 @xl:@max-case-table:flex-wrap @xl:@max-case-table:min-h-9',
-				)}
+				class={cn(slot, 'case-facet w-fit max-w-full rounded-md hover:bg-muted')}
 				trigger={
-					<>
-						<span class={LABEL}>{title}</span>
-						<span class="flex max-w-full flex-wrap items-center justify-center gap-1 *:max-w-full @max-xl:flex-1">
+					<Pill kind={title} kindClass="@case-table:hidden" tone="neutral">
+						<span class="flex min-h-6.5 max-w-full flex-wrap items-center gap-1 py-1 *:max-w-full">
 							{preview}
 						</span>
-					</>
+					</Pill>
 				}
 			>
 				<div class="sticky top-0 z-2 -mx-3 mb-3 flex items-center justify-between gap-3 border-b bg-popover px-3 py-1.5 text-[0.8125rem] @case-table/cases:hidden">
