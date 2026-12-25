@@ -105,7 +105,13 @@ A case with `after` starts where its turn left off. It uses the `session.plugins
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the case expects to fire. Commands count as skills.
+`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. A [turn](#conversations) accepts the same key.
+
+- `skills` with names: these skills should fire. The report marks any other skill as unexpected.
+- `skills: []`: no skill should fire.
+- `skills` omitted: the report does not check skills.
+
+`agents` follows the same rules on its own. Omit `triggers` to check neither.
 
 Suppose the refund policy requires a second review. In the refund case, name both the skill that supplies the policy and the agent that reviews the order.
 
@@ -125,10 +131,10 @@ Triggers and graders act at different times:
 2. **During each plugin run:** Ascendo records which skills and agents fired. Baseline runs cannot fire them. They run without your plugin.
 3. **After each run:** the graders score the final state on both sides.
 
-The report shows the trigger counts beside the score. It flags the case `MISSED` when a trigger did not fire in every finished plugin run. Such runs still count toward the verdict.
+The report shows the trigger counts beside the score. A run where a trigger did not fire still counts toward the verdict.
 
-> [!NOTE] Why `MISSED` Runs Still Count
-> The verdict measures what installing your plugin does. Dropping the runs where the agent ignored your plugin would hide its failures. It would tilt the verdict in favor of the plugin.
+> [!NOTE] Why Runs without the Trigger Still Count
+> The verdict measures what installing your plugin does. Dropping the runs where the agent ignored your plugin would hide its failures. We want to avoid that selection bias when measuring the impact of your plugin.
 
 What counts as a fired trigger depends on the agent runtime. See the trigger rules of [Claude Code](/docs/claude-code/#triggers) and [Codex](/docs/codex/#triggers).
 
@@ -157,8 +163,27 @@ Each user message in a conversation is a **turn**. In `+conversations/order-supp
 The files live in `+conversations/<conversation>/`:
 
 - `+world.ts` and `+workspace/`: the start state for every first turn.
-- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A turn can use a `harness` map for overrides without selecting which agent runtimes run the case.
+- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A turn can use a `harness` map for overrides without selecting which agent runtimes run the case. Set `triggers` to the skills and agents that this message should fire.
 - `<turn>/+graders/` (optional) holds code graders (`*.ts`) and judges (`*.md`) for this recording.
+
+#### Expect a Skill in an Earlier Message
+
+Suppose the `find-order` turn should load the `refund-policy` skill. The refund case resumes with the skill already loaded. Listing the skill on the case would report a miss. Declare it on the turn that should load it:
+
+```yaml
+triggers:
+  skills:
+    - plugin: support
+      name: refund-policy
+```
+
+No later turn or case inherits the declaration. The report counts each [recording](/docs/glossary/#recording) once under **Turns** even if ten cases continue it. A missed trigger never blocks a case or changes a score. To find out which turn loaded a skill, open the history beside the case ID in the HTML report. It shows every skill that fired. No declaration is needed. Editing `triggers` starts no new session.
+
+> [!TIP]
+> One recording shows what happened once. To learn how often a message loads the skill, give that message its own case.
+
+> [!WARNING] Keep This out of Turn Assertions
+> The baseline runs without your plugin. It cannot load the skill. An assertion that requires the skill would fail there and skip every case after the turn.
 
 #### Check a Prerequisite
 
@@ -166,7 +191,7 @@ Put a check on the turn that establishes a fact the next message depends on. For
 
 Every turn assertion must pass. A code grader must supply an assertion. Apply `threshold` to a metric first. An unavailable result blocks continuation. A judge needs a strict majority of passing votes. Use `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Ascendo rejects `weight`, `zeroOnFailure`, and `enforcement` on turn assertions. Omit `+graders/` when no prerequisite needs checking.
 
-A failed check or grader error blocks dependent branches in that condition. Inspect **Turn Assertions** for the reason and blocked cases. Independent branches can finish. An affected role has no verdict and the report cannot be pinned. Fix the setup or the assertion before running again. Editing a grader can reuse the recording. Avoid refreshing until a preferred answer appears.
+A failed check or grader error blocks dependent branches in that condition. Inspect **Turns** for the reason and blocked cases. Independent branches can finish. An affected role has no verdict and the report cannot be pinned. Fix the setup or the assertion before running again. Editing a grader can reuse the recording. Avoid refreshing until a preferred answer appears.
 
 To continue a turn, set `after: <conversation>/<turn>` in the front matter of a case. The case starts where the turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the world of the conversation.
 

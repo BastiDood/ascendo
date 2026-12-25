@@ -82,10 +82,9 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 - If you reached the run limit in `lite`, try `asc run full`. If a full evaluation reaches the limit, consider raising `maxRuns` to the suggested count.
 - If the report calls for more cases, [add independent starts](/docs/suite-design/#count-distinct-scenarios). More branches under the same opening reuse its recording.
 
-### Read the Flags
+### Read the Flag
 
-- `SATURATED`: a target averages at least 0.9 without your plugin. Keep its original role for this report. For the next evaluation, [check whether to make it a canary](/docs/suite-design/#when-a-target-is-saturated).
-- `MISSED`: a trigger did not fire in every finished plugin run. Those runs still count toward the verdict. See [Triggers](/docs/cases/#triggers).
+`SATURATED` marks a target that averages at least 0.9 without your plugin. Keep its original role for this report. For the next evaluation, [check whether to make it a canary](/docs/suite-design/#when-a-target-is-saturated).
 
 ### Check Pass Rates and Trigger Breakdowns
 
@@ -100,6 +99,10 @@ Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Re
 The terminal lists pass counts and signed changes under **Grader Pass Rates**. Square brackets mark changes. The terminal marks missing values with a dash. The HTML report leaves cells empty. A change of **0%** means the difference is zero or rounds to zero. Check the [requirement for that grader](/docs/graders/#decide-what-must-hold) before accepting a tie. Both conditions can fail every run.
 
 Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+
+When a case continues a conversation, the **Turns** section lists every turn before it. Its trigger counts work the same way. They cover recordings instead of runs. A turn has no score. Look here before you conclude that a skill never fired. The same row shows the [assertions](/docs/cases/#check-a-prerequisite) of the turn and the cases that continue it.
+
+Under **Cases**, select the small track beside a case ID to follow its history. The upper line is the baseline and the lower line is the plugin. Each mark is a turn. A dot is a turn without checks. A cross marks a failed check. After a cross, the line turns amber. That condition skipped every later turn and the case. The legend names every mark.
 
 A change alone leaves the verdict and exit code unchanged. A configured grader requirement can block the command.
 
@@ -232,7 +235,7 @@ For each case and condition, the report explains whether Ascendo reused stored a
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
 - For a pessimized run, check the warning for the plugin and any tool call or output that obscured what the agent read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - If the warning mentions a file that is not Markdown, look for a script or data file in the prompt, call, or output. One undeclared file can make an unrelated edit repeat the case. If those reruns are expensive, check whether you can [declare what the program reads](/docs/configuration/#declared-reads).
-- Under **Disclosed Runs**, check the program and the text that named it. If the warning names only the plugin, check its hooks and other code that can run on its own. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
+- Under **Disclosed Runs and Recordings**, check the program and the text that named it. If the warning names only the plugin, check its hooks and other code that can run on its own. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
 - A version mismatch means a session, continued turn, or vote used a different runtime version. The warning allows reuse and leaves the exit code unchanged. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
 
 > [!WARNING] Edits That Ascendo Misses
