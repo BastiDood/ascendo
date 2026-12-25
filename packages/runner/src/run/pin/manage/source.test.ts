@@ -147,8 +147,10 @@ function fullReport(id: string, startedAt = STARTED) {
 			run: SETTINGS,
 			definitions: {},
 			observed: {},
+			turns: {},
 		},
 		cases: [],
+		turns: [],
 		verdicts: [{ role: 'target', verdict: 'IMPROVED' }],
 	} satisfies FullSource;
 }

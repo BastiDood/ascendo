@@ -1,10 +1,20 @@
 import { AscendoError } from '@ascendo/core';
 
-import type { BlockedStart } from './turns/index.ts';
+import type { TurnStart } from './chain.ts';
+import { turnKey, type Turn } from './discover/index.ts';
+
+interface FailedJob extends Pick<TurnStart['job'], 'condition'> {
+	readonly turn: Pick<Turn, 'id' | 'conversation'>;
+}
+
+interface Blocked {
+	readonly kind: 'blocked';
+	readonly recording: { readonly job: FailedJob };
+}
 
 /** Stop every Harness before its first Wave. Preserve an earlier cancellation reason. */
 export async function checkStart(
-	chosen: Promise<{ readonly start: { readonly kind: 'world' | 'turn' } | BlockedStart }>,
+	chosen: Promise<{ readonly start: { readonly kind: 'world' | 'turn' } | Blocked }>,
 	{
 		harness,
 		signal,
@@ -19,10 +29,10 @@ export async function checkStart(
 		const { start } = await chosen;
 		if (start.kind !== 'blocked') return;
 
-		const { turn, condition } = start.assertion;
+		const { turn, condition } = start.recording.job;
 		stop(
 			new AscendoError(
-				`Turn \`${turn}\` failed its assertions in the \`${condition}\` Condition.`,
+				`Turn \`${turnKey(turn)}\` failed its assertions in the \`${condition}\` Condition.`,
 			),
 		);
 	} catch (error) {

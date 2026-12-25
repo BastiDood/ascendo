@@ -14,16 +14,17 @@ import {
 	type Finding as Requirement,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
+import { FACET_ROW } from '@ascendo/ui/facet.tsx';
 import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { UNEXPECTED_TRIGGER_ICON, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Match, Show, Switch } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
 import {
+	DETAIL_TABLE,
 	PILL_BUTTON,
 	CRITICAL,
 	ELEVATED_CAUTION,
@@ -704,132 +705,3 @@ const decisionStyle = tv({
 		},
 	},
 });
-
-export const DETAIL_TABLE = cn(
-	'sm:whitespace-nowrap max-sm:block max-sm:[&_thead]:sr-only max-sm:[&_tbody]:block',
-	'max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:py-1.5 max-sm:[&_th]:col-span-full max-sm:[&_th]:p-0 max-sm:[&_td]:p-0 max-sm:[&_td:empty]:hidden',
-	'max-sm:[&_td[data-label]:not(:empty)]:flex max-sm:[&_td]:items-center max-sm:[&_td]:justify-between max-sm:[&_td]:gap-1 max-sm:[&_td[data-label]]:before:text-muted-foreground max-sm:[&_td[data-label]]:before:text-[11px] max-sm:[&_td[data-label]]:before:content-[attr(data-label)]',
-);
-
-export function TriggerDetails({
-	rows,
-	caseId,
-}: {
-	readonly rows: readonly Pick<PluginReading, 'source' | 'runs' | 'triggers'>[];
-	readonly caseId: string;
-}) {
-	const means = {
-		fired: rows.some(({ triggers }) =>
-			triggers.some(({ firedMean }) => typeof firedMean === 'number'),
-		),
-		skipped: rows.some(({ triggers }) =>
-			triggers.some(({ skippedMean }) => typeof skippedMean === 'number'),
-		),
-	};
-	return (
-		<table class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs')}>
-			<caption class="sr-only">Trigger Details for {caseId}</caption>
-			<thead class="border-b">
-				<tr class="h-7 *:font-semibold">
-					<th scope="col" class="pr-4 text-left">
-						Source
-					</th>
-					<th scope="col" class="text-left">
-						Trigger
-					</th>
-					<th scope="col" class="pl-4">
-						Fired
-					</th>
-					<Show when={means.fired}>
-						<th scope="col" class="pl-4">
-							Mean When Fired
-						</th>
-					</Show>
-					<Show when={means.skipped}>
-						<th scope="col" class="pl-4">
-							Mean When Skipped
-						</th>
-					</Show>
-				</tr>
-			</thead>
-			<For each={rows}>
-				{({ source, triggers, runs }) => (
-					<tbody class="empty:hidden">
-						<For each={triggers}>
-							{({ fired, unexpected, label, firedMean, skippedMean }, index) => (
-								<tr class={FACET_ROW}>
-									<Show when={index() === 0}>
-										<FacetCell span={triggers.length}>
-											{source === 'Pin' ? 'Pin' : 'Current Plugin'}
-										</FacetCell>
-									</Show>
-									<TriggerCells
-										means={means}
-										fired={fired}
-										unexpected={unexpected}
-										label={label}
-										firedMean={firedMean}
-										skippedMean={skippedMean}
-										runs={runs}
-									/>
-								</tr>
-							)}
-						</For>
-					</tbody>
-				)}
-			</For>
-		</table>
-	);
-}
-
-function TriggerCells({
-	means,
-	fired,
-	unexpected,
-	label,
-	firedMean,
-	skippedMean,
-	runs,
-}: {
-	readonly means: { readonly fired: boolean; readonly skipped: boolean };
-	readonly fired: number;
-	readonly unexpected: boolean;
-	readonly label: string;
-	readonly firedMean: number | undefined;
-	readonly skippedMean: number | undefined;
-	readonly runs: number;
-}) {
-	let firedRate: string | undefined;
-	let skippedRate: string | undefined;
-
-	if (typeof firedMean === 'number') firedRate = formatRate(firedMean);
-	if (typeof skippedMean === 'number') skippedRate = formatRate(skippedMean);
-
-	const count = (
-		<TriggerBadge state={unexpected ? 'unexpected' : firingState(fired, runs)}>
-			<Show when={unexpected}>Unexpected </Show>
-			{fired}/{runs}
-		</TriggerBadge>
-	);
-
-	return (
-		<>
-			<th scope="row" class="text-left font-normal whitespace-normal">
-				<code class="wrap-anywhere">{label}</code>
-			</th>
-			<td class="pl-4" data-label="Fired">
-				{count}
-			</td>
-			<Show when={means.fired}>
-				<td class="pl-4" data-label="Mean When Fired">
-					{firedRate}
-				</td>
-			</Show>
-			<Show when={means.skipped}>
-				<td class="pl-4" data-label="Mean When Skipped">
-					{skippedRate}
-				</td>
-			</Show>
-		</>
-	);
-}

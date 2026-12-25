@@ -1,17 +1,16 @@
-import type { Report } from '@ascendo/reporter';
+import type { TurnCheck } from '@ascendo/reporter';
+import type { Writable } from 'type-fest';
 
 import type { GradeResult, GraderError } from '#run/grade/index.ts';
-
-type Check = NonNullable<Report['turnAssertions']>[number]['checks'][number];
 
 export function evaluateAssertions(
 	graders: Iterable<GradeResult>,
 	errors: Iterable<Pick<GraderError, 'grader'>>,
 ) {
-	const checks: Check[] = [];
+	const checks: TurnCheck[] = [];
 	for (const outcome of graders) {
 		const decision = outcome.score === 1 ? 'PASS' : 'FAIL';
-		const check: Check = {
+		const check: Writable<TurnCheck> = {
 			id: outcome.id,
 			result: outcome.kind === 'check' && outcome.value === null ? 'UNAVAILABLE' : decision,
 		};

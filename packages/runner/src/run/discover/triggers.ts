@@ -1,4 +1,4 @@
-import { type Trigger, AscendoError } from '@ascendo/core';
+import { type Trigger, type TriggerKind, AscendoError } from '@ascendo/core';
 import type { ExcerptId, PluginScope } from '@ascendo/core/harness';
 
 /** A skill or an agent by its plugin and its name within the plugin. */
@@ -7,44 +7,51 @@ export interface NamedTrigger {
 	readonly name: string;
 }
 
-/** The skills and the agents that `triggers` of a case lists. */
-export interface CaseTriggers {
-	readonly skills: readonly NamedTrigger[];
-	readonly agents: readonly NamedTrigger[];
+/** The skills and the agents that `triggers` of a prompt lists. An absent list leaves its kind unchecked. */
+export interface PromptTriggers {
+	readonly skills?: readonly NamedTrigger[];
+	readonly agents?: readonly NamedTrigger[];
 }
 
-/** A trigger as the case writes it and the excerpt that it names for each harness that runs the case. */
+/** A trigger as the prompt writes it and the excerpt that it names for each harness that runs the prompt. */
 export interface ExpectedTrigger extends Trigger {
 	/** The excerpt that the trigger names by harness ID. */
 	readonly excerpts: ReadonlyMap<string, ExcerptId>;
 }
 
+/** What a prompt expects of the kinds that it declares. */
+export interface DeclaredTriggers {
+	readonly checked: readonly TriggerKind[];
+	readonly expected: readonly ExpectedTrigger[];
+}
+
 /** The scope of each plugin by its name and then by harness ID. */
 export type PluginScopes = ReadonlyMap<string, ReadonlyMap<string, Pick<PluginScope, 'excerpts'>>>;
 
-/** The harnesses that run a case. */
-interface CaseHarnesses {
+/** The harnesses that run a prompt. */
+interface PromptHarnesses {
 	readonly scopes: PluginScopes;
 	readonly harnesses: Iterable<string>;
 }
 
 export interface TriggerReference {
-	readonly case: string;
+	/** The Case or the Turn, such as ``Case `refund` ``. */
+	readonly owner: string;
 	readonly trigger: Trigger;
 }
 
-/** A trigger names a plugin that the case does not load. Such a trigger could never fire. */
+/** A trigger names a plugin that its owner does not load. Such a trigger could never fire. */
 export class UnloadedTriggerError extends AscendoError implements TriggerReference {
 	override readonly name = 'UnloadedTriggerError';
-	readonly case: string;
+	readonly owner: string;
 	readonly trigger: Trigger;
 
-	constructor({ case: evalCase, trigger }: TriggerReference) {
+	constructor({ owner, trigger }: TriggerReference) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`Case \`${evalCase}\` expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The case does not load the plugin.`,
+			`${owner} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. It does not load the plugin.`,
 		);
-		this.case = evalCase;
+		this.owner = owner;
 		this.trigger = trigger;
 	}
 }
@@ -56,39 +63,46 @@ export interface UnknownTrigger extends TriggerReference {
 /** A trigger names no skill or agent that the harness loads from its plugin. */
 export class UnknownTriggerError extends AscendoError implements UnknownTrigger {
 	override readonly name = 'UnknownTriggerError';
-	readonly case: string;
+	readonly owner: string;
 	readonly trigger: Trigger;
 	readonly harness: string;
 
-	constructor({ case: evalCase, trigger, harness }: UnknownTrigger) {
+	constructor({ owner, trigger, harness }: UnknownTrigger) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`Case \`${evalCase}\` expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The plugin has no ${kind} of that name for the harness \`${harness}\`.`,
+			`${owner} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The plugin has no ${kind} of that name for the harness \`${harness}\`.`,
 		);
-		this.case = evalCase;
+		this.owner = owner;
 		this.trigger = trigger;
 		this.harness = harness;
 	}
 }
 
 /**
- * Resolves each trigger of a case through the names of the excerpts of its kind in the plugin scopes of
- * every harness that runs the case. A trigger resolves only within the `plugins` that the case loads.
+ * Resolves each trigger of a prompt through the names of the excerpts of its kind in the plugin scopes of
+ * every harness that runs it. A trigger resolves only within the `plugins` that the prompt loads.
  */
 export function resolveTriggers(
-	evalCase: string,
-	{ skills, agents }: CaseTriggers,
-	{ scopes, harnesses }: CaseHarnesses,
+	owner: string,
+	{ skills, agents }: PromptTriggers,
+	{ scopes, harnesses }: PromptHarnesses,
 	plugins: Iterable<string>,
 ) {
 	const loaded = new Set(plugins);
-	const triggers = [
-		...skills.map(({ plugin, name }) => ({ plugin, kind: 'skill', name }) satisfies Trigger),
-		...agents.map(({ plugin, name }) => ({ plugin, kind: 'agent', name }) satisfies Trigger),
-	];
-	return triggers.map(trigger => {
+	const checked: TriggerKind[] = [];
+	const triggers: Trigger[] = [];
+	for (const [kind, names] of [
+		['skill', skills],
+		['agent', agents],
+	] as const) {
+		if (typeof names === 'undefined') continue;
+		checked.push(kind);
+		for (const { plugin, name } of names) triggers.push({ plugin, kind, name });
+	}
+
+	const expected = triggers.map(trigger => {
 		const { plugin, kind, name } = trigger;
-		if (!loaded.has(plugin)) throw new UnloadedTriggerError({ case: evalCase, trigger });
+		if (!loaded.has(plugin)) throw new UnloadedTriggerError({ owner, trigger });
 
 		const excerpts = Iterator.from(harnesses).map(harness => {
 			const excerpt = scopes
@@ -99,7 +113,7 @@ export function resolveTriggers(
 						activation?.kind === kind && activation.names.includes(name),
 				);
 			if (typeof excerpt === 'undefined') {
-				throw new UnknownTriggerError({ case: evalCase, trigger, harness });
+				throw new UnknownTriggerError({ owner, trigger, harness });
 			}
 
 			const { part, path } = excerpt;
@@ -107,4 +121,5 @@ export function resolveTriggers(
 		});
 		return { plugin, kind, name, excerpts: new Map(excerpts) } satisfies ExpectedTrigger;
 	});
+	return { checked, expected } satisfies DeclaredTriggers;
 }

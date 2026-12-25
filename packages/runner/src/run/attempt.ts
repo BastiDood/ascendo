@@ -7,7 +7,7 @@ import type { Writable } from 'type-fest';
 import { captureSession, UnusableStartError } from './capture.ts';
 import { ChainRuns, type OpenedChain } from './chain-runs.ts';
 import { caseChainKey, turnsBefore, type Start } from './chain.ts';
-import { turnKey, type Case } from './discover/index.ts';
+import type { Case } from './discover/index.ts';
 import { caseGrades } from './grade/index.ts';
 import { canScore, gradeSession, neededScores } from './grading.ts';
 import { attemptPaths } from './homes.ts';
@@ -15,7 +15,7 @@ import type { Invocation } from './invocation.ts';
 import { namedTriggers } from './invoked.ts';
 import { lockChain } from './lock/index.ts';
 import type { Chain } from './plan/index.ts';
-import { turnWarningsOf, type FinishedRun } from './report.ts';
+import type { FinishedRun } from './report.ts';
 import { unionOf } from './reuse.ts';
 import { scheduleAttempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';
@@ -279,7 +279,7 @@ async function finishRun(
 			: new AggregateError(errors, `${errors.length} Graders of one Run failed.`);
 	}
 
-	const { session, versions: ran, triggers } = entry.session;
+	const { session, versions: ran, triggers, observed, pessimized, disclosed } = entry.session;
 	const graders = caseGrades(results);
 	const { score, passed } = scoreRun(graders);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
@@ -298,36 +298,21 @@ async function finishRun(
 			invocation.settings.run.harness,
 			invocation.plugins,
 			triggers,
-			evalCase.triggers,
+			evalCase.triggers.expected,
 		),
 		graders,
 		session,
-		...seenWithTurns(entry, start),
+		// The turns before it put their reads into its context. A pin depends on them too.
+		observed: unionOf([
+			observed,
+			...turnsBefore(start).map(({ entry }) => entry.session.observed),
+		]),
+		pessimized,
+		disclosed,
 		judgeSessions,
 		directory: toPosix(relative(invocation.root, entry.directory)),
 	};
+	if (start.kind === 'turn') run.continues = start.entry.id;
 	if (typeof entry.evidence !== 'undefined') run.changes = entry.evidence.changes;
 	return run;
-}
-
-/**
- * What the session observed, together with what the turns that it continues observed. These turns
- * put their reads into the context of the session, so that a pin depends on them too. Each warning
- * of a turn names the turn. Its call is not in the transcript of the run.
- */
-function seenWithTurns({ session }: StoredEntry, start: Start) {
-	const turns = turnsBefore(start)
-		.map(({ job, entry }) => ({ turn: turnKey(job.turn), session: entry.session }))
-		.toArray();
-	return {
-		observed: unionOf([session.observed, ...turns.map(({ session }) => session.observed)]),
-		pessimized: turnWarningsOf(
-			session.pessimized,
-			turns.map(({ turn, session: { pessimized } }) => ({ turn, warnings: pessimized })),
-		),
-		disclosed: turnWarningsOf(
-			session.disclosed,
-			turns.map(({ turn, session: { disclosed } }) => ({ turn, warnings: disclosed })),
-		),
-	};
 }

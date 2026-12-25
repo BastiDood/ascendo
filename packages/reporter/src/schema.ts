@@ -15,6 +15,7 @@ import {
 	Sizing,
 	Trigger,
 	TriggerReading,
+	TurnSummary,
 } from './summaries.ts';
 
 export type { Trigger } from './summaries.ts';
@@ -133,24 +134,6 @@ const HookDisclosure = z.strictObject({ plugin: z.string(), reason: z.literal('h
 export type Disclosure = Readonly<z.infer<typeof Disclosure>>;
 export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 
-/** The recorded Turn of a warning as `<conversation>/<turn>`. Absent for the Session of the Run. */
-const Warning = { turn: z.string().exactOptional() };
-export interface WarningTurn {
-	readonly turn?: string;
-}
-
-export type RunPessimization = Readonly<z.infer<typeof RunPessimization>>;
-const RunPessimization = z.discriminatedUnion('reason', [
-	z.strictObject({ ...UncausedPessimization.shape, ...Warning }),
-	z.strictObject({ ...CausedPessimization.shape, ...Warning }),
-]);
-
-export type RunDisclosure = Readonly<z.infer<typeof RunDisclosure>>;
-const RunDisclosure = z.discriminatedUnion('reason', [
-	z.strictObject({ ...ScriptDisclosure.shape, ...Warning }),
-	z.strictObject({ ...HookDisclosure.shape, ...Warning }),
-]);
-
 export type VoteVerdict = z.infer<typeof VoteVerdict>;
 export const VoteVerdict = z.strictObject({
 	verdict: z.enum(['PASS', 'FAIL']),
@@ -200,6 +183,8 @@ const InterruptedRun = z.strictObject({ ...Run, status: z.literal('interrupted')
 export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
 const FinishedRun = z.strictObject({
 	...Run,
+	/** The ID of the Recording that the Session continues. */
+	continues: z.string().exactOptional(),
 	status: z.enum(['completed', 'errored']),
 	score: z.number(),
 	graders: z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly(),
@@ -219,9 +204,10 @@ const FinishedRun = z.strictObject({
 		.readonly()
 		.exactOptional(),
 	session: SessionDescription,
+	/** Covers the Session and every Recording before it. */
 	observed: ObservedDigests,
-	pessimized: z.array(RunPessimization).readonly(),
-	disclosed: z.array(RunDisclosure).readonly(),
+	pessimized: z.array(Pessimization).readonly(),
+	disclosed: z.array(Disclosure).readonly(),
 	judgeSessions: z
 		.array(
 			z.strictObject({
@@ -241,6 +227,34 @@ export type ScoredRun = Pick<
 
 const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
 export type RunRecord = InterruptedRun | FinishedRun;
+
+export type TurnCheck = Readonly<z.infer<typeof TurnCheck>>;
+const TurnCheck = z.strictObject({
+	id: z.string(),
+	result: z.enum(['PASS', 'FAIL', 'ERROR', 'UNAVAILABLE']),
+	rationale: z.string().exactOptional(),
+	votes: z.array(VoteVerdict).readonly().exactOptional(),
+});
+
+export type ReportedRecording = Readonly<z.infer<typeof ReportedRecording>>;
+/** The recorded Session of a Turn that a selected Case reached. */
+const ReportedRecording = z.strictObject({
+	/** The ID of the recorded Session. */
+	id: z.string(),
+	turn: z.string(),
+	condition: z.enum(CONDITIONS),
+	/** The Recording of the Turn before it. */
+	continues: z.string().exactOptional(),
+	triggers: z.array(Trigger).readonly(),
+	/** Empty without Turn Assertions or when a stop ended their check. */
+	checks: z.array(TurnCheck).readonly(),
+	/** The Cases that a failed check keeps from continuing. */
+	blocked: Strings,
+	session: SessionDescription,
+	pessimized: z.array(Pessimization).readonly(),
+	disclosed: z.array(Disclosure).readonly(),
+	directory: z.string(),
+});
 
 export type Reuse = Readonly<z.infer<typeof Reuse>>;
 const Reuse = z.discriminatedUnion('type', [
@@ -314,6 +328,8 @@ const Enforcement = z.strictObject({
 export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;
 const ReportedCase = z.strictObject({
 	...ComparedCaseSummary.shape,
+	/** The Turn that the Case continues. */
+	after: z.string().exactOptional(),
 	enforcement: Enforcement,
 	/** Why each condition reused its stored sessions or ran them again. */
 	reuse: z.strictObject({ baseline: Reuse.exactOptional(), plugin: Reuse.exactOptional() }),
@@ -341,6 +357,8 @@ export const PlannedInputs = z.strictObject({
 			shared: Strings,
 		}),
 	),
+	/** The definition of each Turn that a selected Case continues at any depth. */
+	turns: Digests,
 });
 
 const PluginObservation = z.strictObject({
@@ -403,6 +421,9 @@ export const PluginDetails = z.strictObject({
 	triggers: TriggerReading,
 });
 
+/** What a Pin and its comparison hold of a Turn. */
+export const TurnDetails = TurnSummary.pick({ recordings: true, triggers: true });
+
 export const ConditionGraders = z
 	.array(
 		z
@@ -449,6 +470,8 @@ const PinComparison = z.strictObject({
 			})
 			.check(checkTally),
 	),
+	/** Each Turn whose definition matches the Pin. */
+	turns: z.record(z.string(), TurnDetails),
 	baseline: z.array(RoleVerdict).readonly(),
 	plugin: z.array(RoleVerdict).readonly(),
 });
@@ -467,7 +490,7 @@ export function checkTally({
 }
 
 /** The current saved report format. */
-export const REPORT_VERSION = 8;
+export const REPORT_VERSION = 9;
 
 export type Mode = z.infer<typeof Mode>;
 const Mode = z.enum(['lite', 'full']);
@@ -488,27 +511,10 @@ export const ReportSchema = z
 		power: Probability,
 		stopped: Stop.exactOptional(),
 		incompleteRoles: z.array(z.enum(ROLES)).readonly().exactOptional(),
-		turnAssertions: z
-			.array(
-				z.strictObject({
-					turn: z.string(),
-					condition: z.enum(CONDITIONS),
-					/** The ID of the recorded session. */
-					session: z.string(),
-					blocked: z.array(z.string()),
-					checks: z.array(
-						z.strictObject({
-							id: z.string(),
-							result: z.enum(['PASS', 'FAIL', 'ERROR', 'UNAVAILABLE']),
-							rationale: z.string().exactOptional(),
-							votes: z.array(VoteVerdict).readonly().exactOptional(),
-						}),
-					),
-				}),
-			)
-			.exactOptional(),
+		recordings: z.array(ReportedRecording).check(uniqueIds('Recording')).readonly(),
 		runs: z.array(RunRecord).readonly(),
 		cost: CostTotals,
+		turns: z.array(TurnSummary).check(uniqueIds('Turn')).readonly(),
 		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),
 		roles: z.array(ComparedRoleSummary).readonly(),
 		verdicts: z.array(SizedVerdict).readonly(),
@@ -520,7 +526,7 @@ export const ReportSchema = z
 	.readonly();
 
 /** A lookup by ID must select the same entry regardless of file order. */
-export function uniqueIds(kind: 'Case' | 'Grader') {
+export function uniqueIds(kind: 'Case' | 'Grader' | 'Recording' | 'Turn') {
 	return ({ value, issues }: z.core.ParsePayload<readonly { id: string }[]>) => {
 		const seen = new Set<string>();
 		for (const [index, { id }] of value.entries()) {

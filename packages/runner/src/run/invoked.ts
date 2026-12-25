@@ -15,9 +15,9 @@ export function triggersOf(invoked: readonly Invoked[]) {
 }
 
 /**
- * The triggers of a run of `harness` as the report shows them. Each one appears once. They come in
+ * The triggers of a session of `harness` as the report shows them. Each one appears once. They come in
  * the order of `compareTriggers`. Each expected trigger whose excerpt fired keeps the name that the
- * case writes. Each other excerpt that fired shows by the first name that the plugin scope of
+ * prompt writes. Each other excerpt that fired shows by the first name that the plugin scope of
  * `harness` gives it.
  */
 export function namedTriggers(

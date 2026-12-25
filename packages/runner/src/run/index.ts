@@ -333,7 +333,7 @@ async function runHarness(
 		versions: invocation.versions,
 		cases,
 		runs,
-		assertions: await turns.assertions(),
+		recordings: await turns.recordings(opened),
 		chains: opened,
 		waves,
 		maxRuns,

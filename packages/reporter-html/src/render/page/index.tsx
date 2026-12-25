@@ -6,12 +6,11 @@ import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { AssertionList, AssertionBadges } from './assertions.tsx';
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { DateTime } from './date-time.tsx';
-import { failedAssertions } from './failed-assertions.ts';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
+import { TurnList } from './turns/index.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
 import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 
@@ -24,37 +23,12 @@ export function Page({ report }: ReportProps) {
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
-				<Show when={failedAssertions(report.turnAssertions)} keyed>
-					{rows => (
-						<Section
-							title="Turn Assertions"
-							flush
-							summary={<AssertionBadges rows={rows} />}
-						>
-							<AssertionList rows={rows} />
-							<Show when={report.incompleteRoles} keyed>
-								{roles => (
-									<Notice
-										icon="icon-[lucide--triangle-alert]"
-										label="Incomplete Report"
-									>
-										No Verdict for{' '}
-										<For each={roles}>
-											{(role, index) => (
-												<>
-													{index() > 0 ? ' and ' : null}
-													{roleTitle(role)}
-												</>
-											)}
-										</For>
-										. This report cannot be pinned.
-									</Notice>
-								)}
-							</Show>
-						</Section>
-					)}
-				</Show>
 				<Verdicts report={report} />
+				<Show when={report.turns.length > 0}>
+					<Section title="Turns" flush>
+						<TurnList report={report} />
+					</Section>
+				</Show>
 				<Cases report={report} />
 			</main>
 		</div>
@@ -63,7 +37,7 @@ export function Page({ report }: ReportProps) {
 
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */
 function Header({ report }: ReportProps) {
-	const { id, settings, globs, stopped, stale } = report;
+	const { id, settings, globs, stopped, stale, incompleteRoles } = report;
 	return (
 		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs @2xl/header:gap-x-2">
@@ -109,6 +83,14 @@ function Header({ report }: ReportProps) {
 					>
 						<StopText stop={stopped} /> Only the runs that finished before the stop
 						count.
+					</Notice>
+				)}
+			</Show>
+			<Show when={incompleteRoles} keyed>
+				{roles => (
+					<Notice icon="icon-[lucide--triangle-alert]" label="Incomplete Report">
+						No Verdict for {roles.map(role => roleTitle(role)).join(' and ')}. This
+						report cannot be pinned.
 					</Notice>
 				)}
 			</Show>

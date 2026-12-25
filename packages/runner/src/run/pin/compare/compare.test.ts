@@ -36,6 +36,7 @@ const INPUTS = {
 	run: SETTINGS,
 	definitions: {},
 	observed: {},
+	turns: {},
 } satisfies PinInputs;
 
 const TALLY = { runs: 3, total: 3 };
@@ -147,7 +148,7 @@ describe(comparePin, () => {
 		const {
 			reason,
 			details: [detail],
-		} = commandOutcome([{ harness: 'test', report: { cases, pin } }]);
+		} = commandOutcome([{ harness: 'test', report: { recordings: [], cases, pin } }]);
 
 		assert(typeof detail !== 'undefined');
 
@@ -177,6 +178,23 @@ describe(comparePin, () => {
 		]);
 
 		expect(matched).toStrictEqual({ same: graders });
+	});
+
+	test('shows the pinned Triggers only of a Turn whose definition still matches', () => {
+		expect.assertions(1);
+
+		const details = { recordings: 1, triggers: { checked: [], expected: [], unexpected: [] } };
+		const pin = {
+			...pinWith([]),
+			turns: [
+				{ id: 'setup/same', definition: 'old', ...details },
+				{ id: 'setup/edited', definition: 'old', ...details },
+				{ id: 'setup/removed', definition: 'old', ...details },
+			],
+		};
+		const inputs = { ...INPUTS, turns: { 'setup/same': 'old', 'setup/edited': 'new' } };
+		const { turns } = comparePin(pin, inputs, []);
+		expect(turns).toStrictEqual({ 'setup/same': details });
 	});
 
 	test('counts only matched Recordings with completed Runs on both sides of each comparison', () => {
@@ -322,6 +340,7 @@ function pinWith(cases: Pin['cases']) {
 		plugins: { p: PLUGIN.full },
 		run: SETTINGS,
 		cases,
+		turns: [],
 	} satisfies Pin;
 }
 

@@ -1,3 +1,4 @@
+import type { ExcerptId } from '@ascendo/core/harness';
 import {
 	commandOutcome,
 	type FinishedRun,
@@ -7,18 +8,124 @@ import {
 	pessimizationWarnings,
 	ReportSchema,
 	type Role,
-	type RunDisclosure,
+	type Disclosure,
+	type ReportedRecording,
 	type WaveStop,
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
 import { caseEnforcement } from './comparisons.ts';
 import { caseGrades, type GradeResult } from './grade/index.ts';
-import type { Pessimization } from './observe/index.ts';
-import { pinSourceOf } from './pin/manage/source.ts';
+import { pinnableOf, pinSourceOf } from './pin/manage/source.ts';
 import type { PlannedTurn } from './plan/index.ts';
-import { type ReportInput, buildReport, recordingRoots, turnWarningsOf } from './report.ts';
+import { type ReportInput, buildReport, recordingRoots } from './report.ts';
 import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
+
+const SKILL = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
+const RECORDING = {
+	id: 'recorded',
+	turn: 'setup/ask',
+	condition: 'plugin',
+	triggers: [],
+	checks: [],
+	blocked: [],
+	session: { errors: [] },
+	pessimized: [],
+	disclosed: [],
+	directory: 'recorded',
+} satisfies ReportedRecording;
+
+describe('turn summaries', () => {
+	const conversation = { id: 'setup' };
+	const greet = {
+		id: 'greet',
+		conversation,
+		triggers: {
+			checked: ['skill' as const],
+			expected: [{ ...SKILL, excerpts: new Map<string, ExcerptId>() }],
+		},
+	};
+	const input = fixture();
+	const [target] = input.cases;
+	assert(typeof target !== 'undefined');
+
+	const ask = {
+		id: 'ask',
+		conversation,
+		triggers: { checked: ['skill' as const], expected: [] },
+		parent: greet,
+	};
+	const cases = [
+		{ ...target, continues: ask },
+		{ ...target, id: 'other', continues: ask },
+		{ ...target, id: 'third', continues: greet },
+	];
+	const { definitions } = input.inputs;
+	const shared = {
+		...input,
+		cases,
+		inputs: {
+			...input.inputs,
+			definitions: {
+				...definitions,
+				other: definitions.target,
+				third: definitions.target,
+			},
+			turns: { 'setup/ask': 'ask', 'setup/greet': 'greet' },
+		},
+	} satisfies ReportInput;
+	const first = { ...RECORDING, id: 'first', turn: 'setup/greet', triggers: [SKILL] };
+	const second = { ...first, id: 'second', triggers: [] };
+	const after = { ...RECORDING, continues: 'first', triggers: [SKILL] };
+
+	test('counts each Recording once and keeps every Trigger with its own Turn', () => {
+		expect.assertions(1);
+		const baseline = { ...second, id: 'baseline', condition: 'baseline' as const };
+		const { turns } = ReportSchema.parse(
+			buildReport({ ...shared, recordings: [baseline, first, second, after] }),
+		);
+		expect(turns).toStrictEqual([
+			{
+				id: 'setup/ask',
+				after: 'setup/greet',
+				cases: ['target', 'other'],
+				recordings: 1,
+				triggers: {
+					checked: ['skill'],
+					expected: [],
+					unexpected: [{ ...SKILL, fired: 1 }],
+				},
+			},
+			{
+				id: 'setup/greet',
+				cases: ['target', 'other', 'third'],
+				recordings: 2,
+				triggers: {
+					checked: ['skill'],
+					expected: [{ ...SKILL, fired: 1 }],
+					unexpected: [],
+				},
+			},
+		]);
+	});
+
+	test('a missed Turn Trigger changes no score, Verdict, outcome, or Pin eligibility', () => {
+		expect.assertions(4);
+		const fired = buildReport({ ...shared, mode: 'full', recordings: [first] });
+		const missed = buildReport({ ...shared, mode: 'full', recordings: [second] });
+		expect(missed.cases).toStrictEqual(fired.cases);
+		expect(missed.verdicts).toStrictEqual(fired.verdicts);
+		const { reason: expected } = commandOutcome([{ harness: 'fixture', report: fired }]);
+		const { reason } = commandOutcome([{ harness: 'fixture', report: missed }]);
+		expect(reason).toBe(expected);
+		expect(pinnableOf(pinSourceOf(missed))).toMatchObject({
+			turns: [
+				{ id: 'setup/ask', definition: 'ask', recordings: 0 },
+				{ id: 'setup/greet', definition: 'greet', recordings: 1 },
+			],
+		});
+	});
+});
 
 test('a stop before Cases leaves every Role without a Verdict', () => {
 	expect.assertions(5);
@@ -28,7 +135,13 @@ test('a stop before Cases leaves every Role without a Verdict', () => {
 			...input,
 			cases: [
 				...input.cases,
-				{ id: 'other', role: 'canary', graders: [], judges: [], triggers: [] },
+				{
+					id: 'other',
+					role: 'canary',
+					graders: [],
+					judges: [],
+					triggers: { checked: [], expected: [] },
+				},
 			],
 			runs: [],
 			stopped: { reason: 'error', message: 'Recording failed.' },
@@ -45,29 +158,33 @@ test('a stop before Cases leaves every Role without a Verdict', () => {
 test('a blocked Target leaves its Case evidence and the Canary Verdict intact', () => {
 	expect.assertions(6);
 	const input = fixture();
+	const { inputs } = input;
+	const { definitions } = inputs;
 	const report = buildReport({
 		...input,
+		inputs: { ...inputs, definitions: { ...definitions, other: definitions.target } },
 		cases: [
 			...input.cases,
-			{ id: 'other', role: 'canary', graders: [], judges: [], triggers: [] },
+			{
+				id: 'other',
+				role: 'canary',
+				graders: [],
+				judges: [],
+				triggers: { checked: [], expected: [] },
+			},
 		],
 		runs: input.runs.filter(({ condition }) => condition === 'baseline'),
-		assertions: [
+		recordings: [
 			{
-				assertion: {
-					turn: 'setup/ask',
-					condition: 'plugin',
-					session: 'recorded',
-					checks: [{ id: 'consent.ts', result: 'FAIL' }],
-					valid: false,
-				},
-				blocked: new Set(['target']),
+				...RECORDING,
+				checks: [{ id: 'consent.ts', result: 'FAIL' }],
+				blocked: ['target'],
 			},
 		],
 	});
 	const saved = ReportSchema.parse(report);
 	expect(saved.incompleteRoles).toStrictEqual(['target']);
-	expect(saved.turnAssertions?.[0]?.blocked).toStrictEqual(['target']);
+	expect(pinnableOf(pinSourceOf({ ...saved, mode: 'full' }))).toBe('incomplete');
 	expect(saved.verdicts.map(({ role }) => role)).toStrictEqual(['canary']);
 	expect(saved.cases[0]).toMatchObject({
 		baseline: { summary: { runs: 3 } },
@@ -84,18 +201,7 @@ test('passing Turn assertions leave Case scores and Verdicts unchanged', () => {
 	const { verdicts: expectedVerdicts, roles: expectedRoles } = buildReport(input);
 	const { verdicts, roles, incompleteRoles } = buildReport({
 		...input,
-		assertions: [
-			{
-				assertion: {
-					turn: 'setup/ask',
-					condition: 'plugin',
-					session: 'recorded',
-					checks: [{ id: 'consent.ts', result: 'PASS' }],
-					valid: true,
-				},
-				blocked: new Set<string>(),
-			},
-		],
+		recordings: [{ ...RECORDING, checks: [{ id: 'consent.ts', result: 'PASS' }] }],
 	});
 	expect(verdicts).toStrictEqual(expectedVerdicts);
 	expect(roles).toStrictEqual(expectedRoles);
@@ -164,7 +270,6 @@ function fixture() {
 		plugins: ['probe'],
 		shared: [],
 	};
-	const skill = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
 	return {
 		id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
 		suite: 'evals',
@@ -173,11 +278,19 @@ function fixture() {
 		mode: 'lite',
 		settings: { run: settings, judge: settings, concurrency: 1, votes: 1 },
 		versions,
-		cases: [{ id: 'target', role: 'target', graders: [], judges: [], triggers: [skill] }],
+		cases: [
+			{
+				id: 'target',
+				role: 'target',
+				graders: [],
+				judges: [],
+				triggers: { checked: ['skill'], expected: [SKILL] },
+			},
+		],
 		runs: CONDITIONS.flatMap(condition =>
 			[
-				{ attempt: 1, score: 0.6, triggers: [skill] },
-				{ attempt: 2, score: 0.6, triggers: [skill] },
+				{ attempt: 1, score: 0.6, triggers: [SKILL] },
+				{ attempt: 2, score: 0.6, triggers: [SKILL] },
 				{ attempt: 3, score: 1, triggers: [] },
 			].map(({ attempt, score, triggers }) => ({
 				case: 'target',
@@ -208,6 +321,7 @@ function fixture() {
 			run: settings,
 			plugins: {},
 			definitions: { target: { digest: 'digest', plugins: [], shared: [] } },
+			turns: {},
 		},
 		pinConflict,
 	} satisfies ReportInput;
@@ -550,41 +664,14 @@ test('counts the first Recording once across branches of each Role', () => {
 	expect(canaries.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
 });
 
-const OWN = { plugin: 'probe', reason: 'opaque' } satisfies Pessimization;
-const PARENT = {
-	plugin: 'probe',
-	reason: 'file',
-	cause: { kind: 'call', text: 'Bash {{ascendo:plugin:probe}}/scripts/run.sh' },
-} satisfies Pessimization;
-const ROOT = { plugin: 'other', reason: 'executes' } satisfies Pessimization;
-
-describe(turnWarningsOf, () => {
-	test('names the turn of each warning of a recorded turn in the order of the conversation', () => {
-		expect.assertions(1);
-
-		// The walk finds the nearest turn first. Its parent follows.
-		const turns = [
-			{ turn: 'triage/second', warnings: [PARENT] },
-			{ turn: 'triage/first', warnings: [ROOT] },
-		];
-
-		expect(turnWarningsOf<Pessimization>([OWN], turns)).toStrictEqual([
-			{ ...ROOT, turn: 'triage/first' },
-			{ ...PARENT, turn: 'triage/second' },
-			OWN,
-		]);
-	});
-});
-
 describe(pessimizationWarnings, () => {
-	test('gives one warning for each session, plugin, and reason', () => {
+	test('gives one warning for each plugin and reason', () => {
 		expect.assertions(1);
 
 		const exec = { kind: 'call', text: 'exec ls {{ascendo:plugin:pair}}/skills' } as const;
 		const command = { kind: 'call', text: 'ls {{ascendo:plugin:pair}}/skills' } as const;
 		const line = { kind: 'output', text: 'Directory: {{ascendo:plugin:pair}}/skills' } as const;
 		const warnings = pessimizationWarnings([
-			{ plugin: 'pair', reason: 'unexplained', cause: exec, turn: 'triage/first' },
 			{ plugin: 'pair', reason: 'unexplained', cause: exec },
 			{ plugin: 'pair', reason: 'unmapped' },
 			{ plugin: 'pair', reason: 'unexplained', cause: command },
@@ -594,7 +681,6 @@ describe(pessimizationWarnings, () => {
 		]);
 
 		expect(warnings.toArray()).toStrictEqual([
-			{ plugin: 'pair', reason: 'unexplained', turn: 'triage/first', causes: [exec] },
 			{ plugin: 'pair', reason: 'unexplained', causes: [exec, command, line] },
 			{ plugin: 'pair', reason: 'unmapped', causes: [] },
 			{ plugin: 'other', reason: 'unexplained', causes: [exec] },
@@ -604,7 +690,7 @@ describe(pessimizationWarnings, () => {
 });
 
 describe(disclosureWarnings, () => {
-	test('gives one warning for each session, plugin, and set of scripts', () => {
+	test('gives one warning for each plugin and set of scripts', () => {
 		expect.assertions(1);
 
 		const page = {
@@ -616,13 +702,6 @@ describe(disclosureWarnings, () => {
 			text: 'ran {{ascendo:plugin:oncall}}/scripts/page.py',
 		} as const;
 		const disclosed = [
-			{
-				plugin: 'oncall',
-				reason: 'script',
-				files: ['scripts/page.py'],
-				cause: page,
-				turn: 'triage/first',
-			},
 			{ plugin: 'oncall', reason: 'script', files: ['scripts/page.py'], cause: page },
 			{
 				plugin: 'oncall',
@@ -632,10 +711,9 @@ describe(disclosureWarnings, () => {
 			},
 			{ plugin: 'oncall', reason: 'script', files: ['scripts/page.py'], cause: line },
 			{ plugin: 'oncall', reason: 'hooks' },
-		] satisfies RunDisclosure[];
+		] satisfies Disclosure[];
 
 		expect(disclosureWarnings(disclosed).toArray()).toStrictEqual([
-			{ plugin: 'oncall', files: ['scripts/page.py'], turn: 'triage/first', causes: [page] },
 			{ plugin: 'oncall', files: ['scripts/page.py'], causes: [page, line] },
 			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], causes: [page] },
 			{ plugin: 'oncall', files: [], causes: [] },

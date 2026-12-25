@@ -8,7 +8,7 @@ interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 	readonly plugin: { readonly summary: { readonly runs: number } };
 }
 
-interface GateReport extends Pick<Report, 'stopped' | 'turnAssertions' | 'pin' | 'pinConflict'> {
+interface GateReport extends Pick<Report, 'stopped' | 'recordings' | 'pin' | 'pinConflict'> {
 	readonly cases: readonly Evidence[];
 }
 
@@ -64,16 +64,17 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 	const reasons = new Set<Reason>();
 	const details: Detail<T>[] = [];
 	for (const input of reports) {
-		const { stopped, turnAssertions, pin, pinConflict, cases } = input.report;
+		const { stopped, recordings, pin, pinConflict, cases } = input.report;
 		if (typeof pinConflict !== 'undefined') reasons.add('conflict');
 		if (typeof stopped !== 'undefined') {
 			reasons.add(stopped.reason === 'interrupt' ? 'interrupt' : 'stopped');
 		}
 
 		const { failed, unresolved } = enforcementFindings(cases);
-		const invalid =
-			turnAssertions?.reduce((count, { blocked }) => count + Number(blocked.length > 0), 0) ??
-			0;
+		const invalid = recordings.reduce(
+			(count, { blocked }) => count + Number(blocked.length > 0),
+			0,
+		);
 		if (failed.length + invalid > 0) reasons.add('failed');
 		if (unresolved.length > 0) reasons.add('unresolved');
 

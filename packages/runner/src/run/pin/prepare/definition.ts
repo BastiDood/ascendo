@@ -1,3 +1,5 @@
+import { Memo } from '@ascendo/adapter/memo';
+
 import { serverDigests } from '#run/chain.ts';
 import { digestEntries, digestValue } from '#run/digest/index.ts';
 import type { Case, Turn } from '#run/discover/index.ts';
@@ -16,17 +18,19 @@ type DefinitionInputs = Pick<
 /** A Pin compares what the Case measures. Enforcement applies to the results of each Invocation. */
 export async function caseDefinition(
 	{ settings, servers, starts, codeDigests, judgeDigests }: DefinitionInputs,
+	turns: TurnDefinitions,
 	evalCase: Case,
 ) {
+	const { continues } = evalCase;
+	let start: string;
+	if (typeof continues === 'undefined') ({ digest: start } = startCopyOf(starts, evalCase));
+	else start = await turns.get(continues);
+
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
-		start: await startDefinition(
-			{ starts, codeDigests, judgeDigests },
-			evalCase,
-			settings.run.harness,
-		),
+		start,
 		servers: serverDigests(servers, evalCase.world, 'full'),
 		graders: await codeDefinition(codeDigests, evalCase),
 		judges: evalCase.judges.map(judge => {
@@ -62,44 +66,45 @@ async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 	return { scoring, checks: Object.fromEntries(digests) };
 }
 
-/** A continued case starts from its conversation and the turns before it, not from their recordings. */
-async function startDefinition(
-	{
-		starts,
-		codeDigests,
-		judgeDigests,
-	}: Pick<DefinitionInputs, 'starts' | 'codeDigests' | 'judgeDigests'>,
-	evalCase: Case,
-	harness: string,
-) {
-	const { continues } = evalCase;
-	if (typeof continues === 'undefined') {
-		const { digest } = startCopyOf(starts, evalCase);
-		return digest;
+export type TurnDefinitions = ReturnType<typeof turnDefinitions>;
+
+/**
+ * What the Recordings of each Turn measure. A Turn starts from its conversation or from the Turn
+ * before it, not from a Recording. A Case that continues the Turn starts from its definition.
+ */
+export function turnDefinitions({
+	settings: {
+		run: { harness },
+	},
+	servers,
+	starts,
+	codeDigests,
+	judgeDigests,
+}: DefinitionInputs) {
+	const definitions = new Memo<Turn, Promise<string>>(define);
+	return definitions;
+
+	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- a definition contains the one before it
+	async function define(turn: Turn): Promise<string> {
+		const { id, conversation, parent, prompt, overrides, plugins, world, graders, judges } =
+			turn;
+		let start: string;
+		if (typeof parent === 'undefined') ({ digest: start } = startCopyOf(starts, conversation));
+		else start = await definitions.get(parent);
+
+		return digestValue({
+			conversation: conversation.id,
+			turn: id,
+			prompt,
+			overrides: ownOverrides(overrides, harness),
+			plugins,
+			servers: serverDigests(servers, world, 'full'),
+			start,
+			graders: graders.length === 0 ? EMPTY_GRADERS : await codeDigests.all.get(turn),
+			judges: judges.map(judge => {
+				const { digest } = judgeDigests.get(judge);
+				return digest;
+			}),
+		});
 	}
-
-	const { conversation } = continues;
-	const { digest } = startCopyOf(starts, conversation);
-	return digestValue({
-		conversation: conversation.id,
-		start: digest,
-		turns: await Promise.all(
-			turnsUpTo(continues).map(async turn => ({
-				id: turn.id,
-				prompt: turn.prompt,
-				overrides: ownOverrides(turn.overrides, harness),
-				graders:
-					turn.graders.length === 0 ? EMPTY_GRADERS : await codeDigests.all.get(turn),
-				judges: turn.judges.map(judge => {
-					const { digest } = judgeDigests.get(judge);
-					return digest;
-				}),
-			})),
-		),
-	});
-}
-
-/** The turns from the first one of the conversation to `turn`. */
-function turnsUpTo(turn: Turn): readonly Turn[] {
-	return typeof turn.parent === 'undefined' ? [turn] : [...turnsUpTo(turn.parent), turn];
 }

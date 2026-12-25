@@ -4,15 +4,14 @@ import {
 	REPORT_VERSION,
 	type ComparedCaseSummary,
 	type CostTotals,
-	type Disclosure,
 	type HarnessVersions,
 	type Mode,
-	type Pessimization,
 	type PinComparison,
 	type PinConflict,
 	type PlannedInputs,
 	type Report,
 	type ReportedCase,
+	type ReportedRecording,
 	type Requirement,
 	type Role,
 	type RoleVerdict,
@@ -20,13 +19,14 @@ import {
 	type Settings,
 	type SizedVerdict,
 	type Stop,
-	type WarningTurn,
+	type TurnSummary,
 	type WaveStop,
 } from '@ascendo/reporter';
+import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { caseEnforcement, type Limit } from './comparisons.ts';
-import type { Case } from './discover/index.ts';
+import { turnKey, type Case, type Turn } from './discover/index.ts';
 import { compareWithPin, type Pin } from './pin/compare/index.ts';
 import type { Chain, PlannedTurn } from './plan/index.ts';
 import type { Reuse } from './reuse.ts';
@@ -35,6 +35,7 @@ import {
 	compareRoles,
 	hypothesisOf,
 	judgeRoles,
+	readTriggers,
 	summarizeCases,
 	CONFIDENCE,
 	type CaseInput,
@@ -42,7 +43,6 @@ import {
 	TARGET,
 } from './score/index.ts';
 import { staleRunsOf } from './stale.ts';
-import type { CheckedRecording } from './turns/index.ts';
 import { FIRST_WAVE } from './wave.ts';
 
 export type {
@@ -53,31 +53,12 @@ export type {
 	RunRecord,
 } from '@ascendo/reporter';
 
-/** The pessimizations or the disclosures of a recorded turn, named by the turn. */
-export interface TurnWarnings<T> {
-	readonly turn: string;
-	readonly warnings: readonly T[];
-}
-
-/**
- * The pessimizations or the disclosures of a run. The turns come nearest first in the order that the
- * walk up the parents of a turn finds them. The run lists them in the order of the conversation. Its
- * own session comes last.
- */
-export function turnWarningsOf<T extends Pessimization | Disclosure>(
-	own: readonly T[],
-	turns: readonly TurnWarnings<T>[],
-) {
-	const all: (T & WarningTurn)[] = [];
-	for (const { turn, warnings } of turns.toReversed()) {
-		for (const warning of warnings) all.push({ ...warning, turn });
-	}
-	all.push(...own);
-	return all;
+interface ReportTurn extends PlannedTurn, Pick<Turn, 'id' | 'triggers'> {
+	readonly conversation: Pick<Turn['conversation'], 'id'>;
 }
 
 interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
-	readonly continues?: PlannedTurn;
+	readonly continues?: ReportTurn;
 }
 
 interface Reused {
@@ -86,7 +67,8 @@ interface Reused {
 type OpenedChain = readonly [chain: Pick<Chain<Case>, 'case' | 'condition'>, runs: Reused];
 
 export interface ReportInput {
-	readonly assertions?: readonly CheckedRecording[];
+	/** Every Recording that a Case reached. */
+	readonly recordings?: readonly ReportedRecording[];
 	readonly id: string;
 	readonly suite: string;
 	readonly globs: readonly string[];
@@ -111,7 +93,7 @@ export interface ReportInput {
 }
 
 export function buildReport({
-	assertions = [],
+	recordings = [],
 	id,
 	suite,
 	globs,
@@ -141,7 +123,7 @@ export function buildReport({
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(finished, summarizeCases(finished, cases));
 	const blocked = new Set<string>();
-	for (const { blocked: own } of assertions) for (const id of own) blocked.add(id);
+	for (const { blocked: own } of recordings) for (const id of own) blocked.add(id);
 
 	const nothingRan = typeof stopped !== 'undefined' && runs.length === 0;
 	const incomplete = new Set<Role>();
@@ -163,9 +145,11 @@ export function buildReport({
 		stale: staleRunsOf(finished, versions),
 		confidence: CONFIDENCE,
 		power: POWER,
+		recordings,
 		runs: sorted,
 		cost,
 		cases: reportedCases(compared, chains, byCase, pin, cases),
+		turns: summarizeTurns(cases, recordings),
 		roles: compareRoles(complete),
 		verdicts: judgeRoles(
 			complete.map(({ id, role, plugin, baseline }) => ({
@@ -182,25 +166,6 @@ export function buildReport({
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
 	if (incomplete.size > 0) report.incompleteRoles = incomplete.values().toArray();
-	if (assertions.length > 0) {
-		report.turnAssertions = assertions
-			.map(({ assertion: { turn, condition, session, checks }, blocked }) => ({
-				turn,
-				condition,
-				session,
-				checks,
-				blocked: blocked.values().toArray().sort(),
-			}))
-			.sort(
-				(
-					{ turn: a, condition: x, session: first },
-					{ turn: b, condition: y, session: second },
-				) => {
-					if (a !== b) return a.localeCompare(b);
-					return x === y ? first.localeCompare(second) : x.localeCompare(y);
-				},
-			);
-	}
 	if (typeof pin !== 'undefined') {
 		report.pin = {
 			...pin,
@@ -220,8 +185,45 @@ function byConditionAndAttempt(
 	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
 }
 
+/** Each Turn before a selected Case with the Triggers of its Plugin Recordings. */
+function summarizeTurns(cases: Iterable<ReportCaseInput>, recordings: Iterable<ReportedRecording>) {
+	const members = new Map<ReportTurn, string[]>();
+	for (const { id, continues } of cases) {
+		for (let turn = continues; typeof turn !== 'undefined'; turn = turn.parent) {
+			members.getOrInsertComputed(turn, () => []).push(id);
+		}
+	}
+
+	const plugin = Iterator.from(recordings).filter(({ condition }) => condition === 'plugin');
+	const byTurn = Map.groupBy(plugin, ({ turn }) => turn);
+	return members
+		.entries()
+		.map(([turn, ids]) => {
+			const id = turnKey(turn);
+			const own = byTurn.get(id) ?? [];
+			const summary: Writable<TurnSummary> = {
+				id,
+				cases: ids,
+				recordings: own.length,
+				triggers: readTriggers(
+					own.map(({ triggers }) => ({ triggers })),
+					turn.triggers,
+				),
+			};
+			if (typeof turn.parent !== 'undefined') summary.after = turnKey(turn.parent);
+			return summary;
+		})
+		.toArray()
+		.sort(({ id: a }, { id: b }) => ascending(a, b));
+}
+
+interface ContinuingCase {
+	readonly id: string;
+	readonly continues?: PlannedTurn;
+}
+
 /** Discovery links each Turn once. Even different branches resume the same first Recording per Condition. */
-export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'continues'>>) {
+export function recordingRoots(cases: Iterable<ContinuingCase>) {
 	const roots = new Map<string, PlannedTurn>();
 	for (const { id, continues } of cases) {
 		if (typeof continues === 'undefined') continue;
@@ -270,11 +272,10 @@ function reportedCases(
 			pin,
 		});
 
-		results.push({
-			...summary,
-			enforcement,
-			reuse: reuses,
-		});
+		const result: Writable<ReportedCase> = { ...summary, enforcement, reuse: reuses };
+		const { continues } = definition;
+		if (typeof continues !== 'undefined') result.after = turnKey(continues);
+		results.push(result);
 	}
 
 	return results;

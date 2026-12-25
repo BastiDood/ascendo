@@ -67,6 +67,12 @@ export function comparePin(
 		cases: Object.fromEntries(
 			matched.values().map(({ reference }) => [reference.id, reference.plugin]),
 		),
+		turns: Object.fromEntries(
+			pin.turns
+				.values()
+				.filter(({ id, definition }) => inputs.turns[id] === definition)
+				.map(({ id, recordings, triggers }) => [id, { recordings, triggers }]),
+		),
 		changed: cases.reduce<string[]>((ids, { id }) => {
 			if (!counted.has(id)) ids.push(id);
 			return ids;

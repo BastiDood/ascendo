@@ -4,7 +4,7 @@ import {
 	triggerName,
 	type FinishedRun,
 	type RunRecord,
-	type Trigger,
+	type TriggerReading,
 } from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { ScoreRationale, Votes } from '@ascendo/ui/grader.tsx';
@@ -18,19 +18,21 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
+import { DisclosedIcon, PessimizedIcon } from '#render/page/ui/warnings.tsx';
 
-import {
-	CachedIcon,
-	ReuseIcon,
-	Outcome,
-	DisclosedIcon,
-	PessimizedIcon,
-	RunCell,
-	StaleIcon,
-} from './marks.tsx';
+import { CachedIcon, ReuseIcon, Outcome, RunCell, StaleIcon } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
 type GraderOutcome = FinishedRun['graders'][number];
+
+interface Facet {
+	readonly condition: RunRecord['condition'];
+	readonly runs: readonly RunRecord[];
+	readonly declared: Declared;
+}
+
+type Declared = Pick<TriggerReading, 'checked' | 'expected'>;
+const UNCHECKED: Declared = { checked: [], expected: [] };
 
 interface AttemptsProps {
 	/** The case, which makes the IDs of the popovers unique. */
@@ -43,18 +45,22 @@ interface AttemptsProps {
  * grader that did not pass opens its votes or its rationale.
  */
 export function Attempts({ id, row }: AttemptsProps) {
-	const facets = [
-		{ condition: 'baseline', runs: row.baseline.runs, expected: [] },
-		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
-	] as const;
+	const facets: readonly Facet[] = [
+		// A Baseline Run loads no Plugin. Nothing checks its Triggers.
+		{ condition: 'baseline', runs: row.baseline.runs, declared: UNCHECKED },
+		{ condition: 'plugin', runs: row.runs, declared: row.summary.triggers },
+	];
 
 	const columns = new Set<AttemptColumn>();
-	for (const { runs, expected } of facets) {
+	for (const { runs, declared } of facets) {
 		for (const run of runs) {
 			if (run.status === 'interrupted') continue;
 
 			columns.add('files');
-			if (expected.length > 0 || run.triggers.length > 0) columns.add('triggers');
+			const { expected, checked } = declared;
+			if (expected.length > 0 || run.triggers.some(({ kind }) => checked.includes(kind))) {
+				columns.add('triggers');
+			}
 			if (typeof run.session.turns === 'number') columns.add('turns');
 			if (typeof run.session.durationMs === 'number') columns.add('time');
 			if (typeof run.session.costUsd === 'number') columns.add('cost');
@@ -111,7 +117,7 @@ export function Attempts({ id, row }: AttemptsProps) {
 										columns={columns}
 										id={id}
 										run={run}
-										expected={facet.expected}
+										declared={facet.declared}
 										lead={
 											<Show when={index() === 0}>
 												<FacetCell span={facet.runs.length}>
@@ -251,7 +257,7 @@ const ATTEMPT_COLUMN = cn(
 	'@max-2xl/detail:grid @max-2xl/detail:grid-rows-subgrid @max-2xl/detail:row-span-full @max-2xl/detail:h-auto @max-2xl/detail:border-0',
 	'@max-2xl/detail:*:flex @max-2xl/detail:*:items-center @max-2xl/detail:*:min-h-8 @max-2xl/detail:*:border-b @max-2xl/detail:*:py-1 @max-2xl/detail:*:px-0.5',
 );
-function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
+function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 	const finished = run.status === 'interrupted' ? null : run;
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
@@ -278,8 +284,8 @@ function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-px empty:hidden">
 								<CachedIcon kind="session" reused={run.reused} />
 								<StaleIcon run={run} />
-								<PessimizedIcon run={run} />
-								<DisclosedIcon run={run} />
+								<PessimizedIcon session={run} />
+								<DisclosedIcon session={run} />
 							</span>
 						)}
 					</Show>
@@ -294,7 +300,7 @@ function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 						columns={columns}
 						attempt={attempt}
 						run={run}
-						expected={expected}
+						declared={declared}
 					/>
 				)}
 			</Show>
@@ -302,7 +308,7 @@ function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 	);
 }
 
-function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) {
+function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) {
 	const {
 		changes,
 		session: { turns, durationMs, costUsd },
@@ -334,7 +340,7 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 		<>
 			<Show when={columns.has('triggers')}>
 				<td class="pr-4 pl-3" data-label="Triggers">
-					<AttemptTriggers id={attempt} run={run} expected={expected} />
+					<AttemptTriggers id={attempt} run={run} declared={declared} />
 				</td>
 			</Show>
 			<Show when={columns.has('files')}>
@@ -365,13 +371,18 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 function AttemptTriggers({
 	id,
 	run,
-	expected,
+	declared: { checked, expected },
 }: {
 	id: string;
 	run: FinishedRun;
-	expected: readonly Trigger[];
+	declared: Declared;
 }) {
-	const fired = new Set(run.triggers.values().map(trigger => triggerName(trigger)));
+	const fired = new Set(
+		run.triggers
+			.values()
+			.filter(({ kind }) => checked.includes(kind))
+			.map(trigger => triggerName(trigger)),
+	);
 	const results = expected.map(trigger => {
 		const name = triggerName(trigger);
 		return { name, fired: Number(fired.delete(name)) };
@@ -498,7 +509,7 @@ interface FinishedCellsProps {
 	/** Makes the IDs of the popovers of the attempt unique. */
 	readonly attempt: string;
 	readonly run: FinishedRun;
-	readonly expected: readonly Trigger[];
+	readonly declared: Declared;
 }
 
 interface ExplainedProps {
@@ -513,7 +524,7 @@ interface AttemptRowProps {
 	readonly id: string;
 	readonly run: RunRecord;
 	/** The triggers that the run should fire; a baseline run fires none of the plugin. */
-	readonly expected: readonly Trigger[];
+	readonly declared: Declared;
 	/** The cell of the facet, which only its first row carries. */
 	readonly lead: JSX.Element;
 }

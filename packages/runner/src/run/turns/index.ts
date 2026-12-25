@@ -1,6 +1,10 @@
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
+import { toPosix } from '@ascendo/adapter/paths';
 import { AscendoError } from '@ascendo/core';
+import type { ReportedRecording } from '@ascendo/reporter';
+import { ascending } from 'd3-array';
+import type { Writable } from 'type-fest';
 
 import { captureSession, TurnRecordingError, UnusableStartError } from '#run/capture.ts';
 import {
@@ -16,21 +20,17 @@ import { turnKey, type Case, type Turn } from '#run/discover/index.ts';
 import { gradeSession } from '#run/grading.ts';
 import { nameOf, sessionPathsOf } from '#run/homes.ts';
 import type { Invocation } from '#run/invocation.ts';
+import { namedTriggers } from '#run/invoked.ts';
 import { lockChain } from '#run/lock/index.ts';
 import { votePriority, type Chain, type TurnJob } from '#run/plan/index.ts';
 import { ResumeData } from '#run/resume.ts';
 
 import { evaluateAssertions } from './assertions.ts';
 import { chooseRecording } from './choice.ts';
+import { reachedRecordings, type BlockedStart, type ReachedStart } from './reached.ts';
 import { firstStart, Recordings, recordingsBelow, turnStart } from './starts.ts';
 
-/** A failed assertion of a turn blocks every case that continues it. */
-export interface BlockedStart {
-	readonly kind: 'blocked';
-	readonly assertion: RecordingAssertion;
-}
-
-export interface CheckedRecording {
+interface CheckedRecording {
 	readonly assertion: RecordingAssertion;
 	/** The cases that the assertion blocks. */
 	readonly blocked: Set<string>;
@@ -250,7 +250,7 @@ export class Turns {
 	async #guard<Own extends Start>(start: Own | BlockedStart, evalCase?: string) {
 		if (start.kind === 'blocked') {
 			if (typeof evalCase === 'string') {
-				const check = await this.#checks.get(start.assertion.session);
+				const check = await this.#checks.get(start.recording.entry.id);
 				check?.blocked.add(evalCase);
 			}
 			return start;
@@ -262,7 +262,7 @@ export class Turns {
 			if (check === null || check.assertion.valid) continue;
 
 			if (typeof evalCase === 'string') check.blocked.add(evalCase);
-			return { kind: 'blocked', assertion: check.assertion } satisfies BlockedStart;
+			return { kind: 'blocked', recording } satisfies BlockedStart;
 		}
 		return start;
 	}
@@ -282,17 +282,68 @@ export class Turns {
 		return await assertRecording(this.#invocation, start);
 	}
 
-	/** The assertions of every recording that a case reached. A stop can end a check. */
-	async assertions() {
-		const checks: CheckedRecording[] = [];
-		for (const result of await Promise.allSettled(this.#checks.values())) {
-			if (result.status === 'fulfilled' && result.value !== null) checks.push(result.value);
+	/** Every recording that a case reached. `opened` holds the runs of each chain that count. */
+	async recordings(opened: ReadonlyMap<Chain<Case>, { readonly start: Start }>) {
+		const starts = await Promise.all(
+			this.#chosen.entries().map(async ([chain, pending]) => {
+				const [chosen] = await Promise.allSettled([pending]);
+				const runs = opened.get(chain);
+				const reached: Writable<ReachedStart> = { opened: runs?.start };
+				if (chosen.status === 'fulfilled') reached.chosen = chosen.value.start;
+				return reached;
+			}),
+		);
+		const recordings = await Promise.all(
+			reachedRecordings(starts).map(async recording => await this.#describe(recording)),
+		);
+		return recordings.sort(compareRecordings);
+	}
+
+	async #describe({ entry, job: { turn, condition }, origin }: TurnStart) {
+		const { root, settings, plugins } = this.#invocation;
+		const { session, triggers, pessimized, disclosed } = entry.session;
+		const [check] = await Promise.allSettled([this.#checks.get(entry.id)]);
+		let checks: ReportedRecording['checks'] = [];
+		let blocked: string[] = [];
+		const checked = check.status === 'fulfilled' ? check.value : null;
+		if (checked !== null && typeof checked !== 'undefined') {
+			const { assertion, blocked: cases } = checked;
+			({ checks } = assertion);
+			blocked = cases.values().toArray().sort(ascending);
 		}
-		return checks;
+
+		const recording: Writable<ReportedRecording> = {
+			id: entry.id,
+			turn: turnKey(turn),
+			condition,
+			triggers: namedTriggers(
+				settings.run.harness,
+				plugins,
+				triggers,
+				turn.triggers.expected,
+			),
+			checks,
+			blocked,
+			session,
+			pessimized,
+			disclosed,
+			directory: toPosix(relative(root, entry.directory)),
+		};
+		if (origin.kind === 'turn') recording.continues = origin.entry.id;
+		return recording;
 	}
 }
 
-export type RecordingAssertion = Awaited<ReturnType<typeof assertRecording>>;
+/** The order of recordings by turn, condition, and ID. */
+function compareRecordings(
+	{ turn: a, condition: x, id: first }: ReportedRecording,
+	{ turn: b, condition: y, id: second }: ReportedRecording,
+) {
+	if (a !== b) return ascending(a, b);
+	return x === y ? ascending(first, second) : ascending(x, y);
+}
+
+type RecordingAssertion = Awaited<ReturnType<typeof assertRecording>>;
 
 async function assertRecording(invocation: Invocation, { job, entry, origin }: TurnStart) {
 	const { turn, condition, judgeSteps } = job;
@@ -308,10 +359,5 @@ async function assertRecording(invocation: Invocation, { job, entry, origin }: T
 		start: origin,
 		run: { case: turnKey(turn), condition, attempt: 1 },
 	});
-	return {
-		turn: turnKey(turn),
-		condition,
-		session: entry.id,
-		...evaluateAssertions(graders, errors),
-	};
+	return evaluateAssertions(graders, errors);
 }

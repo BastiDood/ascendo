@@ -20,7 +20,13 @@ import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers
 
 import { checkAdapters } from './adapters.ts';
 import { groupCaseFiles } from './cases.ts';
-import { continuedTurn, groupConversationFiles, linkTurns, turnKey } from './conversations.ts';
+import {
+	continuedTurn,
+	groupConversationFiles,
+	linkTurns,
+	turnHarnesses,
+	turnKey,
+} from './conversations.ts';
 import { parentGradingOf } from './groups.ts';
 import { checkHarnessIds, judgesOf, type HarnessSection } from './harnesses.ts';
 import type { PromptFiles, GraderFile } from './layout.ts';
@@ -53,7 +59,7 @@ import {
 	type DeclaringPlugin,
 } from './plugins.ts';
 import { checkGraderDatabases, selectServers, type ServerSelection } from './servers.ts';
-import { resolveTriggers, type ExpectedTrigger, type PluginScopes } from './triggers.ts';
+import { resolveTriggers, type DeclaredTriggers, type PluginScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const CASE_FILES = [
@@ -121,6 +127,8 @@ export interface Turn {
 	readonly judges: readonly Rubric[];
 	readonly id: string;
 	readonly prompt: string;
+	/** The skills and agents of the plugins that the plugin recording should fire. */
+	readonly triggers: DeclaredTriggers;
 	readonly overrides: Overrides;
 	readonly conversation: Conversation;
 	readonly parent?: Turn;
@@ -140,7 +148,7 @@ export interface Case {
 	readonly overrides: Overrides;
 	readonly role: Role;
 	/** The skills and agents of the plugins that every plugin run should fire. */
-	readonly triggers: readonly ExpectedTrigger[];
+	readonly triggers: DeclaredTriggers;
 	/**
 	 * The world for each server that the sessions get. The servers keep suite order. A continued case
 	 * gets the servers of its turn.
@@ -222,11 +230,17 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		scopes,
 	};
 
+	const running = turnHarnesses(
+		conversations,
+		cases.values().map(({ harness, frontMatter: { after } }) => ({ harness, after })),
+	);
 	const turns = new Map(
 		conversations
 			.values()
 			.flatMap(conversation =>
-				linkConversation(conversation, links).map(turn => [turnKey(turn), turn] as const),
+				linkConversation(conversation, links, running).map(
+					turn => [turnKey(turn), turn] as const,
+				),
 			),
 	);
 	const linked = cases.map(evalCase => linkCase(evalCase, turns, links));
@@ -513,19 +527,24 @@ function resolveGraders(
 
 function linkConversation(
 	{ id, directory, world, workspace, turns }: LoadedConversation,
-	{ known, fallback, servers, database }: Links,
+	{ known, fallback, servers, database, scopes }: Links,
+	running: ReadonlyMap<string, ReadonlySet<string>>,
 ) {
 	const conversation: Writable<Conversation> = { id, directory };
 	if (typeof workspace !== 'undefined') conversation.workspace = workspace;
 
 	return linkTurns<LoadedTurn, Turn>(
 		id,
-		({ id: turnId, prompt, overrides, session, graders, judges }, parent) => {
-			const path = join(directory, turnId);
+		({ id, prompt, overrides, session, graders, judges, triggers }, parent) => {
+			const path = join(directory, id);
+			const key = turnKey({ id, conversation });
+			const owner = `Turn \`${key}\``;
+			// No Harness runs a Turn that no Case continues.
+			const names = { scopes, harnesses: running.get(key) ?? [] };
 
 			if (typeof parent !== 'undefined') {
 				return {
-					id: turnId,
+					id,
 					directory: path,
 					graders,
 					judges,
@@ -533,22 +552,24 @@ function linkConversation(
 					overrides,
 					conversation,
 					parent,
+					triggers: resolveTriggers(owner, triggers, names, parent.plugins),
 					plugins: parent.plugins,
 					world: parent.world,
 				} satisfies Turn;
 			}
 
-			const owner = `Turn \`${id}/${turnId}\``;
 			const { plugins, servers: chosen } = session ?? {};
+			const set = pluginSetOf(owner, fallback, known, plugins);
 			return {
-				id: turnId,
+				id,
 				directory: path,
 				graders,
 				judges,
 				prompt,
 				overrides,
 				conversation,
-				plugins: pluginSetOf(owner, fallback, known, plugins),
+				triggers: resolveTriggers(owner, triggers, names, set),
+				plugins: set,
 				world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 			} satisfies Turn;
 		},
@@ -576,7 +597,7 @@ function linkCase(
 			...evalCase,
 			role,
 			plugins: set,
-			triggers: resolveTriggers(evalCase.id, triggers, { scopes, harnesses: harness }, set),
+			triggers: resolveTriggers(owner, triggers, { scopes, harnesses: harness }, set),
 			world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 		};
 		if (typeof workspace !== 'undefined') linked.workspace = workspace;
@@ -589,7 +610,7 @@ function linkCase(
 		role,
 		plugins: continues.plugins,
 		triggers: resolveTriggers(
-			evalCase.id,
+			owner,
 			triggers,
 			{
 				scopes,
@@ -615,7 +636,7 @@ export type { ServerStart } from './worlds.ts';
 
 export { turnKey } from './conversations.ts';
 
-export type { ExpectedTrigger } from './triggers.ts';
+export type { DeclaredTriggers, ExpectedTrigger } from './triggers.ts';
 
 interface CaseDefaults {
 	readonly harnesses: readonly HarnessSection[];

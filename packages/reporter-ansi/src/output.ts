@@ -22,6 +22,7 @@ import {
 	graderComparisons,
 	passDrops,
 	pluginReadings,
+	turnReadings,
 	roleTitle,
 	shortReportId,
 	partLabel,
@@ -32,6 +33,8 @@ import {
 	type ComparedCaseSummary,
 	type GraderComparison,
 	type FinishedRun,
+	type PluginReading,
+	type TurnCheck,
 	type PinChange,
 	type PinComparison,
 	type Mode,
@@ -136,6 +139,9 @@ export function reportLines(report: Report, paint: Paint) {
 	const requirements = requirementLines(report.cases, paint);
 	if (requirements.length > 0) sections.push(requirements);
 
+	const turns = turnLines(report, paint);
+	if (turns.length > 0) sections.push(turns);
+
 	const readings = readingLines(report, paint);
 	if (readings.length > 0) sections.push(readings);
 
@@ -145,10 +151,15 @@ export function reportLines(report: Report, paint: Paint) {
 	const reuse = reuseLines(report, paint);
 	if (reuse.length > 0) sections.push(reuse);
 
-	const pessimized = warnedRunLines('Pessimized Runs', report, pessimizationLines, paint);
+	const pessimized = warnedLines(
+		'Pessimized Runs and Recordings',
+		report,
+		pessimizationLines,
+		paint,
+	);
 	if (pessimized.length > 0) sections.push(pessimized);
 
-	const disclosed = warnedRunLines('Disclosed Runs', report, disclosureLines, paint);
+	const disclosed = warnedLines('Disclosed Runs and Recordings', report, disclosureLines, paint);
 	if (disclosed.length > 0) sections.push(disclosed);
 
 	if (typeof report.pin !== 'undefined') {
@@ -157,33 +168,6 @@ export function reportLines(report: Report, paint: Paint) {
 
 	const usage = usageLines(report, paint);
 	if (usage.length > 0) sections.push(usage);
-
-	if (typeof report.turnAssertions !== 'undefined') {
-		const lines = [paint('bold', 'Turn Assertions')];
-		for (const { turn, condition, checks, blocked } of report.turnAssertions) {
-			lines.push(`  \`${turn}\`  ${conditionLabel(condition)}`);
-			for (const check of checks) {
-				lines.push(
-					`    ${assertionStatus(check.result, paint)}  \`${check.id}\`  ${check.rationale ?? ''}`.trimEnd(),
-				);
-				if (typeof check.votes !== 'undefined') {
-					for (const { verdict, rationale } of check.votes) {
-						lines.push(`      ${verdict}  ${rationale}`);
-					}
-				}
-			}
-
-			if (blocked.length > 0) {
-				lines.push(
-					paint(
-						'red',
-						`    Skipped in ${conditionLabel(condition)}: ${blocked.map(id => `\`${id}\``).join(', ')}`,
-					),
-				);
-			}
-		}
-		sections.push(lines);
-	}
 
 	// A blank line separates the sections.
 	const lines: string[] = [];
@@ -507,6 +491,53 @@ function requirementLines(cases: Report['cases'], paint: Paint) {
 	return [paint('bold', 'Grader Requirements'), ...table.render(paint)];
 }
 
+/** The Triggers and the Turn Assertions of each Turn that has any. A Turn has no score. */
+function turnLines({ turns, recordings, pin }: Report, paint: Paint) {
+	const byTurn = Map.groupBy(recordings, ({ turn }) => turn);
+	const lines: string[] = [];
+	for (const turn of turns) {
+		const readings = turnReadings(turn, pin);
+		const checked = byTurn.get(turn.id)?.filter(({ checks }) => checks.length > 0) ?? [];
+		if (readings.length + checked.length === 0) continue;
+
+		lines.push(`  ${paint('bold', `\`${turn.id}\``)} · Cases ${turn.cases.length}`);
+		for (const { source, runs, triggers } of readings) {
+			lines.push(`  ${source} · ${paint('dim', `Recordings ${runs}`)}`);
+			for (const trigger of triggers) lines.push(triggerLine(trigger, runs, paint));
+		}
+
+		for (const { condition, checks, blocked } of checked) {
+			lines.push(`  ${conditionLabel(condition)} Assertions`);
+			for (const check of checks) lines.push(...assertionLines(check, paint));
+
+			if (blocked.length > 0) {
+				const ids = blocked.map(id => `\`${id}\``).join(', ');
+				lines.push(paint('red', `    Skipped in ${conditionLabel(condition)}: ${ids}`));
+			}
+		}
+	}
+
+	if (lines.length > 0) lines.unshift(paint('bold', 'Turns'));
+	return lines;
+}
+
+function* assertionLines({ id, result, rationale = '', votes = [] }: TurnCheck, paint: Paint) {
+	yield `    ${assertionStatus(result, paint)}  \`${id}\`  ${rationale}`.trimEnd();
+	for (const { verdict, rationale } of votes) yield `      ${verdict}  ${rationale}`;
+}
+
+function assertionStatus(result: TurnCheck['result'], paint: Paint) {
+	switch (result) {
+		case 'PASS':
+			return paint('green', result);
+		case 'FAIL':
+		case 'ERROR':
+			return paint('red', result);
+		case 'UNAVAILABLE':
+			return paint('dim', UNAVAILABLE);
+	}
+}
+
 /** Group readings by Case so long names do not widen every row. */
 function readingLines({ cases, pin }: Report, paint: Paint) {
 	const lines: string[] = [];
@@ -517,11 +548,10 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 		for (const { source, runs, finished, errors, triggers } of readings) {
 			const counts = finished === 0 ? 'No finished runs' : `Errors ${errors}/${finished}`;
 			lines.push(`  ${source} · ${paint(errors > 0 ? 'red' : 'dim', counts)}`);
-			for (const { unexpected, fired, label, firedMean, skippedMean } of triggers) {
-				const suffix = unexpected ? paint('yellow', ' (Unexpected)') : '';
-				const count = runs === 0 ? '-' : `${fired}/${runs}`;
+			for (const trigger of triggers) {
+				const { firedMean, skippedMean } = trigger;
 				lines.push(
-					`    \`${label}\`${suffix} · Fired ${count}`,
+					triggerLine(trigger, runs, paint),
 					`    Mean When Fired ${rateText(firedMean, '-')} · Mean When Skipped ${rateText(skippedMean, '-')}`,
 				);
 			}
@@ -530,6 +560,16 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 
 	if (lines.length > 0) lines.unshift(paint('bold', 'Plugin Runs'));
 	return lines;
+}
+
+function triggerLine(
+	{ unexpected, fired, label }: PluginReading['triggers'][number],
+	samples: number,
+	paint: Paint,
+) {
+	const suffix = unexpected ? paint('yellow', ' (Unexpected)') : '';
+	const count = samples === 0 ? '-' : `${fired}/${samples}`;
+	return `    \`${label}\`${suffix} · Fired ${count}`;
 }
 
 /**
@@ -648,21 +688,6 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 		});
 }
 
-function assertionStatus(
-	result: NonNullable<Report['turnAssertions']>[number]['checks'][number]['result'],
-	paint: Paint,
-) {
-	switch (result) {
-		case 'PASS':
-			return paint('green', result);
-		case 'FAIL':
-		case 'ERROR':
-			return paint('red', result);
-		case 'UNAVAILABLE':
-			return paint('dim', UNAVAILABLE);
-	}
-}
-
 /** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
 function reasonLines(outcome: FinishedRun['graders'][number]) {
 	switch (outcome.kind) {
@@ -736,18 +761,26 @@ function reuseCell(reuse: Reuse | undefined) {
 }
 
 /**
- * Each run with warnings of one kind: a plugin that it observed whole, or scripts whose reads it
- * trusted. The warning lines of each session follow the run. The recorded turn of a warning follows
- * it. Each call and each line of an output that caused the warning follows on lines of its own. A
- * call can be long. The runs of a case and a condition with the same warnings share an entry, such as
- * `#1-3`.
+ * Each recording and each run with warnings of one kind: a plugin that its session observed whole, or
+ * scripts whose reads it trusted. The warning lines of the session follow it. Each call and each line
+ * of an output that caused the warning follows on lines of its own. A call can be long. The runs of a
+ * case and a condition with the same warnings share an entry, such as `#1-3`.
  */
-function warnedRunLines(
+function warnedLines(
 	title: string,
-	{ runs }: Report,
-	linesOf: (run: FinishedRun, paint: Paint) => IteratorObject<string>,
+	{ runs, recordings }: Report,
+	linesOf: (session: WarnedSession, paint: Paint) => IteratorObject<string>,
 	paint: Paint,
 ) {
+	const entries: Entry[] = [];
+	for (const recording of recordings) {
+		const details = linesOf(recording, paint).toArray();
+		if (details.length === 0) continue;
+
+		const { turn, condition } = recording;
+		entries.push({ label: `\`${turn}\` ${conditionLabel(condition)} Recording`, details });
+	}
+
 	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
 	for (const run of runs) {
 		if (run.status === 'interrupted') continue;
@@ -764,13 +797,12 @@ function warnedRunLines(
 			.attempts.push(run.attempt);
 	}
 
-	const entries = groups
-		.values()
-		.map(({ run, details, attempts }) => ({
+	for (const { run, details, attempts } of groups.values()) {
+		entries.push({
 			label: `\`${run.case}\` ${conditionLabel(run.condition)} ${formatAttempts(attempts)}`,
 			details,
-		}))
-		.toArray();
+		});
+	}
 	return entryLines(title, paint, entries);
 }
 
@@ -813,23 +845,22 @@ function entryLines(title: string, paint: Paint, entries: readonly Entry[]) {
 	return lines;
 }
 
-function* pessimizationLines({ pessimized }: FinishedRun, paint: Paint) {
+function* pessimizationLines({ pessimized }: WarnedSession, paint: Paint) {
 	for (const warning of pessimizationWarnings(pessimized)) {
 		yield paint('yellow', pessimizationText(warning));
 		yield* causeLines(warning, paint);
 	}
 }
 
-function* disclosureLines({ disclosed }: FinishedRun, paint: Paint) {
+function* disclosureLines({ disclosed }: WarnedSession, paint: Paint) {
 	for (const warning of disclosureWarnings(disclosed)) {
 		yield paint('cyan', disclosureText(warning));
 		yield* causeLines(warning, paint);
 	}
 }
 
-/** The recorded turn of a warning, then each call and each line of an output that caused it. */
-function* causeLines({ turn, causes }: Warning, paint: Paint) {
-	if (typeof turn !== 'undefined') yield paint('dim', `Recorded Turn: \`${turn}\``);
+/** Each call and each line of an output that caused it. */
+function* causeLines({ causes }: Warning, paint: Paint) {
 	for (const { kind, text } of causes) {
 		for (const line of `${kind === 'call' ? 'Call' : 'Output'}: ${text.trimEnd()}`.split(
 			'\n',
@@ -1149,6 +1180,8 @@ function totalOf(kinds: readonly KindTotals[]) {
 	}, []);
 	return costs.length === kinds.length ? { ...tokens, costUsd: fsum(costs) } : tokens;
 }
+
+type WarnedSession = Pick<FinishedRun, 'pessimized' | 'disclosed'>;
 
 interface Listing {
 	readonly label: string;

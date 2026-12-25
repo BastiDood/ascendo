@@ -17,6 +17,7 @@ const TURN = {
 	directory: 'setup/ask',
 	conversation: { id: 'setup', directory: 'setup' },
 	prompt: 'Make a plan.',
+	triggers: { checked: [], expected: [] },
 	overrides: new Map<string, AdapterSettings>(),
 	plugins: [],
 	world: [],

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	groupConversationFiles,
 	linkTurns,
+	turnHarnesses,
 	TurnCycleError,
 	TurnReferenceError,
 	type TurnLink,
@@ -101,6 +102,63 @@ describe(linkTurns, () => {
 
 		expect(() => link({ id: 'a', after: 'b' }, { id: 'b', after: 'a' })).toThrow(
 			new TurnCycleError('intake', ['a', 'b', 'a']),
+		);
+	});
+});
+
+describe(turnHarnesses, () => {
+	const intake = [
+		{
+			id: 'intake',
+			turns: [
+				{ id: 'greet' },
+				{ id: 'upload', after: 'greet' },
+				{ id: 'review', after: 'upload' },
+				{ id: 'unused' },
+			],
+		},
+	];
+
+	test('a shared Turn runs on every Harness of the Cases after it at any depth', () => {
+		expect.assertions(1);
+		expect(
+			turnHarnesses(intake, [
+				{ after: 'intake/upload', harness: new Set(['claude']) },
+				{ after: 'intake/review', harness: new Set(['claude', 'codex']) },
+				{ after: 'intake/greet', harness: new Set(['other']) },
+				{ harness: new Set(['direct']) },
+			]),
+		).toStrictEqual(
+			new Map([
+				['intake/upload', new Set(['claude', 'codex'])],
+				['intake/greet', new Set(['claude', 'codex', 'other'])],
+				['intake/review', new Set(['claude', 'codex'])],
+			]),
+		);
+	});
+
+	test('ends at a cycle and at an unknown Turn', () => {
+		expect.assertions(1);
+		const turns = [
+			{ id: 'a', after: 'b' },
+			{ id: 'b', after: 'a' },
+			{ id: 'c', after: 'missing' },
+		];
+		const harness = new Set(['claude']);
+		expect(
+			turnHarnesses(
+				[{ id: 'intake', turns }],
+				[
+					{ after: 'intake/a', harness },
+					{ after: 'intake/c', harness },
+				],
+			),
+		).toStrictEqual(
+			new Map([
+				['intake/a', harness],
+				['intake/b', harness],
+				['intake/c', harness],
+			]),
 		);
 	});
 });

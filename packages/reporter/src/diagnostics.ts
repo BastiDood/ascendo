@@ -16,6 +16,7 @@ import type {
 	MeasuredSummary,
 	TriggerCount,
 	TriggerReading,
+	TurnSummary,
 } from './summaries.ts';
 
 interface GraderSample extends PassCount {
@@ -232,6 +233,20 @@ export function pluginReadings(
 		);
 	}
 	return rows.some(({ errors, triggers }) => errors > 0 || triggers.length > 0) ? rows : [];
+}
+
+/** The Trigger counts of a Turn over its Plugin Recordings. A Recording never ends with an error. */
+export function turnReadings(
+	{ id, recordings, triggers }: Pick<TurnSummary, 'id' | 'recordings' | 'triggers'>,
+	pin?: Pick<PinComparison, 'turns'>,
+) {
+	const rows = [reading('Current', { runs: recordings, finished: recordings }, triggers)];
+	const pinned = pin?.turns[id];
+	if (typeof pinned !== 'undefined') {
+		const { recordings, triggers } = pinned;
+		rows.push(reading('Pin', { runs: recordings, finished: recordings }, triggers));
+	}
+	return rows.filter(({ triggers }) => triggers.length > 0);
 }
 
 function reading(

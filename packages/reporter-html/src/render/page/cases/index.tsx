@@ -21,7 +21,6 @@ import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
@@ -29,10 +28,10 @@ import { cn, tv } from 'tailwind-variants';
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
 import { sharedStarts } from '#render/page/ui/starts.ts';
+import { TriggerPills } from '#render/page/ui/triggers.tsx';
 
 import { Attempts } from './attempts.tsx';
 import {
-	TriggerDetails,
 	ComparisonTable,
 	RequirementTable,
 	DIAGNOSTIC_KEY,
@@ -510,48 +509,7 @@ function CaseLine({
 								'case-triggers flex flex-wrap items-center gap-1 @max-xl:ml-auto @max-case-table:justify-end @max-case-table:empty:hidden @case-table:max-w-36',
 							)}
 						>
-							<For each={[false, true]}>
-								{unexpected => {
-									const rows = triggerRows
-										.map(({ source, runs, triggers }) => ({
-											source,
-											runs,
-											triggers: triggers.filter(
-												trigger => trigger.unexpected === unexpected,
-											),
-										}))
-										.filter(({ triggers }) => triggers.length > 0);
-									const [first] = rows;
-									if (typeof first === 'undefined') return null;
-
-									const label = unexpected
-										? 'Unexpected Triggers'
-										: 'Expected Triggers';
-									return (
-										<Popover
-											id={`${label}-${name}`}
-											label={label}
-											class={cn(
-												PILL_BUTTON,
-												'min-h-7 gap-1 @max-case-table:min-h-8.5',
-											)}
-											trigger={
-												<>
-													<Show when={first.source === 'Pin'}>Pin</Show>
-													<TriggerSummary
-														{...triggerTotals(
-															first.runs,
-															first.triggers,
-														)}
-													/>
-												</>
-											}
-										>
-											<TriggerDetails rows={rows} caseId={summary.id} />
-										</Popover>
-									);
-								}}
-							</For>
+							<TriggerPills owner={summary.id} name={name} rows={triggerRows} />
 						</div>
 					</Show>
 				</div>

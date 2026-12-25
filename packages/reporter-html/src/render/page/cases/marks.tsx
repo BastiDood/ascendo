@@ -1,16 +1,10 @@
 import { formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
-	disclosureText,
-	disclosureWarnings,
 	excerptLabel,
-	pessimizationText,
-	pessimizationWarnings,
-	type Cause,
 	type FinishedRun,
 	type Reuse,
 	type RunRecord,
-	type Warning,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
@@ -198,69 +192,6 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 			return `${ran} The stored ones are unreadable.`;
 		case 'unscored':
 			return `${ran} A grader is new or changed. This machine has no evidence of the stored sessions to score.`;
-	}
-}
-
-/** The session or a recorded turn that it continues observed a plugin whole. The case lost its reuse by excerpt. */
-const PESSIMIZED = 'icon-[lucide--unlink]';
-
-/**
- * Each plugin that the session or a recorded turn observed whole. Its label gives one warning for each
- * plugin and reason of each session. A warning gives its recorded turn where it applies. Each call
- * and each line of an output that caused the warning follows it on a line of its own.
- */
-export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
-	if (pessimized.length === 0) return null;
-
-	const label = pessimizationWarnings(pessimized)
-		.map(warning => warningLabel(pessimizationText(warning), warning))
-		.toArray();
-	return (
-		<span class="flex text-caution">
-			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
-		</span>
-	);
-}
-
-/** The reuse trusts what `dangerouslyDeclaredReads` declares for scripts or hooks. */
-const DISCLOSED = 'icon-[lucide--file-key]';
-
-/**
- * The declarations that the reuse of a run trusts. Its label gives one warning for each plugin and set
- * of scripts of each session with its recorded turn and its causes. It gives another for each plugin
- * with declared hooks.
- */
-export function DisclosedIcon({ run: { disclosed } }: { run: FinishedRun }) {
-	if (disclosed.length === 0) return null;
-
-	const label = disclosureWarnings(disclosed)
-		.map(warning => warningLabel(disclosureText(warning), warning))
-		.toArray();
-	return (
-		<span class="flex text-muted-foreground">
-			<Icon class={DISCLOSED} label={label.join('\n\n')} />
-		</span>
-	);
-}
-
-/** The text of a warning, its recorded turn where it applies, then each call and each line of an output that caused it. */
-function warningLabel(text: string, { turn, causes }: Warning) {
-	const head = [text];
-	if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
-
-	const lines = [head.join(' ')];
-	for (const { kind, text } of causes) {
-		lines.push(`${causeLabel(kind)}: ${text.trimEnd()}`);
-	}
-	return lines.join('\n');
-}
-
-function causeLabel(kind: Cause['kind']) {
-	switch (kind) {
-		case 'call':
-			return 'Call';
-		case 'output':
-			return 'Output';
 	}
 }
 

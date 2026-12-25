@@ -21,6 +21,7 @@ const RECENT = 5;
 export interface FullSource extends Pick<Report, 'id' | 'startedAt' | 'version' | 'globs'> {
 	readonly inputs: PinInputs;
 	readonly cases: Pin['cases'];
+	readonly turns: Pin['turns'];
 	readonly stopped?: Report['stopped'];
 	readonly mode: 'full';
 	readonly incomplete?: boolean;
@@ -229,12 +230,19 @@ export function pinSourceOf(report: Report | undefined) {
 		});
 	}
 
+	const turns: Pin['turns'] = [];
+	for (const { id, recordings, triggers } of report.turns) {
+		const definition = inputs.turns[id];
+		if (typeof definition === 'undefined') return;
+		turns.push({ id, definition, recordings, triggers });
+	}
+
 	return {
 		version,
 		mode: report.mode,
 		incomplete:
 			(typeof report.incompleteRoles !== 'undefined' && report.incompleteRoles.length > 0) ||
-			report.turnAssertions?.some(({ blocked }) => blocked.length > 0) === true,
+			report.recordings.some(({ blocked }) => blocked.length > 0),
 		id,
 		startedAt,
 		inputs,
@@ -242,15 +250,17 @@ export function pinSourceOf(report: Report | undefined) {
 		verdicts,
 		stopped,
 		cases,
+		turns,
 	} satisfies FullSource;
 }
 
 export function pinOf({
 	id,
 	startedAt,
-	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
-	inputs: { definitions: _definitions, observed: _observed, plugins, ...pinned },
+	// Each case and each turn holds its own definition. The observations hold the digests when the runs ran.
+	inputs: { definitions: _definitions, observed: _observed, turns: _turns, plugins, ...pinned },
 	cases,
+	turns,
 }: FullSource) {
 	return {
 		version: PIN_VERSION,
@@ -261,6 +271,7 @@ export function pinOf({
 			Object.entries(plugins).map(([name, { full }]) => [name, full]),
 		),
 		cases,
+		turns,
 	} satisfies Pin;
 }
 

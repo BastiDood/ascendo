@@ -88,7 +88,12 @@ export interface CaseInput {
 	readonly id: string;
 	readonly role: Role;
 	/** The skills and agents of the plugin that every plugin run should fire. */
-	readonly triggers: readonly Trigger[];
+	readonly triggers: TriggerExpectation;
+}
+
+/** Only Triggers of a `checked` kind can be unexpected. */
+interface TriggerExpectation extends Pick<TriggerReading, 'checked'> {
+	readonly expected: readonly Trigger[];
 }
 
 /** Summarizes the plugin condition of each case and its triggers. */
@@ -97,31 +102,41 @@ export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseIn
 	return cases.map(({ id, role, triggers }) => {
 		const pluginRuns = byCase.get(id) ?? [];
 		const plugin = summarizeRuns(pluginRuns);
-		const reading = readTriggers(pluginRuns, plugin.summary, triggers);
 		return {
 			id,
 			role,
 			plugin,
-			triggers: reading,
-			flags: missed(reading.expected, plugin.summary.runs) ? ['MISSED'] : [],
+			triggers: readTriggers(
+				pluginRuns.filter(({ status }) => isCompleted(status)),
+				triggers,
+			),
+			flags: [],
 		} satisfies CaseSummary;
 	});
 }
 
-/** A completed Run lists each Trigger once. Accumulate only the scores where it fired. */
-function readTriggers(
-	runs: Iterable<ScoredRun>,
-	{ runs: completed, total }: Summary,
-	expected: readonly Trigger[],
+/** A Session that could fire a Trigger. A Recording has no score. */
+export interface TriggerSample extends Pick<ScoredRun, 'triggers'> {
+	readonly score?: number;
+}
+
+interface FiredTrigger {
+	readonly trigger: Trigger;
+	readonly samples: TriggerSample[];
+}
+
+/** Counts the Sessions that fired each Trigger. Each of them lists a Trigger once. */
+export function readTriggers(
+	samples: readonly TriggerSample[],
+	{ checked, expected }: TriggerExpectation,
 ) {
-	const seen = new Map<string, { trigger: Trigger; scores: number[] }>();
-	for (const { status, triggers, score } of runs) {
-		if (!isCompleted(status)) continue;
-		for (const trigger of triggers) {
+	const seen = new Map<string, FiredTrigger>();
+	for (const sample of samples) {
+		for (const trigger of sample.triggers) {
 			seen.getOrInsertComputed(triggerKey(trigger), () => ({
 				trigger,
-				scores: [],
-			})).scores.push(score);
+				samples: [],
+			})).samples.push(sample);
 		}
 	}
 
@@ -130,15 +145,18 @@ function readTriggers(
 		const key = triggerKey(trigger);
 		listed.add(key);
 		const entry = seen.get(key);
-		return triggerCount(trigger, completed, total, entry?.scores ?? []);
+		return triggerCount(trigger, samples, new Set(entry?.samples));
 	});
 
 	return {
+		checked,
 		expected: wanted,
 		unexpected: seen
 			.entries()
-			.filter(([key]) => !listed.has(key))
-			.map(([, { trigger, scores }]) => triggerCount(trigger, completed, total, scores))
+			.filter(([key, { trigger }]) => checked.includes(trigger.kind) && !listed.has(key))
+			.map(([, { trigger, samples: fired }]) =>
+				triggerCount(trigger, samples, new Set(fired)),
+			)
 			.toArray()
 			.sort(compareTriggers),
 	} satisfies TriggerReading;
@@ -146,21 +164,15 @@ function readTriggers(
 
 function triggerCount(
 	{ plugin, kind, name }: Trigger,
-	completed: number,
-	total: number,
-	scores: readonly number[],
+	samples: readonly TriggerSample[],
+	fired: ReadonlySet<TriggerSample>,
 ) {
-	const fired = scores.length;
-	const sum = fsum(scores);
-	const result: Writable<TriggerCount> = { plugin, kind, name, fired };
-	if (fired > 0) result.firedMean = sum / fired;
-	// Subtracting independently rounded sums can put a perfect mean just above one.
-	if (fired < completed) result.skippedMean = Math.min(1, (total - sum) / (completed - fired));
+	const result: Writable<TriggerCount> = { plugin, kind, name, fired: fired.size };
+	const firedMean = mean(fired, ({ score }) => score);
+	const skippedMean = mean(samples, sample => (fired.has(sample) ? null : sample.score));
+	if (typeof firedMean !== 'undefined') result.firedMean = firedMean;
+	if (typeof skippedMean !== 'undefined') result.skippedMean = skippedMean;
 	return result;
-}
-
-function missed(expected: TriggerReading['expected'], completed: number) {
-	return expected.some(({ fired }) => fired < completed);
 }
 
 /** Adds the baseline condition to each case. It also adds the difference of the means and the `SATURATED` flag. */

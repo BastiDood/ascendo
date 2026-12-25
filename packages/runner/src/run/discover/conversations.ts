@@ -116,6 +116,49 @@ function toConversation(conversationId: string, files: Iterable<EntryFile>) {
 	return conversation;
 }
 
+interface TurnTree {
+	readonly id: string;
+	readonly turns: Iterable<TurnLink>;
+}
+
+interface ContinuingCase {
+	readonly harness: ReadonlySet<string>;
+	/** The Turn that the Case continues as `<conversation>/<turn>`. */
+	readonly after?: string | undefined;
+}
+
+/**
+ * The Harnesses that run each Turn by `turnKey`. A Turn runs wherever a Case continues it at any
+ * depth. The linker rejects unknown Turns and cycles. The walk only has to end at them.
+ */
+export function turnHarnesses(conversations: Iterable<TurnTree>, cases: Iterable<ContinuingCase>) {
+	const parents = new Map<string, string | null>();
+	for (const { id, turns } of conversations) {
+		for (const { id: turn, after } of turns) {
+			parents.set(
+				referenceOf(id, turn),
+				typeof after === 'undefined' ? null : referenceOf(id, after),
+			);
+		}
+	}
+
+	const harnesses = new Map<string, Set<string>>();
+	for (const { after, harness } of cases) {
+		let turn = after ?? null;
+		while (turn !== null) {
+			const parent = parents.get(turn);
+			if (typeof parent === 'undefined') break;
+
+			const own = harnesses.getOrInsertComputed(turn, () => new Set<string>());
+			// An earlier walk already covered every Turn before this one.
+			if (harness.isSubsetOf(own)) break;
+			for (const id of harness) own.add(id);
+			turn = parent;
+		}
+	}
+	return harnesses;
+}
+
 type BuildTurn<Link, Linked> = (turn: Link, parent: Linked | undefined) => Linked;
 
 /**

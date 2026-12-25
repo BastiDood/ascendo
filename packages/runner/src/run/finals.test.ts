@@ -132,6 +132,7 @@ function turnStart(recorded: StoredEntry, origin: Start) {
 				id: 'ask',
 				conversation,
 				prompt: '',
+				triggers: { checked: [], expected: [] },
 				overrides: new Map<string, AdapterSettings>(),
 				plugins: [],
 				world: [],

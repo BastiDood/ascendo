@@ -4,7 +4,7 @@ import { assert, describe, expect, test } from 'vitest';
 import { compareCases, summarize, summarizeCases, type ScoredRun } from './score/index.ts';
 
 const SKILL = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
-const DETAILS = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
+const DETAILS = { passes: 3, finished: 6, triggers: { checked: [], expected: [], unexpected: [] } };
 
 describe(graderComparisons, () => {
 	test('rounds each value in Changes Since Pin once after subtracting the exact effects', () => {
@@ -216,6 +216,7 @@ describe(pluginReadings, () => {
 					details: {
 						...DETAILS,
 						triggers: {
+							checked: ['skill' as const],
 							expected: [],
 							unexpected: [{ ...SKILL, fired: 3, firedMean: 1, skippedMean: 0 }],
 						},
@@ -255,7 +256,9 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 		}
 	}
 
-	const cases = summarizeCases(runs, [{ id, role: 'target', triggers: [SKILL] }]);
+	const cases = summarizeCases(runs, [
+		{ id, role: 'target', triggers: { checked: ['skill'], expected: [SKILL] } },
+	]);
 	const [entry] = compareCases(runs, cases);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
 	return { ...entry, enforcement: { cleared: [], passed: [], failed: [], unresolved: [] } };

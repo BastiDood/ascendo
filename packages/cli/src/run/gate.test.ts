@@ -31,6 +31,7 @@ describe(runGate, () => {
 	const failed = {
 		harness: 'a',
 		report: {
+			recordings: [],
 			cases: [
 				{
 					...evidence,
@@ -43,6 +44,7 @@ describe(runGate, () => {
 	const unresolved = {
 		harness: 'b',
 		report: {
+			recordings: [],
 			cases: [
 				{
 					...evidence,
@@ -57,7 +59,7 @@ describe(runGate, () => {
 		},
 	};
 
-	const clean = { harness: 'c', report: { cases: [evidence] } };
+	const clean = { harness: 'c', report: { recordings: [], cases: [evidence] } };
 	const regression = {
 		harness: 'd',
 		report: { ...clean.report, pin: pinWith(verdict('target', 'REGRESSED')) },
@@ -115,10 +117,14 @@ describe(runGate, () => {
 			enforcement: { ...evidence.enforcement, comparisons: [gap, breach] },
 		};
 
-		expect(gate([{ harness: 'a', report: { cases: [missing] } }])).toMatchObject({
+		expect(
+			gate([{ harness: 'a', report: { recordings: [], cases: [missing] } }]),
+		).toMatchObject({
 			code: 4,
 		});
-		const { code, messages } = gate([{ harness: 'a', report: { cases: [both] } }]);
+		const { code, messages } = gate([
+			{ harness: 'a', report: { recordings: [], cases: [both] } },
+		]);
 		expect(code).toBe(3);
 		expect(messages.size).toBe(2);
 	});
@@ -127,6 +133,7 @@ describe(runGate, () => {
 test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 	expect.assertions(3);
 	const report = {
+		recordings: [],
 		cases: [
 			{
 				id: 'missing',
@@ -139,7 +146,9 @@ test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 	expect(gate([{ harness: 'a', report: { ...report, pinConflict: CONFLICT } }])).toMatchObject({
 		code: 4,
 	});
-	expect(gate([{ harness: 'a', report: { cases: [], pinConflict: CONFLICT } }])).toMatchObject({
+	expect(
+		gate([{ harness: 'a', report: { recordings: [], cases: [], pinConflict: CONFLICT } }]),
+	).toMatchObject({
 		code: 5,
 	});
 });
@@ -150,13 +159,15 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 		...pinWith(verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')),
 		baseline: [verdict('canary', 'REGRESSED')],
 	};
-	const report = { cases: [], pin };
+	const report = { recordings: [], cases: [], pin };
 	const { messages } = gate([{ harness: 'a', report }]);
 	expect(messages.values().toArray()).toStrictEqual([
 		'The plugin REGRESSED against pin `3f2a9c1e` (Nov 20, 2026) on the targets for `a`.',
 	]);
 	expect(
-		gate([{ harness: 'a', report: { cases: [], pin: { ...pin, plugin: [] } } }]),
+		gate([
+			{ harness: 'a', report: { recordings: [], cases: [], pin: { ...pin, plugin: [] } } },
+		]),
 	).toMatchObject({ code: 0 });
 	const { messages: stops } = gate([
 		{ harness: 'a', report: { ...report, stopped: { reason: 'interrupt' } } },
@@ -171,6 +182,7 @@ function pinWith(...plugin: readonly RoleVerdict[]) {
 		changes: [],
 		changed: [],
 		cases: {},
+		turns: {},
 		baseline: [],
 		plugin,
 	};

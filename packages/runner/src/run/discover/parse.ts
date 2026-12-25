@@ -106,10 +106,10 @@ const NamedTrigger = z.strictObject({
 	name: z.string().min(1),
 }) satisfies z.ZodType<NamedTrigger>;
 
-// The skills and the agents that a case expects to fire. A case without them expects none.
+// The skills and the agents that the session of a prompt should fire. An empty list expects none. Without a list, nothing checks that kind.
 const Triggers = z.strictObject({
-	skills: z.array(NamedTrigger).default([]),
-	agents: z.array(NamedTrigger).default([]),
+	skills: z.array(NamedTrigger).exactOptional(),
+	agents: z.array(NamedTrigger).exactOptional(),
 });
 
 // Every case states what it measures, so that no verdict rests on a default.
@@ -244,11 +244,14 @@ const GroupConfigExport = z.strictObject({
 	judge: JUDGE_OVERRIDES.exactOptional(),
 }) satisfies z.ZodType<GroupConfig>;
 
+/** What a Case and a Turn declare about the Session that answers their prompt. */
+const PromptFields = { triggers: Triggers.prefault({}) };
+
 const CaseFields = {
+	...PromptFields,
 	role: CaseRole,
 	grader: GRADER_OVERRIDES.prefault({}),
 	judge: JUDGE_OVERRIDES.prefault({}),
-	triggers: Triggers.prefault({}),
 	harness: HarnessSelection.exactOptional(),
 };
 
@@ -260,7 +263,7 @@ export function parsePrompt(attributes: UnknownRecord) {
 	return 'after' in attributes ? ContinuedPrompt.parse(attributes) : RootPrompt.parse(attributes);
 }
 
-const TurnFields = { harness: HarnessOverrides.exactOptional() };
+const TurnFields = { ...PromptFields, harness: HarnessOverrides.exactOptional() };
 const RootTurn = z.strictObject({ ...TurnFields, ...Root });
 const ContinuedTurn = z.strictObject({ ...TurnFields, ...Continued });
 

@@ -13,7 +13,7 @@ describe('front matter of a case', () => {
 			}),
 		).toStrictEqual({
 			role: 'target',
-			triggers: { skills: [], agents: [] },
+			triggers: {},
 			grader: {},
 			judge: {},
 			session: { plugins: ['reviews'], servers: [] },
@@ -39,6 +39,7 @@ describe('front matter of a turn', () => {
 		expect.assertions(3);
 
 		expect(parseTurn({ session: { servers: ['docs'] } })).toStrictEqual({
+			triggers: {},
 			session: { servers: ['docs'] },
 		});
 		expect(() => parseTurn({ after: 'greet', session: { plugins: ['reviews'] } })).toThrow(
@@ -48,4 +49,11 @@ describe('front matter of a turn', () => {
 			'A continuation inherits its session from the Turn.',
 		);
 	});
+});
+
+test('an empty list of Triggers stays distinct from an omitted one', () => {
+	expect.assertions(1);
+
+	const { triggers } = parseTurn({ triggers: { skills: [] } });
+	expect(triggers).toStrictEqual({ skills: [] });
 });

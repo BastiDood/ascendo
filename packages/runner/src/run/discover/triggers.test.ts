@@ -43,14 +43,17 @@ describe(resolveTriggers, () => {
 
 		const triggers = { skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] };
 
-		expect(resolveTriggers('a', triggers, CLAUDE, ['probe'])).toStrictEqual([
-			{
-				plugin: 'probe',
-				kind: 'skill',
-				name: 'triage-v2',
-				excerpts: new Map([['claude', `probe:body:${TRIAGE}`]]),
-			},
-		]);
+		expect(resolveTriggers('a', triggers, CLAUDE, ['probe'])).toStrictEqual({
+			checked: ['skill', 'agent'],
+			expected: [
+				{
+					plugin: 'probe',
+					kind: 'skill',
+					name: 'triage-v2',
+					excerpts: new Map([['claude', `probe:body:${TRIAGE}`]]),
+				},
+			],
+		});
 	});
 
 	test('resolves a skill and an agent of one name by their kinds', () => {
@@ -60,18 +63,21 @@ describe(resolveTriggers, () => {
 
 		expect(
 			resolveTriggers('a', { skills: [review], agents: [review] }, CLAUDE, ['probe']),
-		).toStrictEqual([
-			{
-				...review,
-				kind: 'skill',
-				excerpts: new Map([['claude', 'probe:body:skills/review/SKILL.md']]),
-			},
-			{
-				...review,
-				kind: 'agent',
-				excerpts: new Map([['claude', 'probe:body:agents/review.md']]),
-			},
-		]);
+		).toStrictEqual({
+			checked: ['skill', 'agent'],
+			expected: [
+				{
+					...review,
+					kind: 'skill',
+					excerpts: new Map([['claude', 'probe:body:skills/review/SKILL.md']]),
+				},
+				{
+					...review,
+					kind: 'agent',
+					excerpts: new Map([['claude', 'probe:body:agents/review.md']]),
+				},
+			],
+		});
 	});
 
 	test('rejects a skill that names only an agent', () => {
@@ -98,6 +104,19 @@ describe(resolveTriggers, () => {
 				['probe'],
 			),
 		).toThrow(expect.objectContaining({ name: UnknownTriggerError.name, harness: 'codex' }));
+	});
+
+	test('names the Turn that declares an unknown trigger', () => {
+		expect.assertions(1);
+
+		expect(() =>
+			resolveTriggers(
+				'Turn `intake/greet`',
+				{ skills: [{ plugin: 'probe', name: 'missing' }], agents: [] },
+				CLAUDE,
+				['probe'],
+			),
+		).toThrow('Turn `intake/greet` expects the skill `missing` of the plugin `probe`.');
 	});
 
 	test('rejects a trigger of a plugin that the case does not load', () => {
