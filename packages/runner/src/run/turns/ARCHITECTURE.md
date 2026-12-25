@@ -4,6 +4,10 @@ This subsystem finds or records the Turn that a Case continues. It checks the as
 
 Only a Pass on every Turn Assertion permits continuation. Fail, Unavailable, and Grader Error each block descendants. The report preserves the distinction and the available reasons.
 
+The Triggers that a Turn declares never block. They are in no Chain Key. An edit of them reads the stored Recording again.
+
+The report lists each Recording that a Case reached. A Case with counted Runs reached the Recording below which they ran. A blocked Case reached the Recording that failed its check. A Recording that no Case uses any longer is left out.
+
 ## Contents of a Recording
 
 A Case that continues a Turn measures how the Plugins do after one particular reply of the agent. It does not cover every reply that the agent could give in that Turn. Every Attempt of a Chain therefore continues the same Recording. The ID of that Recording is part of the Chain Key. A new Recording of the Turn thus starts a new Chain for each Case that continues it. A child Turn continues its parent in the same way.

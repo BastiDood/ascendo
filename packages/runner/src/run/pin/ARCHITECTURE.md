@@ -34,11 +34,13 @@ A change to the effective Vote settings leaves the affected Cases out as `change
 
 ## Comparisons
 
-Pin format `4` keeps a tally for each Grader in each Condition. The fields `runs`, `passes`, and `total` count Completed Runs, their passes, and their score total. The optional `unavailable` counts Completed Runs where the Grader could give no result. Each such Run contributes zero to the total. The optional `errored` records the number of errored Runs in `runs` and the number that established a Grader failure in `failures`. A tally can consist entirely of errored Runs.
+Pin format `5` keeps a tally for each Grader in each Condition. The fields `runs`, `passes`, and `total` count Completed Runs, their passes, and their score total. The optional `unavailable` counts Completed Runs where the Grader could give no result. Each such Run contributes zero to the total. The optional `errored` records the number of errored Runs in `runs` and the number that established a Grader failure in `failures`. A tally can consist entirely of errored Runs.
 
 A matching Case definition and Grader ID allow the report to compare Plugin Effects. Descriptive comparisons use Completed Runs. Enforcement uses all planned Runs. Each Unavailable result and each errored Run without a confirmed failure widens the range of possible pass rates. The lower bound counts only confirmed passes. The upper bound also counts those unknown outcomes as passes. A Change subtracts the upper reference bound from the lower current bound and the lower reference bound from the upper current bound. This applies both to the Plugin Condition and to the Plugin Effect. A missing Pin, an unmatched Case, or a missing required tally leaves the requirement Unresolved. Enforcement affects no Verdict.
 
 The Plugin tally can also hold the counts of passed and finished Runs and the breakdown by Trigger. These support Case diagnostics. A tally without them still contributes to the Verdict.
+
+A Pin also holds the Trigger counts of each Turn and the definition of the Turn. The definition covers the prompt and its overrides, the Plugin Set, the Server Set, the assertions, and the Turn before it or the start of the Conversation. It leaves out `triggers`. The report shows the pinned counts only when the definitions match. They affect no Verdict and no exit code. A Case that continues a Turn starts from that definition.
 
 For each Role, the comparison uses the same differences, union interval, clip, and `detectable` as the Verdicts. The pinned tally takes the place of the Baseline Condition. The comparisons are:
 

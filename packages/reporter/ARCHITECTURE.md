@@ -12,8 +12,10 @@ The command outcome reads the reports of the selected Harnesses. It checks for a
 
 A report with a Pin conflict holds `pinConflict`. It identifies the Harness, the ID of the pinned report, the Pin file relative to the project root, the affected Cases and Plugins, and the files that they share. The saved report therefore carries the same evidence for the command outcome as the live Invocation.
 
-## Turn Assertions
+## Recordings and Turns
+
+A Recording is to a Turn what a Run is to a Case. `recordings` lists the Sessions. `turns` summarizes them. Triggers have the same shape in a Case and in a Turn. A Turn has no score. Its Trigger counts therefore omit the means.
 
 Each Code Grader reports the original `value` beside `score`. A Boolean records a decision. A number records a measurement. A null records Unavailable. The score must agree with that value. A Grader summary counts Unavailable results separately. An Unresolved requirement retains its possible range when the tallies exist.
 
-The optional `turnAssertions` section lists each checked Recording by Turn, Condition, and Session ID. Each check reports `PASS`, `FAIL`, `UNAVAILABLE`, or `ERROR` with the available rationale or Votes. `blocked` lists the Case IDs that cannot resume that Recording. A blocked Case fails the command and prevents pinning. The report lists affected Roles in `incompleteRoles`. It lists every Role there when a stop ended the Harness before its first Run. These Roles have no aggregate or Verdict. Their completed Case results remain available.
+`checks` of a Recording holds the Turn Assertions. It is empty when the Turn has none or when a stop ended their check. Each check reports `PASS`, `FAIL`, `UNAVAILABLE`, or `ERROR` with the available rationale or Votes. `blocked` lists the Case IDs that cannot resume that Recording. A blocked Case fails the command and prevents pinning. The report lists affected Roles in `incompleteRoles`. It lists every Role there when a stop ended the Harness before its first Run. These Roles have no aggregate or Verdict. Their completed Case results remain available.

@@ -94,8 +94,7 @@ Few starts can leave even a large observed gain inconclusive. For example, suppo
 
 ## Flags
 
-- `SATURATED`: a Target whose Baseline mean score is at least 0.9. The Baseline Condition already passes it. The Plugin has no room to show a gain there. Its $d_i$ near 0 dilutes the gain of the other Targets.
-- `MISSED`: an expected Trigger did not fire in every Completed Run of the Plugin Condition.
+`SATURATED` marks a Target whose Baseline mean score is at least 0.9. The Baseline Condition already passes it. The Plugin has no room to show a gain there. Its $d_i$ near 0 dilutes the gain of the other Targets.
 
 ## Power
 

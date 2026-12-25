@@ -12,7 +12,7 @@ Grader Pass Rates follows the Roles. It shows Baseline and Plugin pass counts. A
 
 Grader Comparisons lists comparative requirement policies with their thresholds, possible signed Changes, and decisions. Unresolved entries show the reason. A Plugin Effect requirement beyond the observed ceiling shows Unattainable and the maximum possible Change. Grader Requirements lists `minPassRate`, `maxFailureRate`, and `minResolutionRate` for each Case and Grader. Each active row shows the threshold, possible rate over planned Runs, counts by outcome, and decision. Runs to Check lists Unavailable checks with their rationales even for a passing Run.
 
-Disclosed Runs follows Pessimized Runs. Each disclosed Run names the declared programs of each Plugin with each call and each line of output that named them.
+Disclosed Runs and Recordings follows Pessimized Runs and Recordings. A warning of a Recording appears once however many Runs continue it. Each disclosed entry names the declared programs of each Plugin with each call and each line of output that named them.
 
 Harness Version Mismatches counts the affected Runs per Condition. The progress line of an affected Run has a mark. The terminal does not list the versions of a single Run.
 
@@ -22,6 +22,6 @@ Root Recordings gives the count of distinct first Recordings per Condition and t
 
 Literal backticks delimit commands, flags, settings, globs, paths, and identifiers in the rendered lines. Raw calls, Tool outputs, Session errors, and Grader rationales keep the text they carry.
 
-## Turn Assertions
+## Turns
 
-The terminal appends Turn Assertions after the other sections. It lists the checks of each Recording and any Cases they block. Unavailable checks appear with their rationale. An incomplete Role shows the available Case means without a Verdict.
+The Turns section precedes Plugin Runs. It lists each Turn with Triggers or assertions and the number of Cases that continue it. Triggers read as they do for a Case. Their counts cover Recordings. The checks of each Recording follow with any Cases they block. Unavailable checks appear with their rationale. An incomplete Role shows the available Case means without a Verdict.

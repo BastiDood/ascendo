@@ -27,7 +27,7 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 
 The server renders the page from these components. The stylesheet covers these components and the shared components of `@ascendo/ui`.
 
-The sticky header keeps the report ID, Harness, and totals in view. The Harness pill opens the start time, Runtime, and settings of each role. The usage breakdown includes the token total when all Sessions use one Harness. The Verdicts and Cases follow the header. The header also shows a stopped Harness, the Version Mismatches, and the globs of a subset.
+The sticky header keeps the report ID, Harness, and totals in view. The Harness pill opens the start time, Runtime, and settings of each role. The usage breakdown includes the token total when all Sessions use one Harness. The Verdicts, the Turns, and the Cases follow the header. The header also shows a stopped Harness, the Version Mismatches, and the globs of a subset.
 
 - The Cases pill opens Plugin counts by Role. The Runs pill opens counts by Condition. Finished Runs include errored Runs. Grader Requirements Failed and Unresolved Evidence each have a pill in the header when present. Each pill counts findings and opens a popover that names the affected Cases. Each finding names the Grader and requirement when present. A Case with no completed Plugin Run appears even without a requirement. Case diagnostics show failed and unresolved requirements. Each requirement identifies its source and policy.
 - When counted Cases share a first Turn, the header of their Role gives the distinct starts out of the counted Cases. It otherwise gives the number of Cases. The starts turn amber when they rule out the precision target of the Waves at any number of Runs. Hovering over them gives the largest number of Cases with a common first Turn. Each standalone Case contributes one start. The interval key explains how shared history affects the Verdict. The popover of a Verdict draws a bar for the Runs out of the Runs needed and for the distinct starts. The bar of the starts is green when they allow the target and amber when they rule it out. It stays gray in a comparison without Waves. A badge gives the reason that the Waves stopped. It is amber when the Role missed the target. Hovering over a figure explains it.
@@ -54,6 +54,17 @@ The package entry loads the renderer on the first nonempty batch of reports. A c
 - At publication the build compiles the server components and embeds the matching browser assets in the package. The installed reporter renders the supplied report at runtime. It loads no compiler and registers no Node hook.
 - The build takes the UI components from source. The reporter declares the runtime imports of those components directly. Its public declarations require no component sources or DOM types.
 
-## Turn Assertions
+## Turns
 
-The Turn Assertions section precedes Verdicts when a check fails, errors, or is Unavailable. Passing checks stay in the saved report. The HTML retains every Vote of a failed Judge. The section starts open. Each Turn starts collapsed. Each summary counts failed, errored, and Unavailable checks across Conditions. It counts each skipped Case once. Expand a Turn to inspect each Condition and open its skipped Cases. Affected Roles have no Verdict.
+The Turns section follows the Verdicts when a Case continues a Turn. Each Turn has one row with its assertions, its Triggers, and the Cases that continue it. The rows with a failed, errored, or Unavailable check come first. Those with a missed or an unexpected Trigger follow. Each count opens a popover:
+
+- The Triggers use the same counts and tables as a Case. The denominator is the number of Plugin Recordings. A Turn has no score. Its table therefore has no means. A matching Turn of the Pin adds its own rows.
+- The assertions show each check by Condition with its rationale or every Vote. The amber count gives the skipped Cases. It counts each one once across Conditions.
+
+A Case that continues a Turn has a small track beside its ID. The Baseline is above the Plugin. Each mark is a Turn. A cross marks a failed check. The line turns amber after it for the Turns that the Condition skipped. A stop can end the Invocation early. A dashed mark then shows each Turn that the Condition never reached.
+
+The track opens the history of the Case. One line for each Condition runs from the first Turn down to the Runs of the Case. It follows the Recordings that these Runs continued. The mark alone states the result of a Turn. A dot marks a Recording without checks. The Legend and a hover name each mark. The text beside a mark names the checks and every Trigger that fired. No declaration is necessary. A skill has a bolt and an agent has a robot. Both are blue. The other colors stand for results. A failed check gives its rationale or its failing Votes. The line ends in the Run squares of the Case or in an amber mark when the Condition skipped it.
+
+A narrow panel shows the line of one Condition. The name of each Turn takes the color of its mark there. A wide panel shares the name between both Conditions. It keeps the default color. Each tab names a Condition and shows its small track. The User can thus compare both without a switch. The Condition that a failed check stopped is selected first. Otherwise, the Plugin is. The tabs need no script.
+
+A Recording with a Pessimization or a Disclosure has the same icon as an Attempt. A notice below the header names the Roles without a Verdict.

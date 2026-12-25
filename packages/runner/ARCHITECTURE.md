@@ -115,7 +115,7 @@ A Case or Turn without `after` can set `session.servers` to replace the Suite Se
 - `grader.enforcement` overrides the inherited requirements. The leaves are `plugin.minPassRate` or `plugin.maxFailureRate`, `plugin.minResolutionRate`, `baseline.minPassRateChange`, `pin.maxPassRateDrop`, and `pin.maxEffectDrop`. Each can be set to `null` to clear its inherited requirement. The first two share one inherited requirement.
 - `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Invocation.
 - `session.servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
-- `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
+- `triggers`: the skills and agents of the Plugins that the Session of this prompt should fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
 - `after`: a Turn to continue, as `<conversation>/<turn>`
 - `harness` selects the Harnesses that run the Case. Omit it for all. A nonempty map selects exactly its keys. An empty section keeps the defaults of its Harness. For example, `harness: { claude: { maxTurns: 20 }, codex: {} }` runs both Harnesses and overrides only Claude Code.
 
@@ -130,13 +130,13 @@ The front matter of a Case is either a root shape or a continuing shape. The roo
 
 ### Conversations
 
-A Conversation is a tree of Turns. Each `+conversations/<conversation>/<turn>/+prompt.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `session.plugins` and `session.servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
+A Conversation is a tree of Turns. Each `+conversations/<conversation>/<turn>/+prompt.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness and its own `triggers` (see [Triggers](#triggers)). A root Turn can set `session.plugins` and `session.servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
 
 Each Turn can have its own `+graders/`. Code Graders and Judges use the same files and evidence as a Case. They check only the selected Recording. Every Turn Assertion must yield Pass. A Judge needs a strict majority of passing Votes. A Code Grader accepts an Assertion as `check` and optional `cache`. A Metric needs a threshold. A Judge accepts `votes` and `harness`. Discovery rejects `weight`, `zeroOnFailure`, and `enforcement` on either. The Runner checks the Recording once per Invocation before any descendant resumes it. A Turn without assertions needs no grading.
 
 The scores of a Recording lie beside it and follow the same reuse rules as those of an Attempt. The Pin definition of a descendant includes the assertions of its ancestors. Editing an assertion does not require a new Session.
 
-A Fail, an Unavailable result, or a Grader Error keeps the Recording for inspection. It blocks all dependent Turns and Cases in that Condition. The Runner continues independent branches by default. Set `stopOnRecordingFailure` to `true` to stop before any Case runs. The report lists each assertion in `turnAssertions` with its Condition, Session ID, checks, and blocked Case IDs. Under the default policy, affected Roles stop after the First Wave. They retain Case results and omit Role summaries and Verdicts for both live and Pin comparisons. A report with blocked Cases cannot become a Pin. No assertion contributes a Run or a score to a Case.
+A Fail, an Unavailable result, or a Grader Error keeps the Recording for inspection. It blocks all dependent Turns and Cases in that Condition. The Runner continues independent branches by default. Set `stopOnRecordingFailure` to `true` to stop before any Case runs. The report lists the checks and the blocked Case IDs with each Recording in `recordings`. Under the default policy, affected Roles stop after the First Wave. They retain Case results and omit Role summaries and Verdicts for both live and Pin comparisons. A report with blocked Cases cannot become a Pin. No assertion contributes a Run or a score to a Case.
 
 The first Turn identifies a start for [scoring](./src/run/score/ARCHITECTURE.md#assumptions). Every descendant Case shares that start. Separate root Turns in the same Conversation count as distinct starts. A common setup Turn can express dependence only when the task permits a preceding exchange. It runs in each Condition and becomes part of the history.
 
@@ -154,7 +154,7 @@ A `.ts` file is a Code Grader. A `.md` file is a Judge. [Grading](./src/run/grad
 
 `triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin.
 
-A Case declares which skills and agents it expects to fire during a Plugin Run. For example, a review Case can expect both the `triage` skill and the `code-reviewer` agent from the `probe` Plugin.
+A Case and a Turn each declare which skills and agents the Session that answers their prompt should fire. A declaration covers only that Session. Neither a child Turn nor a Case inherits it. A Case that continues a Turn therefore expects only what its own prompt should fire. For example, a review Case can expect both the `triage` skill and the `code-reviewer` agent from the `probe` Plugin.
 
 ```yaml
 triggers:
@@ -166,6 +166,8 @@ triggers:
       name: code-reviewer
 ```
 
+`skills` and `agents` are independent. An empty list expects no Trigger of that kind. An omitted list leaves the kind unchecked. The report then flags nothing. An omitted `triggers` leaves both kinds unchecked. `runs` and `recordings` of the report still list every Trigger that fired.
+
 An Excerpt that a name invokes has a kind: a skill or an agent. A command is a skill. No name invokes any other Excerpt. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
 
 The Harness reports each skill and each agent that a Session ran as a record of its kind. A name that resolves to an Excerpt of a Plugin under test gives the record its Plugin, its name within the Plugin, and its Excerpt. Any other record keeps the name as the Harness wrote it and has no Plugin.
@@ -174,11 +176,11 @@ The Harness reports each skill and each agent that a Session ran as a record of 
 - The Triggers of the Run are the Excerpts that fired by their IDs, such as `probe:body:skills/triage/SKILL.md`. Each appears once. A Harness can name one Excerpt in several ways, such as by its directory and by the `name` of its front matter. Every name of an Excerpt therefore counts as the same Trigger.
 - A Trigger of any loaded Plugin counts.
 
-Discovery resolves each entry of `skills` and `agents` among the Excerpts of that kind in the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Invocation. So does a Trigger that names no Excerpt of its kind for one of the Harnesses. The error names that Harness.
+Discovery resolves each entry of `skills` and `agents` among the Excerpts of that kind in the Plugin Scope of every Harness that runs the prompt. A Turn runs on each Harness that runs a Case after it at any depth. The globs have no effect on this set. Discovery looks only in the Plugins that the Case or the Turn loads. A Trigger of any other Plugin fails the Invocation. So does a Trigger that names no Excerpt of its kind for one of the Harnesses. The error names the Case or the Turn and that Harness.
 
-The counts and the `MISSED` flag compare Excerpts. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the Case writes. It shows any other Excerpt that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the Completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every Completed Run of the Plugin Condition has the flag `MISSED`.
+The counts compare Excerpts. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the prompt writes. It shows any other Excerpt that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the Completed Runs of the Plugin Condition. It also shows which other Triggers of a declared kind fired. For each Turn, it shows the same counts over the distinct Recordings of the Plugin Condition that the selected Cases reached. A Recording counts once however many Cases and Runs continue it. One Recording is one observation. It gives no rate at which the message fires the Trigger. A Case with that prompt measures the rate.
 
-A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave.
+A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave. A missed Trigger of a Turn never blocks a Case. It changes no score, no Verdict, and no exit code.
 
 ## Run Lifecycle
 
@@ -549,8 +551,10 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
   - `errored` means that every matching Attempt ended with an error.
   - `unscored` means that stored Attempts still hold but lack a needed score. Their Evidence is on another machine.
 - `changes` of each finished Run lists the files that the Session changed. It is absent when only the results came from another machine. Each quoted text then holds the notice.
-- `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.
-- `disclosed` of each finished Run gives every Disclosure of its Session and of each Recording that it continues: the Plugin and the `reason`. The reason `script` adds the declared programs that the cause names in `files` and the `cause`. The reason `hooks` stands for code that started without a call. It adds nothing. The cause has the form of the cause of a Pessimization. A Disclosure of a Recording names the Turn the same way.
+- `recordings` holds each Recording that a selected Case reached with every Recording before it. Each appears once with its Session ID, its Turn, its Condition, the Recording that it `continues`, the Triggers that fired, its `checks`, the Cases in `blocked`, its Session details, and its directory. `continues` of a finished Run gives the ID of its Recording.
+- `turns` holds each Turn before a selected Case: its ID, the Turn in `after`, the selected Cases that continue it at any depth, the count of its Plugin Recordings, and its Trigger counts. A Turn whose Recording a failed check of an earlier Turn prevented has a count of zero.
+- `pessimized` of each finished Run and of each Recording gives every Pessimization of its own Session: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted.
+- `disclosed` of each finished Run and of each Recording gives every Disclosure of its own Session: the Plugin and the `reason`. The reason `script` adds the declared programs that the cause names in `files` and the `cause`. The reason `hooks` stands for code that started without a call. It adds nothing. The cause has the form of the cause of a Pessimization.
 - `reused` of each finished Run and of each Grader score says whether the Session, the score, or the Votes came from the Store.
 - `versions` of each finished Run gives the Harness versions that ran its Session and those that cast its Votes. `stale` indicates a Version Mismatch.
 - The Session details of the agent and of each Vote give the model, the outcome, the turns, the duration, the time to the first token, the context window, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model. They hold only what every Harness reports. The cost appears only when the Harness prices the Session.
@@ -559,6 +563,7 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
 - Each Case has its Role, its flags, its Trigger counts, its Baseline aggregates, and its difference.
 - A Verdict that counts any Cases that continue a Turn gives their count in `recordings.cases`. Its `recordings.roots` counts distinct first Turns among those Cases. Each has one Recording per Condition. `recordings.largest` counts the most Cases that descend from any one first Turn. Its share of the Verdict uses all counted Cases as the denominator. Branches of the same first Turn share its Recording. Each comparison with a Pin counts only its own matched Cases with Completed Runs on both sides.
 - When counted Cases share a first Turn, the Verdict spans Newcombe and the [bound across starts](./src/run/score/ARCHITECTURE.md#shared-recordings). Otherwise, it spans Newcombe and the paired interval when available. Each standalone Case counts as one start. Every Case keeps the same weight in `estimate`.
+- `checked` of the Trigger counts lists the kinds that the prompt declares. Only these can be unexpected. `after` of a Case gives the Turn that it continues.
 - Each expected or unexpected Trigger gives `fired` over completed Plugin Runs. The mean scores `firedMean` and `skippedMean` each appear only when their group has a Completed Run. The difference between these means can reflect which Runs fired the Trigger. Every Completed Run still counts toward the score of the Case.
 - The aggregates cover each Grader, each Case, and each Role (see [Scoring](./src/run/score/ARCHITECTURE.md)). Targets must gain and Canaries must hold. No aggregate therefore mixes the two Roles. Every counted Case counts equally in the aggregates of its Role.
 - `incompleteRoles` lists each Role with a blocked Case. It lists every Role when a stop came before any Run.
@@ -567,6 +572,7 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
 - `inputs` holds the Harness versions that ran the completed Sessions of each Condition and those that cast their Votes, the digests of each Plugin of the Plugin Source, the run settings, and the definition, the Plugin Set, the Observations, and the shared files of each Case. A Pin takes its inputs from here. It keeps only the full digest of each Plugin. It leaves out the shared files.
 - With a Pin, `pin` gives the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` Cases, and the Verdicts of each Condition against the Pin.
 - `pin.graders` holds the available Grader tallies of matching Cases by ID. Each Condition lists the Grader ID, Completed Runs, passes, and score total. The Changes Since Pin view compares each Condition when both evaluations have Completed Runs for it. Comparing Plugin Effects requires Completed Runs for both Conditions in both evaluations.
+- `pin.turns` holds the pinned Trigger counts of each Turn whose definition matches the Pin.
 - `pin.cases` holds the Plugin tally for each matching Case by ID. Its optional `details` holds `passes`, `finished`, and `triggers`. Both reporters compare pass rates only with Completed Runs on both sides. A passing majority is lost when more than half passed before and at most half pass now.
 - `cost` is what this Invocation spent on agent Sessions, Votes, and Recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
   - The Votes count toward the report of the Harness whose Runs they grade. They run on the judge Harness. The agent Sessions and the Recordings run on the run Harness.
