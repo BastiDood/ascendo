@@ -3,10 +3,25 @@
 Use a Conversation when a Case needs history beyond what a World can set up (e.g., earlier agent replies or files written by the agent). Each user message in it is a **Turn**. The files live in `+conversations/<conversation>/`:
 
 - `+world.ts` and `+workspace/`: the start state for every first Turn.
-- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only Turns of the same Conversation can be named there. When several Turns follow the same message, the Conversation branches into separate histories. A first Turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A Turn can use a `harness` map for overrides without selecting which Agent Runtimes run the Case.
+- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only Turns of the same Conversation can be named there. When several Turns follow the same message, the Conversation branches into separate histories. A first Turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A Turn can use a `harness` map for overrides without selecting which Agent Runtimes run the Case. Set `triggers` to the skills and agents that this message should fire. No later Turn or Case inherits them.
 - `<turn>/+graders/` is optional. Use the same `*.ts` code Graders and `*.md` Judges as a Case. Each assertion checks the selected Recording. A Code Grader needs a packaged Assertion. Use `threshold` for a Metric. Only Pass permits continuation. Judges require a strict majority. Use only `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Omit `weight`, `zeroOnFailure`, and `enforcement`.
 
 To continue a Turn, set `after: <conversation>/<turn>` in the front matter of a Case. The Case starts where the Turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the World of the Conversation.
+
+## Expect a Skill in an Earlier Message
+
+Suppose the first message loads a skill and the Case only confirms a choice. Declare the skill on the first Turn:
+
+```yaml
+triggers:
+  skills:
+    - plugin: probe
+      name: triage
+```
+
+The report counts it in `turns[].triggers` over the Plugin Recordings. A miss is a diagnostic. It never blocks a Case or changes a score. Avoid a Turn assertion for this purpose. The Baseline cannot fire the skill. It would fail the assertion and lose every Case after it.
+
+To find the Turn that loaded a skill, read `recordings[].triggers`. It lists every Trigger that fired even when the Turn declares none. Editing `triggers` starts no new Session.
 
 ## Represent Dependent Cases
 
@@ -24,14 +39,14 @@ Grade the intended outcome of each branch. To measure how reliably the agent per
 
 Decompose each Conversation at the user messages. Assert a prerequisite where it becomes observable. Before an approval branch, check that the agent asked about the intended order and made no change. In the Case check the action against the same order ID. Use the World, Workspace, or Fake Server state for a shared identifier. Keep behavior under measurement in a Case.
 
-Read `turnAssertions` by Turn and Condition. Inspect `checks` for results, rationales, and Votes. A Fail, an Unavailable result, or a Grader Error blocks the Cases in `blocked`. Affected Roles have no Verdict. Preserve completed results and explain missing coverage. The report cannot become a Pin. Correct the premise or check before rerunning. Never count a Turn assertion as a Run.
+Read `recordings[]` by `turn` and `condition`. Inspect `checks` for results, rationales, and Votes. A Fail, an Unavailable result, or a Grader Error blocks the Cases in `blocked`. Affected Roles have no Verdict. Preserve completed results and explain missing coverage. The report cannot become a Pin. Correct the premise or check before rerunning. Never count a Turn assertion as a Run.
 
 ## Verify the Premise
 
 Before interpreting a continuation, identify any prompt or Grader that assumes an earlier question, commitment, permission, Tool result, or artifact. Short replies like "Yes", references like "that one", and several branches failing the same check are clues. Verify the first Recording and every replacement, including after edits or `--refresh`. Recheck a reused Recording if its identity or prior review is uncertain.
 
 1. Follow `after` from `+prompt.md` through the Turn files. Identify the exact exchange that must establish the premise. List every dependent branch. A separately run Case with the same prompt samples another reply.
-2. Find the Recording that the Run continued. The report's `runs[].directory` points to the stored Run. The `continues` field of its `+session.json` holds the ID of the Recording. Find the directory `.ascendo/+cache/<harness>/<chain-key>/<id>/` with that ID. If the premise comes from an earlier Turn, follow `continues` in the `+session.json` of each Recording to that Turn.
+2. Find the Recording that the Run continued. `continues` of the entry in `runs[]` holds the ID of the Recording. Find the entry in `recordings[]` with that `id`. Its `directory` points to the stored Recording. If the premise comes from an earlier Turn, follow `continues` of each Recording to that Turn.
 3. Read the Evidence of the Recording in `+evidence/` of that directory. If the agent created Git files, the Evidence is in `.ascendo/+local/+evidence/<harness>/<chain-key>/<id>/` instead. Ascendo never changes a stored Recording. If the directory is missing, a refresh or a cleanup deleted it. If only the Evidence is missing, a cleanup deleted it or the Recording came from another machine.
 4. Read only the relevant reply and the evidence needed to check it.
    - Trace permission to the exact message in the Conversation or Case. Separate proposals from authorization.

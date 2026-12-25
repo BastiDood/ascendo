@@ -66,7 +66,17 @@ A Case with `after` starts where its Turn left off. It uses the `session.plugins
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the Case expects to fire. Commands count as skills.
+`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. A Turn accepts the same key.
+
+| Declaration         | Meaning                                                  |
+| ------------------- | -------------------------------------------------------- |
+| `skills` with names | These skills should fire. Any other skill is unexpected. |
+| `skills: []`        | No skill should fire.                                    |
+| `skills` omitted    | Skills are not checked. The report flags none of them.   |
+
+`agents` follows the same rules on its own. Omit `triggers` to check neither.
+
+Declare each Trigger on the message that should cause it. A Case that continues a Turn starts with the skills that the Turn already loaded. List a skill on the Case only when its own prompt should fire the skill again.
 
 Suppose a review Case expects the `probe` plugin to triage an issue and delegate the review. Declare both the skill and the agent in the Case front matter.
 
@@ -86,7 +96,7 @@ Triggers and Graders act at different times:
 2. **During each Plugin Run:** Ascendo records which skills and agents fired. Baseline Runs cannot fire them because they run without your plugin.
 3. **After each Run:** the Graders score the final state on both sides.
 
-The report shows the Trigger counts beside the score. It flags the Case `MISSED` when a Trigger did not fire in every finished Plugin Run. Such Runs still count toward the Verdict. The Verdict measures what installing your plugin does. Dropping the Runs where the agent ignored your plugin would hide its failures and tilt the Verdict in its favor.
+The report shows the Trigger counts beside the score. A Run where a Trigger did not fire still counts toward the Verdict. The Verdict measures what installing your plugin does. Dropping the Runs where the agent ignored your plugin would hide its failures and tilt the Verdict in its favor.
 
 ## Servers
 

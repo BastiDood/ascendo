@@ -55,7 +55,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
 - **Turn Assertion**: an optional Grader on a Recording. Every declared assertion must pass before a descendant can resume it.
 - **Recording**: the history, Workspace, and Fake Server databases a Turn leaves for its continuations. Each Agent Runtime records the Baseline and Plugin Conditions separately.
-- **Trigger**: a skill or agent of the plugin expected to fire in a Case.
+- **Trigger**: a skill or agent of the plugin that a Run or a Recording fired. A Case and a Turn can each list the ones they expect.
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its results with the current Pin of each Agent Runtime.
 - **Excerpt**: a piece of the plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
 - **Always-Loaded Files**: the Excerpts that count as read in every Run that loads the plugin. These include skill descriptions and manifests. See the reference for each Agent Runtime.

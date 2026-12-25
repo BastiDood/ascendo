@@ -40,7 +40,7 @@ A stop takes precedence. For complete Invocations, the order is 3, 2, 4, 5, then
 
 Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. Check the prompt and overrides, start state, Plugin Set, Server Set, Fake Servers, and Graders. Compare each Grader's effective weight and `zeroOnFailure`. Check each Judge's rubric, effective Vote count, and active judge Harness settings and overrides. Enforcement alone preserves the comparison. Check source edits separately. An uncached Code Grader makes every file in `+graders/` count including Judge front matter.
 
-For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. With positive `runs`, use `total / runs` for the pinned mean and `details.passes / runs` for the pass rate when available. If `details` exists, count errors as `details.finished - runs`. Match `details.triggers` to the current Triggers by `plugin`, `kind`, and `name`. A missing `details` leaves only the score tally. Never infer pass counts from fractional scores.
+For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. With positive `runs`, use `total / runs` for the pinned mean and `details.passes / runs` for the pass rate when available. If `details` exists, count errors as `details.finished - runs`. Match `details.triggers` to the current Triggers by `plugin`, `kind`, and `name`. Do the same for each Turn in `pin.turns`. A Turn is absent there when its definition changed. A missing `details` leaves only the score tally. Never infer pass counts from fractional scores.
 
 ## Promote an Accepted Report
 
