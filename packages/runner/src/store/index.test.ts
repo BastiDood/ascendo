@@ -59,6 +59,20 @@ test('a cleanup of orphans keeps the records of Blocked Attempts', async () => {
 	await expect(store.readBlocked('first')).resolves.toStrictEqual([]);
 });
 
+test('nothing writes to a conversation after the release of its lock', async () => {
+	expect.assertions(2);
+
+	using fs = create();
+	const root = fs.mount();
+	const store = new Store(root, 'test');
+	const chains = chainsIn(root, store, ['chain']);
+	chains[Symbol.dispose]();
+	await expect(chains.block({ session: 'ask', state: {}, scores: [] })).rejects.toThrow(
+		'The lock of the conversation is released.',
+	);
+	await expect(store.readBlocked('chain')).resolves.toStrictEqual([]);
+});
+
 /** The lock is a SQLite database. It cannot lie on a virtual volume. */
 function chainsIn(root: string, store: Store, keys: readonly string[]) {
 	return new OpenChains(store, new Directories(root, 'test'), keys, new DisposableStack());

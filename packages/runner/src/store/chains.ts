@@ -69,6 +69,11 @@ interface ChainStore {
 	readonly resumeOf: (id: string) => string;
 }
 
+/** A lock that knows whether it is still held. */
+interface HeldLock extends Disposable {
+	readonly disposed: boolean;
+}
+
 /**
  * The chains of one conversation while this Invocation holds their lock. Only it can write to them.
  * Another Invocation waits and then reuses what this one stored.
@@ -77,13 +82,13 @@ export class OpenChains implements Disposable {
 	readonly #store: ChainStore;
 	readonly #directories: Directories;
 	readonly #keys: readonly string[];
-	readonly #lock: Disposable;
+	readonly #lock: HeldLock;
 
 	constructor(
 		store: ChainStore,
 		directories: Directories,
 		keys: readonly string[],
-		lock: Disposable,
+		lock: HeldLock,
 	) {
 		this.#store = store;
 		this.#directories = directories;
@@ -97,6 +102,7 @@ export class OpenChains implements Disposable {
 
 	/** Deletes every Attempt. What their Sessions reached keeps counting. Returns what is left. */
 	async clear() {
+		this.#assertHeld();
 		await settleAll(
 			this.#keys.map(async key => {
 				await this.#store.prune(key, await this.#store.readChain(key), () => false);
@@ -114,6 +120,7 @@ export class OpenChains implements Disposable {
 	 * reader thus never sees an entry whose other parts are missing.
 	 */
 	async add(index: number, fill: (staged: StagedSession) => Promise<FilledSession>) {
+		this.#assertHeld();
 		const chain = this.#keyAt(index);
 		const id = crypto.randomUUID();
 		const { cache, evidence, staging, logs } = this.#directories;
@@ -128,6 +135,7 @@ export class OpenChains implements Disposable {
 		await settleAll([entry, parts.evidence].map(async path => await makeDirectory(path)));
 
 		const { session, hasGitFile, resumable } = await fill(parts);
+		this.#assertHeld();
 		await writeJson(join(entry, SESSION), session);
 
 		await using rollback = new AsyncDisposableStack();
@@ -150,6 +158,7 @@ export class OpenChains implements Disposable {
 
 	/** The provider never accepts the history after the Session again. */
 	async lose({ id }: Pick<StoredReply, 'id'>) {
+		this.#assertHeld();
 		await loseResume(this.#store.resumeOf(id));
 	}
 
@@ -157,6 +166,7 @@ export class OpenChains implements Disposable {
 		{ chain, directory, evidence }: LocalReply,
 		{ digest, shared, full }: WrittenScore,
 	) {
+		this.#assertHeld();
 		this.#check(chain);
 		// A reader takes the shared score as the proof that the other one is complete.
 		const { scores } = filesOf(evidence.directory);
@@ -166,6 +176,7 @@ export class OpenChains implements Disposable {
 
 	/** Records that a Blocked Attempt belongs to the conversation. Two machines write the same file for it. */
 	async block({ session, state, scores }: BlockedRecord) {
+		this.#assertHeld();
 		const content = { session, state, scores };
 		const directory = join(
 			this.#directories.cache,
@@ -192,6 +203,11 @@ export class OpenChains implements Disposable {
 		await writeFile(staged.path, text);
 		await removeTree(file);
 		await move(staged.path, file);
+	}
+
+	/** Another Invocation can write as soon as the lock is free. */
+	#assertHeld() {
+		if (this.#lock.disposed) throw new TypeError('The lock of the conversation is released.');
 	}
 
 	#keyAt(index: number) {
