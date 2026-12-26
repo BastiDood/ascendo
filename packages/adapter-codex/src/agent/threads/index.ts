@@ -21,7 +21,7 @@ import { tokensOf } from '#tokens.ts';
 
 import { indexSkills, SkillRuns, type SkillPlaces } from './invoked.ts';
 
-export type { RolloutLine } from '#entries.ts';
+export type { RolloutLine };
 
 /** The history boundary and the entries after the header at their original ordinals. */
 export interface RolloutLog {

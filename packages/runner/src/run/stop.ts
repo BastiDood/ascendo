@@ -16,7 +16,7 @@ export class RateLimitedError extends AscendoError {
 	}
 }
 
-export type { Stop } from '@ascendo/reporter';
+export type { Stop };
 
 /**
  * `signal` is the caller's interrupt. `stop` aborts with the first failure or with a

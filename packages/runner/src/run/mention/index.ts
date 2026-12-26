@@ -5,7 +5,7 @@ import decodeUriComponent from 'decode-uri-component';
 
 import { normalizeText } from './normalize.ts';
 
-export { normalizeText } from './normalize.ts';
+export { normalizeText };
 
 /** The marker of the copy of every plugin below the directory of the invocation. */
 export const COPY_MARKER = '+plugins/';

@@ -50,14 +50,8 @@ export interface SessionPlugin {
 	readonly index: ExcerptIndex;
 }
 
-export type {
-	Cause,
-	CausedPessimization,
-	Disclosure,
-	Pessimization,
-	PessimizationReason,
-	UncausedPessimization,
-} from '@ascendo/reporter';
+export type { CausedPessimization, UncausedPessimization } from '@ascendo/reporter';
+export type { Cause, Disclosure, Pessimization, PessimizationReason };
 
 /** What a session observed of its plugins. */
 export interface Observed {

@@ -95,4 +95,4 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 export { MissingCredentialsError } from './credentials.ts';
 export { PluginDirectoryError, PluginFileError } from './plugin/scope.ts';
 export { PluginLoadError } from './session/plugins.ts';
-export type { ClaudeSettings } from './settings.ts';
+export type { ClaudeSettings };

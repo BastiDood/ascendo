@@ -10,6 +10,10 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
 	extends: [compose(CORE, NODE, VITEST, ZOD, SOLID, JSX_A11Y)],
 	options: { respectEslintDisableDirectives: false },
+	rules: {
+		// A module re-exports a name that it also uses through its import.
+		'unicorn/prefer-export-from': ['error', { checkUsedVariables: false }],
+	},
 	overrides: [
 		{
 			// Node runs the hooks of `registerHooks` synchronously. The hook therefore compiles synchronously.

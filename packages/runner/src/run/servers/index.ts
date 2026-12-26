@@ -19,13 +19,8 @@ import {
 
 export { digestDatabase, digestServer } from './digest.ts';
 export { ResourcesModule } from './resources/index.ts';
-export {
-	HandlerModule,
-	ToolModule,
-	listTools,
-	type FaultedTool,
-	type ToolListing,
-} from './tools/index.ts';
+export { HandlerModule, ToolModule, listTools } from './tools/index.ts';
+export type { FaultedTool, ToolListing };
 
 export interface Server {
 	readonly database: ServerDatabase;

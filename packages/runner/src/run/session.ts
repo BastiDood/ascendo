@@ -1,13 +1,13 @@
 import { addUsage } from '@ascendo/adapter/evidence';
-import type {
-	HarnessDescription,
+import {
+	type HarnessDescription,
 	SessionDescription,
-	TokenUsage,
+	type TokenUsage,
 	Totals,
 } from '@ascendo/core/harness';
 
-export { SessionDescription, Totals } from '@ascendo/core/harness';
-export type { HarnessDescription, TokenUsage } from '@ascendo/core/harness';
+export { SessionDescription, Totals };
+export type { HarnessDescription, TokenUsage };
 
 export type SessionKind = 'agent' | 'judge' | 'recording';
 

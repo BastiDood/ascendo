@@ -26,17 +26,16 @@ import { directoryOfEntry, Marketplace } from './marketplace.ts';
 import type { ResolvedScope } from './reads/index.ts';
 import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
 
-export { copyPlugins, type PluginCopy } from './copy/index.ts';
-export {
-	isInert,
-	parseFrontMatter,
-	PluginSourceError,
-	splitFrontMatter,
-} from '@ascendo/adapter/plugin';
-export type { LoadedSource } from './loaded.ts';
+export { copyPlugins } from './copy/index.ts';
+export type { PluginCopy };
+export { isInert, parseFrontMatter, splitFrontMatter } from '@ascendo/adapter/plugin';
+export { PluginSourceError };
+export type { LoadedSource };
 export { loadedPlugins, surfaceDigests } from './set.ts';
-export { checkScope, type PluginDigests } from './scope.ts';
-export { DeclaredReadsError, resolveScopes, type ResolvedScope } from './reads/index.ts';
+export { checkScope } from './scope.ts';
+export type { PluginDigests };
+export { DeclaredReadsError, resolveScopes } from './reads/index.ts';
+export type { ResolvedScope };
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 

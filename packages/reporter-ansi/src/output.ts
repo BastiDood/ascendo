@@ -52,7 +52,7 @@ import { fsum, max } from 'd3-array';
 
 import { alignedWidths, GAP, padCell, prepareTable, type Cell, type Paint } from './table.ts';
 
-export type { Paint } from './table.ts';
+export type { Paint };
 
 // A report starts in UTC, so that its date does not depend on the time zone of the reader.
 const DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });

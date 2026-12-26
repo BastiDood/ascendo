@@ -5,8 +5,8 @@ import type { HarnessReport } from '#report.ts';
 import type { REFRESH_SCOPES } from './mode.ts';
 import type { SuiteSource } from './prepare.ts';
 
-export type { HarnessReport } from '#report.ts';
-export type { Mode, Progress } from '@ascendo/reporter';
+export type { HarnessReport };
+export type { Mode, Progress };
 
 interface RunInput extends SuiteSource {
 	readonly mode: Mode;

@@ -3,13 +3,8 @@ import { ascending } from 'd3-array';
 
 import { CONDITIONS, type Condition } from './condition.ts';
 
-export {
-	PARTS,
-	type Part,
-	type HarnessVersions,
-	type RunVersions,
-	type StaleRuns,
-} from '@ascendo/reporter';
+export { PARTS, type Part } from '@ascendo/reporter';
+export type { HarnessVersions, RunVersions, StaleRuns };
 
 /** The versions checked for a Version Mismatch. */
 interface VersionedRun {

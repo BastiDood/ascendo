@@ -14,7 +14,7 @@ import { registerApp } from './app/index.ts';
 import { registerOpenReport } from './open/index.ts';
 import type { LoadRenderer } from './page.ts';
 
-export type { LoadRenderer } from './page.ts';
+export type { LoadRenderer };
 export const JSON_REPORT = {
 	name: 'report',
 	extension: 'json',

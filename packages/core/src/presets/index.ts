@@ -18,16 +18,16 @@ export {
 	or,
 	not,
 	assertion,
-	pass,
-	fail,
 	unavailable,
 	type Occurrence,
 } from './assertion.ts';
+export { pass, fail };
 export type { Expected, Predicate, Range, Times } from './match.ts';
-export { database, databases, runtime, trace, workspace } from './selection.ts';
+export { database, databases, runtime, workspace } from './selection.ts';
+export { trace };
 export { inDispatchOrder, inOrder, inReturnOrder, callsTo, read, tool } from './tools/index.ts';
 export { file, FILES as files, workspacePath } from './workspace.ts';
-export type { TextSelection } from './text.ts';
+export type { TextSelection };
 
 const REPLY = new TextSelection(
 	'The final reply',

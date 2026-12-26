@@ -31,8 +31,10 @@ import { hasGitFile, writtenPaths } from './written.ts';
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
 
-export { filesOf, type EvidenceFiles } from './files.ts';
-export { AGENT_ORDER, STEP_ORDER, StoredAgent, StoredGap, StoredStep } from './schema.ts';
+export type { EvidenceFiles } from './files.ts';
+export { filesOf };
+export { AGENT_ORDER, STEP_ORDER } from './schema.ts';
+export { StoredAgent, StoredGap, StoredStep };
 
 export type SessionManifest = z.infer<typeof Manifest>;
 const Manifest = z.strictObject({

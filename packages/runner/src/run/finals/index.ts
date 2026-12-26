@@ -11,7 +11,7 @@ import type { StoredEntry } from '#run/store.ts';
 
 import { WorkspacePlan } from './plan.ts';
 
-export { WorkspacePlan } from './plan.ts';
+export { WorkspacePlan };
 
 /**
  * The Workspaces before and after each message of an Attempt. The Store has only the files that each

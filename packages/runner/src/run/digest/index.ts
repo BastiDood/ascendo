@@ -9,18 +9,10 @@ import { ifExists, listLinkedFiles } from '#run/files.ts';
 import { digestEntries, digestSources, hashFile, workspaceHashes, type Entry } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
 
-export {
-	digestEntries,
-	digestOpen,
-	digestOrdered,
-	digestSources,
-	digestValue,
-	encodeReach,
-	hashFile,
-	sameValue,
-	type Entry,
-} from './hash.ts';
-export { ImportRecorder, type ModuleGraph } from './modules.ts';
+export { digestOpen, digestOrdered, digestValue, encodeReach, sameValue } from './hash.ts';
+export { digestEntries, digestSources, hashFile, type Entry };
+export { ImportRecorder } from './modules.ts';
+export type { ModuleGraph };
 
 /** Overlapping source digests share directory listings and content hashes. */
 export class SourceFiles {

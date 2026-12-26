@@ -32,9 +32,10 @@ import {
 
 const REPORT_PREFIX = /^[0-9a-fA-F]{1,32}$/v;
 
-export { pinConflictText, PinConflictError, type PinConflict } from '#run/pin/guard.ts';
+export { pinConflictText, type PinConflict } from '#run/pin/guard.ts';
+export { PinConflictError };
 export { InvalidPinError } from '#run/pin/file.ts';
-export { PinSourceError, type Rejection } from './source.ts';
+export { PinSourceError, type Rejection };
 
 interface PinSelection {
 	readonly root: string;

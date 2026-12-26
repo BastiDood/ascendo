@@ -3,7 +3,7 @@ import type { AdapterSettings } from '@ascendo/core';
 import type { Harness } from '@ascendo/core/harness';
 import type { HarnessSettings, Settings } from '@ascendo/reporter';
 
-export type { HarnessSettings, Settings } from '@ascendo/reporter';
+export type { HarnessSettings, Settings };
 
 /** All omitted sections share the same settings lookup. */
 export const NO_OVERRIDES: AdapterSettings = {};

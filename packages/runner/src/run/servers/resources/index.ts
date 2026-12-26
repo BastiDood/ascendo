@@ -8,7 +8,8 @@ import type { Database } from '#run/database.ts';
 
 import type { ResourceCatalog } from './prepare/index.ts';
 
-export { ResourcesModule, type ResourceCatalog } from './prepare/index.ts';
+export { ResourcesModule } from './prepare/index.ts';
+export type { ResourceCatalog };
 
 export class FakeResourceError extends AscendoError {
 	override readonly name = 'FakeResourceError';

@@ -8,7 +8,7 @@ import gracefulFs from 'graceful-fs';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-export { ifExists } from '@ascendo/adapter/files';
+export { ifExists };
 
 /**
  * Moves `from` to the absent path `to`. On Windows, a virus scanner can still hold a file of a new

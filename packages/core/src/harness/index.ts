@@ -7,7 +7,7 @@ import type { Runtime } from '#contract/runtimes.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
 
 import type { SessionRecord, Thread } from './records.ts';
-import type { HarnessDescription, Totals } from './session.ts';
+import { type HarnessDescription, Totals } from './session.ts';
 import type { JudgeDatabase, ToolServer } from './tools.ts';
 
 /** What every session of one invocation shares. */
@@ -422,20 +422,15 @@ export type {
 	ContentRecord,
 	HiddenCallRecord,
 	HookRecord,
-	SessionRecord,
-	Thread,
 	ThreadRecord,
 	ToolCompletion,
 	ToolInput,
 	ToolRequest,
 } from './records.ts';
+export type { SessionRecord, Thread };
 export type { ResourceServer } from './resources.ts';
 export type { TokenUsage } from '#contract/trace.ts';
-export { SessionDescription, Totals, type HarnessDescription } from './session.ts';
-export type {
-	JudgeDatabase,
-	ObjectSchema,
-	ToolDefinition,
-	ToolResponse,
-	ToolServer,
-} from './tools.ts';
+export { SessionDescription } from './session.ts';
+export { Totals, type HarnessDescription };
+export type { ObjectSchema, ToolDefinition, ToolResponse } from './tools.ts';
+export type { JudgeDatabase, ToolServer };

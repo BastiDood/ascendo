@@ -3,7 +3,8 @@ import { Adder } from 'd3-array';
 
 import { ownTotals, type SessionKind, type TokenUsage, type Totals } from './session.ts';
 
-export type { CostTotals, KindTotals } from '@ascendo/reporter';
+export type { KindTotals } from '@ascendo/reporter';
+export type { CostTotals };
 
 /**
  * Every session adds its tokens and its cost as it reports them, so that a session whose run is

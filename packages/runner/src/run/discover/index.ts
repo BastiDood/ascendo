@@ -352,11 +352,11 @@ function triggersOf(
 export {
 	conversationOf,
 	gradersOf,
-	type Case,
 	type CaseGraders,
 	type Judge,
 	type NamedGrader,
 } from './case.ts';
+export type { Case };
 
 export type { ConfigExport, GraderExport, JudgeFrontMatter } from './parse.ts';
 

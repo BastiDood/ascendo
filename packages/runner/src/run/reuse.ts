@@ -1,15 +1,15 @@
-import type { ObservedDigests, Reuse } from '@ascendo/reporter';
+import { ObservedDigests, type Reuse } from '@ascendo/reporter';
 import { ascending, least } from 'd3-array';
 
 import type { Observed } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
 
 export {
-	ObservedDigests,
 	Pessimization as StoredPessimization,
 	Disclosure as StoredDisclosure,
 } from '@ascendo/reporter';
-export type { Reuse } from '@ascendo/reporter';
+export { ObservedDigests };
+export type { Reuse };
 
 /** A stored session as the reuse rule reads it. */
 export interface ReusableSession {

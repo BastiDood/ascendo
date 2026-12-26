@@ -6,7 +6,8 @@ import type { SuiteRuntime } from './runtimes.ts';
 import type { Database, ServerName } from './servers.ts';
 import type { Trace } from './trace.ts';
 
-export type { FailureRate, PassRate, GraderEnforcement, ResolutionRate } from './enforcement.ts';
+export type { FailureRate, PassRate, ResolutionRate } from './enforcement.ts';
+export type { GraderEnforcement };
 
 /** Whether a trigger is a skill or an agent. A command is a skill. */
 export type TriggerKind = 'skill' | 'agent';

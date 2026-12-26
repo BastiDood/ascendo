@@ -5,25 +5,19 @@ import type { Condition } from '#run/condition.ts';
 import { gradersOf, type CaseGraders, type NamedGrader } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade, GraderOutcome } from '#run/score/index.ts';
 
-import type { CheckEvidence } from './checks/index.ts';
+import { CheckEvidence } from './checks/index.ts';
 import { judge, type Ballot, type JudgeContext } from './judge/index.ts';
 import { EvidenceError } from './session.ts';
 
-export { CheckEvidence } from './checks/index.ts';
+export { CheckEvidence };
 export { SessionEvidence } from './session.ts';
 export { tally } from './judge/index.ts';
 
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
 export { judgeDigests, prepareJudge, StoredJudgement, scrubJudgement } from './judge/index.ts';
 export { SCORE, scrubScore, type Score } from './score.ts';
-export type {
-	Ballot,
-	DigestedJudge,
-	JudgeContext,
-	Judged,
-	JudgeDigests,
-	JudgeSession,
-} from './judge/index.ts';
+export type { DigestedJudge, Judged, JudgeDigests, JudgeSession } from './judge/index.ts';
+export type { Ballot, JudgeContext };
 
 /** The last reply of a numbered Run or the reply to an earlier message in one Session. */
 export type GradedReply = NumberedRun | EarlierReply;

@@ -9,7 +9,7 @@ import { CONDITIONS, type Condition } from '#run/condition.ts';
 import type { CaseObservations, Pin, PlannedInputs } from './file.ts';
 import { chainOf } from './observed.ts';
 
-export { pinConflictText, type PinConflict } from '@ascendo/reporter';
+export { pinConflictText, type PinConflict };
 
 /** The selected Pin that a command must not replace. */
 export class PinConflictError extends AscendoError {

@@ -28,7 +28,8 @@ import { ROLES, type Role } from '#run/role.ts';
 import { differenceOf } from './evidence.ts';
 import { wilson } from './statistics.ts';
 
-export { CONFIDENCE, POWER, wilson, type Interval, type Tally } from './statistics.ts';
+export { CONFIDENCE, POWER, type Interval, type Tally } from './statistics.ts';
+export { wilson };
 export {
 	plannedRuns,
 	countedCases,
@@ -52,22 +53,19 @@ export {
 	VERDICTS,
 } from './verdict.ts';
 
+export type { CheckGrade, Flag, JudgeGrade, RoleSummary } from '@ascendo/reporter';
 export type {
 	CaseSummary,
-	CheckGrade,
 	ComparedCaseSummary,
 	ComparedRoleSummary,
 	ConditionSummary,
-	Flag,
 	GraderOutcome,
-	JudgeGrade,
-	RoleSummary,
 	ScoredRun,
 	SuiteSummary,
 	TriggerReading,
 	TriggerCount,
 	MeasuredSummary,
-} from '@ascendo/reporter';
+};
 
 /** A run or a grader passes only with a perfect score. */
 const THRESHOLD = 1;

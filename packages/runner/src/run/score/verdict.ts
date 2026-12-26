@@ -6,7 +6,8 @@ import { ROLES, type Role } from '#run/role.ts';
 import { Evidence, isComparable, rateOf, type CountedCase } from './evidence.ts';
 import { detectable, MARGIN, unionOf, type Tally } from './statistics.ts';
 
-export { VERDICTS, type RoleVerdict, type Verdict } from '@ascendo/reporter';
+export { VERDICTS } from '@ascendo/reporter';
+export type { RoleVerdict, Verdict };
 
 export interface Hypothesis {
 	readonly test: 'superiority' | 'non-inferiority' | 'non-regression';

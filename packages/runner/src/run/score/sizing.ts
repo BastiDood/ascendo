@@ -17,7 +17,8 @@ import {
 /** A role stops when the effect that it detects with 80% power is at most the margin. */
 export const TARGET = MARGIN;
 
-export type { SizingReason, WaveStop } from '@ascendo/reporter';
+export type { SizingReason } from '@ascendo/reporter';
+export type { WaveStop };
 
 /** The scores of the counted runs of one case. */
 export interface SizedCase {

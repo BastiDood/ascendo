@@ -3,7 +3,7 @@ import { CONDITIONS, type Mode } from '@ascendo/reporter';
 import { FIRST_WAVE } from './wave.ts';
 
 export const REFRESH_SCOPES = ['all', ...CONDITIONS] as const;
-export type { Mode } from '@ascendo/reporter';
+export type { Mode };
 
 /**
  * The most runs of each case in each condition that the waves of a role plan. `lite` is `full`

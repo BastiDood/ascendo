@@ -10,12 +10,8 @@ import {
 } from '@ascendo/reporter';
 import { z } from 'zod';
 
-export {
-	CaseObservations,
-	ConditionGraders,
-	PinInputs,
-	type PlannedInputs,
-} from '@ascendo/reporter';
+export { ConditionGraders, type PlannedInputs } from '@ascendo/reporter';
+export { CaseObservations, PinInputs };
 
 /** The version of the pin format. */
 export const PIN_VERSION = 6;

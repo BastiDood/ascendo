@@ -46,13 +46,8 @@ import { FIRST_WAVE } from '#run/wave.ts';
 
 import { caseEnforcement, type Limit } from './comparisons.ts';
 
-export type {
-	FinishedRun,
-	InterruptedRun,
-	Report,
-	ReportedCase,
-	RunRecord,
-} from '@ascendo/reporter';
+export type { FinishedRun, InterruptedRun } from '@ascendo/reporter';
+export type { Report, ReportedCase, RunRecord };
 
 interface ReportTurn extends PlannedTurn, Pick<Turn, 'id' | 'triggers'> {
 	readonly conversation: Pick<Turn['conversation'], 'id'>;

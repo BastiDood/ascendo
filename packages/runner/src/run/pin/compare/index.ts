@@ -12,7 +12,7 @@ import { VersionCollector } from '#run/stale.ts';
 
 import { casesOf, comparePin } from './compare.ts';
 
-export type { Pin } from '#run/pin/file.ts';
+export type { Pin };
 
 interface Comparison {
 	readonly shared: PlannedInputs;

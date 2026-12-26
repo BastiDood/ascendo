@@ -16,7 +16,7 @@ import {
 	TriggerReading,
 } from './summaries.ts';
 
-export type { Trigger } from './summaries.ts';
+export type { Trigger };
 
 const Strings = z.array(z.string()).readonly();
 const Digests = z.record(z.string(), z.string());
