@@ -11,6 +11,8 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | `+workspace/` | The Workspace. Optional. Only a root Case can have one. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file. |
 | `+graders/`   | At least one Grader. Each `.ts` or `.md` file directly inside is one Grader. Other files there are shared helpers.                   |
 
+Do not edit the files in `+workspace/` while `asc run` or an evaluation Task runs. Ascendo reads the Suite first and copies the Workspace of a Case later, right before the Case needs it. If the files changed in between, the Invocation stops and asks you to run it again. An edit after the copy has no effect until the next Invocation.
+
 ## Group Defaults
 
 Put `+config.ts` in a Group directory to set defaults for its Cases and nested Groups. The Group must contain at least one public Case at any depth. Default-export an object with `grader` for scoring and enforcement defaults, and `judge` for the Vote count. For example, `evals/+cases/tracker/+config.ts` can set `export default { judge: { votes: 5 } };`.
