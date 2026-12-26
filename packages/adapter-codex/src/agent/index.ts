@@ -7,8 +7,8 @@ import { serveTools } from '#servers.ts';
 import { codexFor, configureCodex, runTurn, threadOptions, type Sandbox } from '#session/index.ts';
 import type { CodexSettings } from '#settings.ts';
 
+import { recordingOf, writeHistory } from './history.ts';
 import { installPlugins } from './plugins/index.ts';
-import { recordingOf, writeHistory } from './recording.ts';
 import { listRollouts } from './rollouts.ts';
 import { readThreads } from './threads/index.ts';
 

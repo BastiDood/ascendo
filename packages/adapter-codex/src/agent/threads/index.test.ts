@@ -2,7 +2,7 @@ import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import {
-	countRecorded,
+	countInherited,
 	historyBoundary,
 	RolloutLineError,
 	readRollout,
@@ -18,12 +18,12 @@ describe(readRollout, () => {
 		const recorded = ['first', 'second'];
 
 		await expect(
-			countRecorded(linesOf(['first', 'second', 'third']), linesOf(recorded)),
+			countInherited(linesOf(['first', 'second', 'third']), linesOf(recorded)),
 		).resolves.toBe(2);
-		await expect(countRecorded(linesOf(['first', 'other']), linesOf(recorded))).rejects.toThrow(
-			'lost its recorded prefix',
-		);
-		await expect(countRecorded(linesOf(['first']), linesOf(recorded))).rejects.toThrow(
+		await expect(
+			countInherited(linesOf(['first', 'other']), linesOf(recorded)),
+		).rejects.toThrow('lost its recorded prefix');
+		await expect(countInherited(linesOf(['first']), linesOf(recorded))).rejects.toThrow(
 			'lost its recorded prefix',
 		);
 	});

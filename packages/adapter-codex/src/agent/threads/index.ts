@@ -90,7 +90,7 @@ export async function readThreads({ rollouts, restored, main, places }: Finished
 async function openRollout({ name, file }: Rollout, main: string | undefined, restored?: Rollout) {
 	const recorded =
 		restored?.name === name
-			? await countRecorded(readLines(file), readLines(restored.file))
+			? await countInherited(readLines(file), readLines(restored.file))
 			: 0;
 	const boundary = historyBoundary(await headerOf(name, file), recorded, main);
 
@@ -100,7 +100,7 @@ async function openRollout({ name, file }: Rollout, main: string | undefined, re
 }
 
 /** Codex appends to the copy of the recorded file. Count its lines before the new turn. */
-export async function countRecorded(
+export async function countInherited(
 	lines: AsyncGenerator<string>,
 	recorded: AsyncIterable<string>,
 ) {

@@ -97,5 +97,5 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions = {}) {
 
 export { MissingCredentialsError } from './credentials.ts';
 export { PluginLoadError } from './plugin/manifests.ts';
-export { MissingRolloutError } from './agent/recording.ts';
+export { MissingRolloutError } from './agent/history.ts';
 export type { CodexSettings } from './settings.ts';

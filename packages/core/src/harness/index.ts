@@ -76,11 +76,11 @@ export interface ResumableHistory {
 /** The harness continues a copy below `home` so that the history stays the same for every session. */
 export interface ContinuedHistory extends ResumableHistory {
 	/** The directories of each session that recorded a part of the history, the latest first. */
-	readonly places: readonly RecordedPlace[];
+	readonly places: readonly SessionPlace[];
 }
 
 /** A history keeps naming files in the directories of the session that recorded it. Both are gone. */
-export interface RecordedPlace extends Pick<SessionHome, 'cwd'> {
+export interface SessionPlace extends Pick<SessionHome, 'cwd'> {
 	readonly state: string;
 }
 

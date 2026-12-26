@@ -7,10 +7,10 @@ import { exposeServers } from '#servers.ts';
 import { runSession, type Sandbox, type SessionOptions } from '#session/index.ts';
 import { agentOptions, type ClaudeSettings } from '#settings.ts';
 
+import { listHistories, movedWorkspace, writeHistory } from './history.ts';
 import { invokedOf } from './invoked.ts';
 import { completeLog, readMissed, type MissedContext, type MissedMessage } from './missed.ts';
 import { lostReasoning } from './reasoning.ts';
-import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,
