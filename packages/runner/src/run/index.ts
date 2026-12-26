@@ -16,7 +16,6 @@ import { preparePins } from './prepare-pin/index.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport } from './report/index.ts';
 import { Scheduler } from './schedule.ts';
-import { stopOf } from './stop.ts';
 
 export type EvaluationResult = Awaited<ReturnType<typeof evaluate>>;
 
@@ -104,7 +103,7 @@ export async function evaluate(
 				conversations: each.conversations,
 				waves,
 				maxRuns,
-				stopped: stopOf(signal.aborted, each.stopped),
+				stopped: each.stopped,
 				cost: each.cost,
 				inputs,
 				pinned,

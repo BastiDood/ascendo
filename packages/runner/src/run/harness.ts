@@ -15,7 +15,7 @@ import type { StartStates } from './conversation/starts.ts';
 import type { PreparedPin, PreparePin } from './prepare-pin/index.ts';
 import { machineNames, Privacy } from './privacy/index.ts';
 import { Slots, type Scheduler } from './schedule.ts';
-import { RateLimitedError } from './stop.ts';
+import { RateLimitedError, stopOf } from './stop.ts';
 import { Meter, type StartedHarness } from './usage.ts';
 import { runRoles } from './waves.ts';
 
@@ -46,28 +46,17 @@ export class HarnessRun {
 	readonly pin: PreparedPin;
 	readonly #agent: StartedHarness;
 	readonly #judges: StartedHarness;
-	readonly #shared: Pick<SharedParts, 'maxRuns' | 'failure'>;
-	/** A rate limit stops only its own harness. */
-	readonly #stop: AbortController;
+	readonly #shared: Pick<SharedParts, 'maxRuns' | 'failure' | 'signal'>;
+	/** Aborts with the first reason that stops this harness. */
 	readonly #signal: AbortSignal;
 
-	private constructor({
-		prepared,
-		conversations,
-		pin,
-		agent,
-		judges,
-		shared,
-		stop,
-		signal,
-	}: Started) {
+	private constructor({ prepared, conversations, pin, agent, judges, shared, signal }: Started) {
 		this.prepared = prepared;
 		this.conversations = conversations;
 		this.pin = pin;
 		this.#agent = agent;
 		this.#judges = judges;
 		this.#shared = shared;
-		this.#stop = stop;
 		this.#signal = signal;
 	}
 
@@ -83,12 +72,13 @@ export class HarnessRun {
 			shared.preparePin(prepared),
 		]);
 
-		const stop = new AbortController();
-		const signal = AbortSignal.any([shared.signal, shared.failure.signal, stop.signal]);
+		// A rate limit stops only its own harness.
+		const limited = new AbortController();
+		const signal = AbortSignal.any([shared.signal, shared.failure.signal, limited.signal]);
 		const host = {
 			env,
 			onRateLimit(limit: RateLimit) {
-				stop.abort(new RateLimitedError(limit));
+				limited.abort(new RateLimitedError(limit));
 			},
 		};
 		const sessions = harness.start(host);
@@ -163,7 +153,6 @@ export class HarnessRun {
 			agent,
 			judges,
 			shared,
-			stop,
 			signal,
 		});
 	}
@@ -177,9 +166,9 @@ export class HarnessRun {
 		return { agent: this.#agent.meter.totals, judge: this.#judges.meter.totals };
 	}
 
-	/** Aborts with the first failure of any harness or with the rate limit of this one. */
+	/** Absent when nothing stopped this harness. */
 	get stopped() {
-		return AbortSignal.any([this.#shared.failure.signal, this.#stop.signal]);
+		return stopOf(this.#signal, this.#shared.signal);
 	}
 
 	async run(progress: ProgressEvents) {
@@ -206,7 +195,6 @@ export class HarnessRun {
 interface Started extends Pick<HarnessRun, 'prepared' | 'conversations' | 'pin'> {
 	readonly agent: StartedHarness;
 	readonly judges: StartedHarness;
-	readonly shared: Pick<SharedParts, 'maxRuns' | 'failure'>;
-	readonly stop: AbortController;
+	readonly shared: Pick<SharedParts, 'maxRuns' | 'failure' | 'signal'>;
 	readonly signal: AbortSignal;
 }

@@ -19,15 +19,13 @@ export class RateLimitedError extends AscendoError {
 export type { Stop };
 
 /**
- * `signal` is the caller's interrupt. `stop` aborts with the first failure or with a
- * `RateLimitedError`. Every session of the invocation observes it.
+ * Why a harness stopped. `signal` aborts with the first of these: the interrupt of the caller, a
+ * failure, or a `RateLimitedError`. Whatever follows only ends sessions that the stop already ends.
  */
-export function stopOf(interrupted: boolean, { aborted, reason }: AbortSignal): Stop | undefined {
-	// An interrupt that follows a stop only ends the sessions that the stop already ends.
-	if (aborted) {
-		return reason instanceof RateLimitedError
-			? { reason: 'rate_limit', ...reason.limit }
-			: { reason: 'error', message: formatError(reason) };
-	}
-	if (interrupted) return { reason: 'interrupt' };
+export function stopOf({ aborted, reason }: AbortSignal, interrupt: AbortSignal): Stop | undefined {
+	if (!aborted) return;
+	if (interrupt.aborted && reason === interrupt.reason) return { reason: 'interrupt' };
+	return reason instanceof RateLimitedError
+		? { reason: 'rate_limit', ...reason.limit }
+		: { reason: 'error', message: formatError(reason) };
 }

@@ -492,7 +492,7 @@ Two Invocations of `asc run` can run in one checkout at the same time. Each reus
 
 ## Stops
 
-A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `blocked`, `errored`, or `interrupted`. Its `stopped` field gives the reason. A Run is `interrupted` when the stop ended one of its Sessions or its grading.
+A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `blocked`, `errored`, or `interrupted`. Its `stopped` field gives the first reason that stopped the Harness. A later one, such as a rate limit after Ctrl+C, does not replace it. A Run is `interrupted` when the stop ended one of its Sessions or its grading.
 
 The Verdicts of a stopped report read the Counted Runs that finished before the stop. A stop can drop single Runs or whole Cases. A partial Verdict can therefore differ from the final one in either direction. It is not final. The next Invocation reuses the Counted Runs from the Store and runs the others.
 
