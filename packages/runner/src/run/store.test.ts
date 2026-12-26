@@ -21,7 +21,7 @@ test('failed publication rolls back private parts and preserves the existing des
 	const publication = store.add({ chain: 'chain', id: 'run' }, async ({ recording }) => {
 		await mkdir(recording);
 		return {
-			shareable: false,
+			hasGitFile: true,
 			recorded: true,
 			session: {
 				startedAt: 'start',

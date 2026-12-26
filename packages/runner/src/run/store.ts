@@ -122,8 +122,8 @@ interface ScoreTexts {
 
 interface FilledSession {
 	readonly session: StoredSession;
-	/** Git can commit the evidence as a whole. */
-	readonly shareable: boolean;
+	/** The evidence holds a file that Git interprets. */
+	readonly hasGitFile: boolean;
 	/** The session is a turn that later sessions continue. */
 	readonly recorded: boolean;
 }
@@ -201,16 +201,17 @@ export class Store {
 		};
 		await settleAll([entry, parts.evidence].map(async path => await makeDirectory(path)));
 
-		const { session, shareable, recorded } = await fill(parts);
+		const { session, hasGitFile, recorded } = await fill(parts);
 		await writeJson(join(entry, SESSION), session);
 
 		const directory = join(this.#cache, chain, id);
 		await using rollback = new AsyncDisposableStack();
-		if (shareable) {
-			await move(parts.evidence, join(entry, EVIDENCE));
-		} else {
+		if (hasGitFile) {
+			// Git would commit only a part of it.
 			const destination = join(this.#evidence, chain, id);
 			await place(parts.evidence, destination, rollback);
+		} else {
+			await move(parts.evidence, join(entry, EVIDENCE));
 		}
 		if (recorded) await place(parts.recording, this.recordingOf(id), rollback);
 		await place(entry, directory);

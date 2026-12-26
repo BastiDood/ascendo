@@ -73,6 +73,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 			databases,
 			details: detailsFile,
 			gaps,
+			hasGitFile,
 		} = await writeEvidence(
 			evidence,
 			{ ...agent, histories, workspace: cwd, worlds },
@@ -102,7 +103,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		return {
 			session,
-			shareable: isPortable(agent),
+			hasGitFile,
 			recorded: recorded !== null,
 		};
 	});
@@ -165,20 +166,4 @@ function describe(
 		...scrubbedCauses(observed, scrub),
 	};
 	return { session: described, details };
-}
-
-/** Git reads its own files at every depth. A teammate would get only a part of such a workspace. */
-function isPortable({ changes }: Pick<Launched['agent'], 'changes'>) {
-	return !changes.some(({ path }) => path.split('/').some(name => isGitFile(name)));
-}
-
-function isGitFile(name: string) {
-	switch (name) {
-		case '.git':
-		case '.gitattributes':
-		case '.gitignore':
-			return true;
-		default:
-			return false;
-	}
 }

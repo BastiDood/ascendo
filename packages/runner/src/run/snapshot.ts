@@ -4,7 +4,6 @@ import { dirname, join, relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll } from '@ascendo/adapter/settle';
-import type { WorkspaceChange } from '@ascendo/core';
 
 import type { Database } from './database.ts';
 import { ifExists, listFiles } from './files.ts';
@@ -67,21 +66,14 @@ function databaseOf(directory: string, server: string) {
 	return join(directory, `${server}${EXTENSION}`);
 }
 
-/** Only the files that the session wrote. The start of the session has the others. */
-export async function writeChanges(
-	directory: string,
-	workspace: string,
-	changes: readonly WorkspaceChange[],
-) {
+/** Copies the files at the relative `paths` of `from` to the same paths of `to`. */
+export async function copyFiles(from: string, to: string, paths: readonly string[]) {
 	await settleAll(
-		changes
-			.values()
-			.filter(({ status }) => status !== 'deleted')
-			.map(async ({ path }) => {
-				const target = join(directory, path);
-				await mkdir(dirname(target), { recursive: true });
-				await copyFile(join(workspace, path), target, constants.COPYFILE_FICLONE);
-			}),
+		paths.map(async path => {
+			const target = join(to, path);
+			await mkdir(dirname(target), { recursive: true });
+			await copyFile(join(from, path), target, constants.COPYFILE_FICLONE);
+		}),
 	);
 }
 

@@ -20,12 +20,13 @@ import type { Redaction } from '#run/leak.ts';
 import type { PathMap } from '#run/paths/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { SessionDescription } from '#run/session.ts';
-import { writeChanges, writeDatabases, type WorldState } from '#run/snapshot.ts';
+import { copyFiles, writeDatabases, type WorldState } from '#run/snapshot.ts';
 import { TranscriptBuilder } from '#run/transcript/index.ts';
 
 import { filesOf } from './files.ts';
 import { StoredAgent, StoredGap, StoredStep } from './schema.ts';
 import { scrubbedNames, scrubbedCalls, scrubRecord, scrubThread } from './scrub.ts';
+import { hasGitFile, writtenPaths } from './written.ts';
 
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
@@ -76,7 +77,7 @@ export async function keepHistories(
 
 /**
  * Write everything that grades a session. The Harness reads its own formats here once. Returns where
- * each part is and the known gaps.
+ * each part is, the known gaps, and whether it holds a Git file.
  */
 export async function writeEvidence(
 	staging: string,
@@ -126,13 +127,14 @@ export async function writeEvidence(
 		invoked: scrubbedNames(invoked, scrub),
 		calls: scrubbedCalls(calls, scrub),
 	});
+	const written = writtenPaths(changes);
 	await settleAll([
 		writeFile(
 			parts.transcript,
 			transcript.values().map(step => `${JSON.stringify(step)}\n`),
 		),
 		writeDatabases(parts.databases, worlds),
-		writeChanges(parts.workspace, workspace, changes),
+		copyFiles(workspace, parts.workspace, written),
 		writeFile(
 			parts.manifest,
 			JSON.stringify({
@@ -144,7 +146,7 @@ export async function writeEvidence(
 			}),
 		),
 	]);
-	return { ...parts, gaps };
+	return { ...parts, gaps, hasGitFile: hasGitFile(written) };
 }
 
 /** Each Tool that the Session got. This includes a Tool without a call. */
