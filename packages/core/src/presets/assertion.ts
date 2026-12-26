@@ -1,3 +1,4 @@
+import type { Promisable } from 'type-fest';
 import { z } from 'zod';
 
 import {
@@ -7,7 +8,6 @@ import {
 	type GradeContext,
 	type Assertion,
 	type AssertionResult,
-	type Evaluation,
 } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
@@ -32,7 +32,7 @@ const METRIC = z.object({ kind: z.literal('metric'), ...CHECK });
 
 export function metric<const S extends Selection>(
 	selection: S,
-	evaluate: (inputs: Inputs<S>) => Evaluation<MetricResult>,
+	evaluate: (inputs: Inputs<S>) => Promisable<MetricResult>,
 ): Metric {
 	const bindings = new Bindings(selection);
 	return {
@@ -131,7 +131,7 @@ export interface Occurrence extends Assertion {
 }
 
 export function occurrence(
-	evaluate: (context: GradeContext, times?: Times) => Evaluation<AssertionResult>,
+	evaluate: (context: GradeContext, times?: Times) => Promisable<AssertionResult>,
 	sources: readonly EvidenceSource[],
 ) {
 	return Object.assign(assertionFrom(evaluate, sources), {
@@ -148,7 +148,7 @@ function bindTimes<T>(evaluate: (context: GradeContext, times: Times) => T, time
 
 export function assertion<const S extends Selection>(
 	selection: S,
-	evaluate: (inputs: Inputs<S>) => Evaluation<AssertionResult>,
+	evaluate: (inputs: Inputs<S>) => Promisable<AssertionResult>,
 ) {
 	const bindings = new Bindings(selection);
 	return assertionFrom(bindings.bind(evaluate), bindings.sources);
@@ -162,7 +162,7 @@ export function assertionFrom(
 }
 
 function withSources<T>(
-	evaluate: (context: GradeContext) => Evaluation<T>,
+	evaluate: (context: GradeContext) => Promisable<T>,
 	sources: readonly EvidenceSource[],
 ) {
 	const load = prepare<T>;
@@ -174,9 +174,9 @@ function withSources<T>(
 
 function prepare<T>(
 	sources: readonly EvidenceSource[],
-	evaluate: (context: GradeContext) => Evaluation<T>,
+	evaluate: (context: GradeContext) => Promisable<T>,
 	context: GradeContext,
-): Evaluation<T> {
+): Promisable<T> {
 	if (typeof context.load === 'undefined') return evaluate(context);
 
 	const loading = context.load(sources);
@@ -188,7 +188,7 @@ function prepare<T>(
 async function evaluateLoaded<T>(
 	loading: Promise<void>,
 	context: GradeContext,
-	evaluate: (context: GradeContext) => Evaluation<T>,
+	evaluate: (context: GradeContext) => Promisable<T>,
 ) {
 	await loading;
 	return await evaluate(context);

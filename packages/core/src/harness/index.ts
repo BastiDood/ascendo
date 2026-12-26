@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { UnknownRecord } from 'type-fest';
+import type { Except, Promisable, UnknownRecord } from 'type-fest';
 
 import type { AdapterSettings } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
@@ -241,7 +241,7 @@ export interface HarnessSessions<
 	) => Promise<SessionIndex>;
 	readonly agent: (run: AgentRun<Agent>) => Promise<AgentOutcome>;
 	/** Prepare database Tools only for the databases supplied in `setup`. Concurrent Votes may come from different Judges. */
-	readonly prepareJudge: (setup: JudgeSetup) => CastVote<Vote> | Promise<CastVote<Vote>>;
+	readonly prepareJudge: (setup: JudgeSetup) => Promisable<CastVote<Vote>>;
 	/**
 	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner
 	 * therefore redacts every text that it stores of a session. It never changes a file or a database. The harness redacts its raw log.
@@ -284,7 +284,7 @@ interface Voting<Settings> {
  * A Suite can list Harnesses with different Session inputs. Only the Runner supplies those
  * inputs after Discovery checks the settings against the corresponding override schema.
  */
-export interface HarnessConfig extends Omit<Harness, 'start' | 'judge'> {
+export interface HarnessConfig extends Except<Harness, 'start' | 'judge'> {
 	readonly judge?: HarnessConfig;
 	readonly start: (host: HarnessHost) => HarnessSessions<never, never>;
 }

@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type { Promisable } from 'type-fest';
 
-import type { GradeContext, Assertion, AssertionResult, Evaluation } from '#contract/grade.ts';
+import type { GradeContext, Assertion, AssertionResult } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
 import { assertionFrom, pass, fail, unavailable } from './assertion.ts';
@@ -8,7 +9,7 @@ import { match, requireCondition, type Predicate } from './match.ts';
 
 export type Expectation<T> = StandardSchemaV1 | Predicate<T>;
 
-type ReadText = (context: GradeContext) => Evaluation<string | null | undefined>;
+type ReadText = (context: GradeContext) => Promisable<string | null | undefined>;
 
 type TextOperation = 'contains' | 'equals' | 'matches';
 
@@ -70,7 +71,7 @@ export class TextSelection {
 		return this.#check(async text => await satisfies(this.#label, text, expected));
 	}
 
-	#check(test: (text: string) => Evaluation<AssertionResult>) {
+	#check(test: (text: string) => Promisable<AssertionResult>) {
 		return assertionFrom(async context => {
 			const text = await this.#read(context);
 			if (typeof text === 'undefined') return unavailable(`${this.#label} is absent.`);

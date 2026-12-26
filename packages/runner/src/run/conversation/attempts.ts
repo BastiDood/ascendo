@@ -1,3 +1,5 @@
+import type { NonEmptyTuple } from 'type-fest';
+
 /** A stored Session as the links between the messages of an Attempt read it. */
 export interface LinkedSession {
 	readonly id: string;
@@ -6,7 +8,7 @@ export interface LinkedSession {
 }
 
 /** The Sessions of one Attempt in the order of its messages. A failure can end it early. */
-export type Attempt<Session> = readonly [Session, ...Session[]];
+export type Attempt<Session> = NonEmptyTuple<Session>;
 
 /**
  * The Attempts that the Sessions of each message form. Every Attempt begins with a Session of its own.

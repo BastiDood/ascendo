@@ -1,3 +1,4 @@
+import type { Promisable } from 'type-fest';
 import { z } from 'zod';
 
 import type { GraderEnforcement } from './enforcement.ts';
@@ -100,8 +101,6 @@ export interface Grader extends GraderSettings {
 	readonly check: Assertion | Metric;
 }
 
-export type Evaluation<T> = T | Promise<T>;
-
 export interface AssertionResult {
 	readonly value: boolean | null;
 	readonly rationale: string;
@@ -120,10 +119,10 @@ interface EvidenceRequirements {
 
 export interface Assertion extends EvidenceRequirements {
 	readonly kind: 'assertion';
-	readonly evaluate: (context: GradeContext) => Evaluation<AssertionResult>;
+	readonly evaluate: (context: GradeContext) => Promisable<AssertionResult>;
 }
 
 export interface Metric extends EvidenceRequirements {
 	readonly kind: 'metric';
-	readonly evaluate: (context: GradeContext) => Evaluation<MetricResult>;
+	readonly evaluate: (context: GradeContext) => Promisable<MetricResult>;
 }

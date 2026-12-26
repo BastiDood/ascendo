@@ -1,5 +1,5 @@
 import type { NormalizeRouteDefinition, ParamsOutput, SearchOutput } from '@1gr14/route0';
-import type { JsonObject, ReadonlyDeep } from 'type-fest';
+import type { JsonObject, Promisable, ReadonlyDeep } from 'type-fest';
 
 import type { Annotations, Icon } from './mcp.ts';
 import type { Database } from './servers.ts';
@@ -50,7 +50,7 @@ interface StaticMetadata extends ResourceMetadata {
 interface StaticText extends StaticMetadata, ResourceText {}
 interface StaticBlob extends StaticMetadata, ResourceBlob {}
 export type StaticResource = StaticText | StaticBlob;
-export type ResourceReadResult = ResourceData | undefined | Promise<ResourceData | undefined>;
+export type ResourceReadResult = Promisable<ResourceData | undefined>;
 
 export interface ResourceContext<Handle = Database> {
 	readonly uri: string;

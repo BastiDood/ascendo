@@ -1,6 +1,7 @@
 import { DatabaseSync, constants } from 'node:sqlite';
 
 import type { DatabaseProvider, Row, SchemaModule } from '@ascendo/core/database';
+import type { Promisable } from 'type-fest';
 
 const {
 	SQLITE_DELETE,
@@ -120,7 +121,7 @@ export class Database {
 
 	/** A reader that never accesses `db` pays for no copy. The copy lives until the reader settles. */
 	async withSnapshot<Result>(
-		read: (snapshot: { readonly db: Database['handle'] }) => Result | Promise<Result>,
+		read: (snapshot: { readonly db: Database['handle'] }) => Promisable<Result>,
 	) {
 		using scope = new DisposableStack();
 		const source = this.#source;

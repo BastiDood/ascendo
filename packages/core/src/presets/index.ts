@@ -7,7 +7,6 @@ export {
 	type AssertionResult,
 	type Metric,
 	type MetricResult,
-	type Evaluation,
 } from '#contract/grade.ts';
 export { agent, skill } from './agents.ts';
 export type { AgentSelector } from './scope.ts';

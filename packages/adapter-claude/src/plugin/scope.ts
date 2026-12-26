@@ -17,7 +17,7 @@ import type {
 	PluginScope,
 	StartCommand,
 } from '@ascendo/core/harness';
-import type { UnknownRecord } from 'type-fest';
+import type { Except, UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import { agentAttributesOf, attributesOf, type AgentAttributes, type Attributes } from './front.ts';
@@ -146,7 +146,7 @@ interface Prompt extends Document {
 interface Anchor {
 	readonly anchor: string;
 	/** Whether its body is also surface depends on every anchor of the plugin. */
-	readonly activation: Omit<Activation, 'surface'>;
+	readonly activation: Except<Activation, 'surface'>;
 }
 
 type Origin = 'root' | 'child' | 'command';
