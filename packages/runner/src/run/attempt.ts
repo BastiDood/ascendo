@@ -15,7 +15,7 @@ import type { Invocation } from './invocation.ts';
 import { namedTriggers } from './invoked.ts';
 import { lockChain } from './lock/index.ts';
 import type { Chain } from './plan/index.ts';
-import type { FinishedRun } from './report.ts';
+import type { FinishedRun } from './report/index.ts';
 import { unionOf } from './reuse.ts';
 import { scheduleAttempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';

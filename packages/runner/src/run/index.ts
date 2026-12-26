@@ -25,7 +25,7 @@ import { planChains, type Chain, type PlannedTurn } from './plan/index.ts';
 import { checkStart } from './preflight.ts';
 import { harnessCopies, prepareSuite } from './prepare.ts';
 import { createReportId } from './report-id.ts';
-import { buildReport, recordingRoots } from './report.ts';
+import { buildReport, recordingRoots } from './report/index.ts';
 import { observationDigests } from './reuse.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';

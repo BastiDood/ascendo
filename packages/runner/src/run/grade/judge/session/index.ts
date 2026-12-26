@@ -1,4 +1,4 @@
-import type { SessionIndex } from '#run/trace/index.ts';
+import type { SessionIndex } from '#run/grade/trace/index.ts';
 
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
 

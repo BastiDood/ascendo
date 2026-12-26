@@ -24,7 +24,8 @@ import {
 import { expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
-import { WorkspacePlan } from './finals/index.ts';
+import { WorkspacePlan } from '#run/finals/index.ts';
+
 import { createTrace } from './trace/index.ts';
 import { PlannedView } from './workspace.ts';
 

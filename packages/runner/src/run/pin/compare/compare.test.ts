@@ -1,8 +1,8 @@
 import { commandOutcome } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
-import { caseEnforcement } from '#run/comparisons.ts';
 import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from '#run/pin/file.ts';
+import { caseEnforcement } from '#run/report/comparisons.ts';
 
 import { comparePin, type PinCase } from './compare.ts';
 

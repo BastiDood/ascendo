@@ -7,7 +7,7 @@ import { once } from '@ascendo/adapter/settle';
 import type { LoadedPlugin } from '@ascendo/core/harness';
 import { ascending } from 'd3-array';
 
-import { loadedPlugins } from '#run/plugin/set.ts';
+import { loadedPlugins } from '#run/plugin/index.ts';
 
 /** The files that a Case definition covers by an import and that belong to a Plugin. An edit of one changes both. */
 export class SharedFiles {

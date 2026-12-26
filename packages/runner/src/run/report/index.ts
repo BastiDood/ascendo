@@ -25,11 +25,10 @@ import {
 import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
-import { caseEnforcement, type Limit } from './comparisons.ts';
-import { turnKey, type Case, type Turn } from './discover/index.ts';
-import { compareWithPin, type Pin } from './pin/compare/index.ts';
-import type { Chain, PlannedTurn } from './plan/index.ts';
-import type { Reuse } from './reuse.ts';
+import { turnKey, type Case, type Turn } from '#run/discover/index.ts';
+import { compareWithPin, type Pin } from '#run/pin/compare/index.ts';
+import type { Chain, PlannedTurn } from '#run/plan/index.ts';
+import type { Reuse } from '#run/reuse.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -41,9 +40,11 @@ import {
 	type CaseInput,
 	POWER,
 	TARGET,
-} from './score/index.ts';
-import { staleRunsOf } from './stale.ts';
-import { FIRST_WAVE } from './wave.ts';
+} from '#run/score/index.ts';
+import { staleRunsOf } from '#run/stale.ts';
+import { FIRST_WAVE } from '#run/wave.ts';
+
+import { caseEnforcement, type Limit } from './comparisons.ts';
 
 export type {
 	FinishedRun,

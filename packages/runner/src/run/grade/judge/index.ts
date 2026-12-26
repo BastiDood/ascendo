@@ -14,8 +14,11 @@ import { z } from 'zod';
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Judge } from '#run/discover/index.ts';
-import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/schema.ts';
+import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/index.ts';
 import { copyTree, ifExists } from '#run/files.ts';
+import { EvidenceError, type SessionEvidence } from '#run/grade/session.ts';
+import { NORMALIZATION_VERSION, type SessionIndex } from '#run/grade/trace/index.ts';
+import type { SessionWorkspace } from '#run/grade/workspace.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { ReportedJudge } from '#run/reported.ts';
 import { castVotes } from '#run/schedule.ts';
@@ -26,12 +29,9 @@ import {
 } from '#run/session.ts';
 import { NO_OVERRIDES, ownOverrides, type HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
-import { NORMALIZATION_VERSION, type SessionIndex } from '#run/trace/index.ts';
-import type { SessionWorkspace } from '#run/workspace.ts';
 
-import { judgeDatabases, type DatabaseInputs } from './judge/databases.ts';
-import { REFERENCE, renderSession } from './judge/session.ts';
-import { EvidenceError, type SessionEvidence } from './session.ts';
+import { judgeDatabases, type DatabaseInputs } from './databases/index.ts';
+import { REFERENCE, renderSession } from './session/index.ts';
 
 const JUDGE_RENDERING = 7;
 const SYSTEM_PROMPT = [

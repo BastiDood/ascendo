@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Judge } from '#run/discover/index.ts';
 
-import { judgeDigests, tally } from './judge.ts';
+import { judgeDigests, tally } from './index.ts';
 
 describe('judge votes', () => {
 	test('uses the sole Vote as the score', () => {

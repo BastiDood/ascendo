@@ -14,12 +14,13 @@ import {
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
+import { caseGrades, type GradeResult } from '#run/grade/index.ts';
+import { pinnableOf, pinSourceOf } from '#run/pin/manage/source.ts';
+import type { PlannedTurn } from '#run/plan/index.ts';
+import { hypothesisOf, judgeRoles, scoreRun } from '#run/score/index.ts';
+
 import { caseEnforcement } from './comparisons.ts';
-import { caseGrades, type GradeResult } from './grade/index.ts';
-import { pinnableOf, pinSourceOf } from './pin/manage/source.ts';
-import type { PlannedTurn } from './plan/index.ts';
-import { type ReportInput, buildReport, recordingRoots } from './report.ts';
-import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
+import { type ReportInput, buildReport, recordingRoots } from './index.ts';
 
 const SKILL = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
 const RECORDING = {

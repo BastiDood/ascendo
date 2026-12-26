@@ -5,7 +5,7 @@ import { digestValue } from './digest/index.ts';
 import type { Case, ServerStart, Turn } from './discover/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
-import { loadedPlugins, surfaceDigests } from './plugin/set.ts';
+import { loadedPlugins, surfaceDigests } from './plugin/index.ts';
 import type { ResumeData } from './resume.ts';
 import type { Server } from './servers/index.ts';
 import type { Overrides } from './settings.ts';

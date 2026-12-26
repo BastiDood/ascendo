@@ -34,6 +34,7 @@ export {
 	splitFrontMatter,
 } from '@ascendo/adapter/plugin';
 export type { LoadedSource } from './loaded.ts';
+export { loadedPlugins, surfaceDigests } from './set.ts';
 export { checkScope, type PluginDigests } from './scope.ts';
 export { DeclaredReadsError, resolveScopes, type ResolvedScope } from './reads/index.ts';
 

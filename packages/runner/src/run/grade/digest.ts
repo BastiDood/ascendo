@@ -14,7 +14,8 @@ import {
 } from '#run/digest/index.ts';
 import type { Case, NamedGrader } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
-import { NORMALIZATION_VERSION } from '#run/trace/index.ts';
+
+import { NORMALIZATION_VERSION } from './trace/index.ts';
 
 const CHECK_VERSION = 1;
 

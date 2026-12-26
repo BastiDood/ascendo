@@ -21,17 +21,18 @@ import type { PathMap } from '#run/paths/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { SessionDescription } from '#run/session.ts';
 import { copyFiles, writeDatabases, type WorldState } from '#run/snapshot.ts';
-import { TranscriptBuilder } from '#run/transcript/index.ts';
 
 import { filesOf } from './files.ts';
 import { StoredAgent, StoredGap, StoredStep } from './schema.ts';
 import { scrubbedNames, scrubbedCalls, scrubRecord, scrubThread } from './scrub.ts';
+import { TranscriptBuilder } from './transcript/index.ts';
 import { hasGitFile, writtenPaths } from './written.ts';
 
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
 
 export { filesOf, type EvidenceFiles } from './files.ts';
+export { AGENT_ORDER, STEP_ORDER, StoredAgent, StoredGap, StoredStep } from './schema.ts';
 
 export type SessionManifest = z.infer<typeof Manifest>;
 const Manifest = z.strictObject({

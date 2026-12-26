@@ -8,7 +8,7 @@ import { versionsOf, type OpenStart } from './chain.ts';
 import type { Condition } from './condition.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
-import { loadedPlugins } from './plugin/set.ts';
+import { loadedPlugins } from './plugin/index.ts';
 import type { OpenServer } from './servers/index.ts';
 import type { SessionKind } from './session.ts';
 import type { Overrides } from './settings.ts';

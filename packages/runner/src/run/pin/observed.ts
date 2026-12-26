@@ -1,7 +1,7 @@
 import { ascending } from 'd3-array';
 
 import type { Condition } from '#run/condition.ts';
-import { surfaceDigests } from '#run/plugin/set.ts';
+import { surfaceDigests } from '#run/plugin/index.ts';
 import type { ObservedDigests } from '#run/reuse.ts';
 
 import type { CaseObservations, PlannedInputs } from './file.ts';

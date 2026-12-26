@@ -2,10 +2,10 @@ import { settledValue } from '@ascendo/adapter/settle';
 import type { EvidenceSource, GradeContext, Trace } from '@ascendo/core';
 
 import type { Database } from '#run/database.ts';
-import { createTrace } from '#run/trace/index.ts';
+import { EvidenceError, type Loading, type SessionEvidence } from '#run/grade/session.ts';
+import { createTrace } from '#run/grade/trace/index.ts';
 
 import { SessionDatabases } from './databases.ts';
-import { EvidenceError, type Loading, type SessionEvidence } from './session.ts';
 
 /** Code Graders share their trace, Workspace views, and connections until the last check settles. */
 export class CheckEvidence implements GradeContext<Database['handle']>, Disposable {

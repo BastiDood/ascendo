@@ -11,7 +11,8 @@ import {
 import type { Invocation } from '#run/invocation.ts';
 import { readDatabase, type Snapshots } from '#run/snapshot.ts';
 import type { StoredEntry } from '#run/store.ts';
-import { SessionWorkspace } from '#run/workspace.ts';
+
+import { SessionWorkspace } from './workspace.ts';
 
 export type Loading = Promise<void> | undefined;
 

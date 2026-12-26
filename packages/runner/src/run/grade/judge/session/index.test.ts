@@ -1,10 +1,10 @@
 import { parseFrontMatter, splitFrontMatter } from '@ascendo/adapter/plugin';
 import { assert, expect, test } from 'vitest';
 
-import { StoredAgent, StoredStep } from '#run/evidence/schema.ts';
+import { StoredAgent, StoredStep } from '#run/evidence/index.ts';
 
+import { renderSession } from './index.ts';
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
-import { renderSession } from './session.ts';
 
 test('untrusted agent text stays on one JSON line before the field definitions', () => {
 	expect.assertions(3);

@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
+import { caseOf, checkOf, judgeOf } from '#run/discover/case.fixture.ts';
+import { blockedGrades } from '#run/grade/index.ts';
+
 import { caseEnforcement, decideComparison } from './comparisons.ts';
-import { caseOf, checkOf, judgeOf } from './discover/case.fixture.ts';
-import { blockedGrades } from './grade/index.ts';
 
 const THIRD = { passes: 1, per: 3 };
 const MINIMUM = {

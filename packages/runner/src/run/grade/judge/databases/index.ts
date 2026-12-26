@@ -2,7 +2,7 @@ import type { JudgeDatabase } from '@ascendo/core/harness';
 
 import type { Snapshots } from '#run/snapshot.ts';
 
-import { querySnapshot } from './databases/query.ts';
+import { querySnapshot } from './query.ts';
 
 export interface DatabaseInputs {
 	readonly ddl: Readonly<Record<string, string>>;

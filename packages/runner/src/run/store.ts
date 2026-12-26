@@ -16,7 +16,7 @@ import {
 } from '#artifacts.ts';
 
 import { encodeReach } from './digest/index.ts';
-import { filesOf } from './evidence/files.ts';
+import { filesOf } from './evidence/index.ts';
 import {
 	ifExists,
 	move,

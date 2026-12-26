@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { StoredAgent, StoredGap, StoredStep } from '#run/evidence/schema.ts';
+import { StoredAgent, StoredGap, StoredStep } from '#run/evidence/index.ts';
 import { SessionDescription } from '#run/session.ts';
 
 /** The JSON Schemas of what a Judge reads. The stored evidence parses with the same shapes. */

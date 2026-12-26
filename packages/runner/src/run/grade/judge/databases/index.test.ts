@@ -7,7 +7,7 @@ import { assert, expect, test } from 'vitest';
 import { createTemplate, ServerDatabase } from '#run/database.ts';
 import { readDatabase } from '#run/snapshot.ts';
 
-import { judgeDatabases } from './databases.ts';
+import { judgeDatabases } from './index.ts';
 
 test('the Judge snapshot retains mutations from the earlier message and the one after it', async () => {
 	expect.assertions(2);

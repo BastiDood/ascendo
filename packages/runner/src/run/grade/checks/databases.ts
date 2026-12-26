@@ -3,10 +3,9 @@ import { settledValue } from '@ascendo/adapter/settle';
 
 import type { Start } from '#run/chain.ts';
 import type { Database } from '#run/database.ts';
+import type { Loading } from '#run/grade/session.ts';
 import type { Invocation } from '#run/invocation.ts';
 import type { Snapshots } from '#run/snapshot.ts';
-
-import type { Loading } from './session.ts';
 
 /** Each Code Grader sees the same handle for a Fake Server. Only Votes need the bytes again. */
 export class SessionDatabases implements Disposable {

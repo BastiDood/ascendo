@@ -5,9 +5,9 @@ import { once } from '@ascendo/adapter/settle';
 import type { Workspace, WorkspaceChange, WorkspaceView } from '@ascendo/core';
 import { workspacePath } from '@ascendo/core/presets';
 
-import type { Start } from './chain.ts';
-import type { FinalWorkspaces, WorkspacePlan } from './finals/index.ts';
-import type { StoredEntry } from './store.ts';
+import type { Start } from '#run/chain.ts';
+import type { FinalWorkspaces, WorkspacePlan } from '#run/finals/index.ts';
+import type { StoredEntry } from '#run/store.ts';
 
 interface ChangedSession {
 	readonly start: Start;

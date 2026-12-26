@@ -13,10 +13,10 @@ import {
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
-import { createTrace } from '#run/trace/index.ts';
-import { TranscriptBuilder } from '#run/transcript/index.ts';
+import { TranscriptBuilder } from '#run/evidence/transcript/index.ts';
+import { WorkspacePlan } from '#run/finals/index.ts';
 
-import { WorkspacePlan } from './finals/index.ts';
+import { createTrace } from './trace/index.ts';
 import { PlannedView } from './workspace.ts';
 
 const NO_FILES = new PlannedView(async () => await Promise.resolve(WorkspacePlan.EMPTY));
