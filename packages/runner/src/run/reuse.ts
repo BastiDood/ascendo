@@ -97,6 +97,17 @@ export function compareStarts({ id: a, startedAt: x }: Started, { id: b, started
 	return x === y ? ascending(a, b) : ascending(x, y);
 }
 
+/** Whether `state` stands for the current inputs of a chain without a session of its own there. */
+export function stateHolds(
+	chain: StoredChain,
+	state: ReusableSession['state'],
+	digests: CurrentDigests,
+) {
+	// An unreadable session could have reached anything.
+	const ids = chain.broken.length > 0 ? Object.keys(state) : reachOf(chain);
+	return holds(ids, state, digests);
+}
+
 /**
  * Every dependency that a session of the chain reached. An errored session counts too. An unreadable
  * one could have reached anything. Only sessions of exactly the current state then hold.

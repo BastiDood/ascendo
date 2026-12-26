@@ -15,7 +15,7 @@ import {
 	stagingDirectory,
 } from '#artifacts.ts';
 
-import { encodeReach } from './digest/index.ts';
+import { digestValue, encodeReach } from './digest/index.ts';
 import { filesOf } from './evidence/index.ts';
 import {
 	ifExists,
@@ -49,6 +49,8 @@ const SCORES = '+scores';
 const EVIDENCE = '+evidence';
 /** It is beside the IDs of the sessions. */
 const REACHED = '+reached';
+/** Beside the sessions of the last message of a conversation. */
+const BLOCKED = '+blocked';
 const JSON_FILE = '.json';
 
 /** Stands for a text that quotes a session or a grader in what every teammate gets. */
@@ -95,6 +97,20 @@ export interface StoredEvidence extends Pick<SessionDetails, 'ddl' | 'changes'> 
 }
 
 const Reached = z.array(z.string());
+
+export type BlockedRecord = Readonly<z.infer<typeof BlockedRecord>>;
+/**
+ * A Blocked Attempt has no reply to the messages after its last one. This record beside the replies to
+ * the last message of the conversation tells for which inputs of the missed messages it counts.
+ */
+const BlockedRecord = z.strictObject({
+	/** The ID of the Session that a Grader blocked. */
+	session: z.string(),
+	/** The digest of everything that a missed message can reach. */
+	state: StoredSession.shape.state,
+	/** The digest of each Grader that would have run on the missed messages. */
+	scores: z.array(z.string()).readonly(),
+});
 
 /** A session of the store with where its parts are. */
 export interface StoredEntry extends ReusableSession {
@@ -183,6 +199,26 @@ export class Store {
 			reached,
 			broken,
 		} satisfies StoredChain<StoredEntry>;
+	}
+
+	/** The Blocked Attempts of the conversation that ends with `chain`. */
+	async loadBlocked(chain: string) {
+		const directory = join(this.#cache, chain, BLOCKED);
+		const files = await entriesOf(directory);
+		const records = await Promise.all(
+			files.map(async ({ name }) => await readJson(join(directory, name), BlockedRecord)),
+		);
+		return records.filter(record => typeof record !== 'undefined');
+	}
+
+	/** Two machines that record the same Attempt write the same file. */
+	async addBlocked(chain: string, { session, state, scores }: BlockedRecord) {
+		const content = { session, state, scores };
+		const name = `${digestValue(content)}${JSON_FILE}`;
+		await this.#replace(
+			join(this.#cache, chain, BLOCKED, name),
+			`${JSON.stringify(content)}\n`,
+		);
 	}
 
 	/**
@@ -368,7 +404,7 @@ export class Store {
 		const lists = await Promise.all(
 			chains.map(async ({ directory }) => await sessionsIn(directory)),
 		);
-		const ids = new Set([REACHED, ...lists.flat()]);
+		const ids = new Set([REACHED, BLOCKED, ...lists.flat()]);
 		const entries = await entriesOf(this.#evidence);
 		const evidence = directoriesOf(entries).map(chain => join(this.#evidence, chain));
 		const parents = [

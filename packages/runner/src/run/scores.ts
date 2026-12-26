@@ -1,16 +1,8 @@
 import type { EvidenceSource } from '@ascendo/core';
 import type { z } from 'zod';
 
-import { isBlocked } from './attempts/outcome.ts';
-import { withEvidence } from './chain.ts';
 import type { Case, CaseGraders, Judge, NamedGrader } from './discover/index.ts';
-import {
-	SCORE,
-	tally,
-	type DigestedJudge,
-	type Score,
-	type StoredJudgement,
-} from './grade/index.ts';
+import { SCORE, type DigestedJudge, type Score, type StoredJudgement } from './grade/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { PathMap } from './paths/index.ts';
 import { Store, type StoredEntry, type StoredEvidence } from './store.ts';
@@ -134,6 +126,13 @@ export class ScorePlan {
 		);
 	}
 
+	/** The digest that names each score in the Store. */
+	get digests() {
+		return Iterator.concat(this.checks, this.judges)
+			.map(({ digest }) => digest)
+			.filter(digest => digest !== null);
+	}
+
 	/** Whether this machine has or can compute every score of the Session. */
 	covers(entry: ScoredSession, earlier: readonly StoredEvidence[] | undefined) {
 		return Iterator.concat(this.checks, this.judges).every(
@@ -142,67 +141,11 @@ export class ScorePlan {
 				typeof score.evidenceOf(entry, earlier) !== 'undefined',
 		);
 	}
-
-	/** Whether a stored score of a blocking Grader ends the conversation at this reply. */
-	async hasStoredBlock(entry: StoredEntry) {
-		const scores = await Promise.all([
-			...this.checks.map(async check => {
-				const stored = await check.read(entry, text => text);
-				return stored?.score;
-			}),
-			...this.judges.map(async judge => {
-				const stored = await judge.read(entry, text => text);
-				return typeof stored === 'undefined' ? stored : tally(stored.verdicts);
-			}),
-		]);
-		return isBlocked(scores.filter(score => typeof score !== 'undefined'));
-	}
 }
 
-interface PlannedMessage {
-	readonly scores: ScorePlan;
-}
-
-/**
- * Whether this machine has or can compute every score that the Attempt needs. Nothing after a reply
- * that a stored score blocks needs one.
- */
-export async function canScoreAll(
-	attempt: readonly StoredEntry[],
-	messages: readonly PlannedMessage[],
-) {
-	const missing = firstUnscored(attempt, messages);
-	return typeof missing === 'undefined'
-		? true
-		: await hasBlocked(attempt, messages.slice(0, missing));
-}
-
-/** The index of the first answered message with a score that this machine neither has nor can compute. */
-export function firstUnscored(
-	attempt: readonly ScoredSession[],
-	messages: readonly PlannedMessage[],
-) {
-	let earlier: readonly StoredEvidence[] | undefined = [];
-	for (const [index, { scores }] of messages.entries()) {
-		const entry = attempt[index];
-		if (typeof entry === 'undefined') return;
-		if (!scores.covers(entry, earlier)) return index;
-		earlier = withEvidence(earlier, entry);
-	}
-}
-
-/** Whether a stored score ends the Attempt at one of the earlier `messages`. */
-export async function hasBlocked(
-	attempt: readonly StoredEntry[],
-	messages: readonly PlannedMessage[],
-) {
-	const blocked = await Promise.all(
-		messages.map(async ({ scores }, index) => {
-			const entry = attempt[index];
-			return typeof entry === 'undefined' ? false : await scores.hasStoredBlock(entry);
-		}),
-	);
-	return blocked.includes(true);
+/** Whether the scores of the blocking Graders of one reply end the conversation. */
+export function isBlocked(scores: Iterable<number>) {
+	return Iterator.from(scores).some(score => score < 1);
 }
 
 function needsPriorWorkspace({ kind }: EvidenceSource) {
