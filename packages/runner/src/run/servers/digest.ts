@@ -1,15 +1,56 @@
 import { posix } from 'node:path';
 
-import type { ToolFile } from '#suite/servers.ts';
+import type { DatabaseProvider } from '@ascendo/core/database';
+import type { ToolDefinition } from '@ascendo/core/harness';
 
-import { digestSources, digestValue, type Entry } from './hash.ts';
-import type { ModuleGraph } from './modules.ts';
+import {
+	digestOrdered,
+	digestSources,
+	digestValue,
+	digestWithImports,
+	SourceFiles,
+	type Entry,
+	type ModuleGraph,
+} from '#run/digest/index.ts';
+import type { ServerFiles, ToolFile } from '#suite/servers.ts';
 
 /** A change to permitted SQL invalidates Sessions that executed a handler. */
-export const HANDLER_SQL_VERSION = 1;
+const HANDLER_SQL_VERSION = 1;
+
+/** Adapter upgrades alone preserve the digest. Raw SQLite has no adapter. */
+export function digestDatabase(adapter: Pick<DatabaseProvider, 'id' | 'settings'> | undefined) {
+	if (typeof adapter === 'undefined') return null;
+
+	const { id, settings = {} } = adapter;
+	return digestValue({ id, settings });
+}
+
+interface ServerDigestInputs {
+	readonly catalog: readonly ToolDefinition[];
+	readonly database: string | null;
+}
+
+/** Read one snapshot for both the full Pin definition and selective Session reuse. */
+export async function digestServer(
+	modules: ModuleGraph,
+	suite: string,
+	{ id, tools }: Pick<ServerFiles, 'id' | 'tools'>,
+	{ catalog: listing, database }: ServerDigestInputs,
+) {
+	const root = `+servers/${id}`;
+	const {
+		digest: sources,
+		external,
+		entries,
+	} = await digestWithImports(modules, new SourceFiles(), suite, [root]);
+	const catalog = digestOrdered(listing);
+	const full = digestValue({ catalog, database, sources, sql: HANDLER_SQL_VERSION });
+	const { common, handlers } = handlerDigests(modules, root, tools, entries);
+	return { full, external, handlers, digest: digestValue({ catalog, database, common }) };
+}
 
 /** Tool directories own their private files. Imports decide which digests cover shared files. */
-export function serverDigests(
+export function handlerDigests(
 	modules: ModuleGraph,
 	root: string,
 	tools: Iterable<ToolFile>,

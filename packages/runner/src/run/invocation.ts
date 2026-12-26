@@ -30,6 +30,8 @@ export interface DigestedServer {
 	readonly server: Server;
 	readonly digest: string;
 	readonly full: string;
+	/** The files outside its directory that `full` covers through an import. */
+	readonly external: readonly string[];
 	readonly handlers: ReadonlyMap<string, string>;
 }
 

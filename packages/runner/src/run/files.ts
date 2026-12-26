@@ -1,4 +1,4 @@
-import { chmod, constants, cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, constants, cp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -23,6 +23,24 @@ export async function listFiles(directory: string) {
 		if (entry.isFile()) files.push(join(entry.parentPath, entry.name));
 		return files;
 	}, []);
+}
+
+/** Every file below `directory` with those behind a link. A copy without links has the same files. */
+export async function listLinkedFiles(directory: string): Promise<string[]> {
+	const entries = await readdir(directory, { withFileTypes: true });
+	const files = await Promise.all(
+		entries.map(async entry => {
+			const path = join(directory, entry.name);
+			const target = entry.isSymbolicLink()
+				? await ifExists(async () => await stat(path))
+				: entry;
+			// A link can point at nothing.
+			if (typeof target === 'undefined') return [];
+			if (target.isDirectory()) return await listLinkedFiles(path);
+			return target.isFile() ? [path] : [];
+		}),
+	);
+	return files.flat();
 }
 
 /** Missing files are absent. Invalid files are stale unless the caller reports the error. */

@@ -10,8 +10,9 @@ import {
 	digestWithImports,
 	SourceFiles,
 	type ModuleGraph,
+	type SourceDigest,
 } from '#run/digest/index.ts';
-import type { Case, CodeCheck, Turn } from '#run/discover/index.ts';
+import type { Case, NamedGrader } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
 import { NORMALIZATION_VERSION } from '#run/trace/index.ts';
 
@@ -19,28 +20,17 @@ const CHECK_VERSION = 1;
 
 export type CodeDigests = ReturnType<typeof codeDigests>;
 
+/** What each Code Grader of a Case can read decides the files that its digest covers. */
 export function codeDigests(source: GraderSources) {
-	return {
-		all: new Memo(async (evalCase: Case | Turn) => {
-			const files = await source(evalCase);
-			return digestValue({
-				check: CHECK_VERSION,
-				files,
-				evidence: evalCase.graders.map(checkEvidence),
-			});
-		}),
-		checks: new Memo(
-			(evalCase: Case | Turn) =>
-				new Memo(async (grader: CodeCheck) => {
-					const files = await source(evalCase, grader.id);
-					return digestValue({
-						check: CHECK_VERSION,
-						files,
-						evidence: checkEvidence(grader),
-					});
-				}),
-		),
-	};
+	return new Memo(
+		(evalCase: Case) =>
+			new Memo(async (named: NamedGrader) => {
+				const { digest: files, external } = await source(evalCase, named);
+				const evidence = checkEvidence(named);
+				const digest = digestValue({ check: CHECK_VERSION, files, evidence });
+				return { digest, external } satisfies SourceDigest;
+			}),
+	);
 }
 
 /** The Trace is derived from stored Evidence and knows nothing about the current Tool catalog. */
@@ -49,7 +39,7 @@ function checkEvidence({
 	grader: {
 		check: { sources },
 	},
-}: CodeCheck) {
+}: NamedGrader) {
 	const normalization = sources.some(({ kind }) => kind === 'trace')
 		? NORMALIZATION_VERSION
 		: null;
@@ -67,15 +57,15 @@ function compareSources(left: EvidenceSource, right: EvidenceSource) {
 		: ascending(left.kind, right.kind);
 }
 
-type GraderSources = ReturnType<typeof graderSources>;
+type GraderSources = (evalCase: Case, named: NamedGrader) => Promise<SourceDigest>;
 
 /**
- * Each cached check covers its own source, its imports, and the shared files.
- * The Pin can also need the entire directory. Both use one inventory per Case.
+ * A cached check covers its own source, its imports, and the shared files. An uncached one can read
+ * any file in `+graders/` including Judge front matter.
  */
 export function graderSources(modules: ModuleGraph) {
 	const files = new SourceFiles();
-	const inventory = new Memo(async ({ directory, graders, judges }: Case | Turn) => {
+	const inventories = new Memo(async ({ directory, graders, judges }: Case) => {
 		const root = join(directory, '+graders');
 		const ids = new Set<string>();
 		for (const { id } of graders) ids.add(id);
@@ -88,9 +78,15 @@ export function graderSources(modules: ModuleGraph) {
 		return { root, ids, shared };
 	});
 
-	return async (evalCase: Case | Turn, id?: string) => {
-		const { root, ids, shared } = await inventory.get(evalCase);
-		const paths = typeof id === 'undefined' ? [...ids, ...shared] : [...shared, id];
-		return await digestWithImports(modules, root, files, paths);
+	const directories = new Memo(async (evalCase: Case) => {
+		const { root, ids, shared } = await inventories.get(evalCase);
+		return await digestWithImports(modules, files, root, [...shared, ...ids]);
+	});
+
+	return async (evalCase: Case, { id, grader }: NamedGrader) => {
+		if (!grader.cache) return await directories.get(evalCase);
+
+		const { root, shared } = await inventories.get(evalCase);
+		return await digestWithImports(modules, files, root, [...shared, id]);
 	};
 }

@@ -17,7 +17,7 @@ const NOTHING = { scores: new ScorePlan([], []) };
 const EARLIER = { scores: NO_SCORES };
 const ASK = caseOf({ id: 'refund/ask' });
 const KEYING = {
-	codeDigests: codeDigests(async () => await Promise.resolve('source')),
+	codeDigests: codeDigests(async () => await Promise.resolve({ digest: 'source', external: [] })),
 	judgeDigests: judgeDigests({ harness: 'stub', runtime: 'stub', settings: {} }),
 };
 

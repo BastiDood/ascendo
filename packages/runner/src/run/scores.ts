@@ -119,12 +119,14 @@ export class ScorePlan {
 		{ codeDigests, judgeDigests }: Pick<Invocation, 'codeDigests' | 'judgeDigests'>,
 		{ subject, graders, judges }: OwnedGraders,
 	) {
-		const digests = codeDigests.checks.get(subject);
+		const digests = codeDigests.get(subject);
 		const checks = await Promise.all(
-			graders.map(
-				async named =>
-					new PlannedCheck(named, named.grader.cache ? await digests.get(named) : null),
-			),
+			graders.map(async named => {
+				if (!named.grader.cache) return new PlannedCheck(named, null);
+
+				const { digest } = await digests.get(named);
+				return new PlannedCheck(named, digest);
+			}),
 		);
 		return new ScorePlan(
 			checks,

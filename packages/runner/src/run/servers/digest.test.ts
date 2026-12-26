@@ -5,9 +5,9 @@ import { create } from 'node:vfs';
 
 import { expect, test } from 'vitest';
 
-import { digestDatabase, digestServer } from './index.ts';
-import { ModuleGraph } from './modules.ts';
-import { serverDigests } from './server.ts';
+import { ModuleGraph } from '#run/digest/modules.ts';
+
+import { digestDatabase, digestServer, handlerDigests } from './digest.ts';
 
 const SUITE = resolve('evals');
 const ROOT = '+servers/docs';
@@ -127,5 +127,5 @@ function digests(graph: ModuleGraph, changed?: string) {
 		path,
 		hash: path === changed ? 'new' : 'old',
 	}));
-	return serverDigests(graph, ROOT, TOOLS, entries);
+	return handlerDigests(graph, ROOT, TOOLS, entries);
 }

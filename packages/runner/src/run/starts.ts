@@ -2,24 +2,27 @@ import { constants, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
+import type { Promisable } from 'type-fest';
 
 import {
 	digestWorkspace,
 	digestValue,
 	digestWithImports,
+	SourceFiles,
 	type ModuleGraph,
+	type SourceDigest,
 	type WorkspaceSnapshot,
 } from './digest/index.ts';
-import type { Case, Conversation } from './discover/index.ts';
+import { conversationOf, type Case } from './discover/index.ts';
 
-/** A case or a conversation. Its `+world.ts` and workspace start a job that continues no turn. */
-export type StartOrigin = Pick<Case | Conversation, 'directory' | 'workspace'>;
+/** A root Case. Its `+world.ts` and its Workspace start each conversation. */
+export type StartOrigin = Pick<Case, 'directory' | 'workspace'>;
 
 /** What every session that starts at an origin loads. */
-export interface StartCopy {
+export interface StartCopy extends SourceDigest {
 	/** The copy of `+workspace/`; absent without one. */
 	readonly workspace?: WorkspaceSnapshot;
-	/** The digest of `+world.ts`, its imports, and the files of the copy, which the session keys cover. */
+	/** The digest of `+world.ts`, its imports, and the files of `+workspace/`, which the session keys cover. */
 	readonly digest: string;
 }
 
@@ -29,43 +32,73 @@ export interface StartCopy {
  * a file that the digest does not cover.
  */
 export async function copyStarts(modules: ModuleGraph, cases: Iterable<Case>, directory: string) {
-	const origins = new Set<StartOrigin>();
-	for (const evalCase of cases) origins.add(evalCase.continues?.conversation ?? evalCase);
+	return await loadStarts(modules, cases, async (source, index) => {
+		const target = join(directory, String(index));
+		await cp(source, target, {
+			recursive: true,
+			dereference: true,
+			mode: constants.COPYFILE_FICLONE,
+		});
+		return target;
+	});
+}
 
+/** The digests alone for a command that starts no session. */
+export async function digestStarts(modules: ModuleGraph, cases: Iterable<Case>) {
+	// Such a command must not read the Workspace of the Suite as a copy.
+	const digests: ReadonlyMap<StartOrigin, SourceDigest> = await loadStarts(
+		modules,
+		cases,
+		source => source,
+	);
+	return digests;
+}
+
+/** `place` returns the directory to read the `+workspace/` of a start from. */
+async function loadStarts(
+	modules: ModuleGraph,
+	cases: Iterable<Case>,
+	place: (source: string, index: number) => Promisable<string>,
+) {
+	const origins = new Set<StartOrigin>();
+	for (const evalCase of cases) {
+		const [root] = conversationOf(evalCase);
+		origins.add(root);
+	}
+
+	const sources = new SourceFiles();
 	return new Map(
 		await settleAll(
-			origins.values().map(async (origin, index) => {
-				const target = join(directory, String(index));
-				return [origin, await copyStart(modules, origin, target)] as const;
-			}),
+			origins
+				.values()
+				.map(async (origin, index) => [origin, await loadStart(origin, index)] as const),
 		),
 	);
-}
 
-/** The copy that `copyStarts` made of an origin. */
-export function startCopyOf(starts: ReadonlyMap<StartOrigin, StartCopy>, origin: StartOrigin) {
-	const copy = starts.get(origin);
-	if (typeof copy === 'undefined') {
-		throw new TypeError(`The start \`${origin.directory}\` was not copied.`);
+	async function loadStart(
+		{ directory, workspace: source }: StartOrigin,
+		index: number,
+	): Promise<StartCopy> {
+		const { digest: world, external } = await digestWithImports(modules, sources, directory, [
+			'+world.ts',
+		]);
+
+		if (typeof source === 'undefined') return { digest: digestValue({ world }), external };
+
+		const placed = await place(source, index);
+		const { digest: workspace, hashes } = await digestWorkspace(placed);
+		return {
+			digest: digestValue({ world, workspace }),
+			external,
+			workspace: { directory: placed, hashes },
+		};
 	}
-	return copy;
 }
 
-async function copyStart(
-	modules: ModuleGraph,
-	{ directory, workspace }: StartOrigin,
-	target: string,
-) {
-	const world = await digestWithImports(modules, directory, void 0, ['+world.ts']);
-
-	if (typeof workspace === 'undefined') return { digest: digestValue({ world }) };
-
-	await cp(workspace, target, {
-		recursive: true,
-		dereference: true,
-		mode: constants.COPYFILE_FICLONE,
-	});
-	const { digest: workspaceDigest, hashes } = await digestWorkspace(target);
-	const digest = digestValue({ world, workspace: workspaceDigest });
-	return { workspace: { directory: target, hashes }, digest };
+export function startOf<Start>(starts: ReadonlyMap<StartOrigin, Start>, origin: StartOrigin) {
+	const start = starts.get(origin);
+	if (typeof start === 'undefined') {
+		throw new TypeError(`The start \`${origin.directory}\` is unknown.`);
+	}
+	return start;
 }

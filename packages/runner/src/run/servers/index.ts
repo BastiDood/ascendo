@@ -17,6 +17,7 @@ import {
 	type ToolListing,
 } from './tools/index.ts';
 
+export { digestDatabase, digestServer } from './digest.ts';
 export { ResourcesModule } from './resources/index.ts';
 export {
 	HandlerModule,

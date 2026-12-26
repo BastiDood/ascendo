@@ -33,6 +33,7 @@ test('named and collective selections share handles and preserve Server Set orde
 			server,
 			digest: '',
 			full: '',
+			external: [],
 			handlers: new Map<string, string>(),
 		});
 	}

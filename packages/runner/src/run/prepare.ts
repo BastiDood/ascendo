@@ -4,7 +4,7 @@ import { Memo } from '@ascendo/adapter/memo';
 
 import { artifactsDirectory } from '#artifacts.ts';
 
-import { digestDatabase, digestServer, ImportRecorder } from './digest/index.ts';
+import { ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
 import { pathTrieOf } from './mention/index.ts';
@@ -16,7 +16,7 @@ import {
 	type LoadedSource,
 	type Plugin,
 } from './plugin/index.ts';
-import { listTools, type Server } from './servers/index.ts';
+import { digestDatabase, digestServer, listTools, type Server } from './servers/index.ts';
 
 /** Where an invocation finds the suite and the plugins. */
 export interface SuiteSource {
