@@ -3,7 +3,6 @@ import { digestValue, type SourceDigest } from '#run/digest/index.ts';
 import { conversationOf, gradersOf, type Case } from '#run/discover/index.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { gradingOf, type Grading } from '#run/scores.ts';
-import { ownOverrides } from '#run/settings.ts';
 import { startOf } from '#run/starts.ts';
 
 type DefinitionInputs = Pick<Invocation, 'settings' | 'codeDigests' | 'judgeDigests' | 'starts'>;
@@ -49,7 +48,7 @@ async function messageDefinition(
 	);
 	const definition = {
 		prompt: subject.prompt,
-		overrides: ownOverrides(subject.overrides, settings.run.harness),
+		overrides: subject.overrides.get(settings.run.harness) ?? {},
 		checks: Object.fromEntries(checks.map(({ id, source }) => [id, source.digest])),
 		judges: judges.map(judge => {
 			const { digest } = judgeDigests.get(judge);

@@ -5,10 +5,7 @@ import type { HarnessSettings, Settings } from '@ascendo/reporter';
 
 export type { HarnessSettings, Settings };
 
-/** All omitted sections share the same settings lookup. */
-export const NO_OVERRIDES: AdapterSettings = {};
-
-/** Discovery supplies one section for each applicable Harness. */
+/** The section of each Harness that the file declares one for. */
 export type Overrides = ReadonlyMap<string, AdapterSettings>;
 
 export function resolveSettings(
@@ -30,7 +27,7 @@ export function resolveSettings(
 	} satisfies Settings;
 }
 
-/** Both Conditions and every Attempt share a Case or Turn's resolved settings. */
+/** Both Conditions and every Attempt share the resolved settings of a message. */
 export class AgentSettings {
 	readonly #id;
 	readonly #bySection;
@@ -38,23 +35,14 @@ export class AgentSettings {
 	constructor(run: HarnessSettings) {
 		const { harness, runtime, settings } = run;
 		this.#id = harness;
-		this.#bySection = new Memo((section: AdapterSettings) =>
-			section === NO_OVERRIDES
+		this.#bySection = new Memo((section?: AdapterSettings) =>
+			typeof section === 'undefined'
 				? run
 				: { harness, runtime, settings: { ...settings, ...section } },
 		);
 	}
 
 	get(overrides: Overrides) {
-		const section = ownOverrides(overrides, this.#id);
-		return this.#bySection.get(section);
+		return this.#bySection.get(overrides.get(this.#id));
 	}
-}
-
-export function ownOverrides(overrides: Overrides, harness: string) {
-	const section = overrides.get(harness);
-	if (typeof section === 'undefined') {
-		throw new TypeError(`Discovery resolved no overrides for \`${harness}\`.`);
-	}
-	return section;
 }

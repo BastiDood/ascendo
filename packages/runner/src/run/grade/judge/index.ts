@@ -27,7 +27,7 @@ import {
 	SessionDescription as StoredDescription,
 	type SessionDescription,
 } from '#run/session.ts';
-import { NO_OVERRIDES, ownOverrides, type HarnessSettings } from '#run/settings.ts';
+import type { HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
 import { judgeDatabases, type DatabaseInputs } from './databases/index.ts';
@@ -236,12 +236,14 @@ export function judgeDigests(harness: HarnessSettings) {
 		runtime: harness.runtime,
 	});
 	return new Memo(({ id, rubric, frontMatter, overrides }: Judge) => {
-		const section = ownOverrides(overrides, harness.harness);
+		const section = overrides.get(harness.harness);
 		const ballot = {
 			id,
 			rubric,
 			settings:
-				section === NO_OVERRIDES ? harness.settings : { ...harness.settings, ...section },
+				typeof section === 'undefined'
+					? harness.settings
+					: { ...harness.settings, ...section },
 			votes: frontMatter.votes,
 		};
 		const schema = StoredJudgement.transform((value, { issues }) => {

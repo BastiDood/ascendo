@@ -13,25 +13,27 @@ const harnesses = [CLAUDE, CODEX];
 
 describe(resolveHarnesses, () => {
 	test.for([
-		{ fields: {}, ids: ['claude', 'codex'], expected: {} },
-		{ fields: { harness: { claude: {} } }, ids: ['claude'], expected: {} },
+		{ fields: {}, ids: ['claude', 'codex'], expected: [] },
+		{ fields: { harness: { claude: {} } }, ids: ['claude'], expected: [['claude', {}]] },
 		{
 			fields: { harness: { claude: { effort: 'HIGH' } } },
 			ids: ['claude'],
-			expected: { effort: 'high' },
+			expected: [['claude', { effort: 'high' }]],
 		},
 		{
 			fields: { harness: { claude: { effort: 'high' }, codex: {} } },
 			ids: ['claude', 'codex'],
-			expected: { effort: 'high' },
+			expected: [
+				['claude', { effort: 'high' }],
+				['codex', {}],
+			],
 		},
 	])('selects Case Harnesses and resolves overrides %o', async ({ fields, ids, expected }) => {
-		expect.assertions(3);
+		expect.assertions(2);
 		const { harness } = parsePrompt({ role: 'target', ...fields });
 		const { selected, overrides } = await resolveHarnesses('a.md', harness, harnesses);
 		expect(selected.values().toArray()).toStrictEqual(ids);
-		expect(overrides.get('claude')).toStrictEqual(expected);
-		expect(overrides.get('codex')).toStrictEqual({});
+		expect(overrides.entries().toArray()).toStrictEqual(expected);
 	});
 
 	test.for(['judge', 'grader', 'session', 'harness', 'role', 'constructor'])(
@@ -49,13 +51,13 @@ describe(resolveHarnesses, () => {
 		},
 	);
 
-	test('gives an omitted constructor section empty overrides', async () => {
+	test('gives an omitted constructor section no overrides', async () => {
 		expect.assertions(1);
 		const { overrides } = await resolveHarnesses('a.md', new Map([['claude', {}]]), [
 			CLAUDE,
 			{ ...CODEX, id: 'constructor' },
 		]);
-		expect(overrides.get('constructor')).toStrictEqual({});
+		expect(overrides.has('constructor')).toBe(false);
 	});
 
 	test.for(['typo', '__proto__'])(

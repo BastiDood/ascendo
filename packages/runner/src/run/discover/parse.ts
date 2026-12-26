@@ -24,7 +24,6 @@ import { z } from 'zod';
 import type { Database } from '#run/database.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import { ROLES } from '#run/role.ts';
-import { NO_OVERRIDES } from '#run/settings.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
@@ -65,7 +64,10 @@ export class InvalidOverridesError extends AscendoError {
 	}
 }
 
-/** A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. */
+/**
+ * A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. A
+ * Harness without a section has none.
+ */
 export async function resolveHarnesses(
 	file: string,
 	selection: HarnessSelection | undefined,
@@ -73,21 +75,20 @@ export async function resolveHarnesses(
 ) {
 	const ids = new Set(harnesses.values().map(({ id }) => id));
 	const selected = selectHarnesses(file, ids, selection?.keys());
-	const entries = await Promise.all(
-		harnesses.map(async ({ id, overrides }) => {
+	const resolved = new Map<string, AdapterSettings>();
+	await Promise.all(
+		harnesses.values().map(async ({ id, overrides }) => {
 			const section = selection?.get(id);
-			if (typeof section === 'undefined') {
-				return [id, NO_OVERRIDES] satisfies [string, AdapterSettings];
-			}
+			if (typeof section === 'undefined') return;
 
 			const result = await overrides['~standard'].validate(section);
-			if (typeof result.issues === 'undefined') {
-				return [id, result.value] satisfies [string, AdapterSettings];
+			if (typeof result.issues !== 'undefined') {
+				throw new InvalidOverridesError(file, id, result.issues);
 			}
-			throw new InvalidOverridesError(file, id, result.issues);
+			resolved.set(id, result.value);
 		}),
 	);
-	return { selected, overrides: new Map(entries) };
+	return { selected, overrides: resolved };
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */
