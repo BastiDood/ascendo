@@ -4,18 +4,18 @@ Each Case is a directory below `+cases/` holding a `+prompt.md`. Its path there 
 
 If you move a Case, its ID changes. Ascendo then runs it again. The report lists it under `changed` and does not compare it with the Pin.
 
-| File          | Contents                                                                                                   |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `+prompt.md`  | The first user message. The agent does not see the front matter.                                           |
-| `+world.ts`   | The World. Optional.                                                                                       |
-| `+workspace/` | The Workspace. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file.                |
-| `+graders/`   | The Graders. Each `.ts` or `.md` file directly inside is one Grader. Other files there are shared helpers. |
+| File          | Contents                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `+prompt.md`  | One user message. The agent does not see the front matter.                                                                           |
+| `+world.ts`   | The World. Optional. Only a root Case can have one.                                                                                  |
+| `+workspace/` | The Workspace. Optional. Only a root Case can have one. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file. |
+| `+graders/`   | At least one Grader. Each `.ts` or `.md` file directly inside is one Grader. Other files there are shared helpers.                   |
 
 ## Group Defaults
 
 Put `+config.ts` in a Group directory to set defaults for its Cases and nested Groups. The Group must contain at least one public Case at any depth. Default-export an object with `grader` for scoring and enforcement defaults, and `judge` for the Vote count. For example, `evals/+cases/tracker/+config.ts` can set `export default { judge: { votes: 5 } };`.
 
-Each omitted key inherits from the immediate parent. Top-level Groups and Cases inherit from the Suite. Set a key in Case front matter to override the inherited default. This also applies to Cases that continue a Turn. Use `zeroOnFailure: false` to disable zeroing. Set an enforcement leaf to `null` to clear only that inherited requirement.
+Each omitted key inherits from the immediate parent. Top-level Groups and Cases inherit from the Suite. Set a key in Case front matter to override the inherited default. This also applies to Cases with `after`. Use `zeroOnFailure: false` to disable zeroing. Set an enforcement leaf to `null` to clear only that inherited requirement.
 
 ## Front Matter
 
@@ -26,6 +26,7 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 | `role`                                          | Required. `target` or `canary`.                                                                                    |
 | `judge.votes`                                   | Override the inherited number of Votes per Judge. Use a positive integer.                                          |
 | `grader.zeroOnFailure`                          | Override the inherited setting for zeroing the Run Score on failure.                                               |
+| `grader.blockOnFailure`                         | Override the inherited setting for ending a Conversation on failure. Defaults to `false`.                          |
 | `grader.enforcement.plugin.minPassRate`         | Set a minimum pass rate instead of a maximum failure rate.                                                         |
 | `grader.enforcement.plugin.minResolutionRate`   | Require a minimum share of Resolved outcomes.                                                                      |
 | `grader.enforcement.plugin.maxFailureRate`      | Set an absolute failure limit for each Grader in this Case. Use `null` to clear this inherited requirement.        |
@@ -36,7 +37,7 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 | `harness`                                       | A nonempty map of Agent Runtime IDs to settings. Omit `harness` to run the Case on every configured Agent Runtime. |
 | `session.plugins`                               | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
 | `session.servers`                               | Replaces the `session.servers` list from `+config.ts`.                                                             |
-| `after`                                         | The Turn to continue, written as `<conversation>/<turn>`.                                                          |
+| `after`                                         | The ID of the Case whose reply this message answers. See [Conversations](./conversations.md).                      |
 
 Use the IDs from `+config.ts`. An unknown ID stops the Invocation. To select only Claude Code with its configured settings, use `harness: { claude: {} }`.
 
@@ -62,11 +63,11 @@ grader:
         per: 1
 ```
 
-A Case with `after` starts where its Turn left off. It uses the `session.plugins` and `session.servers` of the Turn and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+A Case with `after` starts where the reply before it left off. It uses the `session.plugins` and `session.servers` of its root Case and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. A Turn accepts the same key.
+`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills.
 
 | Declaration         | Meaning                                                  |
 | ------------------- | -------------------------------------------------------- |
@@ -76,7 +77,7 @@ A Case with `after` starts where its Turn left off. It uses the `session.plugins
 
 `agents` follows the same rules on its own. Omit `triggers` to check neither.
 
-Declare each Trigger on the message that should cause it. A Case that continues a Turn starts with the skills that the Turn already loaded. List a skill on the Case only when its own prompt should fire the skill again.
+Declare each Trigger on the Case whose message should cause it. The next Case starts with the skills that are already loaded. List a skill there only when its own prompt should fire the skill again.
 
 Suppose a review Case expects the `probe` plugin to triage an issue and delegate the review. Declare both the skill and the agent in the Case front matter.
 
@@ -100,7 +101,7 @@ The report shows the Trigger counts beside the score. A Run where a Trigger did 
 
 ## Servers
 
-- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only the Cases and Recordings that ran it.
+- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only the messages whose Sessions ran it.
 - If `session.servers` does not list a server of your plugin, the Run behaves as if the user never connected that server.
 - If `session.servers` does not list a Fake Server, that server sees no calls and `db` has no database for it. A Grader that expects zero calls to it passes.
 
@@ -111,5 +112,5 @@ The report shows the Trigger counts beside the score. A Run where a Trigger did 
 - A Case has exactly one World. To test another start state, write another Case.
 - Servers absent from the World start empty. The World cannot fill a view or a server outside the `session.servers` of the Case.
 - If the World has rows, `+config.ts` needs a database adapter.
-- A fault turns a Tool result into a Tool error. With `attempt`, only that numbered call in each Run fails. Without it, all of them do.
+- A fault turns a Tool result into a Tool error. With `attempt`, only that numbered call fails. Without it, all of them do. Ascendo counts the calls again at each message. In a Conversation, the numbered call can thus fail once per message.
 - A fault cannot depend on the input of the call.

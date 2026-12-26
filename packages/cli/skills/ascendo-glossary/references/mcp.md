@@ -58,13 +58,13 @@ export default tool.handler(({ input, structured }) => {
    - Given the same input, call number, and starting database state, return the same result and make the same database changes.
    - Define tables, indexes, and triggers in `+schema.ts` or `+schema.sql` before the first call. Handlers may query and change rows, use transactions, and use savepoints. SQLite rejects schema changes, database attachments, and all `PRAGMA` statements except `data_version` during calls.
    - Store all state shared across calls in `db`. Select the adapter with `database` in `+config.ts` or omit it to use raw SQLite.
-   - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent Sessions share modules. A Recording restores the database but cannot restore a global variable.
+   - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent Sessions share modules. The next message of a Conversation restores the database but cannot restore a global variable.
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a Run to fail or reuse stale results.
 6. **Keep private helpers and fixtures in the Tool directory.** Never import another Tool's private files. Put code shared within a Fake Server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
    - Editing `+handler.ts` or a private dependency reruns every Attempt of a Case in each Condition where any Attempt ran that handler. An injected fault or rejected input skips the handler. A Tool error returned by the handler still counts.
-   - A change to the Tool catalog, a manifest, the database schema, or a Resource affects both Conditions of every Case or Turn that receives the Fake Server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
-   - A Turn checks the handlers used in its Recording. A Case that continues it starts from the selected Recording. A Pin compares the full Fake Server.
+   - A change to the Tool catalog, a manifest, the database schema, or a Resource affects both Conditions of every Case that receives the Fake Server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
+   - Each message checks the handlers that its own Sessions ran. A Pin compares the full Fake Server.
    - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.
 
 ## Resources
@@ -77,7 +77,7 @@ Add `+resources.ts` to advertise resources from a Fake Server. Default-export an
 
 A reader returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing resource. It can provide `mimeType` and `_meta`. If the result of a template omits `mimeType`, Ascendo uses the advertised MIME type.
 
-Read `db` to generate content from the current Session. Ascendo opens a read-only snapshot when the callback first accesses `db`. It reflects Tool writes and the database restored from any Recording that the Session continues. Keep readers and their imports stateless. The same arguments and database snapshot must produce the same content.
+Read `db` to generate content from the current Session. Ascendo opens a read-only snapshot when the callback first accesses `db`. It reflects Tool writes and those of the earlier messages. Keep readers and their imports stateless. The same arguments and database snapshot must produce the same content.
 
 The same catalog can serve an imported fixture and generate JSON from the database. This example uses raw SQLite with an `issues` table defined by `+schema.sql`.
 

@@ -26,8 +26,8 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
 - **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` or `ascendo:list_cases` to find Pending Cases.
 - **Evidence**: what the Graders read of a stored Run: the transcript, the Fake Server databases, and the changed files.
-- **Version Mismatch**: a Session, continued Turn, or Vote used a different Agent Runtime version. Ascendo can still reuse it.
-- **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
+- **Version Mismatch**: a Session or a Vote used a different Agent Runtime version. Ascendo can still reuse it.
+- **Case**: one test. It has a prompt, a Role, and Graders. A root Case has a start state. Any other Case names the Case before it in `after`. Its path below `+cases/` is its ID.
 - **Group**: a directory below `+cases/` that can hold Cases and other Groups. It can set Grader and Judge defaults for them.
 - **Invocation**: one command of `asc` from its start to its report.
 - **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.
@@ -52,10 +52,10 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
 - **World**: the data each Fake Server starts with in a Case, plus any injected errors.
 - **Workspace**: the files in the working directory of the agent when a Run starts.
-- **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
-- **Turn Assertion**: an optional Grader on a Recording. Every declared assertion must pass before a descendant can resume it.
-- **Recording**: the history, Workspace, and Fake Server databases a Turn leaves for its continuations. Each Agent Runtime records the Baseline and Plugin Conditions separately.
-- **Trigger**: a skill or agent of the plugin that a Run or a Recording fired. A Case and a Turn can each list the ones they expect.
+- **Conversation**: the messages that each Run of a Case sends. It follows `after` from the root Case to the Case itself.
+- **Session**: the answer of the agent to one message. A Judge Vote is a Session of its own.
+- **Blocked Run**: a Run that a Grader with `blockOnFailure` ended at an earlier message. It scores 0 and counts toward the Verdict. A Blocked Plugin Run also fails `asc run`.
+- **Trigger**: a skill or agent of the plugin that a Session fired. A Case can list the ones it expects from its own message.
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its results with the current Pin of each Agent Runtime.
 - **Excerpt**: a piece of the plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
 - **Always-Loaded Files**: the Excerpts that count as read in every Run that loads the plugin. These include skill descriptions and manifests. See the reference for each Agent Runtime.
@@ -69,7 +69,7 @@ Ascendo fixes every name that starts with `+`. You choose all other names. Ascen
 - [Lay out a Case and set its front matter, World, and servers.](./references/cases.md)
 - [Write a code Grader, use a preset, or write a Judge.](./references/graders.md)
 - [Define a Fake Server and its database, Tools, and Resources.](./references/mcp.md)
-- [Set up a Conversation and verify the recorded history before interpreting a continuation.](./references/conversations.md)
+- [Let a Case follow another one, and read what each Run did at the earlier messages.](./references/conversations.md)
 - [Set `+config.ts` and the project files around a Suite.](./references/config.md)
 - [Share stored Runs with a team and explain what stays on each machine.](./references/sharing.md)
 

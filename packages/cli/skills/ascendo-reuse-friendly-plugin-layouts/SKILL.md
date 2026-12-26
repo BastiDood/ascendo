@@ -20,7 +20,7 @@ If one Run read a changed Excerpt, Ascendo repeats all the Plugin Runs of that C
 
 Repeated edits can overfit a skill to familiar Cases. Its scores can rise while it gets worse on other inputs. Edit the general rule the skill should follow. Check it occasionally on a prompt or World you did not use to guide the edit. A quick manual check can be enough.
 
-If you need fresh Plugin Runs for selected Cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their Case globs. Refresh can replace the Recordings of the Turns those Cases continue. Other Cases that share a Recording can then rerun later.
+If you need fresh Plugin Runs for selected Cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their Case globs. Each Run starts over at the first message. No other Case reruns.
 
 ## Keep What a Run Read Visible
 

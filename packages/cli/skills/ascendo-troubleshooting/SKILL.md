@@ -42,6 +42,7 @@ Each Agent Runtime reads its credential from the environment `asc` runs in:
 | A Judge error                                                                | A vote crashed or returned no valid verdict. The message names the Judge and the vote. Narrow the rubric or check its settings.                                                    |
 | A type error on `Servers`, `World`, or a preset                              | The generated types are missing or out of date. Run `asc sync` or call `ascendo:sync_suite`. Check that `tsconfig.json` includes `.ascendo/+local/+types/**/*.d.ts`.               |
 | `Another Ascendo command is running in this checkout.`                       | `asc clean` cannot run next to another command. Wait for the other command to finish.                                                                                              |
+| `The provider dropped the reasoning of the earlier messages.`                | You switched the account since the earlier messages ran. The new account cannot continue them. Run the same command again. Ascendo then starts these Runs at the first message.    |
 | `The ... usage limit rejected a session.`                                    | A rate limit stopped that Agent Runtime. The other Agent Runtimes kept running. Run again after the reset time shown in the report.                                                |
 
 ## Environment

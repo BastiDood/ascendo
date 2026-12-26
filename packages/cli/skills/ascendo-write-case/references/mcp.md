@@ -9,6 +9,6 @@ The agent sees only what a Fake Server advertises and returns. Copy everything t
 5. **Write stateless handlers in `+handler.ts`.**
    - Import `tool` from `./+tool.ts`. Default-export `tool.handler(...)`.
    - Make results and database changes deterministic for the arguments and starting database state. Keep all shared state in `db`. Never use mutable globals or imported mutable state. Keep module initialization free of side effects.
-   - Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically. A private edit reruns only the Cases and Recordings that ran the handler. Imports of the manifest or Resource catalog affect both Conditions.
+   - Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically. A private edit reruns only the messages whose Sessions ran the handler. Imports of the manifest or Resource catalog affect both Conditions.
    - For a missing row or a rejected request, return `error(...)`.
 6. **Generate the types.** Run `asc sync` or call `ascendo:sync_suite` after adding, removing, or renaming a Tool or Fake Server.

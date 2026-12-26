@@ -48,7 +48,7 @@ Git keeps every Run that a commit ever held. Deleting a Run later shrinks the ch
 
 These files are useless or incomplete elsewhere:
 
-- **Resume Data of a Recording.** Anthropic and OpenAI drop the reasoning of a recorded history for another account. A teammate would continue from less than the author did. That would skew the comparison of the Conditions. The shared Runs of the Case stay reusable. If the Case needs one new Run, Ascendo records the Turn again and reruns every Attempt of the Case in that Condition.
+- **Resume Data.** Anthropic and OpenAI drop the reasoning of a history for another account. A teammate would continue from less than the author did. That would skew the comparison of the Conditions. A teammate thus reuses the Runs that finished the current Conversation. Blocked Runs count too. Ascendo ignores every other Run and starts new ones at the first message.
 - **Transcripts of agents that created Git files.** Git would obey a `.gitignore` or a `.git` directory in the Evidence and commit only a part of it. The results are shared.
 - **Reports, HTML pages, and raw logs.** They name local paths and settings. Promote a report to a Pin to share it.
 
@@ -57,6 +57,6 @@ These files are useless or incomplete elsewhere:
 Check these causes before you suspect a defect:
 
 - `unscored` in `cases[].reuse` means that a Grader needs a transcript that this machine lacks. The Grader was edited or sets `cache: false`.
-- A continuing Case reruns when it needs one new Run. Its Resume Data exists only on the machine that recorded the Turn.
+- After an edit, a Case with `after` can rerun from the first message. Only the machine that ran the earlier Sessions can resume them.
 
 Two teammates can add Runs to the same Case without a conflict. Each Run has its own directory. Git reports a conflict only when both scored the same Run. Take either side of the whole file. Never merge its contents by hand.

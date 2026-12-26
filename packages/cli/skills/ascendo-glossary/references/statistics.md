@@ -20,7 +20,7 @@ Ascendo compares each Case with itself: it takes the score with your plugin minu
 
 ## The Verdict
 
-For each Case $i$, let $d_i$ be the average Run Score of its completed Plugin Runs minus that of its completed Baseline Runs. A Case lacking a finished Run on either side is not counted and appears under `excluded`. Let $N$ be the number of Cases left. The estimate is the mean difference $\bar{d}$:
+For each Case $i$, let $d_i$ be the average Run Score of its Plugin Runs minus that of its Baseline Runs. A Blocked Run scores 0. Errored Runs are left out. A Case with only errored Runs on one side is not counted and appears under `excluded`. Let $N$ be the number of Cases left. The estimate is the mean difference $\bar{d}$:
 
 $$
 \bar{d} = \frac{1}{N} \sum_{i=1}^{N} d_i
@@ -38,12 +38,12 @@ The Verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONC
 - `INCONCLUSIVE` means the Suite cannot tell yet. It does not mean your plugin has no effect.
 - A Canary can never show that your plugin has no effect. It can only show that the cost stays below $\delta$.
 
-Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be the 0.975 quantile of the t distribution with $N - 1$ degrees of freedom. For independent Cases, $[L, U]$ combines two 95% intervals and is clipped to $[-1, 1]$:
+Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be the 0.975 quantile of the t distribution with $N - 1$ degrees of freedom. $[L, U]$ combines two 95% intervals and is clipped to $[-1, 1]$:
 
 - **Paired $t$ interval** over the Cases: $\bar{d} \pm t_{0.975, N-1} s_d / \sqrt{N}$. It captures how much the Cases differ from each other and thus requires at least two Cases.
 - **Newcombe interval** over all Runs of each side pooled together. It captures the random variation from Run to Run. It stays wide when every Run passes or every Run fails.
 
-With independent Cases, span both intervals when available. With one Case use Newcombe alone. If any counted Cases share a first Turn, replace the paired interval with the [bound across starts](#shared-recordings) for the whole comparison. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. After the First Wave of three Runs per Condition for 12 such independent Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
+Ascendo spans both intervals. With one Case it uses Newcombe alone. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. After the First Wave of three Runs per Condition for 12 such Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
 
 `detectable` is the Verdict estimate of the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. It uses a normal approximation. Let $h$ be the longer side of the Verdict interval before clipping. Let $z_p$ be the $p$ quantile of the standard normal distribution:
 
@@ -62,45 +62,31 @@ $$
 $$
 
 - More Runs shrink only the $\sigma_w^2 / K$ term. More Cases shrink both terms.
-- Cases whose scores rise and fall together count for less than their number suggests. Variants of one scenario do this. So do Cases that continue the same recorded Conversation.
+- Cases whose scores rise and fall together count for less than their number suggests. Variants of one scenario do this. So do Cases that follow the same opening.
 - More Graders add no samples because they all grade the same Run. Partial credit still tells you more than a single pass or fail.
 
 ## Run Planning
 
 `asc run lite` runs one Wave with 3 Runs per Case on each side. `asc run full` can add one more Wave per Role. Wave planning uses the comparison of Plugin Runs with Baseline Runs. The Pin comparison uses the Runs that this plan produces.
 
-1. After the First Wave, Ascendo checks each Role once. The planning interval spans Newcombe, the paired interval, and any bound across starts. Apply the detectable effect formula to this interval. A new plan stops if fewer than two Cases count, if shared starts make the target impossible, or if this planning estimate is 0.1 or less.
-2. Otherwise, Ascendo splits the spread of the $d_i$ into $\sigma_b^2$ and $\sigma_w^2$. It predicts the interval for a larger $K$ while holding any bound across starts fixed. The second Wave brings each Case up to the smallest number of Runs that reaches the target. If every prediction misses the target, the Role still goes to `maxRuns`. The First Wave can overestimate the spread.
+1. After the First Wave, Ascendo checks each Role once. A new plan stops if fewer than two Cases count or if `detectable` is 0.1 or less.
+2. Otherwise, Ascendo splits the spread of the $d_i$ into $\sigma_b^2$ and $\sigma_w^2$. It predicts the interval for a larger $K$. The second Wave brings each Case up to the smallest number of Runs that reaches the target. If every prediction misses the target, the Role still goes to `maxRuns`. The First Wave can overestimate the spread.
 3. There is no third Wave. The Verdict uses every finished Run once. Deciding again after each Wave would make false Verdicts more likely.
 
 Read `verdicts[].waves.reason` in the JSON report for each Role that reached a planning decision.
 
-| Reason        | Meaning                                                                        |
-| ------------- | ------------------------------------------------------------------------------ |
-| `reached`     | The planning estimate is 0.1 or smaller.                                       |
-| `fell-short`  | The plan ended below `maxRuns`. The final planning estimate still exceeds 0.1. |
-| `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.                      |
-| `needs-cases` | The Role needs Cases with distinct starts to reach the target.                 |
+| Reason        | Meaning                                                         |
+| ------------- | --------------------------------------------------------------- |
+| `reached`     | `detectable` is 0.1 or smaller.                                 |
+| `fell-short`  | The plan ended below `maxRuns`. `detectable` still exceeds 0.1. |
+| `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.       |
+| `needs-cases` | The Role needs more distinct Cases to reach the target.         |
 
-Use `waves.needed` to estimate the smallest number of Runs per Case that would reach the target. `max-runs` always includes it. `fell-short` includes it when such a number exists. This prediction uses the spread of completed Runs. Ascendo does not schedule those Runs automatically.
+Use `waves.needed` to estimate the smallest number of Runs per Case that would reach the target. `max-runs` always includes it. `fell-short` includes it when such a number exists. This prediction uses the spread of the counted Runs. Ascendo does not schedule those Runs automatically.
 
-## Shared Recordings
+## Conversations
 
-Group counted Cases by first Turn separately for each Role and each comparison. Count each standalone Case as one start. When multiple Cases all share one start, the full interval $[-1,1]$ leaves the Verdict `INCONCLUSIVE`. Every Case keeps its weight in the estimate.
-
-A mistake in the opening can affect every descendant. Sum the Case differences under each start to preserve equal Case weights. Averaging the starts would underweight a large group. Let $S_g$ be each total, $G$ the number of independent starts, $N$ the counted Cases, and $M$ the largest group size.
-
-Each factor $1+S_g/c$ equals one at zero change. Since $|S_g|\le M$, choosing $c\ge M$ keeps every factor nonnegative. A complete loss at scale $M$ can erase evidence for a gain. Larger scales soften both gains and losses. Independent variances add and each is at most $M^2$. Doubling reaches the resulting standard deviation bound $M\sqrt G$ in few steps. Index these scales from $j=0$.
-
-Allocate half of 5% to each direction. Favor the first scale while reserving half, then a third, then a quarter of the original tail budget for later scales. The consecutive differences $1/(j+1)-1/(j+2)$ sum to at most one. The union bound protects all scales together. Intersect them to retain the tightest endpoints. Span the intersection and Newcombe to retain protection for few Runs without tightening the shared bound. The scale grid and budget split are design choices.
-
-Set $c=M2^j$ for $j=0,\ldots,\lceil\log_2\sqrt G\rceil$ and $a=0.025/((j+1)(j+2))$. For expected mean change $\mu_d$, independence and the arithmetic-geometric mean inequality bound the expected product by $(1+N\mu_d/(Gc))^G$. Markov's inequality limits the chance that $a$ times the product exceeds this bound to $a$. Solve for $\mu_d$ and reflect the result for the opposite direction.
-
-$$
-B_c(S,a)=\frac{Gc}{N}\left[\left(a\prod_g(1+S_g/c)\right)^{1/G}-1\right],\qquad [B_c(S,a),-B_c(-S,a)].
-$$
-
-Check that starts are independent and membership stays fixed. Across Waves the argument assumes exchangeable repetitions within each start. Selective errors and selection among edits can undermine coverage. Limit the conclusion to the counted Cases. The Verdict supplies no separate inference conditional on one history.
+Every Run of a Case with `after` sends its Conversation from the first message. A bad reply thus costs one Run and not every Run after it. This keeps the Runs independent as the interval assumes. A Blocked Run counts as a score of 0. An errored Run counts as nothing.
 
 ## Pinned Comparisons
 
@@ -111,7 +97,7 @@ The comparison with the Pin works the same way. The only difference is that the 
 - `SUSTAINED` when $L > -0.1$.
 - `INCONCLUSIVE` otherwise.
 
-At the regression threshold, the nominal one-sided false alarm rate is 2.5% per Role. Shared Recordings and reused Runs can change that rate. Read the interval to see which drops the evidence rules out. Use `detectable` for planning.
+At the regression threshold, the nominal one-sided false alarm rate is 2.5% per Role. Reused Runs can change that rate. Read the interval to see which drops the evidence rules out. Use `detectable` for planning.
 
 ## Reused Runs
 

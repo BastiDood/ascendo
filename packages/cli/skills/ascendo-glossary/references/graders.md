@@ -2,7 +2,7 @@
 
 A Grader scores one finished Run from 0 to 1. An Unavailable check earns zero credit. Its outcome stays Unresolved for enforcement.
 
-Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
+Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `blockOnFailure: true` when no later message makes sense after a failure. A Run of a Case that follows this one with `after` then ends there and scores 0. A Plugin Run also fails `asc run`. It defaults to `false`. `Skill(ascendo-eval-suite-designs)` shows when to use it. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
 
 ## Failure Tolerance Recipes
 
@@ -47,7 +47,7 @@ enforcement:
 
 For `plugin.maxFailureRate`, `failures` must be from zero through `per`. This requirement uses the final planned Plugin sample. Incomplete evidence can leave the requirement unresolved. The Baseline and Pin do not enter its count. Choose either `plugin.minPassRate` with `{ passes, per }` or `plugin.maxFailureRate` with `{ failures, per }`. They replace the same inherited rule. Set either to `null` to clear it. Add `plugin.minResolutionRate` with `{ resolved, per }` independently to require enough conclusive outcomes.
 
-Suppose seven of ten attempts pass, one fails, and two lack evidence. The pass rate can be 70% through 90%. A 70% minimum passes. An 80% minimum is unresolved. A 95% minimum fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
+Suppose seven of ten attempts pass, one fails, and two lack evidence. The pass rate can be 70% through 90%. A 70% minimum passes. An 80% minimum is unresolved. A 95% minimum fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a Blocked Run for every Grader of its Case. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
 
 ### How often will a limit block the Suite?
 
@@ -76,17 +76,17 @@ $$
 P(\text{at least one breach}) = 1 - (0.99275)^{100} \approx 51.7\%
 $$
 
-A single breach blocks the command. Apply a broad default only if every affected Grader should have that effect. Shared Recordings can make Cases dependent, so the calculation may no longer apply.
+A single breach blocks the command. Apply a broad default only if every affected Grader should have that effect.
 
 Choose the limit before inspecting results. The limit checks the observed sample. It cannot establish the agent's underlying failure rate.
 
-Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader with `cache: false` also makes every Judge file in `+graders/` count as source.
+Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. A change to `blockOnFailure` changes the definition of every Case that follows. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader with `cache: false` also makes every Judge file in `+graders/` count as source.
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one Grader. Its file name is the Grader ID. Other files there are shared fixtures or helpers.
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
 
 For a read-only issue review, check that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
 
@@ -135,7 +135,7 @@ const check = assertion(
 );
 ```
 
-Ascendo loads selected Evidence only when an evaluated check needs it. A short-circuited check does not load its Evidence. Checks in one Session share loaded Evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn. A cached score is not reused across Sessions.
+Ascendo loads selected Evidence only when an evaluated check needs it. A short-circuited check does not load its Evidence. Checks in one Session share loaded Evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every earlier message. A cached score is not reused across Sessions.
 
 ## Presets
 
@@ -172,8 +172,8 @@ For example, `or(a, not(a))` is still unavailable when `a` is unavailable. To al
 
 ### Files and Replies
 
-- `initial` sees the original case or conversation workspace. `start` includes all resumed turns. `end` includes the current session. A file inherited from a turn can satisfy `report.end.exists` without satisfying `report.created`.
-- `created`, `modified`, `deleted`, and `changed` compare the start and end of this session. `preserved` requires a regular file at both boundaries with identical bytes. `not(report.changed)` also passes when the file was absent at both boundaries. A delete and rewrite with identical bytes looks preserved. Split work across turns to check intermediate states.
+- `initial` sees the workspace of the root case. `start` includes the changes of all earlier messages. `end` includes the current session. A file from an earlier message can satisfy `report.end.exists` without satisfying `report.created`.
+- `created`, `modified`, `deleted`, and `changed` compare the start and end of this session. `preserved` requires a regular file at both boundaries with identical bytes. `not(report.changed)` also passes when the file was absent at both boundaries. A delete and rewrite with identical bytes looks preserved. Split the work across messages with `after` to check intermediate states.
 - Use `files.changed.where(path => path.endsWith('.md')).times(2)` for a count. The collections `files.created`, `files.deleted`, and `files.modified` also accept `.satisfies(predicateOrSchema)` on their paths.
 - Names are case-sensitive relative POSIX paths. Use forward slashes. Empty components, dot segments, backslashes, colons, and NUL are invalid. The initial copy materializes links supplied by the suite. A link in a snapshot cannot supply a regular file or an ancestor directory.
 - `reply` selects the final main-agent answer. An explicit empty string exists. A missing reply fails `reply.exists`. Checking its content gives unavailable.
@@ -209,7 +209,7 @@ const coverage = metric({ trace }, ({ trace: { reply } }) => {
 });
 ```
 
-Use `check: coverage` for partial credit or `check: threshold(coverage, 0.5)` for a pass at half credit or above. A threshold of zero still leaves unavailable measurements unavailable. Both constructors accept synchronous and asynchronous evaluators. Scores and thresholds must be finite numbers from zero through one. A turn accepts only an assertion.
+Use `check: coverage` for partial credit or `check: threshold(coverage, 0.5)` for a pass at half credit or above. A threshold of zero still leaves unavailable measurements unavailable. Both constructors accept synchronous and asynchronous evaluators. Scores and thresholds must be finite numbers from zero through one.
 
 ### Choosing the Right Evidence
 
@@ -269,14 +269,14 @@ const check = tool('lookup').withInput(input).requested;
 
 A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric. Evidence is read-only. Each Vote has a private temporary directory for analysis scripts and their output. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. The front matter of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
 
-A Judge can inspect a connected Fake Server when `+schema.ts` generates nonblank SQL or `+schema.sql` contains nonblank text. SQL comments count. Without a qualifying Fake Server the Judge receives neither database Tool. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier Turns. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
+A Judge can inspect a connected Fake Server when `+schema.ts` generates nonblank SQL or `+schema.sql` contains nonblank text. SQL comments count. Without a qualifying Fake Server the Judge receives neither database Tool. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier messages. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
 
 Each Judge inherits the Case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a Group and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges inherit five unless their Cases override the Group default.
 
-The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `enforcement`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
+The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, and `enforcement`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
 A Judge scores 1 when more than half of its Votes are `PASS`. A tie fails.
 
 By default, the Agent Runtime that runs the agent casts the Votes. It uses the Judge defaults independently of the agent settings. Set `judge` on the agent's Harness in `+config.ts` to choose its Agent Runtime or override its defaults. For example, `claude({ judge: codex() })` runs the agent on Claude Code and uses the Codex Judge defaults. Settings passed to the `codex()` call override those defaults. The Judge's front matter takes precedence under the ID of the Harness that casts the Votes.
 
-When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `enforcement` reuses the stored votes.
+When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, `blockOnFailure`, or `enforcement` reuses the stored votes.
