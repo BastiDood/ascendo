@@ -6,11 +6,11 @@ This package is the Harness of Codex through the Codex SDK. It derives the Plugi
 
 The Harness takes optional `model`, `effort`, `allowedDomains`, and the built-in tool settings below. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. The Harness prices no Session. Its reports give tokens and no cost.
 
-Agent Sessions and Recordings default to `gpt-6.1-terra` with `medium` effort. Votes default to `gpt-6-luna` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Codex Harness, the options of that Harness can override `model` and `effort` for Votes.
+Agent Sessions default to `gpt-6.1-terra` with `medium` effort. Votes default to `gpt-6-luna` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Codex Harness, the options of that Harness can override `model` and `effort` for Votes.
 
-`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Without the setting, shell access is offline as with `[]`. A Case or Turn inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
+`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Without the setting, shell access is offline as with `[]`. A Case inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
 
-A Case or Turn overrides each of these settings independently for both Conditions. Votes accept none of them.
+A Case overrides each of these settings independently for both Conditions. Votes accept none of them.
 
 - `webSearchMode` defaults to `disabled`. The other [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic#web-search-mode) are `cached`, `indexed`, and `live`. The provider can receive queries even in `cached` mode.
 - `shellTool` and `viewImage` control the native shell tools and local image viewer. `updatePlan` controls the plan tool. Each takes a boolean. Omission preserves the Runtime defaults.
@@ -72,7 +72,7 @@ Observation needs the records of every thread. Codex writes one rollout for each
 - Codex adds the path and the text of each skill that a prompt mentions to the thread. It labels such a message. That skill counts as invoked. A mention by the name `$<plugin>:<skill>` and a mention by a path count the same.
 - A line of a rollout that does not parse stops the Invocation with an error that names the rollout and the line. So does a tool item of a known type that does not parse.
 - Codex writes a rollout for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
-- A Session that continues a Turn appends to the restored Recording. The records leave out that part. The Session that recorded it already observed its calls. The same holds for the part that a subagent inherits from its parent.
+- A Session that continues a Conversation appends to the restored rollout. The records leave out the restored part. The Session that wrote it already observed its calls. The same holds for the part that a subagent inherits from its parent.
 
 ## Triggers
 
@@ -107,11 +107,11 @@ The config of every Session sets:
 - `shell_environment_policy.ignore_default_excludes = false`. The shell commands of the agent then get no variable whose name holds `KEY`, `SECRET`, or `TOKEN`, such as `CODEX_API_KEY`. The default of Codex passes them on.
 - `skills.bundled.enabled = false`. Codex then lists none of its bundled skills.
 - `features.omit_skill_descriptions = false`. Codex then lists the `description` of each skill beside its name and path. The default of Codex lists only the name and path. Its model then picks a skill by its name. The model of Claude Code sees each `description`. Both Agent Runtimes thus pick skills from the same text.
-- On Windows only, a `skills.config` rule with `enabled = false` for each `SKILL.md` below `.agents/skills/` of the profile of the user. On Windows, Codex finds `~/.agents/skills` through the profile folder of the account. `HOME` and `USERPROFILE` do not change it. No setting removes that root. The Harness lists the files once per invocation. It reads no file. A root without an enabled skill does not appear in the prompt. The prompt and the Recording thus name no path of the user. On Linux and macOS, Codex finds the root through `HOME`. The root is then in the home of the Session.
+- On Windows only, a `skills.config` rule with `enabled = false` for each `SKILL.md` below `.agents/skills/` of the profile of the user. On Windows, Codex finds `~/.agents/skills` through the profile folder of the account. `HOME` and `USERPROFILE` do not change it. No setting removes that root. The Harness lists the files once per invocation. It reads no file. A root without an enabled skill does not appear in the prompt. The prompt and the history thus name no path of the user. On Linux and macOS, Codex finds the root through `HOME`. The root is then in the home of the Session.
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
-Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and their temporary directory. They can read the installed Plugins. A Vote has read-only Workspace access and no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
+Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions can write the Workspace and their temporary directory. They can read the installed Plugins. A Vote has read-only Workspace access and no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
 
 Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 
@@ -142,14 +142,14 @@ The Harness completes the records from the rollouts:
 - **Instructions.** Codex labels each part of the instructions that it adds.
 - **Messages between threads.** The report of a subagent stays in the thread that receives it and names the sender. Codex reports each start, each message, and each end of a subagent with the IDs of both. A model with the earlier subagent tools of Codex is not supported. Its rollouts hold no such reports. Codex can encrypt such a message. Its text then stays unreadable.
 - **Prompt.** Codex labels the kind of each user message. Only one with a typed text is the prompt. Codex itself adds other user messages, such as the environment, the text of a skill, or the report of a subagent.
-- **Tokens.** Each reply of the model leaves its tokens in the rollout. The SDK reports only the tokens of the main thread. The Harness reports those of the subagents separately. The Runner adds them after it subtracts what a Recording spent.
+- **Tokens.** Each reply of the model leaves its tokens in the rollout. The SDK reports only the tokens of the main thread. The Harness reports those of the subagents separately. The Runner adds them after it subtracts what the earlier messages spent.
 - **Permissions.** Codex reports a call that the sandbox blocks as a plain failure. The Transcript therefore gives no permission.
 
-The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads.
+The main thread excludes the restored part from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads.
 
-## Recordings
+## Continued Conversations
 
-The history of a Recording is the rollout of its thread. Only a printed credential is replaced in it. Codex writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
+The history in the Resume Data is the rollout of its thread. Only a printed credential is replaced in it. Codex writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
 
 - the native path
 - its JSON-escaped form in the arguments of a tool call. A rollout escapes a Windows path there twice.
@@ -157,9 +157,9 @@ The history of a Recording is the rollout of its thread. Only a printed credenti
 
 In stored text, the forward-slash form of a Session directory shares the placeholder of its native form. The Codex home is the state directory of the Session. Its placeholder therefore also covers the Plugins that the Harness installs below it.
 
-A Session that continues a Turn gets an unchanged copy of the rollout in a Codex home of its own. It resumes the original thread ID. OpenAI finds the cached prefix by this ID. Parallel Sessions can continue one thread since each has its own copy.
+A Session that continues a Conversation gets an unchanged copy of the rollout in a Codex home of its own. It resumes the original thread ID. OpenAI finds the cached prefix by this ID. The Resume Data thus stays unchanged. An edit can continue it again later.
 
-The history names each skill of a Plugin at its path in the Codex home of the Session that recorded that Turn. The Harness installs the Plugins again in the Codex home of every recorded Turn. The Sessions that continue the history can read these directories. Observation recognizes them as Roots.
+The history names each skill of a Plugin at its path in the Codex home of the Session that answered the message. The Harness installs the Plugins again in the Codex home of every earlier message. The Sessions that continue the history can read these directories. Observation recognizes them as Roots.
 
 Codex tells the model the new working directory itself.
 
@@ -167,7 +167,7 @@ Codex reports no lost reasoning. After a change of the account, a continued Sess
 
 ## Rate Limits
 
-The Harness never stops for a rate limit. `codex exec` reports a failed request only as a message without its kind. A Run that a limit rejects is therefore errored. The next Invocation runs it again. A rejected Recording or Vote stops the Invocation.
+The Harness never stops for a rate limit. `codex exec` reports a failed request only as a message without its kind. A Run that a limit rejects is therefore errored. The next Invocation runs it again. A rejected Vote stops the Invocation.
 
 ## Sources
 

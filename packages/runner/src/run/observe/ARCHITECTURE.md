@@ -34,7 +34,7 @@ A Pessimization of the reason `unexplained` or `file` holds the call or the line
 
 An invoked Excerpt that the Session did not load is a bug of the adapter. Observation then throws.
 
-The Runner stores the Observation, the Pessimizations, and the Disclosures of each Attempt and each Recording with the digests of that time.
+The Runner stores the Observation, the Pessimizations, and the Disclosures of each Session with the digests of that time.
 
 ## Roots
 

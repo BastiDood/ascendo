@@ -27,7 +27,7 @@ Each Runner command passes the current directory to the Runner as the project ro
 
 `--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean list`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
 
-`--refresh <scope>` replaces the stored Attempts and Recordings of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. Without `--refresh` the Invocation reuses what still holds.
+`--refresh <scope>` replaces the stored Attempts of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. Without `--refresh` the Invocation reuses what still holds.
 
 `asc sync --share <level>` chooses which files of the cache to commit:
 
@@ -65,14 +65,14 @@ An error that ends a command prints as the formatted chain of its causes. The co
 
 The first matching row across all Harnesses decides the exit code. The report keeps every finding.
 
-| Code  | Meaning                                                                                    |
-| ----- | ------------------------------------------------------------------------------------------ |
-| `130` | Ctrl+C interrupted the Invocation.                                                         |
-| `1`   | A command failed or a stop ended a Harness.                                                |
-| `3`   | A Grader requirement or a Turn Assertion failed. Absolute Plugin failure limits count too. |
-| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                             |
-| `4`   | Required Grader Evidence is Unresolved or a selected Case has no completed Plugin Run.     |
-| `5`   | A Pin conflict remains.                                                                    |
-| `0`   | None of the above.                                                                         |
+| Code  | Meaning                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------- |
+| `130` | Ctrl+C interrupted the Invocation.                                                                 |
+| `1`   | A command failed or a stop ended a Harness.                                                        |
+| `3`   | A Grader requirement failed or a Plugin Run was Blocked. Absolute Plugin failure limits count too. |
+| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                                     |
+| `4`   | Required Grader Evidence is Unresolved or a selected Case has no Counted Plugin Run.               |
+| `5`   | A Pin conflict remains.                                                                            |
+| `0`   | None of the above.                                                                                 |
 
-The checks apply to both Modes and to subsets. A failed Grader in a Baseline Run alone never changes the exit code. A failed Turn Assertion does so in either Condition.
+The checks apply to both Modes and to subsets. A failed Grader or a Blocked Run in the Baseline Condition alone never changes the exit code.

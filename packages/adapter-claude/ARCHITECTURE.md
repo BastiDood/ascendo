@@ -6,11 +6,11 @@ This package is the Harness of Claude Code through the Claude Agent SDK. It deri
 
 The Harness takes optional `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`.
 
-Agent Sessions and Recordings default to `claude-sonnet-5-6` with `medium` effort. Votes default to `claude-haiku-5-5` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Claude Harness, the options of that Harness can override `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for Votes. Votes keep their fixed built-in tools.
+Agent Sessions default to `claude-sonnet-5-6` with `medium` effort. Votes default to `claude-haiku-5-5` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Claude Harness, the options of that Harness can override `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for Votes. Votes keep their fixed built-in tools.
 
-`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
+`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Sandboxed shell commands default to offline access. A Case inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
 
-An agent Session or a Recording gets the `tools` of its Case or Turn in place of the selection of the Harness. Both Conditions use the same selection.
+An agent Session gets the `tools` of the Case whose message it answers in place of the selection of the Harness. Both Conditions use the same selection.
 
 - Omission on the Harness or an explicit `default` leaves the Claude Code defaults in place.
 - A list selects exactly those built-ins. An empty list removes them all. `{ except: [WebSearch, WebFetch] }` removes the named tools from the defaults.
@@ -149,13 +149,13 @@ A Session receives no other variable from the host. The host variables of a desk
 - `HOME` and `USERPROFILE` set to the home of the Session. Without them, Claude Code gives its tools the profile of the user. `~` would then reach it.
 - `CLAUDE_CODE_TMPDIR`, `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. Git Bash on Windows can still mount the host temp directory at `/tmp`.
 - `CLAUDE_CONFIG_DIR` set to `.claude/` in the home. This matches the machine of a user.
-- `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one agent Session or Recording at a time. The Votes that share a home save no session file. The constant therefore never collides. The session file of a Recording sits at a known path.
+- `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one agent Session at a time. The Votes that share a home save no session file. The constant therefore never collides. The session file thus sits at a known path.
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two Runs on one machine could then get different prompts.
 - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the Session to a fallback model. Every score thus comes from the configured model.
 - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the Session. This saves its cost in every Run.
 - `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`: the first turn waits for the Plugins of the marketplace. Otherwise, Claude Code can install them after the Session starts.
 
-Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` for agent Sessions and Recordings. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
+Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` for agent Sessions. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
 
 These settings keep the tools of each Session out of the Plugin Copy and the directories of other Sessions:
 
@@ -168,7 +168,7 @@ These settings keep the tools of each Session out of the Plugin Copy and the dir
 
 The network rules follow `allowedDomains`. That setting enters the Chain Key. Ascendo sets every other isolation setting itself. None of those enters the Chain Key.
 
-An agent Session and a Recording also have:
+An agent Session also has:
 
 - `mcpServers` with the Fake Servers of the Server Set only
 - `systemPrompt: { type: 'preset', preset: 'claude_code' }`
@@ -176,7 +176,7 @@ An agent Session and a Recording also have:
 
 Auto mode refuses an action that its safety check could not judge. The Session then ends with an error. Its Run is thus errored. An outage of the check therefore never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the Session.
 
-`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The Runner keeps the working directory stable across Runs of a Chain to help the Harness reuse the prefix.
+`excludeDynamicSections` stays off. It moves only the text about the auto memory out of the system prompt. Sessions have no auto memory. The tools and the system prompt are thus the same in every directory. Claude Code names the working directory in a message after them.
 
 ## Judges
 
@@ -190,7 +190,7 @@ A Read request identifies the file by its input path. The matching Tool result s
 
 The SDK forwards subagent text and thinking alongside Tool requests and results. A shared response ID groups blocks from the same response. A Tool result can arrive after a later request. A background launch result does not end the subagent.
 
-The stream leaves out some messages that reach the model: the notifications of background work and the threads of a `Workflow`. When the Session ends, the Harness asks the Agent SDK for the conversation of each thread. It appends each message whose ID the stream lacks to the raw log. The history gives the time, the origin, and the place of each. The model can get a message several calls after it was queued. The history has a separate line that tells when the message left the queue. The appended message keeps both times. It also names the message that follows it in the history. The Transcript puts it there. The origin names the subagent or the background task that sent it. The stream stays the base for two reasons. The SDK returns nothing from before the last compaction. It also returns the turns of a continued Recording again. The Harness therefore reads the part before each compaction separately and skips every message before the prompt of the Session. The raw log thus holds the completed conversation. It also holds the prompt, which the stream never returns.
+The stream leaves out some messages that reach the model: the notifications of background work and the threads of a `Workflow`. When the Session ends, the Harness asks the Agent SDK for the conversation of each thread. It appends each message whose ID the stream lacks to the raw log. The history gives the time, the origin, and the place of each. The model can get a message several calls after it was queued. The history has a separate line that tells when the message left the queue. The appended message keeps both times. It also names the message that follows it in the history. The Transcript puts it there. The origin names the subagent or the background task that sent it. The stream stays the base for two reasons. The SDK returns nothing from before the last compaction. It also returns the earlier messages of a continued Conversation again. The Harness therefore reads the part before each compaction separately and skips every message before the prompt of the Session. The raw log thus holds the completed conversation. It also holds the prompt, which the stream never returns.
 
 The SDK finds a history by an environment variable of the process. Sessions run in parallel. The Harness therefore hands it the entries of the history through a session store. The Agent SDK marks this option as alpha.
 
@@ -213,9 +213,9 @@ The Harness completes the records from several sources:
 - **Workflows.** The progress reports of a `Workflow` name each of its agents and tell when it is done. They link these agents to the call. The notification of the `Workflow` ends all of them. The origin of a notification names the run of its background task.
 - **Prompt.** The SDK gives a typed message the origin `human`. Only that message is the prompt. The first message of a subagent is the prompt of that subagent. Claude Code itself adds other user messages, such as the text of a skill or a notification.
 
-## Recordings
+## Continued Conversations
 
-The history of a Recording is the session file of Claude Code. Only a printed credential is replaced in it. Claude Code writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
+The history in the Resume Data is the session file of Claude Code. Only a printed credential is replaced in it. Claude Code writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
 
 - the native path
 - the drive form `/c/Users/...` in the Git context of each tool call
@@ -223,11 +223,11 @@ The history of a Recording is the session file of Claude Code. Only a printed cr
 
 On Windows, the Bash tool is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive. A working directory therefore prints as `/tmp/...`. On Linux and macOS every form is the native path.
 
-A Session that continues a Turn gets an unchanged copy of the history in the config directory of its home under the original session ID. It resumes the copy with `forkSession`. The Recording thus stays unchanged. Parallel Sessions can continue it at the same time.
+A Session that continues a Conversation gets an unchanged copy of the history in the config directory of its home under the original session ID. It resumes the copy with `forkSession`. The Resume Data thus stays unchanged. An edit can continue it again later.
 
 The history must not change by a single byte. Claude models drop the thinking blocks after a change. The prompt cache misses from the changed place on.
 
-The history still names the working directory of each recording Session. Claude reuses such an absolute path in its next tool call. The Harness therefore adds a context message with the old directories and the new one. The message comes after the history. It costs neither the reasoning nor the cached prefix.
+The history still names the working directory of each earlier Session. Claude reuses such an absolute path in its next tool call. The Harness therefore adds a context message with the old directories and the new one. The message comes after the history. It costs neither the reasoning nor the cached prefix.
 
 The API reports on its first reply when it dropped thinking blocks from the history. The Harness reports the reasoning as lost. This happens after a change of the account.
 

@@ -12,16 +12,12 @@ Grader Pass Rates follows the Roles. It shows Baseline and Plugin pass counts. A
 
 Grader Comparisons lists comparative requirement policies with their thresholds, possible signed Changes, and decisions. Unresolved entries show the reason. A Plugin Effect requirement beyond the observed ceiling shows Unattainable and the maximum possible Change. Grader Requirements lists `minPassRate`, `maxFailureRate`, and `minResolutionRate` for each Case and Grader. Each active row shows the threshold, possible rate over planned Runs, counts by outcome, and decision. Runs to Check lists Unavailable checks with their rationales even for a passing Run.
 
-Disclosed Runs and Recordings follows Pessimized Runs and Recordings. A warning of a Recording appears once however many Runs continue it. Each disclosed entry names the declared programs of each Plugin with each call and each line of output that named them.
+Disclosed Runs follows Pessimized Runs. Each entry covers every Session of its Run. A disclosed entry names the declared programs of each Plugin with each call and each line of output that named them.
 
 Harness Version Mismatches counts the affected Runs per Condition. The progress line of an affected Run has a mark. The terminal does not list the versions of a single Run.
 
 Grader pass rate changes print with two decimal places, such as `+1.00%` or `0.00%`. A change that rounds to zero has neutral styling. A pass count shows passes over Runs, such as `0/3`.
 
-Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. When Cases share a first Turn, the report gives the largest number that share a common ancestor Turn out of all counted Cases. Distinct Starts counts each first Turn once and each standalone Case once. The Verdict interval accounts for shared starts. A single shared start explains why more Runs cannot resolve the Verdict. For shared starts the Wave guidance explains that planning also checks the spread across Cases.
+Attempts That Went On has one row for each earlier message of a Case. It gives the Attempts that went on after this message out of those that sent it for each Condition. Runs to Check also lists the Blocked Runs. Each entry names the message with each failed Blocking Grader and its rationale or Votes. An errored Run names the message of the failed Session. A Blocked Baseline Run of a Target appears only in the table.
 
 Literal backticks delimit commands, flags, settings, globs, paths, and identifiers in the rendered lines. Raw calls, Tool outputs, Session errors, and Grader rationales keep the text they carry.
-
-## Turns
-
-The Turns section precedes Plugin Runs. It lists each Turn with Triggers or assertions and the number of Cases that continue it. Triggers read as they do for a Case. Their counts cover Recordings. The checks of each Recording follow with any Cases they block. Unavailable checks appear with their rationale. An incomplete Role shows the available Case means without a Verdict.

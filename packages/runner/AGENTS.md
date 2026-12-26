@@ -25,7 +25,7 @@ This package executes Invocations and owns the Store, reports on disk, and Pins.
 - Give each fixed name below `.ascendo/` a `+` prefix.
 - Write no text below `.ascendo/+cache/` that names the machine or its user. Anything that only this machine can use goes below `.ascendo/+local/`.
 - Rewrite nothing in the history of the Resume Data except the credential of the Harness. A changed path already makes the provider drop the reasoning and the cached prefix.
-- Keep the temporary directory of a project at the same path across Invocations. The recorded history of a Turn names files in it. A Session that continues the Turn could not find them at another path.
+- Keep the temporary directory of a project at the same path across Invocations. The history of a stored Session names files in it. The next message of the Conversation could not find them at another path.
 - A key hashes relative paths and contents only. Never put an absolute path, a time, or a machine-local value into a key. Clones on other machines must compute the same keys.
 - Replace the locations of a Session in a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
 - Replace directories, names, and the credential of the Harness only in text that Ascendo writes. Never inspect or rewrite a Workspace file or a database to protect data. Never exempt a value that looks public.

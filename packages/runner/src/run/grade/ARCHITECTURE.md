@@ -1,14 +1,14 @@
 # Grading
 
-This subsystem runs the Code Graders and the Judges on a stored Attempt or a Recording. The grading is the same whether the Session ran now or in an earlier Invocation.
+This subsystem runs the Code Graders and the Judges on the last reply of a stored Attempt. It runs the Blocking Graders on every earlier reply. The grading is the same whether the Session ran now or in an earlier Invocation.
 
 A stored score needs no further Evidence. Code Graders and Judges run concurrently. Each group waits for all its work to settle before releasing its resources. This also applies when a Grader fails or the Invocation stops.
 
 Code Graders share one read-only connection per requested Fake Server. The first request opens it. All these connections close when the Code Graders finish, even if Votes are still running. When a Vote needs the same snapshot, the Session shares the first read of its bytes. Each Judge query opens and closes its own copy. The last Vote releases the staged Judge Workspace and Harness resources.
 
-The first reader of the final Workspace starts its reconstruction. The Runner keeps it until both finish. Votes read a separate staged copy. The Runner builds the trace only for a Code Grader that requests it. The Judge index takes agent metadata directly from the stored Evidence. If no fresh Code Grader declares the trace, the first Vote streams validated Transcript steps to its staged copy. Otherwise the readers share the decoded steps.
+Votes read a staged copy of the final Workspace. The Runner builds the trace only for a Code Grader that requests it. The Judge index takes agent metadata directly from the stored Evidence. If no fresh Code Grader declares the trace, the first Vote streams validated Transcript steps to its staged copy. Otherwise the readers share the decoded steps.
 
-A Session without file changes can reuse its starting Workspace. For a changed Workspace, the Runner selects each surviving file from the start or the stored Evidence. It copies the selection into a private directory. A reader gets the path only after every copy succeeds. A failure discards the partial directory. Sessions that continue the same Recording share the result or the failure for the Invocation.
+The Runner knows where each file of a Workspace is: in the copy of the root Case or in the stored Evidence of the message that wrote it last. A view reads single files there. Only a check that declares the whole Workspace and the Judges need a directory. Each of them gets one copy. A reader gets the path only after every copy succeeds. A failure discards the partial directory.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ For N opportunities, P Passes, F Fails, and U Unresolved outcomes, pass rate ran
 
 ## Code Graders
 
-A Code Grader exports a packaged Assertion or Metric as `check`. Optional settings are `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache`. A Turn requires an Assertion. The Runner converts each result to a score at the grading boundary. It stores the original value and rationale alongside the score. Invalid results and thrown exceptions are Grader Errors. A missing final reply fails an existence check. Content checks on that reply are Unavailable. An explicit empty reply supplies text.
+A Code Grader exports a packaged Assertion or Metric as `check`. Optional settings are `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, `enforcement`, and `cache`. The Runner converts each result to a score at the grading boundary. It stores the original value and rationale alongside the score. Invalid results and thrown exceptions are Grader Errors. A missing final reply fails an existence check. Content checks on that reply are Unavailable. An explicit empty reply supplies text.
 
 A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 
@@ -55,18 +55,18 @@ The selections are:
 - the Runtime of the Harness that ran the Session.
 - the trace: the Transcript, the agents, the optional reply, the known gaps, and a function that tells whether one step came before another one. Each agent gives its own steps. They are the same steps as in the Transcript. They are looked up on the first use.
   - The trace includes the output of each Tool call as text, structured values, blobs, and opaque parts. A blob points to the stored copy of an image or a document that the agent received. An opaque part stands for a block that the Harness does not know. It gives the native type, the size, and a digest.
-- three read-only views of the Workspace and the list of changed paths. The initial view shows the copy of the Case or Conversation. The start view includes every resumed Turn. The end view adds the current Session. Exact case-sensitive POSIX paths name regular files. A link in a view cannot supply a file or a directory. Invalid UTF-8 and NUL bytes leave content Unavailable. Unexpected I/O failures are Grader Errors. Ascendo compares exact file hashes from the start and the end of the Run. It hashes each starting Workspace once per Invocation. The Store keeps only the files that the Session created or modified. The Runner puts the final Workspace together from its start and these files. A change only to line endings still counts as a modification. Equal bytes cannot establish whether a file was touched between boundaries. A rename appears as a deletion and a creation.
+- three read-only views of the Workspace and the list of changed paths. The initial view shows the copy of the root Case. The start view includes the changes of every earlier message. The end view adds the current Session. Exact case-sensitive POSIX paths name regular files. A link in a view cannot supply a file or a directory. Invalid UTF-8 and NUL bytes leave content Unavailable. Unexpected I/O failures are Grader Errors. Ascendo compares exact file hashes from the start and the end of the Run. It hashes each starting Workspace once per Invocation. The Store keeps only the files that the Session created or modified. A change only to line endings still counts as a modification. Equal bytes cannot establish whether a file was touched between boundaries. A rename appears as a deletion and a creation.
 - one final database per named Fake Server or a read-only map of all final databases in Server Set order. `PRAGMA query_only` is on. An accidental write therefore fails.
 
 A gap identifies the affected agent or tool call when known.
 
-Code Graders of the same Session share directory listings and concurrent reads within each Workspace view. Each view retains at most one completed text result. Text longer than 1,048,576 UTF-16 code units bypasses retention. A failed read can be retried. No view shares these results across Session boundaries.
+Code Graders of the same Session share concurrent reads within each Workspace view. Each view retains at most one completed text result. Text longer than 1,048,576 UTF-16 code units bypasses retention. A failed read of a file can be retried. No view shares these results across Session boundaries.
 
 A Grader writes no files. Ascendo reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. A Grader that depends on anything else must set `cache: false`. It then runs in every Invocation. Its Case can only reuse an Attempt whose Evidence is on this machine.
 
 ## Judges
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `enforcement`, and a `harness` map of overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `blockOnFailure`, `enforcement`, and a `harness` map of overrides for the judge Harness.
 
 - Each Vote is a Session of the judge Harness. It must not change the evidence. The judge Harness enforces this where its platform has a sandbox.
 - The first Vote to get a slot prepares the shared home and judge Harness for the graded Session. All Judges of that Session share the preparation, including any failure. A Session with only reusable judgments needs no preparation. The Runner closes shared resources when grading ends, even if preparation or a Vote failed.
@@ -74,7 +74,7 @@ A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `vot
 - Both database Tools list only connected Fake Servers with nonblank generated DDL or authored SQL. Comments alone qualify. Without an eligible Fake Server the Harness omits the Evidence server. SQL guidance lives in the Tool descriptions. The Runner checks each selection independently. The Judge receives no database files or paths.
 - A denied command does not establish that a Tool is unavailable. The Judge continues with permitted checks. The prompt requires `FAIL` if the Judge cannot complete a verification required by the rubric.
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
-- A Vote can end with an error or without a valid verdict. This stops the Invocation when the Judge grades a Case. When the Judge checks a Turn, it blocks the Turns and Cases that continue it.
+- A Vote can end with an error or without a valid verdict. This stops the Invocation.
 
 ### Evidence Files
 

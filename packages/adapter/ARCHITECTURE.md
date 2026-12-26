@@ -6,11 +6,11 @@
 
 The Runner and Harnesses share the parser for Plugin files and front matter. The parser checks syntax and reports failures with the Plugin and path. Each Harness applies its own rules when it interprets the parsed values. The Runner and Codex Harness share an operation that places listed files and links package directories at a destination. The caller chooses how to place each file.
 
-## Recordings
+## Stored Text
 
 This package replaces the locations of a Session with placeholders in stored text and reverses the replacement for a reader. Each Harness supplies the spellings that it and its tools can write for a path.
 
-The history that continues a Recording keeps its locations. In it, the package replaces only the credential of the Harness.
+The history in the Resume Data keeps its locations. In it, the package replaces only the credential of the Harness.
 
 ## Fake Servers and Evidence
 
