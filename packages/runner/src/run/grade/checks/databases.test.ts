@@ -6,7 +6,6 @@ import { create } from 'node:vfs';
 import { assert, expect, test } from 'vitest';
 
 import { createTemplate, ServerDatabase } from '#run/database.ts';
-import type { DigestedServer } from '#run/invocation.ts';
 import { readDatabase } from '#run/snapshot.ts';
 
 import { SessionDatabases } from './databases.ts';
@@ -16,33 +15,27 @@ test('named and collective selections share handles and preserve Server Set orde
 
 	using fs = create();
 	const directory = fs.mount();
-	const { bytes } = await createTemplate({
-		sql: 'CREATE TABLE items (id INTEGER)',
-	});
+	const { bytes } = await createTemplate({ sql: 'CREATE TABLE items (id INTEGER)' });
 	const snapshot = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const world = ['accounts', 'orders', 'shipping', 'billing'].map(id => ({
-		server: { id, database: new ServerDatabase(), schema: {}, tools: [] },
-		inserts: [],
-		tools: [],
-	}));
-	const servers = new Map<string, DigestedServer>();
-	for (const { server } of world) {
-		servers.set(server.id, {
-			server,
+		server: {
+			id,
+			database: new ServerDatabase(),
+			schema: {},
+			tools: [],
+			listing: [],
 			digest: '',
 			full: '',
 			external: [],
 			handlers: new Map<string, string>(),
-		});
-	}
+		},
+		inserts: [],
+		tools: [],
+	}));
 
 	let client: DatabaseSync;
 	{
-		using databases = new SessionDatabases(
-			servers,
-			{ get: readDatabase.bind(null, directory) },
-			world,
-		);
+		using databases = new SessionDatabases({ get: readDatabase.bind(null, directory) }, world);
 		await writeFile(join(directory, 'accounts.db'), snapshot);
 		await databases.load('accounts');
 

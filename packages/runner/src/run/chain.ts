@@ -7,14 +7,14 @@ import type { Invocation } from './invocation.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
 import { loadedPlugins, surfaceDigests } from './plugin/index.ts';
 import type { ResumeData } from './resume.ts';
-import type { Server } from './servers/index.ts';
+import type { DigestedServer } from './servers/index.ts';
 import type { Overrides } from './settings.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
 import type { StoredEntry, StoredEvidence } from './store.ts';
 
 export interface WorldStart extends StartCopy {
 	readonly kind: 'world';
-	readonly world: readonly ServerStart<Server>[];
+	readonly world: readonly ServerStart<DigestedServer>[];
 }
 
 /**
@@ -27,7 +27,7 @@ export interface TurnStart {
 	/** The start of the recorded session itself. */
 	readonly origin: Start;
 	readonly entry: StoredEntry;
-	readonly world: readonly ServerStart<Server>[];
+	readonly world: readonly ServerStart<DigestedServer>[];
 	/** The ID of the recorded session. Sessions that continue different recordings never mix. */
 	readonly digest: string;
 }
@@ -46,7 +46,7 @@ export type OpenStart = WorldStart | LocalStart;
 export function worldStart(
 	starts: Invocation['starts'],
 	origin: StartOrigin,
-	world: readonly ServerStart<Server>[],
+	world: readonly ServerStart<DigestedServer>[],
 ) {
 	return { kind: 'world', world, ...startCopyOf(starts, origin) } satisfies Start;
 }
@@ -89,7 +89,7 @@ interface KeyedStart extends Pick<Start, 'digest' | 'world'> {
 
 /** The chain key of the sessions of a case in a condition from `start`. */
 export function caseChainKey(
-	invocation: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
+	invocation: Pick<Invocation, 'agentSettings' | 'plugins'>,
 	{
 		case: { id, prompt, overrides, plugins },
 		condition,
@@ -109,7 +109,7 @@ export function caseChainKey(
 
 /** The chain key of the recorded sessions of a turn in a condition from `start`. */
 export function turnChainKey(
-	invocation: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
+	invocation: Pick<Invocation, 'agentSettings' | 'plugins'>,
 	{ turn, condition }: Pick<TurnJob<Turn>, 'turn' | 'condition'>,
 	{ digest, world }: Pick<Start, 'digest' | 'world'>,
 ) {
@@ -133,11 +133,7 @@ export function turnChainKey(
  * digest. An edit of a server outside the world thus reuses the chain.
  */
 export function chainKey(
-	{
-		agentSettings,
-		servers,
-		plugins: copies,
-	}: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
+	{ agentSettings, plugins: copies }: Pick<Invocation, 'agentSettings' | 'plugins'>,
 	condition: Condition,
 	{ digest, world, plugins, overrides }: KeyedStart,
 	subject: JsonObject,
@@ -150,23 +146,13 @@ export function chainKey(
 			loadedPlugins(copies, condition, plugins).map(({ digests }) => digests),
 		).toArray(),
 		run: agentSettings.get(overrides),
-		servers: serverDigests(servers, world, 'digest'),
+		servers: serverDigests(world, 'digest'),
 		start: digest,
 		subject,
 	});
 }
 
 /** The ID and the digest of each server of `world` in the order of `world`. */
-export function serverDigests(
-	servers: Invocation['servers'],
-	world: Start['world'],
-	field: 'digest' | 'full',
-) {
-	return world.map(({ server: { id } }) => {
-		const digested = servers.get(id);
-		if (typeof digested === 'undefined') {
-			throw new TypeError(`The suite has no digest of server \`${id}\`.`);
-		}
-		return [id, digested[field]] as const;
-	});
+export function serverDigests(world: Start['world'], field: 'digest' | 'full') {
+	return world.map(({ server }) => [server.id, server[field]] as const);
 }

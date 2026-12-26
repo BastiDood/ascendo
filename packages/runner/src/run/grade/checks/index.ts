@@ -41,7 +41,6 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 
 	get #databases() {
 		this.#connections ??= new SessionDatabases(
-			this.#session.invocation.servers,
 			this.#session.snapshots,
 			this.#session.start.world,
 		);

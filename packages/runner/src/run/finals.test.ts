@@ -18,7 +18,6 @@ import type { Start } from './chain.ts';
 import { discoveredCheck } from './discover/check.fixture.ts';
 import { FinalWorkspaces } from './finals/index.ts';
 import { CheckEvidence, SessionEvidence } from './grade/index.ts';
-import type { DigestedServer } from './invocation.ts';
 import type { StoredEntry } from './store.ts';
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
@@ -54,7 +53,6 @@ test('puts the final workspace together from the start and the changes of each s
 				runtime: 'claude',
 				restore: text => text,
 				finals,
-				servers: new Map<string, DigestedServer>(),
 			},
 			entry: entry('run', run, changes),
 			start,

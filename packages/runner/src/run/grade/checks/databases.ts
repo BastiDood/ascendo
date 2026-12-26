@@ -4,21 +4,19 @@ import { settledValue } from '@ascendo/adapter/settle';
 import type { Start } from '#run/chain.ts';
 import type { Database } from '#run/database.ts';
 import type { Loading } from '#run/grade/session.ts';
-import type { Invocation } from '#run/invocation.ts';
+import type { Server } from '#run/servers/index.ts';
 import type { Snapshots } from '#run/snapshot.ts';
 
 /** Each Code Grader sees the same handle for a Fake Server. Only Votes need the bytes again. */
 export class SessionDatabases implements Disposable {
 	readonly #resources = new DisposableStack();
-	readonly #servers;
 	readonly #snapshots;
 	readonly #world;
 	readonly #opening = new Memo(this.#open.bind(this));
 	readonly handles = new Map<string, Database['handle']>();
 	#all?: Promise<void>;
 
-	constructor(servers: Invocation['servers'], snapshots: Snapshots, world: Start['world']) {
-		this.#servers = servers;
+	constructor(snapshots: Snapshots, world: Start['world']) {
 		this.#snapshots = snapshots;
 		this.#world = world;
 	}
@@ -31,7 +29,10 @@ export class SessionDatabases implements Disposable {
 	load(id?: string): Loading {
 		if (typeof id === 'undefined') return this.#loadAll();
 		if (this.handles.has(id)) return;
-		return this.#opening.get(id);
+
+		const start = this.#world.find(({ server }) => server.id === id);
+		if (typeof start === 'undefined') throw new TypeError(`Unknown Fake Server \`${id}\`.`);
+		return this.#opening.get(start.server);
 	}
 
 	#loadAll(): Loading {
@@ -66,16 +67,13 @@ export class SessionDatabases implements Disposable {
 	*#remaining() {
 		for (const { server } of this.#world) {
 			if (this.handles.has(server.id)) continue;
-			yield this.#opening.get(server.id);
+			yield this.#opening.get(server);
 		}
 	}
 
-	async #open(id: string) {
-		const digested = this.#servers.get(id);
-		if (typeof digested === 'undefined') throw new TypeError(`Unknown Fake Server \`${id}\`.`);
-
+	async #open({ id, database }: Server) {
 		const bytes = await this.#snapshots.get(id);
-		const { handle } = digested.server.database.open(this.#resources, bytes, 'read-only');
+		const { handle } = database.open(this.#resources, bytes, 'read-only');
 		this.handles.set(id, handle);
 	}
 }

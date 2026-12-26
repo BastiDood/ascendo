@@ -1,7 +1,7 @@
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
 import type { Role } from '#run/role.ts';
-import type { Server } from '#run/servers/index.ts';
+import type { DigestedServer } from '#run/servers/index.ts';
 import type { Overrides } from '#run/settings.ts';
 
 import type { GraderExport, JudgeFrontMatter } from './parse.ts';
@@ -58,7 +58,7 @@ export interface CaseFields {
 	 * The world for each server that the sessions get. The servers keep suite order. A Case with
 	 * `after` gets those of the root Case.
 	 */
-	readonly world: readonly ServerStart<Server>[];
+	readonly world: readonly ServerStart<DigestedServer>[];
 	/** The plugins that the plugin condition loads, sorted. A Case with `after` loads those of the root Case. */
 	readonly plugins: readonly string[];
 	/** The IDs of the Harnesses that run this Case. */

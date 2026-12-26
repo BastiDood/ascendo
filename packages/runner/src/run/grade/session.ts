@@ -17,7 +17,7 @@ import { SessionWorkspace } from './workspace.ts';
 export type Loading = Promise<void> | undefined;
 
 interface SessionInputs {
-	readonly invocation: Pick<Invocation, 'runtime' | 'servers' | 'restore' | 'finals'>;
+	readonly invocation: Pick<Invocation, 'runtime' | 'restore' | 'finals'>;
 	readonly entry: StoredEntry;
 	readonly start: Start;
 }

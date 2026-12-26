@@ -1,12 +1,10 @@
 import { join } from 'node:path';
 
-import { Memo } from '@ascendo/adapter/memo';
-
 import { artifactsDirectory } from '#artifacts.ts';
 
 import { ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
-import type { DigestedServer, ObservedCopy } from './invocation.ts';
+import type { ObservedCopy } from './invocation.ts';
 import { pathTrieOf } from './mention/index.ts';
 import { excerptIndexOf } from './observe/index.ts';
 import {
@@ -16,7 +14,6 @@ import {
 	type LoadedSource,
 	type Plugin,
 } from './plugin/index.ts';
-import { digestDatabase, digestServer, listTools, type Server } from './servers/index.ts';
 
 /** Where an invocation finds the suite and the plugins. */
 export interface SuiteSource {
@@ -39,23 +36,8 @@ export async function prepareSuite({ root, suite, source }: SuiteSource, directo
 		reserved: [suite, artifactsDirectory(root)],
 	});
 	// No harness ID has a plus sign, so that no directory of a harness has this name.
-	const { servers, modules, ...discovered } = await discoverCopies(
-		suite,
-		loaded,
-		join(directory, '+plugins'),
-	);
-	const listings = new Memo(({ tools }: Server) => listTools(tools));
-	const database = digestDatabase(discovered.config.database);
-	const digested = await Promise.all(
-		servers.values().map(async server => {
-			const digests = await digestServer(modules, suite, server, {
-				catalog: listings.get(server),
-				database,
-			});
-			return [server.id, { server, ...digests } satisfies DigestedServer] as const;
-		}),
-	);
-	return { ...discovered, loaded, modules, listings, servers: new Map(digested) };
+	const discovered = await discoverCopies(suite, loaded, join(directory, '+plugins'));
+	return { ...discovered, loaded };
 }
 
 /** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */
@@ -81,17 +63,12 @@ export function harnessCopies(
  */
 async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
 	const copies = await copyPlugins(loaded, directory);
-	const { scopes, ...discovered } = await discoverWithImports(suite, copies);
+	const { plugins: scoped, ...discovered } = await discoverWithImports(suite, copies);
 	const plugins = new Map(
-		copies.values().map(copy => {
+		scoped.values().map(({ plugin: copy, scopes }) => {
 			const { name, files } = copy;
-			const own = scopes.get(name);
-			if (typeof own === 'undefined') {
-				throw new TypeError(`Discovery resolved no plugin scope of plugin \`${name}\`.`);
-			}
-
 			const trie = pathTrieOf(files);
-			const byHarness = scopeCopy(copy, own)
+			const byHarness = scopeCopy(copy, scopes)
 				.entries()
 				.map(([harness, scoped]) => {
 					const index = excerptIndexOf(name, scoped.scope);
@@ -104,8 +81,12 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
-async function discoverWithImports(suite: string, plugins: readonly DiscoveredPlugin[]) {
+async function discoverWithImports<Copy extends DiscoveredPlugin>(
+	suite: string,
+	plugins: readonly Copy[],
+) {
 	using recorder = new ImportRecorder(suite);
-	const discovered = await discoverSuite(suite, plugins);
-	return { ...discovered, modules: recorder.graph };
+	const { graph: modules } = recorder;
+	const discovered = await discoverSuite(suite, plugins, modules);
+	return { ...discovered, modules };
 }

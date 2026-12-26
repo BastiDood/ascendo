@@ -9,9 +9,19 @@ import type { UnknownRecord, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
+import type { ModuleGraph } from '#run/digest/index.ts';
 import { parseFrontMatter, resolveScopes, splitFrontMatter } from '#run/plugin/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
-import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
+import {
+	digestDatabase,
+	digestServer,
+	HandlerModule,
+	listTools,
+	ResourcesModule,
+	ToolModule,
+	type DigestedServer,
+	type Server,
+} from '#run/servers/index.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
 
@@ -67,9 +77,14 @@ export interface DiscoveredPlugin extends DeclaringPlugin {
 
 /**
  * Every reference of the suite is resolved here, so that nothing downstream looks a name up. Returns
- * the resolved plugin scope of each plugin for each harness, which the keys and the observations use.
+ * each plugin with its resolved plugin scope for each harness, which the keys and the observations
+ * use. `modules` must record the imports of the suite, which the digests of the Fake Servers cover.
  */
-export async function discoverSuite(suite: string, plugins: readonly DiscoveredPlugin[]) {
+export async function discoverSuite<Plugin extends DiscoveredPlugin>(
+	suite: string,
+	plugins: readonly Plugin[],
+	modules: ModuleGraph,
+) {
 	await assertSuiteDirectory(suite);
 
 	const [serverPaths, casePaths, { default: config }] = await Promise.all([
@@ -87,10 +102,23 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	};
 
 	const serverFiles = groupServerFiles(serverPaths);
-	const [cases, ...servers] = await Promise.all([
+	const [cases, ...loaded] = await Promise.all([
 		loadCases(suite, defaults, casePaths),
 		...serverFiles.values().map(async files => await loadServer(suite, files, config.database)),
 	]);
+
+	// Every module of the suite has loaded. The graph thus holds each of their imports.
+	const database = digestDatabase(config.database);
+	const servers = await Promise.all(
+		loaded.map(async server => {
+			const listing = listTools(server.tools);
+			const digests = await digestServer(modules, suite, server, {
+				catalog: listing,
+				database,
+			});
+			return Object.assign(server, digests, { listing }) satisfies DigestedServer;
+		}),
+	);
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
@@ -100,12 +128,12 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		throw new UnknownPluginError('`dangerouslyDeclaredReads` of `+config.ts`', unknown);
 	}
 
-	const scopes = new Map(
-		plugins.values().map(({ name, contents }) => {
-			const own = scopesOf(contents, harnesses);
-			return [name, resolveScopes(contents, own, dangerouslyDeclaredReads[name])];
-		}),
-	);
+	const resolved = plugins.map(plugin => {
+		const { name, contents } = plugin;
+		const own = scopesOf(contents, harnesses);
+		const scopes = resolveScopes(contents, own, dangerouslyDeclaredReads[name]);
+		return { plugin, scopes };
+	});
 
 	const links = {
 		known,
@@ -119,7 +147,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			config.session.servers,
 		),
 		database: config.database,
-		scopes,
+		scopes: new Map(resolved.map(({ plugin: { name }, scopes }) => [name, scopes])),
 	};
 
 	const linked = linkCases<RootState, LoadedCases[number], Case>(
@@ -134,7 +162,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	checkFakes(used, new Set(servers.values().map(({ id }) => id)), plugins);
 
-	return { config, servers, cases: linked, scopes };
+	return { config, servers, cases: linked, plugins: resolved };
 }
 
 async function globSuite(suite: string, patterns: readonly string[]) {
@@ -385,7 +413,7 @@ interface CaseDefaults {
 interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
-	readonly servers: ServerSelection<Server>;
+	readonly servers: ServerSelection<DigestedServer>;
 	readonly database: DatabaseProvider | undefined;
 	readonly scopes: PluginScopes;
 }

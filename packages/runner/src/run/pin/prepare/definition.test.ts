@@ -7,7 +7,7 @@ import { caseOf, checkOf, judgeOf, type CaseFixture } from '#run/discover/case.f
 import { discoveredCheck } from '#run/discover/check.fixture.ts';
 import type { Case, Judge, NamedGrader } from '#run/discover/index.ts';
 import { codeDigests, judgeDigests } from '#run/grade/index.ts';
-import type { DigestedServer } from '#run/invocation.ts';
+import type { DigestedServer } from '#run/servers/index.ts';
 import type { Settings } from '#run/settings.ts';
 
 import { caseDefinition } from './definition.ts';
@@ -325,7 +325,7 @@ async function defined({
 	start = 'start',
 	otherSource = 'other check and dependencies',
 }: Inputs) {
-	const world = set.map(({ server }) => ({ server, inserts: [], tools: [] }));
+	const world = set.map(server => ({ server, inserts: [], tools: [] }));
 	const shared = { world, plugins, overrides: new Map([['stub', {}]]) };
 	const own = { ...shared, id: 'a', prompt: 'Find the docs.', graders, judges };
 	const evalCase: Case =
@@ -335,7 +335,6 @@ async function defined({
 
 	const inputs = {
 		settings,
-		servers: new Map(set.map(each => [each.server.id, each])),
 		judgeDigests: judgeDigests(settings.judge),
 		codeDigests: codeDigests(
 			async ({ id: owner }, { id }) =>
@@ -355,7 +354,11 @@ function blocking(check: NamedGrader) {
 
 function serverOf(id: string) {
 	return {
-		server: { id, schema: {}, tools: [], database: new ServerDatabase() },
+		id,
+		schema: {},
+		tools: [],
+		listing: [],
+		database: new ServerDatabase(),
 		digest: 'common',
 		full: 'full',
 		external: [`${id}/shared`],

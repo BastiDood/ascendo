@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { chainKey } from './chain.ts';
 import { ServerDatabase } from './database.ts';
 import type { ObservedCopy } from './invocation.ts';
-import type { Server } from './servers/index.ts';
+import type { DigestedServer } from './servers/index.ts';
 import { AgentSettings, type HarnessSettings } from './settings.ts';
 
 const DOCS = serverOf('docs');
@@ -16,52 +16,31 @@ describe(chainKey, () => {
 	test('keys a Run by Runtime and final settings under the same Harness ID', () => {
 		expect.assertions(3);
 
-		const servers = { docs: '1', tracker: '1' };
 		const low = { ...RUN, settings: { effort: 'low' } };
 		const high = { ...RUN, settings: { effort: 'high' } };
-		const key = keyOf([], servers, { run: high });
-		expect(keyOf([], servers, { run: low, section: { effort: 'high' } })).toBe(key);
-		expect(keyOf([], servers, { run: low })).not.toBe(key);
-		expect(keyOf([], servers, { run: { ...high, runtime: 'other' } })).not.toBe(key);
+		const key = keyOf([], { run: high });
+		expect(keyOf([], { run: low, section: { effort: 'high' } })).toBe(key);
+		expect(keyOf([], { run: low })).not.toBe(key);
+		expect(keyOf([], { run: { ...high, runtime: 'other' } })).not.toBe(key);
 	});
 
-	test('covers the set of servers and the digests of its servers only', () => {
+	test('covers the set of servers by the common digest of each one', () => {
 		expect.assertions(3);
 
-		const key = keyOf([DOCS], { docs: '1', tracker: '1' });
-		expect(keyOf([DOCS], { docs: '1', tracker: '2' })).toBe(key);
-		expect(keyOf([DOCS], { docs: '2', tracker: '1' })).not.toBe(key);
-		expect(keyOf([DOCS, TRACKER], { docs: '1', tracker: '1' })).not.toBe(key);
+		const key = keyOf([DOCS]);
+		expect(keyOf([{ ...DOCS, full: 'edited' }])).toBe(key);
+		expect(keyOf([{ ...DOCS, digest: 'edited' }])).not.toBe(key);
+		expect(keyOf([DOCS, TRACKER])).not.toBe(key);
 	});
 });
 
 function keyOf(
-	set: readonly Server[],
-	{
-		docs: docsDigest,
-		tracker: trackerDigest,
-	}: { readonly docs: string; readonly tracker: string },
+	set: readonly DigestedServer[],
 	{ run = RUN, section = {} }: { run?: HarnessSettings; section?: AdapterSettings } = {},
 ) {
-	const servers = new Map([
-		[
-			'docs',
-			{ server: DOCS, digest: docsDigest, full: 'full', handlers: new Map<string, string>() },
-		],
-		[
-			'tracker',
-			{
-				server: TRACKER,
-				digest: trackerDigest,
-				full: 'full',
-				handlers: new Map<string, string>(),
-			},
-		],
-	]);
 	return chainKey(
 		{
 			agentSettings: new AgentSettings(run),
-			servers,
 			plugins: new Map<string, ObservedCopy>(),
 		},
 		'baseline',
@@ -80,6 +59,11 @@ function serverOf(id: string) {
 		id,
 		schema: {},
 		tools: [],
+		listing: [],
 		database: new ServerDatabase(),
-	} satisfies Server;
+		digest: 'digest',
+		full: 'full',
+		external: [],
+		handlers: new Map<string, string>(),
+	} satisfies DigestedServer;
 }
