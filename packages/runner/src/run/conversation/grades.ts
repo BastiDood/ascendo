@@ -6,6 +6,7 @@ import type { PlannedScore } from '#grading/index.ts';
 import type { Store, StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
+import { Answers } from './answers.ts';
 import {
 	gradesOf,
 	type GradeRequest,
@@ -36,8 +37,8 @@ export class ConversationGrades {
 	readonly scores: Readonly<NonEmptyTuple<readonly PlannedScore[]>>;
 	readonly #planned: PlannedConversation;
 	readonly #parts: GradingParts;
-	/** By the ID of the Session that a Blocking Grader checked. */
-	readonly #checked = new Map<string, Promise<Checked>>();
+	/** What the Blocking Graders said about each reply that they checked. */
+	readonly #checked = new Answers(({ gate }: Checked) => gate);
 
 	constructor(
 		planned: PlannedConversation,
@@ -49,10 +50,15 @@ export class ConversationGrades {
 		this.#parts = parts;
 	}
 
-	/** Runs the Blocking Graders of the last of `replies` once. */
+	/** Where each checked reply leaves its Attempt. */
+	get gates() {
+		return this.#checked.known;
+	}
+
+	/** Runs the Blocking Graders of the last of `replies` once. `gates` then tells the result. */
 	async check(chains: ScoreWriter, replies: Attempt<StoredReply>) {
 		const { id } = lastOf(replies);
-		return await this.#checked.getOrInsertComputed(id, async () => {
+		await this.#checked.ask(id, async () => {
 			const grades = await this.grade(chains, replies, { kind: 'message', session: id });
 			const gate = grades.graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
 			return { gate, grades };

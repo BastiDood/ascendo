@@ -10,7 +10,6 @@ import {
 	missingRecord,
 	type Attempt,
 	type ConversationFacts,
-	type Gate,
 	type Question,
 	type Slot,
 } from '#attempts/index.ts';
@@ -19,6 +18,7 @@ import type { Reuse, StoredChain } from '#reuse/index.ts';
 import type { OpenChains, ResumeData, Store, StoredChains, StoredReply } from '#store/index.ts';
 import type { PlannedConversation, PlannedMessage } from '#suite/index.ts';
 
+import { Answers } from './answers.ts';
 import { blockedGrades, type ScoreWriter, type SessionGrades } from './grade/index.ts';
 import { ConversationGrades, type GradingParts } from './grades.ts';
 import { priorityOf } from './priority.ts';
@@ -81,9 +81,8 @@ export class Conversation {
 	/** Absent until the first Wave has planned the scores. */
 	#grades?: ConversationGrades;
 	#stored: StoredChains = { chains: [], blocked: [] };
-	readonly #gates = new Map<string, Gate>();
-	readonly #resumes = new Map<string, Promise<ResumeData | undefined>>();
-	readonly #resumable = new Map<string, boolean>();
+	/** The Resume Data of each reply that another message could follow. */
+	readonly #resumes = new Answers((data: ResumeData | undefined) => typeof data !== 'undefined');
 	/** The Sessions that this Invocation ran. An errored one that is missing here would run again forever. */
 	readonly #own = new Set<string>();
 	/** The record of each finished Attempt by its last Session. */
@@ -197,8 +196,7 @@ export class Conversation {
 	async #answer(chains: ConversationChains, { resume, follow }: Question<StoredReply>) {
 		await settleAll([
 			...resume.map(async reply => {
-				const data = await this.#resumeOf(reply);
-				this.#resumable.set(reply.id, typeof data !== 'undefined');
+				await this.#resumeOf(reply);
 			}),
 			...follow.map(async attempt => {
 				await this.#follow(chains, attempt);
@@ -341,18 +339,13 @@ export class Conversation {
 			if (standing !== 'unknown') return { standing, replies };
 
 			// oxlint-disable-next-line no-await-in-loop -- a blocked reply ends the Attempt
-			const { gate } = await this.#graded.check(chains, replies);
-			const { id } = lastOf(replies);
-			this.#gates.set(id, gate);
+			await this.#graded.check(chains, replies);
 		}
 	}
 
 	async #resumeOf(reply: StoredReply) {
 		const { store, sender } = this.#parts;
-		return await this.#resumes.getOrInsertComputed(
-			reply.id,
-			async () => await sender.resumeOf(store, reply),
-		);
+		return await this.#resumes.ask(reply.id, async () => await sender.resumeOf(store, reply));
 	}
 
 	/** Another machine cannot continue the Blocked Attempts. The others show by their last reply where they belong. */
@@ -387,8 +380,8 @@ export class Conversation {
 	#recordsOf(count: number) {
 		if (typeof this.#grades === 'undefined') return [];
 
-		const gates = new Map(this.#gates);
-		const resumable = new Map(this.#resumable);
+		const gates = new Map(this.#grades.gates);
+		const resumable = new Map(this.#resumes.known);
 		for (const { id } of this.#stored.chains.flatMap(({ sessions }) => sessions)) {
 			gates.getOrInsert(id, 'open');
 			resumable.getOrInsert(id, false);
@@ -409,7 +402,10 @@ export class Conversation {
 
 	get #facts(): ConversationFacts<StoredReply> {
 		const { chains, blocked } = this.#stored;
-		const [first, ...others] = this.#graded.scores;
+		const {
+			scores: [first, ...others],
+			gates,
+		} = this.#graded;
 		const [root = NO_CHAIN, ...later] = chains;
 		return {
 			messages: [
@@ -418,8 +414,8 @@ export class Conversation {
 			],
 			blocked,
 			digests: this.planned.digests,
-			gates: this.#gates,
-			resumable: this.#resumable,
+			gates,
+			resumable: this.#resumes.known,
 			own: this.#own,
 		};
 	}
