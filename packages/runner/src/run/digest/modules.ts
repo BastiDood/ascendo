@@ -31,7 +31,6 @@ export class ModuleGraph {
 	readonly #suite: string;
 	readonly #sources = new Map<string, Source>();
 	readonly #directories = new Map<string, string[]>();
-	readonly #external = new Map<string, readonly string[]>();
 
 	constructor(suite: string) {
 		this.#suite = suite;
@@ -103,7 +102,6 @@ export class ModuleGraph {
 	}
 
 	#source(path: string) {
-		this.#external.clear();
 		return this.#sources.getOrInsertComputed(path, () => {
 			for (const directory of ancestorsOf(path)) {
 				const files = this.#directories.getOrInsertComputed(directory, () => []);
@@ -111,15 +109,6 @@ export class ModuleGraph {
 			}
 			return new Source();
 		});
-	}
-
-	/** A Pin reuses the external files of a digest across every Case with the same root. */
-	importsBeyond(directory: string, path: string) {
-		const known = this.#external.get(join(directory, path));
-		if (typeof known !== 'undefined') return known;
-
-		const { external } = this.dependencies(directory, [path]);
-		return external;
 	}
 
 	/**
@@ -154,11 +143,6 @@ export class ModuleGraph {
 			.map(file => join(this.#suite, file))
 			.toArray()
 			.sort(ascending);
-
-		if (paths.length === 1) {
-			const { value: path } = paths.values().next();
-			if (typeof path !== 'undefined') this.#external.set(join(directory, path), external);
-		}
 
 		return { external, loaded, resolutions };
 	}

@@ -1,14 +1,10 @@
-import { Memo } from '@ascendo/adapter/memo';
-
 import { serverDigests } from '#run/chain.ts';
-import { digestEntries, digestValue } from '#run/digest/index.ts';
-import type { Case, Turn } from '#run/discover/index.ts';
-import type { CodeDigests } from '#run/grade/index.ts';
+import { digestValue, type SourceDigest } from '#run/digest/index.ts';
+import { conversationOf, gradersOf, type Case } from '#run/discover/index.ts';
 import type { Invocation } from '#run/invocation.ts';
+import { gradingOf, type Grading } from '#run/scores.ts';
 import { ownOverrides } from '#run/settings.ts';
-import { startCopyOf } from '#run/starts.ts';
-
-const EMPTY_GRADERS = digestEntries([]);
+import { startOf } from '#run/starts.ts';
 
 type DefinitionInputs = Pick<
 	Invocation,
@@ -16,95 +12,52 @@ type DefinitionInputs = Pick<
 >;
 
 /** A Pin compares what the Case measures. Enforcement applies to the results of each Invocation. */
-export async function caseDefinition(
-	{ settings, servers, starts, codeDigests, judgeDigests }: DefinitionInputs,
-	turns: TurnDefinitions,
-	evalCase: Case,
-) {
-	const { continues } = evalCase;
-	let start: string;
-	if (typeof continues === 'undefined') ({ digest: start } = startCopyOf(starts, evalCase));
-	else start = await turns.get(continues);
-
-	return digestValue({
-		prompt: evalCase.prompt,
-		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
-		plugins: evalCase.plugins,
-		start,
-		servers: serverDigests(servers, evalCase.world, 'full'),
-		graders: await codeDefinition(codeDigests, evalCase),
-		judges: evalCase.judges.map(judge => {
-			const { weight, zeroOnFailure } = judge.frontMatter;
-			const { digest } = judgeDigests.get(judge);
-			return { digest, weight, zeroOnFailure };
-		}),
+export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
+	const { plugins, world } = evalCase;
+	const messages = conversationOf(evalCase);
+	const [first] = messages;
+	const { digest: start, external: imported } = startOf(inputs.starts, first);
+	const defined = await Promise.all(
+		messages.map(
+			async message => await messageDefinition(inputs, gradingOf(messages, message)),
+		),
+	);
+	const digest = digestValue({
+		world: start,
+		plugins,
+		servers: serverDigests(inputs.servers, world, 'full'),
+		messages: defined.map(({ definition }) => definition),
+		scoring: Array.from(gradersOf(evalCase), ({ id, settings: { weight, zeroOnFailure } }) => ({
+			id,
+			weight,
+			zeroOnFailure,
+		})),
 	});
+	const external = [
+		...imported,
+		...world.flatMap(({ server: { id } }) => inputs.servers.get(id)?.external ?? []),
+		...defined.flatMap(({ external }) => external),
+	];
+	return { digest, external } satisfies SourceDigest;
 }
 
-/**
- * An uncached Code Grader can read any file in `+graders/` including Judge front matter.
- * Cached checks commit to the narrower set of inputs covered by their grade keys.
- */
-async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
-	const { graders } = evalCase;
-	if (graders.length === 0) return EMPTY_GRADERS;
-
-	const scoring = Object.fromEntries(
-		graders
-			.values()
-			.map(({ id, grader: { weight, zeroOnFailure } }) => [id, { weight, zeroOnFailure }]),
+/** Of an earlier message, only its prompt, its overrides, and the Graders that can block a Run affect a later Case. */
+async function messageDefinition(
+	{ settings, codeDigests, judgeDigests }: DefinitionInputs,
+	{ subject, graders, judges }: Grading,
+) {
+	const digests = codeDigests.get(subject);
+	const checks = await Promise.all(
+		graders.map(async named => ({ id: named.id, source: await digests.get(named) })),
 	);
-
-	if (!graders.every(({ grader }) => grader.cache)) {
-		return { scoring, digest: await all.get(evalCase) };
-	}
-
-	const byId = checks.get(evalCase);
-	const digests = await Promise.all(
-		graders.map(async grader => [grader.id, await byId.get(grader)] as const),
-	);
-	return { scoring, checks: Object.fromEntries(digests) };
-}
-
-export type TurnDefinitions = ReturnType<typeof turnDefinitions>;
-
-/**
- * What the Recordings of each Turn measure. A Turn starts from its conversation or from the Turn
- * before it, not from a Recording. A Case that continues the Turn starts from its definition.
- */
-export function turnDefinitions({
-	settings: {
-		run: { harness },
-	},
-	servers,
-	starts,
-	codeDigests,
-	judgeDigests,
-}: DefinitionInputs) {
-	const definitions = new Memo<Turn, Promise<string>>(define);
-	return definitions;
-
-	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- a definition contains the one before it
-	async function define(turn: Turn): Promise<string> {
-		const { id, conversation, parent, prompt, overrides, plugins, world, graders, judges } =
-			turn;
-		let start: string;
-		if (typeof parent === 'undefined') ({ digest: start } = startCopyOf(starts, conversation));
-		else start = await definitions.get(parent);
-
-		return digestValue({
-			conversation: conversation.id,
-			turn: id,
-			prompt,
-			overrides: ownOverrides(overrides, harness),
-			plugins,
-			servers: serverDigests(servers, world, 'full'),
-			start,
-			graders: graders.length === 0 ? EMPTY_GRADERS : await codeDigests.all.get(turn),
-			judges: judges.map(judge => {
-				const { digest } = judgeDigests.get(judge);
-				return digest;
-			}),
-		});
-	}
+	const definition = {
+		prompt: subject.prompt,
+		overrides: ownOverrides(subject.overrides, settings.run.harness),
+		checks: Object.fromEntries(checks.map(({ id, source }) => [id, source.digest])),
+		judges: judges.map(judge => {
+			const { digest } = judgeDigests.get(judge);
+			return digest;
+		}),
+	};
+	return { definition, external: checks.flatMap(({ source }) => source.external) };
 }

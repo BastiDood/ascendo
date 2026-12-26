@@ -26,7 +26,7 @@ describe(ModuleGraph, () => {
 	});
 
 	test('follows the resolved entry of a linked World and its imports', () => {
-		expect.assertions(3);
+		expect.assertions(2);
 
 		const graph = new ModuleGraph(SUITE);
 		const entry = '+cases/linked/+world.ts';
@@ -39,7 +39,6 @@ describe(ModuleGraph, () => {
 		const { external, loaded } = graph.dependencies(directory, ['+world.ts']);
 		expect(loaded.get(join(SUITE, entry))).toBe(hashFile(Buffer.from('export default {};')));
 		expect(external).toStrictEqual([join(SUITE, '_shared/data.ts'), join(SUITE, target)]);
-		expect(graph.importsBeyond(directory, '+world.ts')).toBe(external);
 	});
 
 	test('import targets matter independently of discovery order', () => {

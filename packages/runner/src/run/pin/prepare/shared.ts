@@ -1,58 +1,47 @@
 import { realpath } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
-import type { Memo } from '@ascendo/adapter/memo';
-import { posixBelow, toPosix } from '@ascendo/adapter/paths';
+import { Memo } from '@ascendo/adapter/memo';
+import { toPosix } from '@ascendo/adapter/paths';
+import { once } from '@ascendo/adapter/settle';
 import type { LoadedPlugin } from '@ascendo/core/harness';
 import { ascending } from 'd3-array';
 
-import type { ModuleGraph } from '#run/digest/index.ts';
-import type { Case } from '#run/discover/index.ts';
+import { loadedPlugins } from '#run/plugin/set.ts';
 
-/** The plugins by name, the project, and its suite. */
-interface SharedSources {
-	readonly root: string;
-	readonly suite: string;
-	readonly modules: ModuleGraph;
-	readonly plugins: ReadonlyMap<string, LoadedPlugin>;
-	/** The files of each plugin from `realFilesOf`. An invocation resolves each plugin once. */
-	readonly files: Memo<LoadedPlugin, Promise<ReadonlySet<string>>>;
-}
+/** The files that a Case definition covers by an import and that belong to a Plugin. An edit of one changes both. */
+export class SharedFiles {
+	readonly #realRoot;
+	readonly #plugins: ReadonlyMap<string, LoadedPlugin>;
+	/** The module loader resolves links. Relative paths also agree on the spelling of a drive. */
+	readonly #files = new Memo(async ({ root, files }: LoadedPlugin) => {
+		const [project, plugin] = await Promise.all([this.#realRoot(), realpath(root)]);
+		return new Set(
+			files.values().map(file => toPosix(relative(project, resolve(plugin, file)))),
+		);
+	});
 
-/**
- * The files that the definition of a case covers by an import and that belong to a plugin that the
- * case loads, relative to the project root. An edit of such a file changes both.
- */
-export async function sharedFilesOf(
-	{ root, suite, modules, plugins, files }: SharedSources,
-	{ directory, continues, plugins: loaded, world }: Case,
-) {
-	const start = continues?.conversation.directory ?? directory;
-	const imports = [
-		...world.flatMap(({ server: { id } }) => modules.importsBeyond(suite, `+servers/${id}`)),
-		...modules.importsBeyond(start, '+world.ts'),
-		...modules.importsBeyond(directory, '+graders'),
-	];
+	constructor(root: string, plugins: Iterable<LoadedPlugin>) {
+		this.#realRoot = once(async () => await realpath(root));
+		this.#plugins = new Map(Iterator.from(plugins).map(plugin => [plugin.name, plugin]));
+	}
 
-	// A suite without project imports, the common case, reads no directory.
-	if (imports.every(file => typeof posixBelow(suite, file) !== 'undefined')) return [];
+	/** The `external` files of a definition that a Plugin of the `set` has, relative to the project root. */
+	async of(external: readonly string[], set: readonly string[]) {
+		if (external.length === 0) return [];
 
-	const owned = await Promise.all(
-		loaded.map(async name => {
-			const plugin = plugins.get(name);
-			return typeof plugin === 'undefined' ? new Set<string>() : await files.get(plugin);
-		}),
-	);
-	const shared = new Set(imports.values().filter(file => owned.some(own => own.has(file))));
-	return shared
-		.values()
-		.map(file => toPosix(relative(root, file)))
-		.toArray()
-		.sort(ascending);
-}
-
-/** The module loader resolves links. The files thus take the real path of the plugin. */
-export async function realFilesOf({ root, files }: LoadedPlugin) {
-	const real = await realpath(root);
-	return new Set(files.values().map(file => resolve(real, file)));
+		const [root, ...owned] = await Promise.all([
+			this.#realRoot(),
+			...loadedPlugins(this.#plugins, 'plugin', set).map(
+				async plugin => await this.#files.get(plugin),
+			),
+		]);
+		const shared = new Set(
+			external
+				.values()
+				.map(file => toPosix(relative(root, file)))
+				.filter(file => owned.some(own => own.has(file))),
+		);
+		return shared.values().toArray().sort(ascending);
+	}
 }

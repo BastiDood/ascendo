@@ -1,5 +1,4 @@
 import type { Condition } from '#run/condition.ts';
-import type { Invocation } from '#run/invocation.ts';
 
 import type { PluginDigests } from './scope.ts';
 
@@ -7,8 +6,8 @@ import type { PluginDigests } from './scope.ts';
  * The plugins of `set` in set order, none in the baseline condition; discovery checked that the source
  * has each.
  */
-export function loadedPlugins(
-	plugins: Invocation['plugins'],
+export function loadedPlugins<Plugin>(
+	plugins: ReadonlyMap<string, Plugin>,
 	condition: Condition,
 	set: readonly string[],
 ) {

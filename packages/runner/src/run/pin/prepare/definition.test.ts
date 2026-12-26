@@ -1,17 +1,16 @@
 import type { ExcerptId } from '@ascendo/core/harness';
 import { assertion, database, pass, skill } from '@ascendo/core/presets';
-import type { Writable } from 'type-fest';
 import { describe, expect, test } from 'vitest';
-import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
+import { caseOf, checkOf, judgeOf, type CaseFixture } from '#run/discover/case.fixture.ts';
 import { discoveredCheck } from '#run/discover/check.fixture.ts';
-import type { Case, CodeCheck, Judge, NamedGrader, Turn } from '#run/discover/index.ts';
+import type { Case, Judge, NamedGrader } from '#run/discover/index.ts';
 import { codeDigests, judgeDigests } from '#run/grade/index.ts';
-import type { Server } from '#run/servers/index.ts';
+import type { DigestedServer } from '#run/invocation.ts';
 import type { Settings } from '#run/settings.ts';
 
-import { caseDefinition, turnDefinitions } from './definition.ts';
+import { caseDefinition } from './definition.ts';
 
 const DOCS = serverOf('docs');
 const TRACKER = serverOf('tracker');
@@ -22,31 +21,15 @@ const SETTINGS = {
 	run: { harness: 'stub', runtime: 'stub', settings: {} },
 	judge: { harness: 'stub', runtime: 'stub', settings: {} },
 };
-const SCORING = {
-	weight: 1,
-	zeroOnFailure: false,
-	reliability: null,
-	resolution: null,
-	comparisons: { minPassRateChange: null, maxPassRateDrop: null, maxEffectDrop: null },
-};
 const { used } = skill({ name: 'refund' });
-const CHECK = {
-	id: 'answer.ts',
-	grader: { ...SCORING, cache: true, check: discoveredCheck(used) },
-} satisfies NamedGrader;
-const JUDGE = {
-	id: 'answer.md',
-	frontMatter: { ...SCORING, votes: 3 },
-	overrides: new Map([['stub', {}]]),
-	rubric: 'Does the answer cite the docs?',
-} satisfies Judge;
+const CHECK = checkOf('answer.ts', { check: discoveredCheck(used) });
+const JUDGE = judgeOf('answer.md', { votes: 3 });
 
 describe(caseDefinition, () => {
 	test('ignores Judge file edits that preserve the effective Vote and scoring inputs', async () => {
 		expect.assertions(1);
 		const original = await definitionOf({ judges: [JUDGE] });
 		const edited = await definitionOf({
-			files: 'different front matter',
 			settings: { ...SETTINGS, votes: 3 },
 			judges: [
 				{
@@ -64,7 +47,7 @@ describe(caseDefinition, () => {
 							source: '+config.ts',
 						},
 						comparisons: {
-							...SCORING.comparisons,
+							...CHECK.grader.comparisons,
 							maxPassRateDrop: { source: '+config.ts', limit: { passes: 1, per: 7 } },
 						},
 					},
@@ -150,26 +133,16 @@ describe(caseDefinition, () => {
 							source: '+config.ts',
 						},
 						comparisons: {
-							...SCORING.comparisons,
+							...CHECK.grader.comparisons,
 							maxEffectDrop: { source: '+config.ts', limit: { passes: 5, per: 4 } },
 						},
 					},
 				},
 				other,
 			],
-			files: 'equivalent Judge front matter',
 		});
 		const changed = await definitionOf({ ...mixed, otherSource: 'changed import' });
 		expect(edited).toBe(original);
-		expect(changed).not.toBe(original);
-	});
-
-	test('keeps raw Judge files when any Code Grader can read them', async () => {
-		expect.assertions(1);
-		const uncached = { id: 'read.ts', grader: { ...CHECK.grader, cache: false } };
-		const mixed = { graders: [CHECK, uncached], judges: [JUDGE] };
-		const original = await definitionOf(mixed);
-		const changed = await definitionOf({ ...mixed, files: 'different front matter' });
 		expect(changed).not.toBe(original);
 	});
 
@@ -216,7 +189,7 @@ describe(caseDefinition, () => {
 			},
 		};
 		const set = [DOCS, TRACKER];
-		const [cached, newCached, uncached, newUncached, turn, newTurn] = await Promise.all([
+		const [cached, newCached, uncached, newUncached, before, newBefore] = await Promise.all([
 			definitionOf({ set, graders: [original] }),
 			definitionOf({ set, graders: [changed] }),
 			definitionOf({
@@ -227,153 +200,165 @@ describe(caseDefinition, () => {
 				set,
 				graders: [{ ...changed, grader: { ...changed.grader, cache: false } }],
 			}),
-			definitionOf({ set, turnGraders: [original] }),
-			definitionOf({ set, turnGraders: [changed] }),
+			definitionOf({ set, before: { graders: [blocking(original)] } }),
+			definitionOf({ set, before: { graders: [blocking(changed)] } }),
 		]);
 		expect(newCached).not.toBe(cached);
 		expect(newUncached).not.toBe(uncached);
-		expect(newTurn).not.toBe(turn);
+		expect(newBefore).not.toBe(before);
 	});
 
-	test('the Triggers of a Turn leave the definition of a Case after it unchanged', async () => {
+	test('a second blocking Grader counts beside an uncached one', async () => {
 		expect.assertions(1);
-		const skill = { plugin: 'docs', kind: 'skill', name: 'find' } as const;
-		const [original, edited] = await Promise.all([
-			definitionOf({ turnGraders: [] }),
-			definitionOf({
-				turnGraders: [],
-				turnTriggers: {
-					checked: ['skill'],
-					expected: [{ ...skill, excerpts: new Map<string, ExcerptId>() }],
-				},
-			}),
+
+		const uncached = blocking({ ...CHECK, grader: { ...CHECK.grader, cache: false } });
+		const other = { ...CHECK, id: 'other.ts' };
+		const [one, both] = await Promise.all([
+			definitionOf({ before: { graders: [uncached, other] } }),
+			definitionOf({ before: { graders: [uncached, blocking(other)] } }),
 		]);
-		expect(edited).toBe(original);
+		expect(one).not.toBe(both);
 	});
 
-	test('covers the full Server Set independently of other Fake Servers', async () => {
-		expect.assertions(5);
-		const withCode = { graders: [CHECK] };
-		const [original, same, code, trace, outside, inside, wider] = await Promise.all([
-			definitionOf({ judges: [JUDGE] }),
-			definitionOf({ judges: [JUDGE], trackerTool: 'lookup' }),
-			definitionOf(withCode),
-			definitionOf({ ...withCode, trackerTool: 'lookup' }),
-			definitionOf({ ...withCode, trackerDigest: '2' }),
-			definitionOf({ ...withCode, docsDigest: '2' }),
-			definitionOf({ ...withCode, set: [DOCS, TRACKER] }),
+	test('only the message and the blocking Graders of the Case before it count', async () => {
+		expect.assertions(7);
+		const strict = { ...JUDGE, frontMatter: { ...JUDGE.frontMatter, blockOnFailure: true } };
+		const [original, triggers, grader, prompt, blocker, judge, strictJudge, overrides] =
+			await Promise.all([
+				definitionOf({ before: {} }),
+				definitionOf({
+					before: {
+						triggers: {
+							checked: ['skill'],
+							expected: [
+								{
+									plugin: 'docs',
+									kind: 'skill',
+									name: 'find',
+									excerpts: new Map<string, ExcerptId>(),
+								},
+							],
+						},
+					},
+				}),
+				definitionOf({ before: { graders: [CHECK] } }),
+				definitionOf({ before: { prompt: 'Ask for another list.' } }),
+				definitionOf({ before: { graders: [blocking(CHECK)] } }),
+				definitionOf({ before: { judges: [JUDGE] } }),
+				definitionOf({ before: { judges: [strict] } }),
+				definitionOf({ before: { overrides: new Map([['stub', { effort: 'high' }]]) } }),
+			]);
+		expect(judge).toBe(original);
+		expect(overrides).not.toBe(original);
+		expect(strictJudge).not.toBe(original);
+		expect(triggers).toBe(original);
+		expect(grader).toBe(original);
+		expect(prompt).not.toBe(original);
+		expect(blocker).not.toBe(original);
+	});
+
+	test('covers the start and the Plugin Set', async () => {
+		expect.assertions(2);
+		const [original, start, plugins] = await Promise.all([
+			definitionOf({ before: {} }),
+			definitionOf({ before: {}, start: 'edited' }),
+			definitionOf({ before: {}, plugins: ['docs'] }),
 		]);
-		expect(same).toBe(original);
-		expect(trace).toBe(code);
-		expect(outside).toBe(code);
-		expect(inside).not.toBe(code);
-		expect(wider).not.toBe(code);
+		expect(start).not.toBe(original);
+		expect(plugins).not.toBe(original);
+	});
+
+	test('covers the Server Set by the full digest of each Fake Server', async () => {
+		expect.assertions(3);
+		const [original, common, edited, wider] = await Promise.all([
+			definitionOf({}),
+			definitionOf({ set: [{ ...DOCS, digest: 'edited' }] }),
+			definitionOf({ set: [{ ...DOCS, full: 'edited' }] }),
+			definitionOf({ set: [DOCS, TRACKER] }),
+		]);
+		expect(common).toBe(original);
+		expect(edited).not.toBe(original);
+		expect(wider).not.toBe(original);
 	});
 });
 
-interface Inputs extends Partial<Pick<Case, 'graders' | 'judges'>> {
-	readonly turnGraders?: readonly CodeCheck[];
-	readonly turnTriggers?: Turn['triggers'];
+test('covers the outside files of the World, the Fake Servers, and only the Graders that count', async () => {
+	expect.assertions(2);
+
+	const own = { ...CHECK, id: 'own.ts' };
+	const polite = { ...CHECK, id: 'polite.ts' };
+	const before = { graders: [blocking(CHECK), polite] };
+	const [{ external }, { external: ungraded }] = await Promise.all([
+		defined({ before, graders: [own] }),
+		// The digest of a Judge holds everything that it reads.
+		defined({ judges: [JUDGE] }),
+	]);
+	expect(external).toStrictEqual(['world', 'docs/shared', 'ask/answer.ts', 'a/own.ts']);
+	expect(ungraded).toStrictEqual(['world', 'docs/shared']);
+});
+
+interface Inputs {
+	readonly graders?: readonly NamedGrader[];
+	readonly judges?: readonly Judge[];
+	/** The Case before this one. */
+	readonly before?: CaseFixture;
 	readonly settings?: Settings;
-	readonly set?: readonly Server[];
-	readonly docsDigest?: string;
-	readonly trackerDigest?: string;
-	readonly trackerTool?: string;
-	readonly files?: string;
+	readonly set?: readonly DigestedServer[];
+	readonly plugins?: readonly string[];
+	/** The digest of the start of the root Case. */
+	readonly start?: string;
 	readonly otherSource?: string;
 }
 
-async function definitionOf({
+async function definitionOf(inputs: Inputs) {
+	const { digest } = await defined(inputs);
+	return digest;
+}
+
+async function defined({
 	graders = [],
 	judges = [],
-	turnGraders,
-	turnTriggers = { checked: [], expected: [] },
+	before,
 	settings = SETTINGS,
 	set = [DOCS],
-	docsDigest = '1',
-	trackerDigest = '1',
-	trackerTool = 'search',
-	files = 'graders',
+	plugins = [],
+	start = 'start',
 	otherSource = 'other check and dependencies',
 }: Inputs) {
-	const world = set.map(server => ({ server, inserts: [], tools: [] }));
-	const evalCase: Writable<Case> = {
-		id: 'a',
-		directory: '+cases/a',
-		prompt: 'Find the docs.',
-		overrides: new Map([['stub', {}]]),
-		harness: new Set(['stub']),
-		role: 'target',
-		triggers: { checked: [], expected: [] },
-		world,
-		graders,
-		judges,
-		plugins: [],
-	};
-	if (typeof turnGraders !== 'undefined') {
-		evalCase.continues = {
-			id: 'ask',
-			prompt: 'Ask for a list.',
-			triggers: turnTriggers,
-			directory: '+conversations/setup/ask',
-			graders: turnGraders,
-			judges: [],
-			conversation: { id: 'setup', directory: '+conversations/setup' },
-			plugins: [],
-			world,
-			overrides: new Map([['stub', {}]]),
-		};
-	}
+	const world = set.map(({ server }) => ({ server, inserts: [], tools: [] }));
+	const shared = { world, plugins, overrides: new Map([['stub', {}]]) };
+	const own = { ...shared, id: 'a', prompt: 'Find the docs.', graders, judges };
+	const evalCase: Case =
+		typeof before === 'undefined'
+			? caseOf(own)
+			: caseOf({ ...own, after: caseOf({ ...shared, id: 'ask', ...before }) });
 
-	const suite = [
-		DOCS,
-		{
-			...TRACKER,
-			tools: [
-				{
-					name: trackerTool,
-					manifest: '+tool.ts',
-					handler: '+handler.ts',
-					tool: {
-						description: 'Find issues',
-						input: z.object({}),
-						handler: () => 'None',
-					},
-				},
-			],
-		},
-	];
-	const servers = new Map(
-		suite.map(server => [
-			server.id,
-			{
-				server,
-				digest: 'catalog',
-				full: server === DOCS ? docsDigest : trackerDigest,
-				handlers: new Map<string, string>(),
-			},
-		]),
-	);
 	const inputs = {
 		settings,
-		servers,
+		servers: new Map(set.map(each => [each.server.id, each])),
 		judgeDigests: judgeDigests(settings.judge),
-		codeDigests: codeDigests(async (_, id) =>
-			typeof id === 'undefined'
-				? await Promise.resolve(files)
-				: await Promise.resolve(id === 'other.ts' ? otherSource : 'answer source'),
+		codeDigests: codeDigests(
+			async ({ id: owner }, { id }) =>
+				await Promise.resolve({
+					digest: id === 'other.ts' ? otherSource : 'answer source',
+					external: [`${owner}/${id}`],
+				}),
 		),
-		starts: new Map([[evalCase.continues?.conversation ?? evalCase, { digest: 'start' }]]),
+		starts: new Map([[evalCase.after ?? evalCase, { digest: start, external: ['world'] }]]),
 	};
-	return await caseDefinition(inputs, turnDefinitions(inputs), evalCase);
+	return await caseDefinition(inputs, evalCase);
+}
+
+function blocking(check: NamedGrader) {
+	return { ...check, grader: { ...check.grader, blockOnFailure: true } } satisfies NamedGrader;
 }
 
 function serverOf(id: string) {
 	return {
-		id,
-		schema: {},
-		stateful: false,
-		tools: [],
-		database: new ServerDatabase({}),
-	} satisfies Server;
+		server: { id, schema: {}, stateful: false, tools: [], database: new ServerDatabase({}) },
+		digest: 'common',
+		full: 'full',
+		external: [`${id}/shared`],
+		handlers: new Map<string, string>(),
+	} satisfies DigestedServer;
 }
