@@ -3,8 +3,8 @@ import {
 	disclosureWarnings,
 	pessimizationText,
 	pessimizationWarnings,
+	type AnsweredMessage,
 	type Cause,
-	type FinishedRun,
 	type Warning,
 } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
@@ -13,14 +13,15 @@ import { Icon } from '@ascendo/ui/icon.tsx';
 const PESSIMIZED = 'icon-[lucide--unlink]';
 
 /**
- * Each plugin that the session observed whole. Its label gives one warning for each plugin and reason.
+ * Each plugin that a session of the run observed whole. Its label gives one warning for each plugin and reason.
  * Each call and each line of an output that caused the warning follows it on a line of its own.
  */
 export function PessimizedIcon({
-	session: { pessimized },
+	sessions,
 }: {
-	session: Pick<FinishedRun, 'pessimized'>;
+	sessions: readonly Pick<AnsweredMessage, 'pessimized'>[];
 }) {
+	const pessimized = sessions.flatMap(({ pessimized }) => pessimized);
 	if (pessimized.length === 0) return null;
 
 	const label = pessimizationWarnings(pessimized)
@@ -37,14 +38,15 @@ export function PessimizedIcon({
 const DISCLOSED = 'icon-[lucide--file-key]';
 
 /**
- * The declarations that the reuse of a session trusts. Its label gives one warning for each plugin and
+ * The declarations that the reuse of a run trusts. Its label gives one warning for each plugin and
  * set of scripts with its causes. It gives another for each plugin with declared hooks.
  */
 export function DisclosedIcon({
-	session: { disclosed },
+	sessions,
 }: {
-	session: Pick<FinishedRun, 'disclosed'>;
+	sessions: readonly Pick<AnsweredMessage, 'disclosed'>[];
 }) {
+	const disclosed = sessions.flatMap(({ disclosed }) => disclosed);
 	if (disclosed.length === 0) return null;
 
 	const label = disclosureWarnings(disclosed)

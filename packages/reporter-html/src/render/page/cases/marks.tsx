@@ -2,6 +2,8 @@ import { formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	excerptLabel,
+	lastMessage,
+	unavailableChecks,
 	type FinishedRun,
 	type Reuse,
 	type RunRecord,
@@ -16,6 +18,8 @@ import { cn } from 'tailwind-variants';
 
 import {
 	PILL_BUTTON,
+	OUTCOME_BLOCKED_ICON,
+	OUTCOME_BLOCKED_TEXT,
 	OUTCOME_INTERRUPTED_TEXT,
 	OUTCOME_INTERRUPTED_ICON,
 	OUTCOME_ERRORED_TEXT,
@@ -28,13 +32,14 @@ import { attemptLabel } from './runs.ts';
 export const CELL_INTERRUPTED =
 	'bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_2px,transparent_2px_4px)]';
 export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
+/** A bar crosses the color of a failed Run. The score of a blocked Run counts as 0. */
+export const CELL_BLOCKED =
+	'bg-score-fail bg-linear-to-r from-background to-background bg-size-[60%_25%] bg-center bg-no-repeat';
 
 /** One attempt as a cell in the color of its score. */
 export function RunCell({ run }: { run: RunRecord }) {
-	if (
-		run.status !== 'completed' ||
-		!run.graders.some(outcome => outcome.kind === 'check' && outcome.value === null)
-	) {
+	const { length: unavailable } = unavailableChecks(run);
+	if (run.status !== 'completed' || unavailable === 0) {
 		return <Cell fill={cellFill(run)} title={cellTitle(run)} />;
 	}
 
@@ -53,19 +58,10 @@ function cellFill(run: RunRecord) {
 			return CELL_INTERRUPTED;
 		case 'errored':
 			return CELL_ERRORED;
+		case 'blocked':
+			return CELL_BLOCKED;
 		case 'completed':
 			return scoreFill(run.score);
-	}
-}
-
-function cellTitle(run: RunRecord) {
-	switch (run.status) {
-		case 'interrupted':
-			return `A stop cut ${attemptLabel(run)} off.`;
-		case 'errored':
-			return `${attemptLabel(run)} errored.`;
-		case 'completed':
-			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;
 	}
 }
 
@@ -179,19 +175,21 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 
 	switch (reuse.type) {
 		case 'reused':
-			return `${label} reused stored sessions. No file that any session of this case ever read has changed since.`;
+			return `${label} reused stored sessions. They still match every file that a session of this case ever read.`;
 		case 'new':
-			return `${ran} The store had none for this case.`;
+			return `${ran} The store had none for the current inputs of a message.`;
 		case 'forced':
 			return `${ran} A refresh replaced the stored ones.`;
 		case 'errored':
-			return `${ran} Every stored one ended with an error.`;
+			return `${ran} Every stored one of a message ended with an error.`;
 		case 'changed':
 			return `${ran} These files changed since the closest stored session: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
 		case 'unreadable':
 			return `${ran} The stored ones are unreadable.`;
 		case 'unscored':
 			return `${ran} A grader is new or changed. This machine has no evidence of the stored sessions to score.`;
+		case 'stranded':
+			return `${ran} The stored ones still need a message. This machine cannot continue them. Another machine or account ran them, the harness version changed, or a cleanup deleted what they need.`;
 	}
 }
 
@@ -204,18 +202,41 @@ export function Outcome({ run }: { run: RunRecord }) {
 					<Icon class={OUTCOME_INTERRUPTED_ICON} label="A stop cut this attempt off." />
 				</span>
 			);
-		case 'errored':
+		case 'errored': {
+			const { session } = lastMessage(run);
 			return (
 				<span class={cn('inline-flex items-center align-middle', OUTCOME_ERRORED_TEXT)}>
 					<Icon
 						class={OUTCOME_ERRORED_ICON}
-						label={['The session errored.', ...run.session.errors].join(' ')}
+						label={['The session errored.', ...session.errors].join(' ')}
 					/>
+				</span>
+			);
+		}
+		case 'blocked':
+			return (
+				<span class={cn('inline-flex items-center align-middle', OUTCOME_BLOCKED_TEXT)}>
+					<Icon class={OUTCOME_BLOCKED_ICON} label={cellTitle(run)} />
 				</span>
 			);
 		case 'completed':
 			return (
 				<span class={run.passed ? 'text-gain' : 'text-loss'}>{formatRate(run.score)}</span>
 			);
+	}
+}
+
+function cellTitle(run: RunRecord) {
+	switch (run.status) {
+		case 'interrupted':
+			return `A stop cut ${attemptLabel(run)} off.`;
+		case 'errored':
+			return `${attemptLabel(run)} errored.`;
+		case 'blocked': {
+			const { case: owner } = lastMessage(run);
+			return `A Grader of \`${owner}\` blocked ${attemptLabel(run)}. It scored 0%.`;
+		}
+		case 'completed':
+			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;
 	}
 }

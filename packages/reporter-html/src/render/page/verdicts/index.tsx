@@ -21,7 +21,6 @@ import { cn } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
-import { sharedStarts } from '#render/page/ui/starts.ts';
 
 import { domainOf } from './domain.ts';
 import { IntervalKey } from './key.tsx';
@@ -97,7 +96,7 @@ export function VerdictTable({
 }) {
 	const domain = domainOfGroups(groups);
 	const showMean = groups.some(({ verdicts }) =>
-		verdicts.some(({ subjectMean }) => typeof subjectMean === 'number'),
+		verdicts.some(({ measured }) => typeof measured !== 'undefined'),
 	);
 	return (
 		<div class="overflow-x-auto">
@@ -176,10 +175,10 @@ export function VerdictTable({
 function domainOfGroups(groups: readonly ComparisonGroup[]) {
 	return domainOf(
 		groups.flatMap(({ verdicts }) =>
-			verdicts.flatMap(({ interval, margin }) =>
-				typeof interval === 'undefined'
+			verdicts.flatMap(({ measured, margin }) =>
+				typeof measured === 'undefined'
 					? [-margin]
-					: [-margin, interval.lower, interval.upper],
+					: [-margin, measured.interval.lower, measured.interval.upper],
 			),
 		),
 	);
@@ -196,7 +195,7 @@ function VerdictCells({
 	power,
 	confidence,
 }: CellsProps) {
-	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
+	const { cases, excluded, margin, measured } = verdict;
 	return (
 		<>
 			<td class="pr-3 text-right tabular-nums">
@@ -205,15 +204,18 @@ function VerdictCells({
 			</td>
 			<Show when={showMean}>
 				<td class="pr-3">
-					<Shift from={referenceMean} to={subjectMean} />
+					<Show when={measured} keyed>
+						{({ referenceMean, subjectMean }) => (
+							<Shift from={referenceMean} to={subjectMean} />
+						)}
+					</Show>
 				</td>
 			</Show>
 			<td class="px-14">
 				<IntervalPlot
 					domain={domain}
 					floor={-margin}
-					interval={interval}
-					estimate={estimate}
+					change={measured}
 					fill={VERDICT_TONE[verdict.verdict].fill}
 					confidence={confidence}
 				/>
@@ -233,8 +235,11 @@ function VerdictCells({
 }
 
 /** What the verdict tested beyond what its line shows and how many runs the waves gave the role. */
-function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
-	const { cases, test, margin, excluded, detectable, waves } = verdict;
+function VerdictCard({
+	verdict: { test, margin, excluded, measured, waves },
+	mode,
+	power,
+}: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
 	const needed =
 		typeof waves === 'undefined' || !('needed' in waves) || typeof waves.needed === 'undefined'
 			? null
@@ -258,17 +263,14 @@ function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mod
 				<Pill kind="Floor" tone="neutral">
 					<ChangeValue delta={-margin} />
 				</Pill>
-				<Show
-					when={typeof detectable === 'undefined' ? null : { effect: detectable }}
-					keyed
-				>
-					{({ effect }) => (
+				<Show when={measured} keyed>
+					{({ detectable }) => (
 						<Pill
 							kind="Estimated Detectable Effect"
 							tone="neutral"
 							title={`From the floor at ${formatRate(power)} power.`}
 						>
-							<ChangeValue delta={effect} />
+							<ChangeValue delta={detectable} />
 						</Pill>
 					)}
 				</Show>
@@ -292,17 +294,6 @@ function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mod
 						/>
 					)}
 				</Show>
-				<Show when={sharedStarts(verdict)} keyed>
-					{({ starts, state, title }) => (
-						<Meter
-							label="Distinct Starts"
-							title={title}
-							value={starts}
-							total={cases}
-							fill={startsFill(state)}
-						/>
-					)}
-				</Show>
 			</div>
 			<Show when={excluded.length > 0}>
 				<div class="flex flex-wrap gap-1.5">
@@ -311,7 +302,7 @@ function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mod
 							<Pill
 								kind="Excluded"
 								tone="caution"
-								title="The case has no completed run on both sides."
+								title="The case has no counted run on both sides."
 							>
 								<span class="font-mono font-semibold">{id}</span>
 							</Pill>
@@ -330,18 +321,6 @@ function ChangeValue({ delta }: { delta: number }) {
 			{formatChange(delta)}
 		</span>
 	);
-}
-
-/** Green starts allow the precision target. Amber starts rule it out. */
-function startsFill(state: 'enough' | 'short' | 'unknown') {
-	switch (state) {
-		case 'enough':
-			return 'bg-gain';
-		case 'short':
-			return 'bg-caution';
-		case 'unknown':
-			return 'bg-muted-foreground';
-	}
 }
 
 interface MeterProps {
@@ -408,10 +387,10 @@ function stopOf(mode: Mode, { reason }: WaveStop) {
 					};
 		case 'needs-cases':
 			return {
-				label: 'Needs More Starts',
-				title: 'More runs cannot reach the target. Add cases with distinct starting points.',
+				label: 'Needs More Cases',
+				title: 'More runs cannot reach the target. Add distinct cases.',
 				tone: TONE_CAUTION,
-				icon: 'icon-[lucide--git-fork]',
+				icon: 'icon-[lucide--list-plus]',
 			};
 	}
 }

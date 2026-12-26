@@ -30,6 +30,8 @@ import {
 	ELEVATED_CAUTION,
 	ELEVATED_BADGE,
 	UNRESOLVED,
+	OUTCOME_BLOCKED_ICON,
+	OUTCOME_BLOCKED_TEXT,
 	OUTCOME_ERRORED_ICON,
 	OUTCOME_ERRORED_TEXT,
 } from '#render/page/ui/marks.ts';
@@ -48,6 +50,11 @@ const FAILED_FINDING = {
 	severity: CRITICAL_RANK,
 	label: 'Grader Requirements Failed',
 	icon: CRITICAL,
+} as const;
+const BLOCKED_FINDING = {
+	severity: CRITICAL_RANK,
+	label: 'Blocked Plugin Runs',
+	icon: cn(OUTCOME_BLOCKED_ICON, OUTCOME_BLOCKED_TEXT),
 } as const;
 const ERRORS_FINDING = {
 	severity: CRITICAL_RANK,
@@ -81,6 +88,7 @@ const SATURATED_FINDING = {
 } as const;
 export const DIAGNOSTIC_KEY = [
 	FAILED_FINDING,
+	BLOCKED_FINDING,
 	ERRORS_FINDING,
 	UNRESOLVED_FINDING,
 	MAJORITY_FINDING,
@@ -120,7 +128,7 @@ export function diagnosticsOf(
 			summary: { runs },
 		},
 		baseline: {
-			summary: { finished, runs: completed, mean },
+			summary: { finished, runs: counted },
 		},
 	}: Pick<ReportedCase, 'enforcement' | 'flags' | 'triggers' | 'plugin' | 'baseline'>,
 	readings: readonly PluginReading[],
@@ -128,29 +136,42 @@ export function diagnosticsOf(
 ) {
 	let failed = enforcement.failed.length > 0;
 	let unresolved = enforcement.unresolved.length > 0;
-	const { comparisons } = enforcement;
-	if (typeof comparisons !== 'undefined') {
-		for (const { decision } of comparisons) {
-			switch (findingOf(decision)) {
-				case 'failed':
-					failed = true;
-					break;
-				case 'unresolved':
-					unresolved = true;
-					break;
-				case 'passed':
-				case 'cleared':
-					break;
-			}
-			if (failed && unresolved) break;
+	for (const { decision } of enforcement.comparisons) {
+		switch (findingOf(decision)) {
+			case 'failed':
+				failed = true;
+				break;
+			case 'unresolved':
+				unresolved = true;
+				break;
+			case 'passed':
+			case 'cleared':
+				break;
 		}
+		if (failed && unresolved) break;
 	}
 
 	const findings: Finding[] = [];
 	if (failed) findings.push({ ...FAILED_FINDING, requirements: true });
 	if (unresolved) findings.push({ ...UNRESOLVED_FINDING, requirements: true });
+
+	const { blocked } = enforcement;
+	if (blocked.length > 0) {
+		findings.push({
+			...BLOCKED_FINDING,
+			count: blocked.length,
+			children: (
+				<tr>
+					<td>
+						Attempts {blocked.map(attempt => `#${attempt}`).join(' ')} failed a check of
+						an earlier message.
+					</td>
+				</tr>
+			),
+		});
+	}
 	for (const { source, errors, finished: total } of [
-		{ source: 'Baseline', errors: finished - completed, finished },
+		{ source: 'Baseline', errors: finished - counted, finished },
 		...readings,
 	]) {
 		if (errors === 0) continue;
@@ -174,7 +195,7 @@ export function diagnosticsOf(
 			...UNRESOLVED_FINDING,
 			children: (
 				<tr>
-					<td>No Completed Plugin Runs</td>
+					<td>No Counted Plugin Runs</td>
 				</tr>
 			),
 		});
@@ -229,7 +250,7 @@ export function diagnosticsOf(
 								</td>
 								<td>
 									<TriggerBadge state="unexpected">
-										{trigger.fired}/{runs}
+										{trigger.fired}/{triggers.runs}
 									</TriggerBadge>
 								</td>
 							</tr>
@@ -240,10 +261,10 @@ export function diagnosticsOf(
 		});
 	}
 
-	if (flags.includes('SATURATED') && typeof mean !== 'undefined') {
+	for (const { baselineMean } of flags) {
 		findings.push({
 			...SATURATED_FINDING,
-			label: `${SATURATED_FINDING.label}: Baseline Mean Score ${formatRate(mean)}. The Plugin has little room to improve.`,
+			label: `${SATURATED_FINDING.label}: Baseline Mean Score ${formatRate(baselineMean)}. The Plugin has little room to improve.`,
 		});
 	}
 
@@ -480,10 +501,10 @@ export function ComparisonTable({
 	rows,
 	graders,
 }: {
-	rows: readonly ComparisonDecision[] | undefined;
+	rows: readonly ComparisonDecision[];
 	graders: readonly GraderComparison[];
 }) {
-	if (typeof rows === 'undefined' || rows.length === 0) return null;
+	if (rows.length === 0) return null;
 
 	const samples = new Map(graders.values().map(grader => [grader.id, grader]));
 	return (
@@ -656,7 +677,7 @@ function Observed({
 	}
 	if (typeof sample === 'undefined') return null;
 
-	const { baseline, plugin, pinned, passRateChange } = sample;
+	const { baseline, plugin, pinned, change } = sample;
 	let from: MetricSample;
 	let to: MetricSample;
 	let title: string;
@@ -672,8 +693,8 @@ function Observed({
 			title = 'Pinned Plugin → Current Plugin';
 			break;
 		case 'maxEffectDrop':
-			from = changeSample(pinned?.passRateChange);
-			to = changeSample(passRateChange);
+			from = changeSample(pinned?.change?.passRateChange);
+			to = changeSample(change?.passRateChange);
 			title = 'Pinned Plugin Effect → Current Plugin Effect';
 			break;
 	}

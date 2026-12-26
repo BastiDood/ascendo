@@ -8,11 +8,12 @@ describe('case comparisons', () => {
 		const empty = passSample({ passes: 0, runs: 0 });
 		expect(comparisonOf({ from: empty, to: scoreSample() })).toBeNull();
 		expect(comparisonOf({ from: empty, to: scoreSample(0) })).toStrictEqual({
+			onlyTo: true,
 			text: '0%',
 			title: 'Plugin 0%',
 		});
 		expect(comparisonOf({ from: passSample({ passes: 2, runs: 3 }), to: empty })).toStrictEqual(
-			{ text: '2/3', title: 'Baseline 2/3' },
+			{ onlyTo: false, text: '2/3', title: 'Baseline 2/3' },
 		);
 	});
 
@@ -44,7 +45,7 @@ describe('case comparisons', () => {
 		}
 	});
 
-	test('the Pass Rate stays compact when the range spans all Completed Runs', () => {
+	test('the Pass Rate stays compact when the range spans all Counted Runs', () => {
 		expect.assertions(3);
 		const partial = { passes: 2, runs: 8, unavailable: 3 };
 		const unknown = { passes: 0, runs: 3, unavailable: 3 };

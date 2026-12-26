@@ -131,11 +131,10 @@ export function Usage({ report }: { report: Report }) {
 }
 
 /** Each kind of session that spent tokens together with the harness that ran it. */
-export function kindsOf({ cost: { agent, judge, recording }, settings }: Report) {
+export function kindsOf({ cost: { agent, judge }, settings }: Report) {
 	return [
 		{ label: 'Agents', harness: settings.run.harness, totals: agent },
 		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
-		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
 	].filter(({ totals }) => sumOf(totals) > 0);
 }
 

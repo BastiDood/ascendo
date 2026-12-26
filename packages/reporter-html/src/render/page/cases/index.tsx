@@ -9,14 +9,13 @@ import {
 	type GraderComparison,
 	type PluginReading,
 	type Report,
-	type SizedVerdict,
 	type RunRecord,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
-import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
+import { RoleReliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
@@ -27,9 +26,9 @@ import { cn, tv } from 'tailwind-variants';
 
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
-import { sharedStarts } from '#render/page/ui/starts.ts';
 
 import { Attempts } from './attempts.tsx';
+import { appearanceOf, ConversationButton, TIMELINE_MARKS } from './conversation/index.tsx';
 import {
 	ComparisonTable,
 	RequirementTable,
@@ -41,18 +40,16 @@ import {
 	DIAGNOSTIC,
 } from './diagnostics.tsx';
 import { GraderDots, GraderTable, Metric } from './graders.tsx';
-import { historiesOf, type CaseHistory } from './histories.ts';
-import { appearanceOf, HistoryButton, TURN_MARKS } from './history.tsx';
-import { CELL_INTERRUPTED, CELL_ERRORED, ReuseBadge, ReuseIcon, RunCell } from './marks.tsx';
-import { passSample, scoreSample } from './metrics.ts';
 import {
-	AllPassPreview,
-	curvesOf,
-	kAxisOf,
-	type KAxis,
-	shortfallOf,
-	type Shortfall,
-} from './reliability.tsx';
+	CELL_BLOCKED,
+	CELL_INTERRUPTED,
+	CELL_ERRORED,
+	ReuseBadge,
+	ReuseIcon,
+	RunCell,
+} from './marks.tsx';
+import { passSample, scoreSample } from './metrics.ts';
+import { AllPassPreview, reliabilityOf, type RoleCurves, type Shortfall } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
 import { TriggerPills } from './triggers.tsx';
@@ -60,7 +57,7 @@ import { TriggerPills } from './triggers.tsx';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:empty:hidden @max-case-table:max-w-24 @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:empty:hidden @max-xl:max-w-24 @xl:@max-case-table:max-w-none @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
 const SCORE = '@case-table:col-start-3 @case-table:ms-3 @6xl:ms-6';
 const COST = '@case-table:col-span-4 @case-table:col-start-4 @case-table:ms-3 @6xl:ms-6';
 const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
@@ -110,7 +107,6 @@ const FACETS = cn(
  */
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
-	const histories = historiesOf(report);
 	const dropsByCase = Map.groupBy(passDrops(report), ({ id }) => id);
 
 	const lines = rows
@@ -128,8 +124,7 @@ export function CaseList({ report }: { report: Report }) {
 			const graders = graderComparisons(summary, report.pin);
 			const { comparisons } = summary.enforcement;
 			const requirements =
-				graders.some(({ allowances }) => allowances.length > 0) ||
-				(typeof comparisons !== 'undefined' && comparisons.length > 0);
+				graders.some(({ allowances }) => allowances.length > 0) || comparisons.length > 0;
 			return { row, triggerRows, graders, findings, severity, requirements };
 		})
 		.toArray();
@@ -154,7 +149,6 @@ export function CaseList({ report }: { report: Report }) {
 	}
 
 	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
-	const curves = curvesOf(report);
 
 	return (
 		<div class="@container/cases overflow-x-auto text-xs">
@@ -164,10 +158,13 @@ export function CaseList({ report }: { report: Report }) {
 						const members = byRole.get(role);
 						if (typeof members === 'undefined') return null;
 
-						const verdict = report.verdicts.find(verdict => verdict.role === role);
-						const roleCurves = curves.get(role) ?? [];
-						const k = kAxisOf(roleCurves);
-						const shortfall = shortfallOf(report, role, roleCurves);
+						const reliability = reliabilityOf(report, role);
+						let preview: JSX.Element;
+						if (typeof reliability !== 'undefined') {
+							const { curves, depth } = reliability;
+							preview = <AllPassPreview curves={curves} depth={depth} />;
+						}
+
 						const shifts = shiftsOf(members.values().map(({ row }) => row));
 
 						const ordered = members.sort((a, b) => {
@@ -192,18 +189,17 @@ export function CaseList({ report }: { report: Report }) {
 									<span class="font-semibold text-foreground">
 										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
 									</span>
-									<CasesPill count={members.length} verdict={verdict} />
-									<span class="ml-auto empty:hidden">
-										<AllPassPreview curves={roleCurves} />
-									</span>
+									<Pill compact kind="Cases" tone="neutral">
+										<span class="font-semibold text-foreground tabular-nums">
+											{members.length}
+										</span>
+									</Pill>
+									<span class="ml-auto empty:hidden">{preview}</span>
 								</summary>
-								<Show when={k !== null || shifts.length > 0}>
-									<RolePanel
-										curves={roleCurves}
-										k={k}
-										shortfall={shortfall}
-										shifts={shifts}
-									/>
+								<Show
+									when={typeof reliability !== 'undefined' || shifts.length > 0}
+								>
+									<RolePanel reliability={reliability} shifts={shifts} />
 								</Show>
 								<ColumnHeader columns={columns} />
 								<For each={ordered}>
@@ -216,7 +212,6 @@ export function CaseList({ report }: { report: Report }) {
 											graders={graders}
 											findings={findings}
 											requirements={requirements}
-											history={histories.get(row.summary.id)}
 										/>
 									)}
 								</For>
@@ -229,53 +224,30 @@ export function CaseList({ report }: { report: Report }) {
 	);
 }
 
-/** The cases of a role. When some share a first turn, the distinct starts out of the counted cases replace the count. */
-function CasesPill({ count, verdict }: { count: number; verdict: SizedVerdict | undefined }) {
-	return (
-		<Show
-			when={typeof verdict !== 'undefined' && sharedStarts(verdict)}
-			keyed
-			fallback={
-				<Pill compact kind="Cases" tone="neutral">
-					<span class="font-semibold text-foreground tabular-nums">{count}</span>
-				</Pill>
-			}
-		>
-			{({ starts, cases, state, title }) => (
-				<Pill
-					compact
-					kind="Starts"
-					tone={state === 'short' ? 'caution' : 'neutral'}
-					title={title}
-				>
-					<span class="font-semibold text-foreground tabular-nums">
-						{starts}
-						<span class="font-normal text-muted-foreground">/{cases}</span>
-					</span>
-				</Pill>
-			)}
-		</Show>
-	);
-}
-
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
-function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
+function RolePanel({ reliability, shifts }: RolePanelProps) {
 	return (
 		<div class="col-span-full overflow-clip border-b">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
-				<Show when={curves.length > 1}>
-					<span class="flex items-center gap-3 text-xs text-muted-foreground">
-						<ConditionKey />
-						<Show when={shortfall} keyed>
-							{shortfall => <ErroredKey shortfall={shortfall} />}
+				<Show when={reliability} keyed>
+					{({ curves, depth, shortfall }) => (
+						<Show when={curves.length > 1}>
+							<span class="flex items-center gap-3 text-xs text-muted-foreground">
+								<ConditionKey />
+								<Show when={shortfall} keyed>
+									{shortfall => (
+										<ErroredKey depth={depth} shortfall={shortfall} />
+									)}
+								</Show>
+							</span>
 						</Show>
-					</span>
+					)}
 				</Show>
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
 				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
-					<Show when={k} keyed>
-						{k => <RoleReliability curves={curves} x={k} />}
+					<Show when={reliability} keyed>
+						{({ curves, k }) => <RoleReliability curves={curves} x={k} />}
 					</Show>
 					<Show when={shifts.length > 0}>
 						<ShiftPlot shifts={shifts} />
@@ -302,7 +274,7 @@ function ConditionKey() {
 	);
 }
 /** The errored runs that end the reliability curves of a role before its planned runs. */
-function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Shortfall }) {
+function ErroredKey({ depth, shortfall: { errored, planned } }: ErroredKeyProps) {
 	let subject: string;
 	let label: string;
 	if (errored === 1) {
@@ -339,7 +311,7 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 				<span class={SCORE}>{COMPARED}</span>
 			</Show>
 			<Show when={columns.has('cost')}>
-				<span class={COST} title="Mean cost per completed Attempt">
+				<span class={COST} title="Mean cost per counted Attempt">
 					Cost
 				</span>
 			</Show>
@@ -347,7 +319,7 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 				<span class={RUNS}>Runs</span>
 			</Show>
 			<Show when={columns.has('measured')}>
-				<span title="Completed Runs with full credit" class={cn(PASSED, 'text-right')}>
+				<span title="Counted Runs with full credit" class={cn(PASSED, 'text-right')}>
 					Passed
 				</span>
 			</Show>
@@ -376,7 +348,6 @@ function CaseLine({
 	triggerRows,
 	findings,
 	requirements,
-	history,
 }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
 	const {
@@ -438,14 +409,12 @@ function CaseLine({
 				)}
 			>
 				<code class={DIAGNOSTIC.caseId({ severity })}>{summary.id}</code>
-				<Show when={history} keyed>
-					{history => (
-						<HistoryButton
-							id={summary.id}
-							history={history}
-							runs={{ baseline: baseline.runs, plugin: runs }}
-						/>
-					)}
+				<Show when={summary.before.length > 0}>
+					<ConversationButton
+						id={summary.id}
+						before={summary.before}
+						runs={{ baseline: baseline.runs, plugin: runs }}
+					/>
 				</Show>
 			</span>
 			<Show when={columns.has('measured')}>
@@ -523,7 +492,7 @@ function CaseLine({
 								'case-triggers flex flex-wrap items-center gap-1 @max-xl:ml-auto @max-case-table:justify-end @max-case-table:empty:hidden @case-table:max-w-36',
 							)}
 						>
-							<TriggerPills owner={summary.id} name={name} rows={triggerRows} />
+							<TriggerPills id={summary.id} name={name} rows={triggerRows} />
 						</div>
 					</Show>
 				</div>
@@ -646,18 +615,16 @@ interface CaseLineProps {
 	readonly triggerRows: readonly PluginReading[];
 	readonly findings: readonly Finding[];
 	readonly requirements: boolean;
-	/** Absent for a Case that continues no Turn. */
-	readonly history: CaseHistory | undefined;
 }
 
 interface RolePanelProps {
-	/** The curves of the conditions of the role; empty without two attempts in every case. */
-	readonly curves: readonly Reliability[];
-	/** The axis of k of the role; null without curves. */
-	readonly k: KAxis;
-	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
-	readonly shortfall: Shortfall | undefined;
+	/** Absent when no condition has two attempts in every case. */
+	readonly reliability: RoleCurves | undefined;
 	readonly shifts: readonly CaseShift[];
+}
+
+interface ErroredKeyProps extends Pick<RoleCurves, 'depth'> {
+	readonly shortfall: Shortfall;
 }
 
 /** The score scale and the key to the symbols in the Case rows. */
@@ -700,13 +667,14 @@ export function CaseLegendPanel() {
 				<dd class={KEY_LIST}>
 					<KeyMark mark={<span class={DOT_REFERENCE} />}>Baseline on Top</KeyMark>
 					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin Below</KeyMark>
+					<KeyMark mark={<Cell fill={CELL_BLOCKED} />}>Blocked</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
 					<KeyMark mark={<UnavailableMark />}>Check Evidence Unavailable</KeyMark>
 				</dd>
-				<dt class="font-medium">History</dt>
+				<dt class="font-medium">Earlier Messages</dt>
 				<dd class={KEY_LIST}>
-					<For each={TURN_MARKS}>
+					<For each={TIMELINE_MARKS}>
 						{mark => {
 							const { icon, color, label } = appearanceOf(mark);
 							return (

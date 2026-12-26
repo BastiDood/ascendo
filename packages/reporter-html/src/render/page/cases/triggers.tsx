@@ -11,15 +11,14 @@ import { DETAIL_TABLE, PILL_BUTTON } from '#render/page/ui/marks.ts';
 type TriggerRow = Pick<PluginReading, 'source' | 'runs' | 'triggers'>;
 
 interface TriggerPillsProps {
-	/** The Case or the Turn. */
-	readonly owner: string;
+	readonly id: string;
 	/** Unique on the page. */
 	readonly name: string;
 	readonly rows: readonly TriggerRow[];
 }
 
-/** The expected and the unexpected Triggers of a Case or a Turn. Each count opens its firings. */
-export function TriggerPills({ owner, name, rows }: TriggerPillsProps) {
+/** The expected and the unexpected Triggers of a Case. Each count opens its firings. */
+export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 	return (
 		<For each={[false, true]}>
 			{unexpected => {
@@ -37,7 +36,7 @@ export function TriggerPills({ owner, name, rows }: TriggerPillsProps) {
 				return (
 					<Popover
 						id={`${label}-${name}`}
-						label={`${label} for ${owner}`}
+						label={`${label} for ${id}`}
 						class={cn(PILL_BUTTON, 'min-h-7 gap-1 @max-case-table:min-h-8.5')}
 						trigger={
 							<>
@@ -46,7 +45,7 @@ export function TriggerPills({ owner, name, rows }: TriggerPillsProps) {
 							</>
 						}
 					>
-						<TriggerDetails rows={own} owner={owner} />
+						<TriggerDetails rows={own} id={id} />
 					</Popover>
 				);
 			}}
@@ -56,10 +55,10 @@ export function TriggerPills({ owner, name, rows }: TriggerPillsProps) {
 
 function TriggerDetails({
 	rows,
-	owner,
+	id,
 }: {
 	readonly rows: readonly TriggerRow[];
-	readonly owner: string;
+	readonly id: string;
 }) {
 	const means = {
 		fired: rows.some(({ triggers }) =>
@@ -71,7 +70,7 @@ function TriggerDetails({
 	};
 	return (
 		<table class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs')}>
-			<caption class="sr-only">Trigger Details for {owner}</caption>
+			<caption class="sr-only">Trigger Details for {id}</caption>
 			<thead class="border-b">
 				<tr class="h-7 *:font-semibold">
 					<th scope="col" class="pr-4 text-left">

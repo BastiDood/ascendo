@@ -52,24 +52,17 @@ function IntervalMethod({ confidence }: { confidence: number }) {
 		<div class="max-w-104 space-y-3 text-sm">
 			<p class={POPOVER_TITLE}>{formatRate(confidence)} Confidence Interval</p>
 			<p class="text-muted-foreground">
-				The bar spans all applicable bounds on the change in Mean Score.
+				The bar spans both intervals of the change in Mean Score.
 			</p>
 			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 				<dt class="font-medium">
 					Paired <i>t</i>
 				</dt>
-				<dd class="text-muted-foreground">
-					When each case starts independently, this measures how much the cases disagree.
-				</dd>
+				<dd class="text-muted-foreground">It measures how much the cases disagree.</dd>
 				<dt class="font-medium">Newcombe</dt>
 				<dd class="text-muted-foreground">
 					Over the pooled runs of each condition. It measures the sampling of the runs. It
 					stays wide at 0% and 100%.
-				</dd>
-				<dt class="font-medium">Shared Recordings</dt>
-				<dd class="text-muted-foreground">
-					When cases share a first turn, a bound across starts replaces the paired
-					interval. Each case still counts equally in the mean.
 				</dd>
 			</dl>
 		</div>

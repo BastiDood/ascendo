@@ -1,4 +1,4 @@
-import { roleTitle, shortReportId, staleText, type Report } from '@ascendo/reporter';
+import { shortReportId, staleText, type Report } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -10,7 +10,6 @@ import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { DateTime } from './date-time.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
-import { TurnList } from './turns/index.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
 import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 
@@ -24,11 +23,6 @@ export function Page({ report }: ReportProps) {
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
 				<Verdicts report={report} />
-				<Show when={report.turns.length > 0}>
-					<Section title="Turns" flush>
-						<TurnList report={report} />
-					</Section>
-				</Show>
 				<Cases report={report} />
 			</main>
 		</div>
@@ -37,7 +31,7 @@ export function Page({ report }: ReportProps) {
 
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */
 function Header({ report }: ReportProps) {
-	const { id, settings, globs, stopped, stale, incompleteRoles } = report;
+	const { id, settings, globs, stopped, stale } = report;
 	return (
 		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs @2xl/header:gap-x-2">
@@ -86,13 +80,10 @@ function Header({ report }: ReportProps) {
 					</Notice>
 				)}
 			</Show>
-			<Show when={incompleteRoles} keyed>
-				{roles => (
-					<Notice icon="icon-[lucide--triangle-alert]" label="Incomplete Report">
-						No Verdict for {roles.map(role => roleTitle(role)).join(' and ')}. This
-						report cannot be pinned.
-					</Notice>
-				)}
+			<Show when={report.verdicts.length === 0}>
+				<Notice icon="icon-[lucide--triangle-alert]" label="Incomplete Report">
+					No Run finished. This report has no Verdict and cannot be pinned.
+				</Notice>
 			</Show>
 			<For each={stale}>
 				{runs => (

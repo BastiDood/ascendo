@@ -1,6 +1,7 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { scaleLinear } from 'd3-scale';
 import { For, Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 
 /** The span of an axis of changes, symmetric around no change. Every interval plot of a table shares it. */
 export interface Domain {
@@ -13,12 +14,18 @@ export interface Interval {
 	readonly upper: number;
 }
 
+/** An estimated change with its confidence interval. */
+export interface EstimatedChange {
+	readonly estimate: number;
+	readonly interval: Interval;
+}
+
 interface IntervalPlotProps {
 	readonly domain: Domain;
 	/** The change that the whole interval must lie above. */
 	readonly floor: number;
-	readonly interval: Interval | undefined;
-	readonly estimate: number | undefined;
+	/** Absent without a measurement. */
+	readonly change: EstimatedChange | undefined;
 	/** The color of the bar and the dot, such as `text-gain`. */
 	readonly fill: string;
 	readonly confidence: number;
@@ -29,20 +36,9 @@ interface IntervalPlotProps {
  * no change. A dashed line marks the floor. A capped bar spans the confidence interval of the change.
  * A collapsed interval shows only the estimate and its dot.
  */
-export function IntervalPlot({
-	domain,
-	floor,
-	interval,
-	estimate,
-	fill,
-	confidence,
-}: IntervalPlotProps) {
+export function IntervalPlot({ domain, floor, change, fill, confidence }: IntervalPlotProps) {
 	const { position, ticks } = axisOf(domain);
 	const at = position(floor);
-	const point =
-		typeof estimate === 'undefined'
-			? null
-			: { x: position(estimate), label: formatChange(estimate) };
 	return (
 		<div class="h-10 w-full min-w-0 text-xs">
 			<svg class="size-full overflow-visible" dominant-baseline="central">
@@ -72,8 +68,8 @@ export function IntervalPlot({
 						The floor is {formatChange(floor)}. The whole interval must lie above it.
 					</title>
 				</line>
-				<Show when={interval} keyed>
-					{({ lower, upper }) => {
+				<Show when={change} keyed>
+					{({ interval: { lower, upper } }) => {
 						if (lower === upper) return null;
 
 						const start = position(lower);
@@ -99,26 +95,30 @@ export function IntervalPlot({
 						);
 					}}
 				</Show>
-				<Show when={point} keyed>
-					{({ x, label }) => (
-						<g class={fill}>
-							<title>The estimated change is {label}.</title>
-							<circle
-								cx={x}
-								cy="50%"
-								r="7"
-								class="fill-current stroke-card stroke-2"
-							/>
-							<text
-								x={x}
-								y="17.5%"
-								text-anchor="middle"
-								class="fill-foreground stroke-card stroke-4 font-semibold [paint-order:stroke]"
-							>
-								{label}
-							</text>
-						</g>
-					)}
+				<Show when={change} keyed>
+					{({ estimate }) => {
+						const x = position(estimate);
+						const label = formatChange(estimate);
+						return (
+							<g class={fill}>
+								<title>The estimated change is {label}.</title>
+								<circle
+									cx={x}
+									cy="50%"
+									r="7"
+									class="fill-current stroke-card stroke-2"
+								/>
+								<text
+									x={x}
+									y="17.5%"
+									text-anchor="middle"
+									class="fill-foreground stroke-card stroke-4 font-semibold [paint-order:stroke]"
+								>
+									{label}
+								</text>
+							</g>
+						);
+					}}
 				</Show>
 			</svg>
 		</div>
@@ -144,22 +144,24 @@ export function IntervalBar({
 	);
 }
 
-/** The tick labels over the interval plots of a table. */
+/** The tick labels over the interval plots of a table. A narrow axis labels every other tick of a long scale. */
 export function IntervalAxis({ domain }: { domain: Domain }) {
 	const { position, ticks } = axisOf(domain);
 	return (
-		<div class="h-4 w-full min-w-0 text-xs text-muted-foreground">
+		<div class="@container h-4 w-full min-w-0 text-xs text-muted-foreground">
 			<svg
 				class="size-full overflow-visible fill-current"
 				dominant-baseline="central"
 				text-anchor="middle"
 			>
 				<For each={ticks}>
-					{tick => (
+					{(tick, index) => (
 						<text
 							x={position(tick)}
 							y="50%"
-							class="first:[text-anchor:start] last:[text-anchor:end]"
+							class={cn('first:[text-anchor:start] last:[text-anchor:end]', {
+								'@max-md:hidden': ticks.length > 7 && index() % 2 === 1,
+							})}
 						>
 							{formatChange(tick)}
 						</text>

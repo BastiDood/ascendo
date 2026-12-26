@@ -1,5 +1,5 @@
 import { formatChange, formatRate } from '@ascendo/format';
-import type { GraderComparison } from '@ascendo/reporter';
+import type { GraderChange, GraderComparison } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
@@ -75,7 +75,7 @@ const VIEWS = [...CURRENT, 'Changes Since Pin'] as const;
 
 /** Native radio groups keep each Case independent in the static report. */
 export function GraderTable({ id, graders }: GraderProps) {
-	const comparable = graders.some(({ meanChange }) => typeof meanChange === 'number');
+	const comparable = graders.some(({ change }) => typeof change !== 'undefined');
 	const history = graders.filter(({ effectChange }) => typeof effectChange !== 'undefined');
 	const hasHistory = history.length > 0;
 	const views = hasHistory ? VIEWS : CURRENT;
@@ -171,12 +171,12 @@ export function GraderTable({ id, graders }: GraderProps) {
 								/>
 							</Show>
 						);
-						cells = (grader, index) => (
+						cells = ({ baseline, plugin, change }, index) => (
 							<SampleCells
 								id={`pass-rate-current-${index}-${id}`}
-								from={grader.baseline}
-								to={grader.plugin}
-								change={grader}
+								from={baseline}
+								to={plugin}
+								change={change}
 							/>
 						);
 						body = SUBGRID;
@@ -260,7 +260,7 @@ function HistoricalCells({
 	grader: GraderComparison;
 	comparison: (typeof COMPARISONS)[number];
 }) {
-	const { pinned, sincePin } = grader;
+	const { pinned, sincePin, effectChange } = grader;
 
 	if (comparison !== 'Plugin Effect') {
 		const condition = comparison === 'Baseline' ? 'baseline' : 'plugin';
@@ -275,25 +275,25 @@ function HistoricalCells({
 		);
 	}
 
-	const { effectChange } = grader;
-	const { meanChange: pinnedMean, passRateChange: pinnedRate } = pinned ?? {};
-	const { meanChange: meanDelta, passRateChange: rateDelta } = effectChange ?? {};
+	if (typeof effectChange === 'undefined') return null;
+
+	const { from, to, meanChange, passRateChange } = effectChange;
 	return (
 		<>
 			<td data-comparison={comparison}>
 				<Metric
 					historical
-					from={changeSample(pinnedMean)}
-					to={changeSample(grader.meanChange)}
-					delta={meanDelta}
+					from={changeSample(from.meanChange)}
+					to={changeSample(to.meanChange)}
+					delta={meanChange}
 				/>
 			</td>
 			<td data-comparison={comparison}>
 				<Metric
 					historical
-					from={changeSample(pinnedRate)}
-					to={changeSample(grader.passRateChange)}
-					delta={rateDelta}
+					from={changeSample(from.passRateChange)}
+					to={changeSample(to.passRateChange)}
+					delta={passRateChange}
 				/>
 			</td>
 		</>
@@ -327,7 +327,7 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 	let label: string;
 	if (typeof mean === 'undefined') {
 		fill = 'border border-muted-foreground';
-		label = 'No Completed Plugin Runs';
+		label = 'No Counted Plugin Runs';
 	} else {
 		fill = scoreFill(mean);
 		label = `Plugin Mean Score ${formatRate(mean)}`;
@@ -339,10 +339,9 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 
 function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 	const historical = typeof comparison !== 'undefined';
-	const { meanChange, passRateChange } = change ?? {};
 	const bounds = passBounds(from, to, historical);
 	let delta: number | undefined;
-	if (bounds === null) delta = passRateChange;
+	if (bounds === null) delta = change?.passRateChange;
 
 	return (
 		<>
@@ -351,7 +350,7 @@ function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 					historical={historical}
 					from={scoreSample(from?.mean)}
 					to={scoreSample(to?.mean)}
-					delta={meanChange}
+					delta={change?.meanChange}
 				/>
 			</td>
 			<td data-comparison={comparison}>
@@ -362,9 +361,7 @@ function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 					delta={delta}
 				/>
 				<Show when={bounds} keyed>
-					{rows => (
-						<PassRateDetails id={id} rows={rows} passRateChange={passRateChange} />
-					)}
+					{rows => <PassRateDetails id={id} rows={rows} change={change} />}
 				</Show>
 			</td>
 		</>
@@ -374,10 +371,10 @@ function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 interface PassRateDetailsProps {
 	readonly id: string;
 	readonly rows: readonly PassRange[];
-	readonly passRateChange: number | undefined;
+	readonly change: GraderChange | undefined;
 }
 
-function PassRateDetails({ id, rows, passRateChange }: PassRateDetailsProps) {
+function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 	return (
 		<Popover
 			id={id}
@@ -412,15 +409,12 @@ function PassRateDetails({ id, rows, passRateChange }: PassRateDetailsProps) {
 						)}
 					</For>
 				</div>
-				<Show
-					when={typeof passRateChange === 'undefined' ? null : { delta: passRateChange }}
-					keyed
-				>
-					{change => (
+				<Show when={change} keyed>
+					{({ passRateChange }) => (
 						<div class="mt-3 flex items-center justify-between gap-6 border-t pt-3">
 							<span>Change in Confirmed Pass Rate</span>
 
-							<Change {...change} />
+							<Change delta={passRateChange} />
 						</div>
 					)}
 				</Show>
@@ -453,10 +447,9 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 		);
 	}
 
-	const onlyTo = props.from === null;
 	const value = (
 		<Show when={pair} keyed>
-			{({ text, title }) => (
+			{({ text, title, onlyTo }) => (
 				<span
 					class={singleValue({ onlyTo, track: onlyTo && track === true })}
 					title={title}
@@ -485,7 +478,7 @@ interface SampleCellsProps {
 	readonly comparison?: (typeof COMPARISONS)[number];
 	readonly from: NonNullable<GraderComparison['pinned']>['baseline'];
 	readonly to: GraderComparison['plugin'];
-	readonly change: Pick<GraderComparison, 'meanChange' | 'passRateChange'> | undefined;
+	readonly change: GraderChange | undefined;
 }
 
 interface MetricProps extends ComparisonProps {

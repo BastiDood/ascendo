@@ -5,6 +5,7 @@ import {
 	comparisonReason,
 	conditionLabel,
 	enforcementFindings,
+	knownTotal,
 	type EnforcementIssue,
 	roleTitle,
 	type Report,
@@ -56,9 +57,10 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
 	const hasExcluded = excluded > 0;
+	const { length: finished } = report.runs.filter(({ status }) => status !== 'interrupted');
+	const { length: errored } = report.runs.filter(({ status }) => status === 'errored');
 
-	const { runs } = report;
-	const conditions = Map.groupBy(runs, ({ condition }) => condition)
+	const conditions = Map.groupBy(report.runs, ({ condition }) => condition)
 		.entries()
 		.map(([condition, members]) => ({
 			condition,
@@ -66,26 +68,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 		}))
 		.toArray();
 
-	let errored = 0;
-	let completed = 0;
-	for (const { groups } of conditions) {
-		const errors = groups.get('errored');
-		const completedRuns = groups.get('completed');
-		errored += errors?.length ?? 0;
-		completed += completedRuns?.length ?? 0;
-	}
-
-	const finished = completed + errored;
-	const statuses = (['completed', 'errored', 'interrupted'] as const).filter(status =>
+	const statuses = (['completed', 'blocked', 'errored', 'interrupted'] as const).filter(status =>
 		conditions.some(({ groups }) => groups.has(status)),
 	);
 
 	const kinds = kindsOf(report);
-	const prices = kinds.reduce<number[]>((known, { totals: { costUsd } }) => {
-		if (typeof costUsd === 'number') known.push(costUsd);
-		return known;
-	}, []);
-	const priced = prices.length === kinds.length;
+	const cost = knownTotal(kinds.values().map(({ totals }) => totals.costUsd));
+	const price = typeof cost === 'undefined' ? null : formatDollars(cost);
 	const harnesses = new Set(kinds.values().map(({ harness }) => harness));
 
 	return (
@@ -148,12 +137,19 @@ export function SummaryStrip({ report }: { report: Report }) {
 
 								let outcome: string;
 								let tone: string;
-								if (status === 'errored') {
-									outcome = 'Errored';
-									tone = TONE_NEGATIVE;
-								} else {
-									outcome = 'Interrupted';
-									tone = TONE_CAUTION;
+								switch (status) {
+									case 'blocked':
+										outcome = 'Blocked';
+										tone = TONE_NEGATIVE;
+										break;
+									case 'errored':
+										outcome = 'Errored';
+										tone = TONE_NEGATIVE;
+										break;
+									case 'interrupted':
+										outcome = 'Interrupted';
+										tone = TONE_CAUTION;
+										break;
 								}
 
 								return (
@@ -197,9 +193,9 @@ export function SummaryStrip({ report }: { report: Report }) {
 					label="Open the usage of each kind of session."
 					class="flex hover:bg-muted"
 					trigger={
-						<Pill kind={priced ? 'Cost' : 'Usage'} tone="neutral">
-							<Show when={priced}>
-								<span class="font-semibold">{formatDollars(fsum(prices))}</span>
+						<Pill kind={price === null ? 'Usage' : 'Cost'} tone="neutral">
+							<Show when={price}>
+								<span class="font-semibold">{price}</span>
 							</Show>
 							<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 						</Pill>
@@ -267,11 +263,20 @@ function IssueRow({ issue }: { issue: EnforcementIssue }) {
 		</td>
 	);
 
+	if ('blocked' in issue) {
+		return (
+			<tr>
+				{name}
+				<td colspan={2}>Blocked {issue.blocked.map(attempt => `#${attempt}`).join(' ')}</td>
+			</tr>
+		);
+	}
+
 	if (!('grader' in issue)) {
 		return (
 			<tr>
 				{name}
-				<td colspan={2}>No Plugin Run completed.</td>
+				<td colspan={2}>No Plugin Run counted.</td>
 			</tr>
 		);
 	}

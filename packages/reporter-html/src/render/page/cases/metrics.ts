@@ -67,14 +67,40 @@ export interface ComparisonProps {
 	readonly historical?: boolean;
 }
 
-/** Identify a lone observation. Keep both values for every complete comparison. */
-export function comparisonOf({ from, to, historical = false }: ComparisonProps) {
+interface LoneObservation {
+	/** The reference has no value. */
+	readonly onlyTo: boolean;
+	readonly text: string;
+	readonly title: string;
+}
+
+type Observation = NonNullable<MetricSample>;
+
+interface CompleteComparison {
+	readonly from: Observation;
+	readonly to: Observation;
+}
+
+/** Identify a lone observation and its side. Keep both values for every complete comparison. */
+export function comparisonOf({
+	from,
+	to,
+	historical = false,
+}: ComparisonProps): LoneObservation | CompleteComparison | null {
 	if (from === null) {
 		return to === null
 			? null
-			: { text: to.text, title: `${historical ? 'Current' : 'Plugin'} ${to.text}` };
+			: {
+					onlyTo: true,
+					text: to.text,
+					title: `${historical ? 'Current' : 'Plugin'} ${to.text}`,
+				};
 	}
 	return to === null
-		? { text: from.text, title: `${historical ? 'Pinned' : 'Baseline'} ${from.text}` }
+		? {
+				onlyTo: false,
+				text: from.text,
+				title: `${historical ? 'Pinned' : 'Baseline'} ${from.text}`,
+			}
 		: { from, to };
 }

@@ -1,5 +1,4 @@
 import { formatChange, formatRate, percentChangeSign } from '@ascendo/format';
-import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
@@ -28,10 +27,10 @@ const shift = tv({
 });
 
 interface ShiftProps {
-	/** The reference: the baseline, or the pin; absent without one. */
-	readonly from: number | undefined;
+	/** The reference: the baseline, or the pin. */
+	readonly from: number;
 	/** The subject: the plugin, or the current run. */
-	readonly to: number | undefined;
+	readonly to: number;
 	/** Whether to print the change after the values. */
 	readonly change?: true;
 }
@@ -45,44 +44,38 @@ export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
  * and a segment between them that is green for a gain and red for a loss.
  */
 export function Shift({ from, to, change }: ShiftProps) {
-	if (typeof to === 'undefined') return null;
-
 	const { layout, track, values } = shift({ change });
 	const end = to * 80;
-	let start: number | undefined;
-	let stroke: string | undefined;
-	let label: string | undefined;
-	let badge: JSX.Element;
-	if (typeof from === 'number') {
-		start = from * 80;
-		stroke = end >= start ? 'stroke-score-pass' : 'stroke-score-fail';
-		label = formatRate(from);
-		if (change === true) badge = <Change delta={to - from} class="@max-case-table:ms-0.5" />;
-	}
+	const start = from * 80;
 
 	return (
 		<div class={layout()}>
 			<svg aria-hidden="true" viewBox="0 0 80 12" class={track()}>
 				<line x2="80" y1="6" y2="6" class="stroke-border" />
-				<Show when={typeof start === 'number'}>
-					<line x1={start} x2={end} y1="6" y2="6" stroke-width="2" class={stroke} />
-					<circle
-						cx={start}
-						cy="6"
-						r="4"
-						class="fill-card stroke-muted-foreground stroke-2"
-					/>
-				</Show>
+				<line
+					x1={start}
+					x2={end}
+					y1="6"
+					y2="6"
+					stroke-width="2"
+					class={end >= start ? 'stroke-score-pass' : 'stroke-score-fail'}
+				/>
+				<circle
+					cx={start}
+					cy="6"
+					r="4"
+					class="fill-card stroke-muted-foreground stroke-2"
+				/>
 				<circle cx={end} cy="6" r="5" class="fill-foreground" />
 			</svg>
 			<span class={values()}>
-				<Show when={typeof label === 'string'}>
-					<span class="justify-self-end text-muted-foreground">{label}</span>{' '}
-					<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
-				</Show>
-				<span class="justify-self-start only:col-start-3">{formatRate(to)}</span>
+				<span class="justify-self-end text-muted-foreground">{formatRate(from)}</span>{' '}
+				<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
+				<span class="justify-self-start">{formatRate(to)}</span>
 			</span>
-			{badge}
+			<Show when={change}>
+				<Change delta={to - from} class="@max-case-table:ms-0.5" />
+			</Show>
 		</div>
 	);
 }

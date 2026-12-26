@@ -2,3 +2,8 @@
 @source './document.tsx';
 @plugin '@iconify/tailwind4';
 @import '@ascendo/ui/theme.css';
+
+/* The scrollbars and the form controls follow the system theme too. */
+:root {
+	color-scheme: light dark;
+}

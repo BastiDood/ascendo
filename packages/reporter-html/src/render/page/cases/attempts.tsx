@@ -2,6 +2,10 @@ import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascen
 import {
 	conditionLabel,
 	triggerName,
+	isReused,
+	ownMessage,
+	knownTotal,
+	sessionTotal,
 	type FinishedRun,
 	type RunRecord,
 	type TriggerReading,
@@ -13,7 +17,6 @@ import { Popover, PopoverButton } from '@ascendo/ui/popover.tsx';
 import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { TriggerPanel, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { fsum } from 'd3-array';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
@@ -58,12 +61,16 @@ export function Attempts({ id, row }: AttemptsProps) {
 
 			columns.add('files');
 			const { expected, checked } = declared;
-			if (expected.length > 0 || run.triggers.some(({ kind }) => checked.includes(kind))) {
+			const message = ownMessage(run);
+			if (
+				expected.length > 0 ||
+				message?.triggers.some(({ kind }) => checked.includes(kind)) === true
+			) {
 				columns.add('triggers');
 			}
-			if (typeof run.session.turns === 'number') columns.add('turns');
-			if (typeof run.session.durationMs === 'number') columns.add('time');
-			if (typeof run.session.costUsd === 'number') columns.add('cost');
+			if (typeof sessionTotal(run, 'turns') === 'number') columns.add('turns');
+			if (typeof sessionTotal(run, 'durationMs') === 'number') columns.add('time');
+			if (typeof sessionTotal(run, 'costUsd') === 'number') columns.add('cost');
 		}
 	}
 
@@ -272,7 +279,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 			<td
 				class="pr-4"
 				aria-label={`${conditionLabel(run.condition)} Attempt ${run.attempt}`}
-				title={finished?.directory}
+				title={finished?.messages.map(({ directory }) => directory).join('\n')}
 			>
 				<span class="attempt-number flex items-center gap-2 @max-2xl/detail:flex-col @max-2xl/detail:gap-1">
 					<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-1.5">
@@ -282,10 +289,10 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 					<Show when={finished} keyed>
 						{run => (
 							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-px empty:hidden">
-								<CachedIcon kind="session" reused={run.reused} />
+								<CachedIcon kind="session" reused={isReused(run)} />
 								<StaleIcon run={run} />
-								<PessimizedIcon session={run} />
-								<DisclosedIcon session={run} />
+								<PessimizedIcon sessions={run.messages} />
+								<DisclosedIcon sessions={run.messages} />
 							</span>
 						)}
 					</Show>
@@ -309,11 +316,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 }
 
 function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) {
-	const {
-		changes,
-		session: { turns, durationMs, costUsd },
-	} = run;
-
+	const { changes } = run;
 	let files = '?';
 	let filesTitle = 'Only the machine that ran this session knows its files.';
 	if (typeof changes !== 'undefined') {
@@ -323,6 +326,7 @@ function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) 
 
 	let duration: string | undefined;
 	let timeTitle: string | undefined;
+	const durationMs = sessionTotal(run, 'durationMs');
 	if (typeof durationMs === 'number') {
 		const seconds = Math.round(durationMs / 1000);
 		duration = formatDuration(seconds);
@@ -331,6 +335,7 @@ function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) 
 
 	let cost: string | undefined;
 	let costTitle: string | undefined;
+	const costUsd = sessionTotal(run, 'costUsd');
 	if (typeof costUsd === 'number') {
 		cost = formatDollars(costUsd);
 		costTitle = judgeCostText(run);
@@ -350,7 +355,7 @@ function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) 
 			</Show>
 			<Show when={columns.has('turns')}>
 				<td data-label="Turns" class="pr-4 text-right">
-					{turns}
+					{sessionTotal(run, 'turns')}
 				</td>
 			</Show>
 			<Show when={columns.has('time')}>
@@ -377,8 +382,12 @@ function AttemptTriggers({
 	run: FinishedRun;
 	declared: Declared;
 }) {
+	const message = ownMessage(run);
+	// The message of the Case was never sent. It could fire nothing.
+	if (typeof message === 'undefined') return null;
+
 	const fired = new Set(
-		run.triggers
+		message.triggers
 			.values()
 			.filter(({ kind }) => checked.includes(kind))
 			.map(trigger => triggerName(trigger)),
@@ -422,14 +431,16 @@ function AttemptTriggers({
 }
 
 /** What the votes of the judges on an attempt cost besides the attempt; empty unless each has a price. */
-function judgeCostText({ judgeSessions }: FinishedRun) {
-	const costs = judgeSessions.reduce<number[]>((priced, { session }) => {
-		if (typeof session.costUsd === 'number') priced.push(session.costUsd);
-		return priced;
-	}, []);
-	if (costs.length === 0 || costs.length < judgeSessions.length) return '';
+function judgeCostText({ messages }: FinishedRun) {
+	const costs = messages.flatMap(({ judgeSessions }) =>
+		judgeSessions.map(({ session }) => session.costUsd),
+	);
+	if (costs.length === 0) return '';
 
-	const total = formatDollars(fsum(costs));
+	const cost = knownTotal(costs);
+	if (typeof cost === 'undefined') return '';
+
+	const total = formatDollars(cost);
 	return costs.length === 1
 		? `Its judge vote cost ${total} more.`
 		: `Its ${costs.length} judge votes cost ${total} more.`;
