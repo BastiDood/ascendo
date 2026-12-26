@@ -171,7 +171,7 @@ function collect(ids: ReadonlySet<string>, runs: readonly EnforcedRun[]) {
 }
 
 /** An errored Run can establish a failure. It cannot establish a pass. */
-export function gradeResult(grade: GraderOutcome, status: FinishedRun['status']) {
+function gradeResult(grade: GraderOutcome, status: FinishedRun['status']) {
 	if (grade.kind === 'check' && grade.value === null) return 'unavailable';
 	if (grade.score < 1) return 'failed';
 	return status === 'completed' ? 'passed' : 'incomplete';
@@ -204,9 +204,8 @@ function decideAbsolute(finding: Finding) {
 
 function pinnedSamples(graders: NonNullable<PinComparison['graders']>[string]['plugin']) {
 	const samples = new Map<string, Sample>();
-	for (const { id, passes, runs, unavailable = 0, errored } of graders) {
-		const { runs: errors = 0, failures = 0 } = errored ?? {};
-		samples.set(id, { passes, runs: runs + errors, unknown: unavailable + errors - failures });
+	for (const { id, passes, runs, unavailable = 0 } of graders) {
+		samples.set(id, { passes, runs, unknown: unavailable });
 	}
 
 	return samples;

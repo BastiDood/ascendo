@@ -1,7 +1,6 @@
 import { AscendoError } from '@ascendo/core';
 import {
 	GraderTallies,
-	type FinishedRun,
 	type Report,
 	type GraderSummary,
 	type RoleVerdict,
@@ -9,7 +8,6 @@ import {
 import { z } from 'zod';
 
 import type { ReportFile } from '#report.ts';
-import { gradeResult } from '#run/comparisons.ts';
 import { PIN_VERSION, type Pin, type PinInputs } from '#run/pin/file.ts';
 import type { Snapshot } from '#run/pin/history.ts';
 import { shortReportId } from '#run/report-id.ts';
@@ -18,17 +16,19 @@ import { roleLabel } from '#run/role.ts';
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
 
-export interface FullSource extends Pick<Report, 'id' | 'startedAt' | 'version' | 'globs'> {
+/** A `full` report of the whole suite whose every run finished. Only such a report can be pinned. */
+export interface FullSource extends Pick<Report, 'id' | 'startedAt'> {
 	readonly inputs: PinInputs;
 	readonly cases: Pin['cases'];
-	readonly stopped?: Report['stopped'];
-	readonly mode: 'full';
 	readonly verdicts: readonly Pick<RoleVerdict, 'role' | 'verdict'>[];
 }
 
+/** Why a `full` report cannot be pinned. */
+type Unpinnable = 'unreadable' | 'stopped' | 'subset' | 'errored';
+
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
-	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'stopped' | 'subset';
+	readonly reason: 'unknown' | 'lite' | Unpinnable;
 	readonly prefix: string;
 }
 
@@ -78,6 +78,8 @@ function reasonText(rejection: Rejection) {
 			return `Report \`${rejection.prefix}\` is a lite report. It runs only the first wave. Only a full report can be pinned.`;
 		case 'stopped':
 			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
+		case 'errored':
+			return `Report \`${rejection.prefix}\` has errored runs. Run \`asc run full\` again.`;
 		case 'subset':
 			return `Report \`${rejection.prefix}\` covers only the cases that its globs selected. A pin covers the whole suite.`;
 	}
@@ -87,7 +89,7 @@ function recentLines(recent: readonly FullSource[]) {
 	return recent.length === 0
 		? []
 		: [
-				'The newest complete full reports of the whole suite:',
+				'The newest full reports that can be pinned:',
 				...recent.map(
 					({ id, startedAt, verdicts }) =>
 						`  \`${shortReportId(id)}\`  ${startedAt}  ${verdicts.map(({ role, verdict }) => `${roleLabel(role)} ${verdict}`).join(', ')}`,
@@ -128,7 +130,7 @@ export async function latestReport(files: Iterable<ReportFile>, read: ReadSource
 		if (file.mode !== 'full') continue;
 
 		// oxlint-disable-next-line no-await-in-loop -- Stop once the newest eligible time is resolved.
-		const report = pinnableOf(await read(file));
+		const report = await read(file);
 		if (typeof report === 'string') continue;
 		latest ??= report;
 		tied.push(report.id);
@@ -144,7 +146,7 @@ export async function latestReport(files: Iterable<ReportFile>, read: ReadSource
 			} satisfies Rejection);
 }
 
-type ReadSource = (file: ReportFile) => Promise<FullSource | undefined>;
+type ReadSource = (file: ReportFile) => Promise<FullSource | Unpinnable>;
 
 /** The newest eligible alternatives to an explicitly requested report. */
 export async function recentReports(
@@ -157,7 +159,7 @@ export async function recentReports(
 		if (file === skip || file.mode !== 'full') continue;
 
 		// oxlint-disable-next-line no-await-in-loop -- Stop when there are enough alternatives.
-		const picked = pinnableOf(await read(file));
+		const picked = await read(file);
 		if (typeof picked !== 'string') found.push(picked);
 		if (found.length === RECENT) break;
 	}
@@ -165,55 +167,47 @@ export async function recentReports(
 	return found;
 }
 
-export function pinSourceOf(report: Report | undefined) {
-	if (report?.mode !== 'full') return;
-
-	const { version, id, startedAt, inputs, globs, verdicts, stopped } = report;
-
-	const errors = new Map<string, { baseline: FinishedRun[]; plugin: FinishedRun[] }>();
-	for (const run of report.runs) {
-		switch (run.status) {
-			case 'completed':
-			case 'blocked':
-			case 'interrupted':
-				continue;
-
-			case 'errored': {
-				const group = errors.getOrInsertComputed(run.case, () => ({
-					baseline: [],
-					plugin: [],
-				}));
-				group[run.condition].push(run);
-				break;
-			}
-		}
-	}
+/** What a Pin takes from a `full` report, or why it cannot be pinned. */
+export function pinSourceOf({
+	id,
+	startedAt,
+	inputs,
+	globs,
+	runs,
+	cases: reported,
+	verdicts,
+	stopped,
+}: Report) {
+	if (typeof stopped !== 'undefined') return 'stopped';
+	if (globs.length > 0) return 'subset';
+	if (runs.some(({ status }) => status === 'errored')) return 'errored';
 
 	// The current Suite supplies each Role when it compares against this Pin.
 	const cases: Pin['cases'] = [];
-	for (const { id, baseline, plugin, triggers } of report.cases) {
+	for (const { id, baseline, plugin, triggers } of reported) {
 		if (!Object.hasOwn(inputs.definitions, id) || !Object.hasOwn(inputs.observed, id)) {
-			return;
+			return 'unreadable';
 		}
 
 		const definition = inputs.definitions[id];
 		const observed = inputs.observed[id];
-		if (typeof definition === 'undefined' || typeof observed === 'undefined') return;
+		if (typeof definition === 'undefined' || typeof observed === 'undefined') {
+			return 'unreadable';
+		}
 
-		const { runs, total, passes, finished } = plugin.summary;
-		if (total > runs || baseline.summary.total > baseline.summary.runs) return;
+		const { runs, total, passes } = plugin.summary;
+		if (total > runs || baseline.summary.total > baseline.summary.runs) return 'unreadable';
 
-		const { baseline: baselineErrors = [], plugin: pluginErrors = [] } = errors.get(id) ?? {};
 		const tallies = {
-			baseline: graderTallies(baseline.graders, baselineErrors),
-			plugin: graderTallies(plugin.graders, pluginErrors),
+			baseline: graderTallies(baseline.graders),
+			plugin: graderTallies(plugin.graders),
 		};
 
 		let graders: Pin['cases'][number]['graders'];
 		try {
 			graders = GraderTallies.parse(tallies);
 		} catch (error) {
-			if (error instanceof z.ZodError) return;
+			if (error instanceof z.ZodError) return 'unreadable';
 			throw error;
 		}
 
@@ -223,21 +217,11 @@ export function pinSourceOf(report: Report | undefined) {
 			observed,
 			graders,
 			baseline: { runs: baseline.summary.runs, total: baseline.summary.total },
-			plugin: { runs, total, details: { passes, finished, triggers } },
+			plugin: { runs, total, details: { passes, triggers } },
 		});
 	}
 
-	return {
-		version,
-		mode: report.mode,
-		id,
-		startedAt,
-		inputs,
-		globs,
-		verdicts,
-		stopped,
-		cases,
-	} satisfies FullSource;
+	return { id, startedAt, inputs, verdicts, cases } satisfies FullSource;
 }
 
 export function pinOf({
@@ -259,41 +243,12 @@ export function pinOf({
 	} satisfies Pin;
 }
 
-/** Preserve failures on errored Runs even when no Run contributed to scoring. */
-function graderTallies(graders: readonly GraderSummary[], errors: readonly FinishedRun[]) {
-	const tallies = new Map<string, z.infer<typeof GraderTallies>['plugin'][number]>();
-	for (const {
+function graderTallies(graders: readonly GraderSummary[]) {
+	return Array.from(graders, ({ id, summary: { runs, total, passes }, ...counts }) => ({
 		id,
-		summary: { runs, total, passes },
-		...counts
-	} of graders) {
-		tallies.set(id, { id, runs, total, passes, ...counts });
-	}
-
-	if (errors.length > 0) {
-		const failures = new Map<string, number>();
-		for (const { graders } of errors) {
-			for (const grade of graders) {
-				const { id } = grade;
-				tallies.getOrInsertComputed(id, () => ({ id, runs: 0, passes: 0, total: 0 }));
-				if (gradeResult(grade, 'errored') === 'failed') {
-					const count = failures.get(id) ?? 0;
-					failures.set(id, count + 1);
-				}
-			}
-		}
-
-		for (const tally of tallies.values()) {
-			tally.errored = { runs: errors.length, failures: failures.get(tally.id) ?? 0 };
-		}
-	}
-
-	return tallies.values().toArray();
-}
-
-/** A report that another version of Ascendo wrote, or a broken one, fails the schema. */
-export function pinnableOf<T extends FullSource>(report?: T) {
-	if (typeof report === 'undefined') return 'unreadable';
-	if (typeof report.stopped !== 'undefined') return 'stopped';
-	return report.globs.length === 0 ? report : 'subset';
+		runs,
+		total,
+		passes,
+		...counts,
+	}));
 }

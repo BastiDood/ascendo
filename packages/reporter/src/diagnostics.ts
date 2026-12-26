@@ -104,7 +104,7 @@ export function graderComparisons(
 		for (const condition of CONDITIONS) {
 			for (const { id, passes, total, runs, unavailable } of pinned[condition]) {
 				const row = rows.get(id);
-				if (typeof row === 'undefined' || runs === 0) continue;
+				if (typeof row === 'undefined') continue;
 
 				const sample: Writable<GraderSample> = { passes, runs, mean: total / runs };
 				if (typeof unavailable !== 'undefined') sample.unavailable = unavailable;
@@ -228,7 +228,8 @@ export function pluginReadings(
 		rows.push(
 			reading(
 				'Pin',
-				{ runs: pinned.runs, finished: pinned.details.finished },
+				// Every Run of a Pin finished without an error.
+				{ runs: pinned.runs, finished: pinned.runs },
 				pinned.details.triggers,
 			),
 		);

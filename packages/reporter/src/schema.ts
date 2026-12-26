@@ -413,7 +413,6 @@ export const PinTally = z
 
 export const PluginDetails = z.strictObject({
 	passes: Count,
-	finished: Count,
 	triggers: TriggerReading,
 });
 
@@ -422,21 +421,14 @@ export const ConditionGraders = z
 		z
 			.strictObject({
 				id: z.string(),
-				runs: Count,
+				runs: z.int().positive(),
 				total: z.number().nonnegative(),
 				passes: Count,
 				unavailable: Count.exactOptional(),
-				errored: z
-					.strictObject({ runs: z.int().positive(), failures: Count })
-					.exactOptional(),
 			})
 			.transform((tally, { issues }) => {
-				const { passes, total, runs, unavailable = 0, errored } = tally;
-				const validRuns =
-					typeof errored === 'undefined' ? runs > 0 : errored.failures <= errored.runs;
-				if (passes <= total && total <= runs - unavailable && validRuns) {
-					return tally;
-				}
+				const { passes, total, runs, unavailable = 0 } = tally;
+				if (passes <= total && total <= runs - unavailable) return tally;
 				issues.push({ code: 'custom', message: 'Invalid Grader tally.', input: tally });
 				return z.NEVER;
 			}),

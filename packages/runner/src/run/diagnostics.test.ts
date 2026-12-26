@@ -4,7 +4,7 @@ import { assert, describe, expect, test } from 'vitest';
 import { compareCases, summarize, summarizeCases, type ScoredRun } from './score/index.ts';
 
 const SKILL = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
-const DETAILS = { passes: 3, finished: 6, triggers: { checked: [], expected: [], unexpected: [] } };
+const DETAILS = { passes: 3, triggers: { checked: [], expected: [], unexpected: [] } };
 
 describe(graderComparisons, () => {
 	test('rounds each value in Changes Since Pin once after subtracting the exact effects', () => {
@@ -206,7 +206,7 @@ describe(passDrops, () => {
 });
 
 describe(pluginReadings, () => {
-	test('keeps Pin errors and unexpected firings separate from the current expectations', () => {
+	test('keeps unexpected firings of the Pin separate from the current expectations', () => {
 		expect.assertions(1);
 		const pin = {
 			cases: {
@@ -233,7 +233,7 @@ describe(pluginReadings, () => {
 			},
 			{
 				source: 'Pin',
-				errors: 1,
+				errors: 0,
 				runs: 5,
 				triggers: [{ fired: 3, unexpected: true, skippedMean: 0 }],
 			},

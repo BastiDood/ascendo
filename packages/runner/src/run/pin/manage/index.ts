@@ -23,7 +23,6 @@ import {
 	latestReport,
 	pickSource,
 	pinOf,
-	pinnableOf,
 	PinSourceError,
 	pinSourceOf,
 	recentReports,
@@ -84,7 +83,7 @@ async function promote({ root, harness, prefix }: PinSelection) {
 	if ('reason' in choice) return reject(choice);
 	if (choice.mode === 'lite') return reject({ reason: 'lite', prefix });
 
-	const source = pinnableOf(await read(choice));
+	const source = await read(choice);
 
 	return typeof source === 'string'
 		? reject({ reason: source, prefix }, choice)
@@ -102,7 +101,8 @@ async function promote({ root, harness, prefix }: PinSelection) {
 
 	async function read(file: ReportFile) {
 		const document = await loadReport(harness, file);
-		return pinSourceOf(document?.report);
+		// A report that another version of Ascendo wrote, or a broken one, fails the schema.
+		return typeof document === 'undefined' ? 'unreadable' : pinSourceOf(document.report);
 	}
 }
 

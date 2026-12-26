@@ -219,14 +219,14 @@ describe('comparison evidence', () => {
 		]);
 	});
 
-	test('carries unavailable results and confirmed failures on errored Runs through a Pin', () => {
+	test('carries unavailable results through a Pin', () => {
 		expect.assertions(1);
 		const pin = {
 			cases: { refund: { runs: 3, total: 2 } },
 			graders: {
 				refund: {
-					baseline: [{ ...tally, errored: { runs: 1, failures: 1 } }],
-					plugin: [{ ...tally, unavailable: 1, errored: { runs: 1, failures: 0 } }],
+					baseline: [{ ...tally, runs: 4 }],
+					plugin: [{ ...tally, runs: 4, unavailable: 2 }],
 				},
 			},
 		};

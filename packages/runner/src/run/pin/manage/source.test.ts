@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import type { ReportFile } from '#report.ts';
-import { REPORT_VERSION } from '#run/version.ts';
 
-import { latestReport, pickSource, pinnableOf, PinSourceError, type FullSource } from './source.ts';
+import { latestReport, pickSource, PinSourceError, type FullSource } from './source.ts';
 
 const SETTINGS = { harness: 'claude', runtime: 'claude', settings: { model: 'opus' } };
 const SUFFIX = '0'.repeat(30);
@@ -49,29 +48,23 @@ describe(latestReport, () => {
 	test('skips newer ineligible reports and stops reading after the selected start time', async () => {
 		expect.assertions(2);
 
-		const eligible = fullReport('eligible');
 		const files = [
 			local('lite', LATER, 'lite'),
 			local('stopped', LATER),
 			local('invalid', LATER),
 			local('subset', LATER),
+			local('errored', LATER),
 			local('eligible', STARTED),
 			local('older', EARLIER),
 		];
-		const reports = [
-			{ ...fullReport('stopped', LATER), stopped: { reason: 'interrupt' } },
-			{ ...fullReport('subset', LATER), globs: ['tracker'] },
-			eligible,
-			fullReport('older', EARLIER),
-		] satisfies FullSource[];
 		const read: string[] = [];
 		const found = await latestReport(files, async ({ id }) => {
 			read.push(id);
-			return await Promise.resolve(reports.find(report => report.id === id));
+			return await Promise.resolve(reportNamed(id));
 		});
 
-		expect(found).toBe(eligible);
-		expect(read).toStrictEqual(['stopped', 'invalid', 'subset', 'eligible']);
+		expect(found).toStrictEqual(fullReport('eligible'));
+		expect(read).toStrictEqual(['stopped', 'invalid', 'subset', 'errored', 'eligible']);
 	});
 
 	test('refuses to choose between eligible reports with the same start time', async () => {
@@ -91,18 +84,6 @@ describe(latestReport, () => {
 	});
 });
 
-describe(pinnableOf, () => {
-	test('pins only a complete full report of the whole suite and of this version', () => {
-		expect.assertions(4);
-
-		const full = fullReport(LOCAL);
-		expect(pinnableOf(full)).toBe(full);
-		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
-		expect(pinnableOf({ ...full, globs: ['tracker'] })).toBe('subset');
-		expect(pinnableOf()).toBe('unreadable');
-	});
-});
-
 describe(PinSourceError, () => {
 	test('names the Harness and lists eligible report IDs after a rejection', () => {
 		expect.assertions(1);
@@ -114,7 +95,7 @@ describe(PinSourceError, () => {
 		expect(message).toBe(
 			[
 				'`claude`: No retained Pin or local report ID starts with `ff`.',
-				'The newest complete full reports of the whole suite:',
+				'The newest full reports that can be pinned:',
 				'  `ab000000`  2026-11-29T00:00:00Z  targets IMPROVED',
 			].join('\n'),
 		);
@@ -126,13 +107,23 @@ function local(id: string, startedAt: string, mode: ReportFile['mode'] = 'full')
 	return { id, startedAt, mode, name, file: name };
 }
 
+function reportNamed(id: string) {
+	switch (id) {
+		case 'stopped':
+		case 'subset':
+		case 'errored':
+			return id;
+		case 'invalid':
+			return 'unreadable';
+		default:
+			return fullReport(id);
+	}
+}
+
 function fullReport(id: string, startedAt = STARTED) {
 	return {
-		version: REPORT_VERSION,
-		mode: 'full',
 		id,
 		startedAt,
-		globs: [],
 		inputs: {
 			versions: {
 				baseline: { run: ['1.0.0'], judge: [] },
