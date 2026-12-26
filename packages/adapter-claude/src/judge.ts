@@ -51,10 +51,9 @@ async function castVote(
 		mcp.registerTool(...tools.describe, ({ server }) => ({
 			content: server.definition.map(text => ({ type: 'text', text })),
 		}));
-		mcp.registerTool(...tools.query, async ({ server, sql }) => {
-			const text = await server.query(sql);
-			return { content: [{ type: 'text', text }] };
-		});
+		mcp.registerTool(...tools.query, ({ server, sql }) => ({
+			content: [{ type: 'text', text: server.query(sql) }],
+		}));
 		mcpServers.evidence = { type: 'sdk', name: 'evidence', instance: mcp };
 	}
 

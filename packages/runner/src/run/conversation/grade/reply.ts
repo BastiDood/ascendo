@@ -1,8 +1,7 @@
 import { join } from 'node:path';
 
 import { locationsOf, type PathMap } from '@ascendo/adapter/locations';
-import { Memo } from '@ascendo/adapter/memo';
-import { settledValue } from '@ascendo/adapter/settle';
+import { once, settledValue } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 import type { GraderOutcome } from '@ascendo/reporter';
 import type { JsonValue } from 'type-fest';
@@ -23,19 +22,18 @@ import {
 import { nameOf, sessionPathsOf } from '#run/conversation/homes.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { Redaction } from '#run/privacy.ts';
-import { type StoredEntry, type StoredEvidence, WITHHELD } from '#store/index.ts';
+import { type StoredEntry, WITHHELD } from '#store/index.ts';
 import type { Start } from '#suite/keys.ts';
-import { longestJudge } from '#suite/plan.ts';
 
 import {
 	caseGrades,
 	CheckEvidence,
-	SessionEvidence,
 	castJudge,
 	checkGrader,
 	GraderError,
 	prepareJudge,
 	type GradedRun,
+	type GradedSession,
 	type PreparedJudge,
 } from './index.ts';
 
@@ -79,8 +77,6 @@ interface StoredValue<Value> {
 
 interface FreshGrade {
 	readonly kind: 'fresh';
-	/** What the Grader reads. */
-	readonly evidence: StoredEvidence;
 }
 
 interface Found<Plan, Value> {
@@ -90,14 +86,6 @@ interface Found<Plan, Value> {
 
 type FoundCheck = Found<PlannedCheck, Score>;
 type FoundJudge = Found<PlannedJudge, StoredJudgement>;
-
-interface FoundScores {
-	readonly checks: readonly FoundCheck[];
-	readonly judges: readonly FoundJudge[];
-}
-
-/** The Graders with a fresh grade share the reader of its Evidence. */
-type OpenEvidence = Memo<StoredEvidence, SessionEvidence>;
 
 /**
  * Grades one Session. Each judge and each `.ts` grader has a score of its own so that editing one
@@ -112,7 +100,7 @@ export class SessionGrader {
 	}
 
 	async grade() {
-		const { invocation, scores, downstream, start } = this.#input;
+		const { scores } = this.#input;
 		const [checks, judges] = await Promise.all([
 			Promise.all(
 				scores.checks.map(async check => ({
@@ -127,46 +115,9 @@ export class SessionGrader {
 				})),
 			),
 		]);
-		const found = { checks, judges };
-		const votes = judges.some(({ source }) => source.kind === 'fresh');
-		if (!votes || start.world.length === 0) return await this.#evaluate(found, votes);
-
-		const steps = longestJudge(
-			judges.values().map(({ plan }) => plan.judge),
-			invocation.voteOrder,
-		);
-		return await invocation.databaseGrades.run(
-			downstream + steps,
-			invocation.signal,
-			async () => await this.#evaluate(found, votes),
-		);
-	}
-
-	async #find<Value>(score: PlannedScore<Value>): Promise<Source<Value>> {
-		const { invocation, entry, start } = this.#input;
-		const value = await score.read(entry, invocation.restoreScore);
-		if (typeof value !== 'undefined') return { kind: 'stored', value };
-
-		// The selection counted on a listed score. Its file can be unreadable.
-		const evidence = score.evidenceOf(entry, start.earlier);
-		if (typeof evidence === 'undefined') throw new UnrecoverableScoreError(entry.id);
-		return { kind: 'fresh', evidence };
-	}
-
-	async #evaluate({ checks, judges }: FoundScores, votes: boolean) {
-		const { invocation, start } = this.#input;
-		await using resources = new AsyncDisposableStack();
-		const sessions: OpenEvidence = new Memo(evidence =>
-			resources.use(new SessionEvidence({ invocation, start, evidence }, votes)),
-		);
-		const sharesTrace = checks.some(
-			({ plan: { named }, source }) =>
-				source.kind === 'fresh' &&
-				named.grader.check.sources.some(({ kind }) => kind === 'trace'),
-		);
 		const [judging, checking] = await Promise.allSettled([
-			this.#judge(judges, sessions, sharesTrace),
-			this.#check(checks, sessions),
+			this.#judge(judges),
+			this.#check(checks),
 		]);
 		const { values: checked, errors: checkErrors } = settledValue(checking);
 		const { values: judged, errors: judgeErrors } = settledValue(judging);
@@ -178,24 +129,56 @@ export class SessionGrader {
 		} satisfies SessionGrades;
 	}
 
-	async #judge(judges: readonly FoundJudge[], sessions: OpenEvidence, sharesTrace: boolean) {
+	async #find<Value>(score: PlannedScore<Value>): Promise<Source<Value>> {
+		const { invocation, entry, start } = this.#input;
+		const value = await score.read(entry, invocation.restoreScore);
+		if (typeof value !== 'undefined') return { kind: 'stored', value };
+
+		// The selection counted on a listed score. Its file can be unreadable.
+		if (typeof score.evidenceOf(entry, start.earlier) === 'undefined') {
+			throw new UnrecoverableScoreError(entry.id);
+		}
+		return { kind: 'fresh' };
+	}
+
+	/** What a fresh grade reads. */
+	get #evidence() {
+		const {
+			entry: { evidence, id },
+		} = this.#input;
+		if (typeof evidence === 'undefined') throw new UnrecoverableScoreError(id);
+		return evidence;
+	}
+
+	get #session() {
+		const {
+			invocation: { runtime, restore, finals },
+			start,
+		} = this.#input;
+		return {
+			runtime,
+			restore,
+			finals,
+			start,
+			evidence: this.#evidence,
+		} satisfies GradedSession;
+	}
+
+	async #judge(judges: readonly FoundJudge[]) {
 		const { invocation, entry } = this.#input;
 		await using resources = new AsyncDisposableStack();
-		const prepared = new Memo(
-			async (evidence: StoredEvidence) =>
+		const prepare = once(
+			async () =>
 				await prepareJudge(resources, {
 					sandbox: invocation.sandbox,
 					paths: judgePathsOf(invocation.judges, entry.id),
-					evidence: sessions.get(evidence),
-					shared: sharesTrace,
+					session: this.#session,
 				}),
 		);
 		return await collectGrades(
 			judges.map(async ({ plan, source }) => {
 				const { verdicts, sessions, version } =
-					source.kind === 'stored'
-						? source.value
-						: await this.#vote(plan, source.evidence, prepared);
+					source.kind === 'stored' ? source.value : await this.#vote(plan, prepare);
 				return {
 					outcome: {
 						kind: 'judge' as const,
@@ -213,11 +196,7 @@ export class SessionGrader {
 	}
 
 	/** The first Vote that gets a slot prepares the Judge. */
-	async #vote(
-		{ digest, ballot, schema }: PlannedJudge,
-		evidence: StoredEvidence,
-		prepared: Memo<StoredEvidence, Promise<PreparedJudge>>,
-	) {
+	async #vote({ digest, ballot, schema }: PlannedJudge, prepare: () => Promise<PreparedJudge>) {
 		const { invocation, downstream, entry, run } = this.#input;
 		const { scheduler, versions, sandbox, signal, store, voteOrder } = invocation;
 		const cast = await castJudge(
@@ -226,7 +205,7 @@ export class SessionGrader {
 				voteOrder,
 				slot: async (remaining, vote) =>
 					await scheduler.run(downstream + remaining, signal, vote),
-				prepare: async () => await prepared.get(evidence),
+				prepare,
 				sandbox,
 				signal,
 			},
@@ -235,54 +214,55 @@ export class SessionGrader {
 		return await this.#write(
 			{ digest, schema, scrub: scrubJudgement },
 			{ version: versions.judge, ...cast },
-			evidence,
 		);
 	}
 
-	async #check(checks: readonly FoundCheck[], sessions: OpenEvidence) {
-		// The connections close before the last Vote ends.
-		using resources = new DisposableStack();
-		const contexts = new Memo((evidence: StoredEvidence) =>
-			resources.use(new CheckEvidence(sessions.get(evidence))),
-		);
-		return await collectGrades(
-			checks.map(async check => await this.#checkGrade(check, contexts)),
-		);
+	async #check(checks: readonly FoundCheck[]) {
+		const stored = checks.reduce<CheckedGrade[]>((grades, { plan, source }) => {
+			if (source.kind === 'stored') grades.push(checkGrade(plan, source.value, true));
+			return grades;
+		}, []);
+		if (stored.length === checks.length) return { values: stored, errors: [] };
+
+		// Only as many Sessions as the machine runs in parallel hold their Transcript in memory.
+		const { invocation, downstream } = this.#input;
+		return await invocation.checks.run(downstream, invocation.signal, async () => {
+			await using evidence = new CheckEvidence(this.#session);
+			return await collectGrades(
+				checks.map(async ({ plan, source }) =>
+					source.kind === 'stored'
+						? checkGrade(plan, source.value, true)
+						: checkGrade(plan, await this.#runCheck(plan, evidence), false),
+				),
+			);
+		});
 	}
 
-	async #checkGrade({ plan, source }: FoundCheck, contexts: Memo<StoredEvidence, CheckEvidence>) {
-		const {
-			named: { id, grader },
-		} = plan;
-		const reused = source.kind === 'stored';
-		const score = reused ? source.value : await this.#runCheck(plan, source.evidence, contexts);
-		return { kind: 'check' as const, id, settings: grader, ...score, reused };
-	}
-
-	async #runCheck(
-		{ named, digest, schema }: PlannedCheck,
-		evidence: StoredEvidence,
-		contexts: Memo<StoredEvidence, CheckEvidence>,
-	) {
-		const score = await checkGrader(this.#input.run, contexts.get(evidence), named);
+	async #runCheck({ named, digest, schema }: PlannedCheck, evidence: CheckEvidence) {
+		const score = await checkGrader(this.#input.run, evidence, named);
 		return digest === null
 			? score
-			: await this.#write({ digest, schema, scrub: scrubScore }, score, evidence);
+			: await this.#write({ digest, schema, scrub: scrubScore }, score);
 	}
 
 	async #write<Value extends JsonValue>(
 		{ digest, schema, scrub }: ScoreEntry<Value>,
 		score: Value,
-		evidence: StoredEvidence,
 	) {
 		const { invocation, entry } = this.#input;
 		this.#redaction ??= redactionOf(invocation, entry);
 		const value = scrub(score, this.#redaction.scrub);
 		const full = `${JSON.stringify(value)}\n`;
 		const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
-		await invocation.store.writeScore(entry, evidence, { digest, shared, full });
+		await invocation.store.writeScore(entry, this.#evidence, { digest, shared, full });
 		return schema.parse(JSON.parse(invocation.restoreScore(full)));
 	}
+}
+
+type CheckedGrade = ReturnType<typeof checkGrade>;
+
+function checkGrade({ named: { id, grader } }: PlannedCheck, score: Score, reused: boolean) {
+	return { kind: 'check' as const, id, settings: grader, ...score, reused };
 }
 
 interface ScoreEntry<Value> {

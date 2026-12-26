@@ -191,7 +191,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A later Session writes a log of its own. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
 9. After the Session, compute the Workspace changes. Let the Harness normalize its log and its thread histories into records. Turn the records into the Observation of the Session (see [Observation](./src/run/conversation/send/capture/observe/ARCHITECTURE.md)) and into its Transcript (see [Transcript](#transcript)). Store the Session with its Evidence: the Transcript, the changed files of the Workspace, and the serialized databases. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
-10. Grade the last reply of the Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. Each Judge query opens a private database for that query alone. The Runner releases the shared snapshot bytes after all Graders settle. The copy of the evidence for the Judges is made when the first Vote gets a slot.
+10. Grade the last reply of the Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. Each Grader reads the databases from the files in the Evidence. The copy of the evidence for the Judges is made when the first Vote gets a slot.
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
 
@@ -199,7 +199,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 
 ## Scheduling
 
-Every Session takes a slot: an agent Session and a Vote. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no Session slot. A separate queue limits the number of Attempts holding database images for Judges to `concurrency`. A waiting Vote can acquire a Session slot independently.
+Every Session takes a slot: an agent Session and a Vote. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no Session slot. They have a queue of their own. It grades as many Sessions at the same time as the machine has processors. Only these Sessions hold their Transcript in memory. No Vote waits for that queue.
 
 A job starts as soon as its dependencies finish and the two cache rules below let it:
 
@@ -463,9 +463,10 @@ A stored Session and a score become visible through one rename on the volume of 
 
 1. A new entry is written below `.ascendo/+local/+staging/`. It then moves to a path that does not exist yet. Its private parts move first. A reader that sees the Session thus finds the rest.
 2. Nothing changes a stored Session. A new score is a new file beside it. Only the holder of the lock of the Chain adds one.
-3. A deleted entry first moves to `+staging/` and is deleted there.
-4. The record of what deleted Sessions observed is written in place. The Sessions move away only after that. An interrupted write thus loses nothing.
-5. If publication fails, the Runner moves each private part it placed back to staging for cleanup. A process crash can leave staged files or private parts without a Session. No listing of a Chain sees them. `asc clean logs` removes these leftovers.
+3. A score with the texts of a Grader moves into the Evidence before the shared one without them appears. A reader takes the shared score as the proof that the other one is complete.
+4. A deleted entry first moves to `+staging/` and is deleted there.
+5. The record of what deleted Sessions observed is written in place. The Sessions move away only after that. An interrupted write thus loses nothing.
+6. If publication fails, the Runner moves each private part it placed back to staging for cleanup. A process crash can leave staged files or private parts without a Session. No listing of a Chain sees them. `asc clean logs` removes these leftovers.
 
 Two machines write the same path in only one case. Both add a score to a shared Session under the same digest. Git then reports a conflict when both added different Votes. Either side is valid.
 

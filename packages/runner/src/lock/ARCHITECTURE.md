@@ -80,4 +80,4 @@ sequenceDiagram
 - A job holds at most one lock of a Chain. It requests no other lock while it holds one.
 - A job that holds a slot never waits for a lock.
 
-Every holder of a lock of a Chain thus waits only for resources of its own process. These are the slots and the queue for the database images of Judges. No holder of a slot waits for a lock. No cycle of waits can form.
+Every holder of a lock of a Chain thus waits only for resources of its own process. These are the slots and the queue of the Code Graders. No holder of a slot waits for a lock. No cycle of waits can form.

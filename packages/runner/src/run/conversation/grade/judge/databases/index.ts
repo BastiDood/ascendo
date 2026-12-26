@@ -1,19 +1,20 @@
+import type { DatabaseSync, DatabaseSyncOptions } from 'node:sqlite';
+
 import type { JudgeDatabase } from '@ascendo/core/harness';
 
-import type { Snapshots } from '#snapshots/index.ts';
-
-import { querySnapshot } from './query.ts';
+import { queryDatabase } from './query.ts';
 
 export interface DatabaseInputs {
 	readonly ddl: Readonly<Record<string, string>>;
 	readonly world: readonly {
 		readonly server: { readonly id: string; readonly sql?: string };
 	}[];
-	readonly snapshots: Snapshots;
+	/** Each query opens the database of a Fake Server again. */
+	readonly open: (server: string, options: DatabaseSyncOptions) => DatabaseSync;
 }
 
-/** Bind each query to a connected Fake Server. Reading its definition needs no snapshot. */
-export function judgeDatabases({ ddl, world, snapshots }: DatabaseInputs) {
+/** Bind each query to a connected Fake Server. Reading its definition opens no database. */
+export function judgeDatabases({ ddl, world, open }: DatabaseInputs) {
 	if (world.length === 0) return;
 
 	const databases = new Map<string, JudgeDatabase>();
@@ -29,13 +30,11 @@ export function judgeDatabases({ ddl, world, snapshots }: DatabaseInputs) {
 		if (typeof sql !== 'undefined') definition.push(sql);
 		if (definition.length === 0) continue;
 
-		databases.set(id, { definition, query: queryDatabase.bind(null, snapshots, id) });
+		databases.set(id, {
+			definition,
+			query: queryDatabase.bind(null, open.bind(null, id)),
+		});
 	}
 
 	if (databases.size > 0) return databases;
-}
-
-async function queryDatabase(snapshots: DatabaseInputs['snapshots'], id: string, sql: string) {
-	const bytes = await snapshots.get(id);
-	return querySnapshot(bytes, sql);
 }

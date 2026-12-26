@@ -1,4 +1,4 @@
-import { DatabaseSync, constants } from 'node:sqlite';
+import { constants, type DatabaseSync, type DatabaseSyncOptions } from 'node:sqlite';
 
 const { SQLITE_DENY, SQLITE_FUNCTION, SQLITE_OK, SQLITE_READ, SQLITE_SELECT } = constants;
 
@@ -44,15 +44,16 @@ const FUNCTIONS = new Set([
 	'->>',
 ]);
 
-/** The Judge can read one private in-memory copy. No path or attached database crosses this boundary. */
-export function querySnapshot(bytes: Uint8Array, sql: string) {
-	using database = new DatabaseSync(':memory:', {
+type OpenDatabase = (options: DatabaseSyncOptions) => DatabaseSync;
+
+/** The Judge can read the main database. No path or attached database crosses this boundary. */
+export function queryDatabase(open: OpenDatabase, sql: string) {
+	using database = open({
 		allowExtension: false,
 		defensive: true,
 		readBigInts: true,
 		returnArrays: true,
 	});
-	database.deserialize(bytes);
 	database.exec('PRAGMA temp_store=MEMORY');
 	database.exec('PRAGMA trusted_schema=OFF');
 	database.exec('PRAGMA query_only=ON');

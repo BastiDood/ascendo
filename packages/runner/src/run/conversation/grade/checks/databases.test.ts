@@ -1,23 +1,24 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, mkdtempDisposable, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { create } from 'node:vfs';
 
 import { assert, expect, test } from 'vitest';
 
 import { createTemplate, ServerDatabase } from '#database/index.ts';
-import { readDatabase } from '#snapshots/index.ts';
 
 import { SessionDatabases } from './databases.ts';
 
-test('named and collective selections share handles and preserve Server Set order', async () => {
+test('checks share read-only handles to the stored files in the order of the Server Set', async () => {
 	expect.assertions(6);
 
-	using fs = create();
-	const directory = fs.mount();
+	// SQLite opens the file itself. A virtual file system cannot hold it.
+	await using temporary = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
+	// The path needs escapes in a URI and passes the limit of 260 characters on Windows.
+	const directory = join(temporary.path, `#1% ${'deep'.repeat(60)}`);
+	await mkdir(directory);
 	const { bytes } = await createTemplate({ sql: 'CREATE TABLE items (id INTEGER)' });
-	const snapshot = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const world = ['accounts', 'orders', 'shipping', 'billing'].map(id => ({
+	const world = ['accounts', 'orders', 'billing'].map(id => ({
 		server: {
 			id,
 			database: new ServerDatabase(),
@@ -32,35 +33,32 @@ test('named and collective selections share handles and preserve Server Set orde
 		inserts: [],
 		tools: [],
 	}));
+	await Promise.all(
+		world.map(async ({ server: { id } }) => {
+			await writeFile(join(directory, `${id}.db`), bytes);
+		}),
+	);
 
 	let client: DatabaseSync;
 	{
-		using databases = new SessionDatabases({ get: readDatabase.bind(null, directory) }, world);
-		await writeFile(join(directory, 'accounts.db'), snapshot);
-		await databases.load('accounts');
-
-		await writeFile(join(directory, 'billing.db'), snapshot);
-		const first = databases.load('billing');
-		expect(databases.load('billing')).toBe(first);
-		await first;
-
+		using databases = new SessionDatabases(directory, world);
+		databases.load('billing');
 		const billing = databases.handles.get('billing');
 		assert.instanceOf(billing, DatabaseSync);
 		client = billing;
-		expect(databases.load('billing')).toBeUndefined();
 
-		await writeFile(join(directory, 'shipping.db'), snapshot);
-		await databases.load('shipping');
-		await writeFile(join(directory, 'orders.db'), snapshot);
-		await databases.load();
-		expect(databases.handles.keys().toArray()).toStrictEqual([
-			'accounts',
-			'orders',
-			'shipping',
-			'billing',
-		]);
+		databases.load();
+		expect(databases.handles.keys().toArray()).toStrictEqual(['accounts', 'orders', 'billing']);
 		expect(databases.handles.get('billing')).toBe(billing);
-		expect(client.isOpen).toBe(true);
+		expect(() => {
+			billing.exec('INSERT INTO items VALUES (1)');
+		}).toThrow('readonly');
+		expect(() => {
+			billing.exec('CREATE TEMP TABLE scratch (id INTEGER)');
+		}).toThrow('readonly');
+		expect(() => {
+			databases.load('unknown');
+		}).toThrow('Unknown Fake Server `unknown`.');
 	}
 	expect(client.isOpen).toBe(false);
 });

@@ -1,33 +1,43 @@
-import { settledValue } from '@ascendo/adapter/settle';
+import { once, settledValue } from '@ascendo/adapter/settle';
 import type { EvidenceSource, GradeContext, Trace } from '@ascendo/core';
 
 import type { Database } from '#database/index.ts';
+import { filesOf, readManifest, readTranscript } from '#evidence/index.ts';
 import {
 	EvidenceError,
+	type GradedSession,
 	type Loading,
-	type SessionEvidence,
 } from '#run/conversation/grade/session.ts';
 import { createTrace } from '#run/conversation/grade/trace/index.ts';
+import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 
 import { SessionDatabases } from './databases.ts';
 
 /** Code Graders share their trace, Workspace views, and connections until the last check settles. */
-export class CheckEvidence implements GradeContext<Database['handle']>, Disposable {
-	readonly #session;
-	#reading?: Promise<void>;
+export class CheckEvidence implements GradeContext<Database['handle']>, AsyncDisposable {
+	readonly runtime;
+	readonly workspace;
+	readonly #resources = new AsyncDisposableStack();
+	readonly #databases;
+	readonly #reading: () => Promise<void>;
 	#trace?: Trace;
-	#connections?: SessionDatabases;
 
-	constructor(session: SessionEvidence) {
-		this.#session = session;
+	constructor({ runtime, restore, finals, evidence, start }: GradedSession) {
+		const { databases, manifest, transcript } = filesOf(evidence.directory);
+		this.runtime = runtime;
+		this.workspace = new SessionWorkspace(finals, start, evidence);
+		this.#databases = this.#resources.use(new SessionDatabases(databases, start.world));
+		this.#reading = once(async () => {
+			const [index, steps] = await Promise.allSettled([
+				readManifest(manifest, restore),
+				readTranscript(evidence.directory, transcript, restore),
+			]);
+			this.#trace = createTrace({ ...settledValue(index), transcript: settledValue(steps) });
+		});
 	}
 
-	[Symbol.dispose]() {
-		this.#connections?.[Symbol.dispose]();
-	}
-
-	get runtime() {
-		return this.#session.invocation.runtime;
+	async [Symbol.asyncDispose]() {
+		await this.#resources.disposeAsync();
 	}
 
 	get trace() {
@@ -35,20 +45,8 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 		return this.#trace;
 	}
 
-	get workspace() {
-		return this.#session.workspace;
-	}
-
 	get db() {
 		return this.#databases.handles;
-	}
-
-	get #databases() {
-		this.#connections ??= new SessionDatabases(
-			this.#session.snapshots,
-			this.#session.start.world,
-		);
-		return this.#connections;
 	}
 
 	/** Only pending I/O needs a Promise. All other checks can evaluate immediately. */
@@ -85,26 +83,24 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 				// A view reads its files itself.
 				return;
 			case 'trace':
-				if (typeof this.#trace === 'undefined') {
-					this.#reading ??= this.#readTrace();
-					return this.#reading;
-				}
+				if (typeof this.#trace === 'undefined') return this.#reading();
 				return;
 			case 'workspace':
-				return this.#session.openRoot();
+				return this.workspace.openRoot(this.#resources);
 			case 'database':
-				return this.#databases.load(source.server);
+				this.#openDatabases(source.server);
+				return;
 			case 'databases':
-				return this.#databases.load();
+				this.#openDatabases();
 		}
 	}
 
-	async #readTrace() {
-		const [index, transcript] = await Promise.allSettled([
-			this.#session.manifest,
-			this.#session.steps.read(),
-		]);
-		this.#trace = createTrace({ ...settledValue(index), transcript: settledValue(transcript) });
+	#openDatabases(server?: string) {
+		try {
+			this.#databases.load(server);
+		} catch (error) {
+			throw new EvidenceError('Could not open a database of the Session.', { cause: error });
+		}
 	}
 }
 

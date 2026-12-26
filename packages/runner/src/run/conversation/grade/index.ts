@@ -11,7 +11,7 @@ import { judge, type JudgeContext } from './judge/index.ts';
 import { EvidenceError } from './session.ts';
 
 export { CheckEvidence };
-export { SessionEvidence } from './session.ts';
+export type { GradedSession } from './session.ts';
 export { prepareJudge } from './judge/index.ts';
 export type { PreparedJudge } from './judge/index.ts';
 export type { JudgeContext };

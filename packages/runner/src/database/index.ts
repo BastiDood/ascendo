@@ -62,7 +62,7 @@ export class ServerDatabase {
 	) {
 		const client = scope.use(new DatabaseSync(':memory:'));
 		client.deserialize(bytes);
-		const handle = typeof this.#adapter === 'undefined' ? client : this.#adapter.open(client);
+		const handle = this.handleOf(client);
 
 		if (start === 'read-only') {
 			client.exec('PRAGMA query_only = ON');
@@ -72,6 +72,11 @@ export class ServerDatabase {
 		}
 
 		return new Database(client, handle, this);
+	}
+
+	/** What the code of the Suite gets as its database. */
+	handleOf(client: DatabaseSync) {
+		return typeof this.#adapter === 'undefined' ? client : this.#adapter.open(client);
 	}
 }
 

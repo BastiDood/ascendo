@@ -34,61 +34,23 @@ export async function readManifest(file: string, restore: PathMap) {
 	}
 }
 
-/** Reuse decoded steps for Votes when a Code Grader already needs the Transcript.
- * A Vote alone streams validated lines. Only Code Graders receive absolute blob paths.
- */
-export class SessionTranscript {
-	readonly #directory;
-	readonly #file;
-	readonly #restore;
-	readonly #votes;
-	#steps?: Promise<Step[]>;
-	readonly #originals = new Map<Step, Step>();
+/** The Transcript as a Judge gets it. No step stays in memory. */
+export async function* transcriptLines(file: string, restore: PathMap) {
+	for await (const step of storedSteps(file, restore)) yield `${JSON.stringify(step)}\n`;
+}
 
-	constructor(directory: string, file: string, restore: PathMap, votes: boolean) {
-		this.#votes = votes;
-		this.#directory = directory;
-		this.#file = file;
-		this.#restore = restore;
-	}
+/** The Transcript as Code Graders get it with absolute blob paths. */
+export async function readTranscript(directory: string, file: string, restore: PathMap) {
+	const steps: Step[] = [];
+	for await (const step of storedSteps(file, restore)) steps.push(locateBlobs(directory, step));
+	return steps;
+}
 
-	async *lines(shared: boolean) {
-		if (!shared) {
-			for await (const step of this.#storedSteps()) yield `${JSON.stringify(step)}\n`;
-			return;
-		}
-
-		const steps = await this.read();
-		for (const step of steps) {
-			yield `${JSON.stringify(this.#originals.get(step) ?? step)}\n`;
-		}
-	}
-
-	async read() {
-		this.#steps ??= this.#readSteps();
-		return await this.#steps;
-	}
-
-	async #readSteps() {
-		const steps: Step[] = [];
-		for await (const stored of this.#storedSteps()) {
-			const step = locateBlobs(this.#directory, stored);
-			if (this.#votes && stored !== step) {
-				this.#originals.set(step, stored);
-			}
-			steps.push(step);
-		}
-		return steps;
-	}
-
-	async *#storedSteps() {
-		try {
-			for await (const line of readLines(this.#file)) {
-				yield StoredStep.parse(JSON.parse(this.#restore(line)));
-			}
-		} catch (error) {
-			throw new TypeError(`Invalid session evidence \`${this.#file}\`.`, { cause: error });
-		}
+async function* storedSteps(file: string, restore: PathMap) {
+	try {
+		for await (const line of readLines(file)) yield StoredStep.parse(JSON.parse(restore(line)));
+	} catch (error) {
+		throw new TypeError(`Invalid session evidence \`${file}\`.`, { cause: error });
 	}
 }
 

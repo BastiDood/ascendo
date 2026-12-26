@@ -25,10 +25,10 @@ export interface ToolResponse {
 	readonly isError?: true;
 }
 
-/** The final snapshot of one connected Fake Server. */
+/** The final database of one connected Fake Server. */
 export interface JudgeDatabase {
 	readonly definition: readonly string[];
-	readonly query: (sql: string) => Promise<string>;
+	readonly query: (sql: string) => string;
 }
 
 /** The Runner records Fake Server calls before validating their arguments. */

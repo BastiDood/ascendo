@@ -316,12 +316,12 @@ export class Store {
 		schema: z.ZodType<Value>,
 		restore: PathMap,
 	) {
-		const shared = await readStored(scoreOf(join(directory, SCORES), digest), schema, restore);
-		if (typeof shared === 'undefined' || typeof evidence === 'undefined') return shared;
-
-		const { scores } = filesOf(evidence.directory);
-		const full = await readStored(scoreOf(scores, digest), schema, restore);
-		return full ?? shared;
+		if (typeof evidence !== 'undefined') {
+			const { scores } = filesOf(evidence.directory);
+			const full = await readStored(scoreOf(scores, digest), schema, restore);
+			if (typeof full !== 'undefined') return full;
+		}
+		return await readStored(scoreOf(join(directory, SCORES), digest), schema, restore);
 	}
 
 	/** Only a fresh grade of local Evidence writes a score. The caller holds the lock of the chain. */

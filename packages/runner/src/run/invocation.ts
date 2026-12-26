@@ -52,8 +52,8 @@ export interface Invocation {
 	readonly sandbox: Sandbox;
 	readonly store: Store;
 	readonly scheduler: Scheduler;
-	/** Bound live SQLite images without holding a Session slot while Votes queue. */
-	readonly databaseGrades: Scheduler;
+	/** Bounds the Sessions whose Transcripts the Code Graders hold in memory. */
+	readonly checks: Scheduler;
 	readonly runs: Scheduling['runs'];
 	/** The directory of the homes of the agent Sessions. */
 	readonly agents: string;

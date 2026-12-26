@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { availableParallelism, homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
@@ -61,7 +61,7 @@ interface SharedRun extends Pick<
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
-	readonly databaseGrades: Scheduler;
+	readonly checks: Scheduler;
 	readonly preparePin: PreparePin;
 }
 
@@ -105,7 +105,7 @@ export async function evaluate(
 		votes: config.judge.votes,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
-		databaseGrades: new Scheduler(config.concurrency),
+		checks: new Scheduler(availableParallelism()),
 		plugins,
 		servers,
 		templates: new Memo(async server => await createTemplate(server)),
@@ -169,7 +169,7 @@ async function startHarness(
 		concurrency,
 		votes,
 		scheduler,
-		databaseGrades,
+		checks,
 		plugins: copies,
 		servers,
 		templates,
@@ -220,7 +220,7 @@ async function startHarness(
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		store,
 		scheduler,
-		databaseGrades,
+		checks,
 		runs: harness.scheduling?.runs ?? 'first-then-parallel',
 		agents: join(homes, '+agents'),
 		judges: join(homes, '+judges'),

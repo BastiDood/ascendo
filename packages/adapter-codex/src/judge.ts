@@ -50,10 +50,9 @@ function evidenceServer({ describe, query }: DatabaseTools) {
 	mcp.registerTool(...describe, ({ server }) => ({
 		content: server.definition.map(text => ({ type: 'text', text })),
 	}));
-	mcp.registerTool(...query, async ({ server, sql }) => {
-		const text = await server.query(sql);
-		return { content: [{ type: 'text', text }] };
-	});
+	mcp.registerTool(...query, ({ server, sql }) => ({
+		content: [{ type: 'text', text: server.query(sql) }],
+	}));
 	return mcp;
 }
 

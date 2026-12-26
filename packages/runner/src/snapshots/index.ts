@@ -1,12 +1,14 @@
 import { hash } from 'node:crypto';
 import { copyFile, constants, link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, toNamespacedPath } from 'node:path';
+import { DatabaseSync, type DatabaseSyncOptions } from 'node:sqlite';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll } from '@ascendo/adapter/settle';
 
 import type { Database } from '#database/index.ts';
 import { listFiles } from '#files/index.ts';
+import { forEachInPool } from '#pool/index.ts';
 
 const EXTENSION = '.db';
 
@@ -43,12 +45,25 @@ export async function linkDatabases(from: string, to: string) {
 	);
 }
 
-export interface Snapshots {
-	readonly get: (id: string) => Promise<Buffer>;
-}
-
 export async function readDatabase(directory: string, server: string) {
 	return await readFile(databaseOf(directory, server));
+}
+
+/**
+ * Nothing changes a stored database. SQLite thus reads the file itself without a lock and without a
+ * copy in memory. The caller closes the connection before it releases the Session.
+ */
+export function openStoredDatabase(
+	directory: string,
+	server: string,
+	options?: DatabaseSyncOptions,
+) {
+	// A URL of Node cannot name a long Windows path or a network share for SQLite.
+	const file = encodeURIComponent(toNamespacedPath(databaseOf(directory, server)));
+	const client = new DatabaseSync(`file:${file}?immutable=1`, { ...options, readOnly: true });
+	// A temporary table would otherwise still work.
+	client.exec('PRAGMA query_only = ON');
+	return client;
 }
 
 function databaseOf(directory: string, server: string) {
@@ -57,24 +72,19 @@ function databaseOf(directory: string, server: string) {
 
 /** Copies the files at the relative `paths` of `from` to the same paths of `to`. */
 export async function copyFiles(from: string, to: string, paths: readonly string[]) {
-	await settleAll(
-		paths.map(async path => {
-			const target = join(to, path);
-			await mkdir(dirname(target), { recursive: true });
-			await copyFile(join(from, path), target, constants.COPYFILE_FICLONE);
-		}),
-	);
+	await forEachInPool(paths, async path => {
+		const target = join(to, path);
+		await mkdir(dirname(target), { recursive: true });
+		await copyFile(join(from, path), target, constants.COPYFILE_FICLONE);
+	});
 }
 
 /** The exact hash of each file by its POSIX path. A session compares its final files with them. */
 export async function hashWorkspace(directory: string) {
-	const files = await listFiles(directory);
-	return new Map(
-		await Promise.all(
-			files.map(async file => {
-				const content = await readFile(file);
-				return [toPosix(relative(directory, file)), hash('sha256', content)] as const;
-			}),
-		),
-	);
+	const hashes = new Map<string, string>();
+	await forEachInPool(await listFiles(directory), async file => {
+		const content = await readFile(file);
+		hashes.set(toPosix(relative(directory, file)), hash('sha256', content));
+	});
+	return hashes;
 }

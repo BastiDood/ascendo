@@ -9,21 +9,22 @@ import type { Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
+import { filesOf, type EvidenceFiles, readManifest, transcriptLines } from '#evidence/index.ts';
 import { copyTree, ifExists } from '#files/index.ts';
 import type { Ballot, Judged, JudgeSession, Vote } from '#grading/index.ts';
 import { SYSTEM_PROMPT } from '#grading/judge.ts';
 import { renderSession } from '#grading/reference/index.ts';
-import { EvidenceError, type SessionEvidence } from '#run/conversation/grade/session.ts';
-import type { SessionIndex } from '#run/conversation/grade/trace/index.ts';
-import type { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
+import { EvidenceError, type GradedSession } from '#run/conversation/grade/session.ts';
+import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/conversation/homes.ts';
 import type { Sandbox } from '#run/conversation/send/launch/agent.ts';
 import { ReportedJudge } from '#run/reported.ts';
 import { castVotes } from '#run/schedule.ts';
 import { describeSession } from '#session/index.ts';
+import { openStoredDatabase } from '#snapshots/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
-import { judgeDatabases, type DatabaseInputs } from './databases/index.ts';
+import { judgeDatabases } from './databases/index.ts';
 
 export class JudgeError extends AscendoError implements Vote {
 	override readonly name = 'JudgeError';
@@ -37,20 +38,11 @@ export class JudgeError extends AscendoError implements Vote {
 	}
 }
 
-interface JudgeInputs extends DatabaseInputs {
-	readonly blobs: string;
-	readonly transcript: AsyncIterable<string>;
-	readonly workspace: SessionWorkspace;
-	readonly session: SessionIndex;
-}
-
 interface JudgeSource {
 	readonly sandbox: Sandbox;
 	/** The directories that every Judge of the Session uses. */
 	readonly paths: SessionPaths;
-	readonly evidence: SessionEvidence;
-	/** A Code Grader reads the decoded steps too. */
-	readonly shared: boolean;
+	readonly session: GradedSession;
 }
 
 export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
@@ -58,15 +50,16 @@ export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 /** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
 export async function prepareJudge(
 	resources: AsyncDisposableStack,
-	{ sandbox: { judges }, paths, evidence, shared }: JudgeSource,
+	{ sandbox: { judges }, paths, session }: JudgeSource,
 ) {
 	const { home, cwd, state, temp } = paths;
 	await emptySessionDirectories(resources, paths);
 
-	let inputs: JudgeInputs;
+	const { evidence, start } = session;
+	const files = filesOf(evidence.directory);
+
 	try {
-		inputs = await evidence.judgeInputs(shared);
-		await stageEvidence(cwd, inputs);
+		await stageEvidence(cwd, session, files);
 	} catch (error) {
 		throw new EvidenceError('Could not stage Judge Evidence.', { cause: error });
 	}
@@ -76,18 +69,28 @@ export async function prepareJudge(
 		home,
 		cwd,
 		state,
-		databases: judgeDatabases(inputs),
+		databases: judgeDatabases({
+			ddl: evidence.ddl,
+			world: start.world,
+			open: openStoredDatabase.bind(null, files.databases),
+		}),
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
 	});
 	return { cast, cwd, temp };
 }
 
-async function stageEvidence(cwd: string, { blobs, workspace, transcript, session }: JudgeInputs) {
+async function stageEvidence(
+	cwd: string,
+	{ restore, finals, evidence, start }: GradedSession,
+	{ blobs, manifest, transcript }: EvidenceFiles,
+) {
+	const workspace = new SessionWorkspace(finals, start, evidence);
+	const index = await readManifest(manifest, restore);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
-		writeFile(join(cwd, '+evidence.md'), renderSession(session)),
-		writeFile(join(cwd, '+transcript.jsonl'), transcript),
+		writeFile(join(cwd, '+evidence.md'), renderSession(index)),
+		writeFile(join(cwd, '+transcript.jsonl'), transcriptLines(transcript, restore)),
 		// Most sessions return no inline file.
 		ifExists(async () => {
 			await copyTree(blobs, join(cwd, basename(blobs)));

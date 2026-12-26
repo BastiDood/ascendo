@@ -18,7 +18,7 @@ import type { StoredEvidence } from '#store/index.ts';
 import { discoveredCheck } from '#suite/discover/cases/check.fixture.ts';
 import { Start } from '#suite/keys.ts';
 
-import { CheckEvidence, SessionEvidence } from './index.ts';
+import { CheckEvidence } from './index.ts';
 import { FinalWorkspaces } from './workspaces/index.ts';
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
@@ -48,20 +48,13 @@ test('puts the final workspace together from the start and the changes of each s
 		{ path: 'edited.md', status: 'modified' },
 		{ path: 'gone.md', status: 'deleted' },
 	];
-	await using session = new SessionEvidence(
-		{
-			invocation: {
-				runtime: 'claude',
-				restore: text => text,
-				finals,
-			},
-			evidence: evidenceIn(run, changes),
-			start,
-		},
-		false,
-	);
-
-	using ctx = new CheckEvidence(session);
+	await using ctx = new CheckEvidence({
+		runtime: 'claude',
+		restore: text => text,
+		finals,
+		evidence: evidenceIn(run, changes),
+		start,
+	});
 	const { initial, start: resumed, preserved, end, created } = file('docs/made.md');
 	const { initial: before, modified, end: after } = file('edited.md');
 	const { deleted } = file('gone.md');
