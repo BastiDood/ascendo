@@ -349,7 +349,14 @@ function triggersOf(
 	return resolveTriggers(`Case \`${id}\``, triggers, { scopes, harnesses: harness }, set);
 }
 
-export { conversationOf, type Case, type Judge, type NamedGrader } from './case.ts';
+export {
+	conversationOf,
+	gradersOf,
+	type Case,
+	type CaseGraders,
+	type Judge,
+	type NamedGrader,
+} from './case.ts';
 
 export type { ConfigExport, GraderExport, JudgeFrontMatter } from './parse.ts';
 

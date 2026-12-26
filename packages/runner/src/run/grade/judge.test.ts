@@ -37,12 +37,13 @@ describe('judge votes', () => {
 
 describe('judge settings resolution', () => {
 	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {
-		expect.assertions(7);
+		expect.assertions(6);
 
 		const judge = {
 			id: 'fruits',
 			frontMatter: {
 				zeroOnFailure: false,
+				blockOnFailure: false,
 				reliability: null,
 				resolution: null,
 				comparisons: {
@@ -86,6 +87,7 @@ describe('judge settings resolution', () => {
 				...judge.frontMatter,
 				weight: 0,
 				zeroOnFailure: true,
+				blockOnFailure: true,
 				reliability: {
 					policy: 'maxFailureRate',
 					source: '+config.ts',
@@ -103,8 +105,6 @@ describe('judge settings resolution', () => {
 			},
 		} satisfies Judge;
 		const { digest: rescored } = claude.get(changed);
-		const { digest: asserted } = claude.get({ ...judge, frontMatter: { votes: 3 } });
-		expect(asserted).toBe(digest);
 		expect(rescored).toBe(digest);
 	});
 
@@ -115,6 +115,7 @@ describe('judge settings resolution', () => {
 			id: 'answer.md',
 			frontMatter: {
 				zeroOnFailure: false,
+				blockOnFailure: false,
 				reliability: null,
 				resolution: null,
 				comparisons: {

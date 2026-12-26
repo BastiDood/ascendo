@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import { caseEnforcement, decideComparison } from './comparisons.ts';
+import { caseOf, checkOf, judgeOf } from './discover/case.fixture.ts';
+import { blockedGrades } from './grade/index.ts';
 
 const THIRD = { passes: 1, per: 3 };
 const MINIMUM = {
@@ -15,6 +17,35 @@ const NONE = { passes: 0, runs: 3 };
 const ONE = { passes: 1, runs: 3 };
 const TWO = { passes: 2, runs: 3 };
 const ALL = { passes: 3, runs: 3 };
+
+test('a blocked Run leaves the requirements of every Grader of its Case unresolved', () => {
+	expect.assertions(2);
+
+	const yes = caseOf({ graders: [checkOf('refund.ts')], judges: [judgeOf('tone.md')] });
+	const { unresolved, blocked } = caseEnforcement(
+		['refund.ts', 'tone.md'].map(grader => ({
+			grader,
+			source: '+config.ts',
+			policy: 'maxFailureRate' as const,
+			limit: { failures: 0, per: 1 },
+		})),
+		[
+			{
+				case: 'refund',
+				attempt: 2,
+				condition: 'plugin',
+				status: 'blocked',
+				graders: blockedGrades(yes, 'refund/ask'),
+			},
+		],
+		{ id: 'refund', requirements: [] },
+	);
+	expect(unresolved).toMatchObject([
+		{ grader: 'refund.ts', misses: [], unavailable: [2] },
+		{ grader: 'tone.md', misses: [], unavailable: [2] },
+	]);
+	expect(blocked).toStrictEqual([2]);
+});
 
 describe(decideComparison, () => {
 	test('compares exact fractions even when subtraction rounds across the boundary', () => {

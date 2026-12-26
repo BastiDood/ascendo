@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
-import type { Rubric } from '#run/discover/index.ts';
+import type { Judge } from '#run/discover/index.ts';
 import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/schema.ts';
 import { copyTree, ifExists } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
@@ -111,18 +111,24 @@ interface JudgeInputs extends DatabaseInputs {
 	readonly session: SessionIndex;
 }
 
+interface JudgeSource {
+	readonly sandbox: Sandbox;
+	/** The directories that every Judge of the Session uses. */
+	readonly paths: SessionPaths;
+	readonly evidence: SessionEvidence;
+	/** A Code Grader reads the decoded steps too. */
+	readonly shared: boolean;
+}
+
 type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 
 /** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
 export async function prepareJudge(
 	resources: AsyncDisposableStack,
-	{ judges }: Sandbox,
-	target: SessionPaths,
-	evidence: SessionEvidence,
-	shared: boolean,
+	{ sandbox: { judges }, paths, evidence, shared }: JudgeSource,
 ) {
-	const { home, cwd, state, temp } = target;
-	await emptySessionDirectories(resources, target);
+	const { home, cwd, state, temp } = paths;
+	await emptySessionDirectories(resources, paths);
 
 	let inputs: JudgeInputs;
 	try {
@@ -166,6 +172,8 @@ export interface JudgeContext {
 }
 
 export interface Ballot {
+	/** The ID of the Judge. */
+	readonly id: string;
 	readonly rubric: string;
 	/** The effective settings of every Vote for this Judge. */
 	readonly settings: AdapterSettings;
@@ -174,11 +182,11 @@ export interface Ballot {
 	readonly logs: string;
 }
 
-export async function judge(context: JudgeContext, id: string, ballot: Ballot) {
+export async function judge(context: JudgeContext, ballot: Ballot) {
 	const ballots = await castVotes(
 		ballot.votes,
 		context.voteOrder,
-		async (vote, remaining) => await castInSlot(context, id, ballot, { vote, remaining }),
+		async (vote, remaining) => await castInSlot(context, ballot, { vote, remaining }),
 	);
 
 	return {
@@ -189,8 +197,7 @@ export async function judge(context: JudgeContext, id: string, ballot: Ballot) {
 
 async function castInSlot(
 	context: JudgeContext,
-	judgeId: string,
-	{ rubric, settings, logs }: Ballot,
+	{ id, rubric, settings, logs }: Ballot,
 	{ vote, remaining }: { vote: number; remaining: number },
 ) {
 	return await context.slot(
@@ -199,7 +206,7 @@ async function castInSlot(
 			await castVote({
 				sandbox: context.sandbox,
 				signal: context.signal,
-				vote: { judge: judgeId, vote },
+				vote: { judge: id, vote },
 				rubric,
 				settings,
 				prepared: await context.prepare(),
@@ -220,9 +227,10 @@ export function judgeDigests(harness: HarnessSettings) {
 		harness: harness.harness,
 		runtime: harness.runtime,
 	});
-	return new Memo(({ id, rubric, frontMatter, overrides }: Rubric) => {
+	return new Memo(({ id, rubric, frontMatter, overrides }: Judge) => {
 		const section = ownOverrides(overrides, harness.harness);
 		const ballot = {
+			id,
 			rubric,
 			settings:
 				section === NO_OVERRIDES ? harness.settings : { ...harness.settings, ...section },
@@ -244,7 +252,7 @@ export function judgeDigests(harness: HarnessSettings) {
 			});
 			return z.NEVER;
 		});
-		return { ballot, schema, digest: digestValue({ context, id, ...ballot }) };
+		return { ballot, schema, digest: digestValue({ context, ...ballot }) };
 	});
 }
 

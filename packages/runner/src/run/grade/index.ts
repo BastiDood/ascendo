@@ -1,7 +1,8 @@
 import { AscendoError } from '@ascendo/core';
+import type { Except } from 'type-fest';
 
 import type { Condition } from '#run/condition.ts';
-import type { CodeCheck } from '#run/discover/index.ts';
+import { gradersOf, type CaseGraders, type NamedGrader } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade, GraderOutcome } from '#run/score/index.ts';
 
 import type { CheckEvidence } from './checks.ts';
@@ -17,11 +18,24 @@ export { judgeDigests, prepareJudge, StoredJudgement, scrubJudgement } from './j
 export { SCORE, scrubScore, type Score } from './score.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
-/** The run that a grader grades, so that a failure names it. */
+/** The last reply of a numbered Run or the reply to an earlier message in one Session. */
+export type GradedReply = NumberedRun | EarlierReply;
+
+interface NumberedRun {
+	readonly kind: 'run';
+	readonly attempt: number;
+}
+
+interface EarlierReply {
+	readonly kind: 'message';
+	readonly session: string;
+}
+
+/** What a grader grades, so that a failure names it. */
 export interface GradedRun {
 	readonly case: string;
 	readonly condition: Condition;
-	readonly attempt: number;
+	readonly reply: GradedReply;
 }
 
 interface GraderFailure extends GradedRun {
@@ -29,32 +43,37 @@ interface GraderFailure extends GradedRun {
 }
 
 /** Any failure of a Grader, an invalid score and a failed Judge included. Its `cause` is the failure. */
-export class GraderError extends AscendoError implements GraderFailure {
+export class GraderError extends AscendoError {
 	override readonly name = 'GraderError';
 	readonly case: string;
 	readonly condition: Condition;
-	readonly attempt: number;
 	readonly grader: string;
 
 	constructor(
-		{ case: evalCase, condition, attempt, grader }: GraderFailure,
+		{ case: evalCase, condition, reply, grader }: GraderFailure,
 		options: ErrorOptions,
 	) {
-		super(
-			`Grader \`${grader}\` failed in case \`${evalCase}\` for the \`${condition}\` run \`${attempt}\`.`,
-			options,
-		);
+		const graded = replyLabel(condition, reply);
+		super(`Grader \`${grader}\` failed in case \`${evalCase}\` for ${graded}.`, options);
 		this.case = evalCase;
 		this.condition = condition;
-		this.attempt = attempt;
 		this.grader = grader;
+	}
+}
+
+function replyLabel(condition: Condition, reply: GradedReply) {
+	switch (reply.kind) {
+		case 'run':
+			return `the \`${condition}\` run \`${reply.attempt}\``;
+		case 'message':
+			return `session \`${reply.session}\` of the \`${condition}\` condition`;
 	}
 }
 
 export async function checkGrader(
 	run: GradedRun,
 	ctx: CheckEvidence,
-	{ id, grader: { check } }: CodeCheck,
+	{ id, grader: { check } }: NamedGrader,
 ) {
 	return await withFailure({ ...run, grader: id }, async () => {
 		const { value, rationale } = await check.evaluate(ctx);
@@ -62,17 +81,17 @@ export async function checkGrader(
 	});
 }
 
-export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {
+export async function castJudge(run: GradedRun, judging: JudgeContext, ballot: Ballot) {
 	return await withFailure(
-		{ ...run, grader: id },
-		judge.bind(null, judging, id, ballot),
+		{ ...run, grader: ballot.id },
+		async () => await judge(judging, ballot),
 		judging.signal,
 	);
 }
 
 type Settings = Pick<GraderOutcome, 'weight' | 'zeroOnFailure'>;
-type CheckResult = Omit<CheckGrade, keyof Settings>;
-type JudgeResult = Omit<JudgeGrade, keyof Settings>;
+type CheckResult = Except<CheckGrade, keyof Settings>;
+type JudgeResult = Except<JudgeGrade, keyof Settings>;
 export type GradeResult = CheckResult | JudgeResult;
 
 interface CaseCheck extends CheckResult {
@@ -93,6 +112,24 @@ export function caseGrades(results: Iterable<CaseCheck | CaseJudge>) {
 		grades.push({ ...result, weight, zeroOnFailure });
 	}
 	return grades;
+}
+
+/** The Case never sent its message. No Grader can tell how the agent would have answered it. */
+export function blockedGrades(graders: CaseGraders, blocker: string) {
+	return Array.from(
+		gradersOf(graders),
+		({ id, settings: { weight, zeroOnFailure } }) =>
+			({
+				kind: 'check',
+				id,
+				weight,
+				zeroOnFailure,
+				score: 0,
+				value: null,
+				reused: false,
+				rationale: `A Grader of Case \`${blocker}\` ended the conversation before this message.`,
+			}) satisfies GraderOutcome,
+	);
 }
 
 /** A stop rejects `task` with the reason of `signal`. The Grader did not fail then. */

@@ -33,6 +33,19 @@ interface Judged {
 /** A Case has at least one Grader. The judges are in Grader ID order for the Case definition. */
 export type GraderSet = CodeGraded | Judged;
 
+/** Some or all Graders of a Case. */
+export interface CaseGraders {
+	readonly graders: readonly NamedGrader[];
+	readonly judges: readonly Judge[];
+}
+
+/** Each Grader with the settings that its Case resolved. */
+export function* gradersOf({ graders, judges }: CaseGraders) {
+	for (const { id, grader } of graders) yield { id, settings: grader };
+
+	for (const { id, frontMatter } of judges) yield { id, settings: frontMatter };
+}
+
 export interface CaseFields {
 	readonly id: string;
 	readonly directory: string;

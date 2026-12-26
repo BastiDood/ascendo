@@ -9,14 +9,14 @@ import { readDatabase } from '#run/snapshot.ts';
 
 import { judgeDatabases } from './databases.ts';
 
-test('the Judge snapshot retains mutations from the Turn and the resumed Attempt', async () => {
+test('the Judge snapshot retains mutations from the earlier message and the one after it', async () => {
 	expect.assertions(2);
 
 	using fs = create();
 	const volume = fs.mount();
-	const turn = join(volume, 'turn');
+	const earlier = join(volume, 'earlier');
 	const attempt = join(volume, 'attempt');
-	await Promise.all([mkdir(turn), mkdir(attempt)]);
+	await Promise.all([mkdir(earlier), mkdir(attempt)]);
 
 	const ddl = 'CREATE TABLE assets (title TEXT);';
 	const { bytes } = await createTemplate({ schema: {}, stateful: false, sql: ddl });
@@ -25,10 +25,10 @@ test('the Judge snapshot retains mutations from the Turn and the resumed Attempt
 	const { client: first } = source.open(scope, bytes);
 	first.exec("INSERT INTO assets VALUES ('A')");
 	const original = Buffer.from(first.serialize());
-	await writeFile(join(turn, 'library.db'), original);
+	await writeFile(join(earlier, 'library.db'), original);
 
 	const server = { id: 'library' };
-	const { client: resumed } = source.open(scope, await readDatabase(turn, server.id));
+	const { client: resumed } = source.open(scope, await readDatabase(earlier, server.id));
 	resumed.exec("INSERT INTO assets VALUES ('B')");
 	await Promise.all([
 		writeFile(join(attempt, 'library.db'), Buffer.from(resumed.serialize())),

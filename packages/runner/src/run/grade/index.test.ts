@@ -2,7 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import { GraderError, withFailure } from './index.ts';
 
-const FAILURE = { case: 'fruits', condition: 'plugin', attempt: 1, grader: 'ripe' } as const;
+const FAILURE = {
+	case: 'fruits',
+	condition: 'plugin',
+	reply: { kind: 'run', attempt: 1 },
+	grader: 'ripe',
+} as const;
 
 describe(withFailure, () => {
 	test('keeps the cause of a failure that lands after a stop', async () => {
@@ -16,6 +21,18 @@ describe(withFailure, () => {
 		);
 		await expect(failed).rejects.toBeInstanceOf(GraderError);
 		await expect(failed).rejects.toMatchObject({ grader: 'ripe', cause });
+	});
+
+	test('names the Session of a reply to an earlier message', () => {
+		expect.assertions(1);
+
+		const { message } = new GraderError(
+			{ ...FAILURE, reply: { kind: 'message', session: 'a1' } },
+			{},
+		);
+		expect(message).toBe(
+			'Grader `ripe` failed in case `fruits` for session `a1` of the `plugin` condition.',
+		);
 	});
 
 	test('passes the reason of a stop on', async () => {
