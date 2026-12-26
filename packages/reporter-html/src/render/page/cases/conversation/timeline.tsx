@@ -76,7 +76,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 									<span class="flex text-muted-foreground tabular-nums">
 										<For each={runs}>
 											{({ attempt }) => (
-												<span class={cn(TRACK, 'text-center')}>
+												<span class={TRACK}>
 													<span class="sr-only">Attempt </span>
 													{attempt}
 												</span>
@@ -91,7 +91,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 				<tbody class={GROUP}>
 					<For each={rows}>
 						{({ owner, index }) => (
-							<tr class={GROUP}>
+							<tr class={cn(GROUP, ROW)}>
 								<th
 									scope="row"
 									class={cn(NAME, 'font-normal text-muted-foreground')}
@@ -119,7 +119,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 							</tr>
 						)}
 					</For>
-					<tr class={GROUP}>
+					<tr class={cn(GROUP, ROW)}>
 						<th scope="row" class={cn(NAME, 'font-semibold')}>
 							<code>{id}</code>
 						</th>
@@ -129,26 +129,19 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 									<span class="flex shrink-0">
 										<For each={runs}>
 											{run => (
-												<span
-													class={cn(
-														TRACK,
-														'relative flex h-4 justify-center',
-													)}
-												>
+												<span class={TRACK}>
 													<Show when={hasSent(run, before.length)}>
 														<span
 															aria-hidden="true"
-															class={cn(LINE, 'top-0 h-2')}
+															class={cn(LINE, 'h-2.25')}
 														/>
-														<span class="relative mt-1 h-fit">
-															<RunCell run={run} />
-														</span>
+														<RunCell run={run} />
 													</Show>
 												</span>
 											)}
 										</For>
 									</span>
-									<code class="pl-3 font-semibold wrap-anywhere lg:hidden">
+									<code class="pt-1.5 pl-3 leading-4 font-semibold wrap-anywhere lg:hidden">
 										{id}
 									</code>
 								</td>
@@ -174,29 +167,18 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 		<span class="flex shrink-0 self-stretch">
 			<For each={tracks}>
 				{({ stop, isOpen }) => (
-					<span class={cn(TRACK, 'relative flex justify-center')}>
+					<span class={TRACK}>
 						<Show when={stop.mark} keyed>
 							{mark => {
 								const { icon, color, label } = appearanceOf(mark);
 								return (
 									<>
-										<Show when={!isFirst}>
-											<span
-												aria-hidden="true"
-												class={cn(LINE, 'top-0 h-2')}
-											/>
-										</Show>
-										<Show when={isOpen}>
-											<span
-												aria-hidden="true"
-												class={cn(LINE, 'top-2 bottom-0')}
-											/>
-										</Show>
 										<span
-											class={cn(
-												'relative mt-px flex h-fit rounded-full bg-popover',
-												color,
-											)}
+											aria-hidden="true"
+											class={cn('h-1.75 shrink-0', { [LINE]: !isFirst })}
+										/>
+										<span
+											class={cn('flex shrink-0', color)}
 											title={`Attempt ${stop.attempt}: ${label}`}
 										>
 											<span aria-hidden="true" class={cn(icon, 'size-3.5')} />
@@ -204,6 +186,9 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 												Attempt {stop.attempt}: {label}.{' '}
 											</span>
 										</span>
+										<Show when={isOpen}>
+											<span aria-hidden="true" class={cn(LINE, 'flex-1')} />
+										</Show>
 									</>
 								);
 							}}
@@ -218,7 +203,7 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 /** What happened at one message. A narrow panel names the message here. */
 function Details({ step: { checks, triggers, errors }, name }: { step: Step; name: string }) {
 	return (
-		<div class="flex min-w-0 flex-col max-w-72 lg:min-w-36 items-start gap-1.5 min-h-10 pb-6 pl-3 wrap-anywhere max-lg:max-w-none">
+		<div class="flex min-w-0 flex-col max-w-72 lg:min-w-36 items-start gap-1.5 min-h-10 pt-1.5 pb-4 pl-3 wrap-anywhere max-lg:max-w-none">
 			<code class="text-muted-foreground lg:hidden">{name}</code>
 			<For each={checks}>
 				{({ id, failures }) => {
@@ -315,9 +300,11 @@ function selectedClass(condition: Condition) {
 const TABLE = 'block lg:grid lg:grid-cols-[fit-content(11rem)_auto_auto] lg:gap-x-8';
 const GROUP = 'block lg:col-span-full lg:grid lg:grid-cols-subgrid';
 const LANE = 'flex min-w-0 items-start';
-const NAME = 'text-left leading-4 wrap-anywhere max-lg:sr-only';
+/** Separates the messages, so that a name stays with its marks across both Conditions. */
+const ROW = 'border-t border-border/60';
+const NAME = 'pt-1.5 text-left leading-4 wrap-anywhere max-lg:sr-only';
 /** The column of one Attempt. */
-const TRACK = 'block w-5 shrink-0';
-const LINE = 'absolute left-1/2 w-px -translate-x-1/2 bg-muted-foreground/50';
+const TRACK = 'flex w-5 shrink-0 flex-col items-center';
+const LINE = 'border-l border-muted-foreground/50';
 /** A long name wraps within its lane. */
 const PILL = 'max-w-full leading-tight whitespace-normal';
