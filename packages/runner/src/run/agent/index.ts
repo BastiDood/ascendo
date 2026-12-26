@@ -10,9 +10,9 @@ import type { Ledger } from '#run/ledger.ts';
 import { ReportedAgent } from '#run/reported.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
 import { describeSession, type Corrections, type SessionKind, type Totals } from '#run/session.ts';
+import { hashWorkspace } from '#run/snapshot.ts';
 
 import { diffHashes } from './changes.ts';
-import { finalHashes } from './workspace.ts';
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
@@ -95,7 +95,7 @@ export async function runAgent({
 		ledger.add(kind, outcome.delegated);
 	}
 
-	const after = await finalHashes(run.cwd);
+	const after = await hashWorkspace(run.cwd);
 
 	return {
 		raw: run.raw,
