@@ -35,7 +35,7 @@ interface PromptHarnesses {
 }
 
 export interface TriggerReference {
-	/** The Case or the Turn, such as ``Case `refund` ``. */
+	/** The Case, such as ``Case `refund` ``. */
 	readonly owner: string;
 	readonly trigger: Trigger;
 }

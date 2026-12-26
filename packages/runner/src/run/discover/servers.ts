@@ -1,6 +1,6 @@
 import { AscendoError, type Grader } from '@ascendo/core';
 
-/** A Suite, Case, or Turn names a server in `session.servers` that `+servers/` does not have. */
+/** A Suite or a Case names a server in `session.servers` that `+servers/` does not have. */
 export class UnknownServerError extends AscendoError {
 	override readonly name = 'UnknownServerError';
 	readonly owner: string;

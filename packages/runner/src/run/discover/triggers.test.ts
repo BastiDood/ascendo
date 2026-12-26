@@ -106,17 +106,17 @@ describe(resolveTriggers, () => {
 		).toThrow(expect.objectContaining({ name: UnknownTriggerError.name, harness: 'codex' }));
 	});
 
-	test('names the Turn that declares an unknown trigger', () => {
+	test('names the Case that declares an unknown trigger', () => {
 		expect.assertions(1);
 
 		expect(() =>
 			resolveTriggers(
-				'Turn `intake/greet`',
+				'Case `intake/greet`',
 				{ skills: [{ plugin: 'probe', name: 'missing' }], agents: [] },
 				CLAUDE,
 				['probe'],
 			),
-		).toThrow('Turn `intake/greet` expects the skill `missing` of the plugin `probe`.');
+		).toThrow('Case `intake/greet` expects the skill `missing` of the plugin `probe`.');
 	});
 
 	test('rejects a trigger of a plugin that the case does not load', () => {

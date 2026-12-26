@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { groupCaseFiles, NestedCaseError } from './cases.ts';
-import { MissingPromptError } from './layout.ts';
+import { groupCaseFiles, NestedCaseError, MissingPromptError } from './cases.ts';
 
 describe('case grouping', () => {
 	test('groups the prompt, the world, the workspace, the graders, and the judges by case', () => {

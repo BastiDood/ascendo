@@ -1,7 +1,7 @@
 import { and, database, measured, metric, not, or, threshold } from '@ascendo/core/presets';
 import { describe, expect, test } from 'vitest';
 
-import { AssertionModule, GraderModule, parseSuiteFile } from './parse.ts';
+import { GraderModule, parseSuiteFile } from './parse.ts';
 import {
 	checkGraderDatabases,
 	GraderServerError,
@@ -24,13 +24,13 @@ test('a skipped branch still requires its databases in the inherited Server Set'
 	const check = or(and(), not(threshold(source, 1)));
 	const id = 'delivery.ts';
 	const { default: grader } = parseSuiteFile(id, () =>
-		AssertionModule.parse({ default: { check } }),
+		GraderModule.parse({ default: { check } }),
 	);
 	const graders = [{ id, grader }];
 	const world = [{ server: DOCS }];
 
-	expect(() => checkGraderDatabases('Turn `chat/reply`', { graders, world })).toThrow(
-		'Grader `delivery.ts` requires Fake Server `mail` outside the Server Set of Turn `chat/reply`.',
+	expect(() => checkGraderDatabases('Case `chat/reply`', { graders, world })).toThrow(
+		'Grader `delivery.ts` requires Fake Server `mail` outside the Server Set of Case `chat/reply`.',
 	);
 
 	const { default: direct } = parseSuiteFile(id, () =>
@@ -53,7 +53,7 @@ describe(selectServers, () => {
 		expect.assertions(3);
 		const defaults = selectServers('+config.ts', ALL, ['mail']);
 		const { set: inherited } = selectServers('Case a', defaults);
-		const { set: replaced } = selectServers('Turn b', defaults, ['docs']);
+		const { set: replaced } = selectServers('Case b', defaults, ['docs']);
 		const { set: cleared } = selectServers('Case c', defaults, []);
 
 		expect(inherited).toStrictEqual([MAIL]);

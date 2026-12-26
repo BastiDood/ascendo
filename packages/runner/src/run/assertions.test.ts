@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import type { Database, EvidenceSource, GradeContext, Grader, TurnAssertion } from '@ascendo/core';
+import type { Database, EvidenceSource, GradeContext, Grader } from '@ascendo/core';
 import {
 	and,
 	assertion,
@@ -50,13 +50,13 @@ test('negative counts and inverted ranges fail at construction', () => {
 	expect(() => files.created.times({ min: 2, max: 1 })).toThrow('max');
 });
 
-test('only complete checks can grade a Case or guard a Turn', () => {
+test('only complete checks can grade a Case', () => {
 	expect.assertions(0);
 	expectTypeOf<GradeContext['db']>().toEqualTypeOf<ReadonlyMap<string, never>>();
 	expectTypeOf(file('a')).not.toExtend<Grader['check']>();
 	expectTypeOf(files.changed).not.toExtend<Assertion>();
-	expectTypeOf(HALF).not.toExtend<TurnAssertion['check']>();
-	expectTypeOf(threshold(HALF, 0.5)).toExtend<TurnAssertion['check']>();
+	expectTypeOf(HALF).toExtend<Grader['check']>();
+	expectTypeOf(threshold(HALF, 0.5)).toExtend<Grader['check']>();
 });
 
 test('empty groups use their identities and missing Evidence alone cannot decide a group', async () => {

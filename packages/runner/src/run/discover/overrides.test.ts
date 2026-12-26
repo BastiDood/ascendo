@@ -2,13 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { UnknownHarnessError } from './harnesses.ts';
-import {
-	InvalidOverridesError,
-	JudgeFields,
-	parsePrompt,
-	resolveHarnesses,
-	parseTurn,
-} from './parse.ts';
+import { InvalidOverridesError, JudgeFields, parsePrompt, resolveHarnesses } from './parse.ts';
 
 const CLAUDE = {
 	id: 'claude',
@@ -67,13 +61,9 @@ describe(resolveHarnesses, () => {
 	test.for(['typo', '__proto__'])(
 		'rejects unknown ID %s in each kind of front matter',
 		async id => {
-			expect.assertions(3);
+			expect.assertions(2);
 			const fields = { harness: { claude: {}, [id]: {} } };
-			const parsed = [
-				parsePrompt({ role: 'target', ...fields }),
-				parseTurn(fields),
-				JudgeFields.parse(fields),
-			];
+			const parsed = [parsePrompt({ role: 'target', ...fields }), JudgeFields.parse(fields)];
 			await Promise.all(
 				parsed.map(async ({ harness }) => {
 					await expect(resolveHarnesses('a.md', harness, harnesses)).rejects.toThrow(

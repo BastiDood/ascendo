@@ -18,7 +18,7 @@ import { Row, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
 import type { Policy } from '@ascendo/reporter';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { UnknownRecord } from 'type-fest';
+import type { Except, UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import type { Database } from '#run/database.ts';
@@ -141,6 +141,7 @@ const PluginSet = z.array(z.string().min(1)).min(1);
 // The IDs of the fake servers that a session gets. An empty set gives it none.
 const ServerSet = z.array(z.string().min(1));
 
+export type SessionSelection = Readonly<z.infer<typeof Session>>;
 const Session = z.strictObject({
 	plugins: PluginSet.exactOptional(),
 	servers: ServerSet.exactOptional(),
@@ -154,7 +155,7 @@ const Root = {
 const Continued = {
 	after: z.string(),
 	session: z
-		.never({ error: 'A continuation inherits its session from the Turn.' })
+		.never({ error: 'A Case with `after` takes its `session` from the root Case.' })
 		.exactOptional(),
 };
 
@@ -232,6 +233,7 @@ function passRate(bounds: Bounds) {
 
 const GRADER_SETTINGS_FIELDS = {
 	zeroOnFailure: z.boolean().exactOptional(),
+	blockOnFailure: z.boolean().exactOptional(),
 	enforcement: ENFORCEMENT.exactOptional(),
 };
 
@@ -244,11 +246,8 @@ const GroupConfigExport = z.strictObject({
 	judge: JUDGE_OVERRIDES.exactOptional(),
 }) satisfies z.ZodType<GroupConfig>;
 
-/** What a Case and a Turn declare about the Session that answers their prompt. */
-const PromptFields = { triggers: Triggers.prefault({}) };
-
 const CaseFields = {
-	...PromptFields,
+	triggers: Triggers.prefault({}),
 	role: CaseRole,
 	grader: GRADER_OVERRIDES.prefault({}),
 	judge: JUDGE_OVERRIDES.prefault({}),
@@ -258,18 +257,9 @@ const CaseFields = {
 const RootPrompt = z.strictObject({ ...CaseFields, ...Root });
 const ContinuedPrompt = z.strictObject({ ...CaseFields, ...Continued });
 
-/** The front matter of a Case. One with `after` continues a Turn. */
+/** `after` decides whether a Case starts a conversation or continues the one of another Case. */
 export function parsePrompt(attributes: UnknownRecord) {
 	return 'after' in attributes ? ContinuedPrompt.parse(attributes) : RootPrompt.parse(attributes);
-}
-
-const TurnFields = { ...PromptFields, harness: HarnessOverrides.exactOptional() };
-const RootTurn = z.strictObject({ ...TurnFields, ...Root });
-const ContinuedTurn = z.strictObject({ ...TurnFields, ...Continued });
-
-/** The front matter of a Turn. One with `after` follows another Turn. */
-export function parseTurn(attributes: UnknownRecord) {
-	return 'after' in attributes ? ContinuedTurn.parse(attributes) : RootTurn.parse(attributes);
 }
 
 const GraderFields = {
@@ -292,6 +282,7 @@ export interface ComparisonLimit {
 
 interface ResolvedGrading {
 	readonly zeroOnFailure: boolean;
+	readonly blockOnFailure: boolean;
 	readonly reliability:
 		| {
 				readonly policy: 'minPassRate';
@@ -315,7 +306,7 @@ interface ResolvedGrading {
 
 export interface JudgeFrontMatter
 	extends
-		Required<Omit<z.infer<typeof JudgeFields>, 'harness' | keyof GraderSettings>>,
+		Required<Except<z.infer<typeof JudgeFields>, 'harness' | keyof GraderSettings>>,
 		ResolvedGrading {}
 
 export function inheritGrading(
@@ -400,12 +391,12 @@ const ConfigExport = z.strictObject({
 	harness: z.array(HarnessExport).min(1).readonly(),
 	database: DatabaseExport.exactOptional(),
 	concurrency: COUNT.default(1),
-	stopOnRecordingFailure: z.boolean().default(false),
 	judge: z.strictObject({ votes: COUNT.default(1) }).prefault({}),
 	grader: GRADER_OVERRIDES.prefault({}).transform(fields =>
 		inheritGrader(
 			{
 				zeroOnFailure: false,
+				blockOnFailure: false,
 				reliability: null,
 				resolution: null,
 				comparisons: {
@@ -426,11 +417,17 @@ const ConfigExport = z.strictObject({
 export function inheritGrader<Fields extends GraderSettings>(
 	{
 		zeroOnFailure,
+		blockOnFailure,
 		reliability: priorReliability,
 		resolution: priorResolution,
 		comparisons,
 	}: ResolvedGrading,
-	{ zeroOnFailure: zero, enforcement: { plugin, baseline, pin } = {}, ...fields }: Fields,
+	{
+		zeroOnFailure: zero,
+		blockOnFailure: block,
+		enforcement: { plugin, baseline, pin } = {},
+		...fields
+	}: Fields,
 	file: string,
 ) {
 	const { minPassRate, maxFailureRate, minResolutionRate } = plugin ?? {};
@@ -450,6 +447,7 @@ export function inheritGrader<Fields extends GraderSettings>(
 	return {
 		...fields,
 		zeroOnFailure: zero ?? zeroOnFailure,
+		blockOnFailure: block ?? blockOnFailure,
 		reliability,
 		resolution,
 		comparisons: {
@@ -520,15 +518,9 @@ const GraderExport = z.strictObject({
 }) satisfies z.ZodType<Grader>;
 
 export interface GraderExport
-	extends Omit<z.infer<typeof GraderExport>, keyof GraderSettings>, ResolvedGrading {}
+	extends Except<z.infer<typeof GraderExport>, keyof GraderSettings>, ResolvedGrading {}
 
 export const ConfigModule = z.object({ default: ConfigExport });
 export const GroupConfigModule = z.object({ default: GroupConfigExport });
 export const WorldModule = z.object({ default: WorldExport });
 export const GraderModule = z.object({ default: GraderExport });
-
-/** Turn assertions have no Case score or Run population. */
-export const AssertionModule = z.object({
-	default: z.strictObject({ check: ASSERTION, cache: GraderExport.shape.cache }),
-});
-export const AssertionJudgeFields = JudgeFields.pick({ votes: true, harness: true });

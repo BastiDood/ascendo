@@ -80,8 +80,9 @@ export interface GraderSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
 	readonly zeroOnFailure?: boolean;
 	/**
-	 * End the conversation when this Grader scores below 1. Each Run of a later Case that sends this
-	 * message then scores 0 without its own message. It has no effect on the Runs of its own Case.
+	 * No later message makes sense when this Grader scores below 1. Each Run of a later Case then ends
+	 * with a score of 0 in either Condition. A Plugin Run also fails `asc run`. It has no effect on the
+	 * Runs of its own Case.
 	 */
 	readonly blockOnFailure?: boolean;
 	readonly enforcement?: GraderEnforcement;

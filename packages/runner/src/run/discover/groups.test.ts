@@ -1,9 +1,13 @@
 import { skill } from '@ascendo/core/presets';
 import { describe, expect, test } from 'vitest';
 
-import { EmptyGroupError, groupCaseFiles, GroupConfigPlacementError } from './cases.ts';
+import {
+	EmptyGroupError,
+	groupCaseFiles,
+	GroupConfigPlacementError,
+	MissingPromptError,
+} from './cases.ts';
 import { parentGradingOf } from './groups.ts';
-import { MissingPromptError } from './layout.ts';
 import {
 	inheritGrading,
 	GraderModule,
@@ -99,6 +103,7 @@ describe('group configuration', () => {
 			{
 				grader: {
 					zeroOnFailure: true,
+					blockOnFailure: false,
 					reliability: null,
 					resolution: null,
 					comparisons: defaults,
@@ -132,6 +137,7 @@ describe('group configuration', () => {
 		expect(grading).toStrictEqual({
 			grader: {
 				zeroOnFailure: false,
+				blockOnFailure: false,
 				reliability: { policy: 'minPassRate', source: file, limit: null },
 				resolution: {
 					policy: 'minResolutionRate',
@@ -157,6 +163,7 @@ describe('group configuration', () => {
 			cache: true,
 			weight: 1,
 			zeroOnFailure: true,
+			blockOnFailure: false,
 			reliability: { policy: 'minPassRate', source: file, limit: null },
 			resolution: {
 				policy: 'minResolutionRate',
@@ -183,6 +190,7 @@ describe('group configuration', () => {
 		).toStrictEqual({
 			weight: 1,
 			zeroOnFailure: false,
+			blockOnFailure: false,
 			reliability: { policy: 'minPassRate', source: judge, limit: { passes: 1, per: 3 } },
 			resolution: { policy: 'minResolutionRate', source: judge, limit: null },
 			comparisons: {
@@ -197,6 +205,7 @@ describe('group configuration', () => {
 		expect(inheritGrading(parentGrading('tracker/open'), prompt, 'open.md')).toStrictEqual({
 			grader: {
 				zeroOnFailure: true,
+				blockOnFailure: false,
 				reliability: {
 					policy: 'maxFailureRate',
 					limit: { failures: 1, per: 3 },
@@ -215,6 +224,7 @@ describe('group configuration', () => {
 		expect(inheritGrading(parentGrading('tracker-x/open'), prompt, 'open.md')).toStrictEqual({
 			grader: {
 				zeroOnFailure: true,
+				blockOnFailure: false,
 				reliability: null,
 				resolution: null,
 				comparisons: defaults,
