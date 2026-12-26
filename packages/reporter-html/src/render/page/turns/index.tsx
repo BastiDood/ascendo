@@ -5,9 +5,9 @@ import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import { TriggerPills } from '#render/page/cases/triggers.tsx';
+import { DisclosedIcon, PessimizedIcon } from '#render/page/cases/warnings.tsx';
 import { PILL_BUTTON } from '#render/page/ui/marks.ts';
-import { TriggerPills } from '#render/page/ui/triggers.tsx';
-import { DisclosedIcon, PessimizedIcon } from '#render/page/ui/warnings.tsx';
 
 import { AssertionBadges, AssertionTable, CaseIds } from './assertions.tsx';
 import { turnRows, type TurnRow } from './rows.ts';

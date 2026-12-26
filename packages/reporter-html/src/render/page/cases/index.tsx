@@ -28,7 +28,6 @@ import { cn, tv } from 'tailwind-variants';
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
 import { sharedStarts } from '#render/page/ui/starts.ts';
-import { TriggerPills } from '#render/page/ui/triggers.tsx';
 
 import { Attempts } from './attempts.tsx';
 import {
@@ -56,6 +55,7 @@ import {
 } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
+import { TriggerPills } from './triggers.tsx';
 
 const LEGEND = 'legend-cases';
 

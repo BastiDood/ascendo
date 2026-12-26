@@ -18,10 +18,10 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
-import { DisclosedIcon, PessimizedIcon } from '#render/page/ui/warnings.tsx';
 
 import { CachedIcon, ReuseIcon, Outcome, RunCell, StaleIcon } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
+import { DisclosedIcon, PessimizedIcon } from './warnings.tsx';
 
 type GraderOutcome = FinishedRun['graders'][number];
 

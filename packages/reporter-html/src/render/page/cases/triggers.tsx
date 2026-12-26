@@ -6,7 +6,7 @@ import { firingState, TriggerBadge, TriggerSummary, triggerTotals } from '@ascen
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { DETAIL_TABLE, PILL_BUTTON } from './marks.ts';
+import { DETAIL_TABLE, PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 type TriggerRow = Pick<PluginReading, 'source' | 'runs' | 'triggers'>;
 
