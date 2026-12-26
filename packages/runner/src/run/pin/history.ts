@@ -51,12 +51,11 @@ export async function loadSnapshot(root: string, harness: string, entry: Snapsho
 
 export async function snapshotNames(root: string, harness: string) {
 	const directory = dirname(currentPinFile(root, harness));
-	return await ifExists(async () => await readdir(directory));
+	const names = await ifExists(async () => await readdir(directory));
+	return names ?? [];
 }
 
-export function* snapshotEntries(names: readonly string[] | undefined, current?: Snapshot) {
-	if (typeof names === 'undefined') return;
-
+export function* snapshotEntries(names: readonly string[], current?: Snapshot) {
 	for (const name of names) {
 		const entry = name === current?.name ? current : snapshot(name);
 		if (typeof entry !== 'undefined') yield entry;

@@ -5,7 +5,7 @@ import { locks } from 'node:worker_threads';
 import { toPosix } from '@ascendo/adapter/paths';
 import { sum } from 'd3-array';
 
-import { DEFAULT_SHARE, prepareArtifacts, type Share } from '#artifacts.ts';
+import { prepareArtifacts, type Share } from '#artifacts.ts';
 import { StagedPath } from '#run/files.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { SERVER_FILES } from '#suite/servers.ts';
@@ -20,11 +20,11 @@ export interface SyncOptions {
 	/** Suite directory. */
 	readonly suite: string;
 	/** What the team commits. */
-	readonly share?: Share;
+	readonly share: Share;
 }
 
 /** Generate the registry from paths without executing Suite modules. */
-export async function sync({ root, suite, share = DEFAULT_SHARE }: SyncOptions) {
+export async function sync({ root, suite, share }: SyncOptions) {
 	await assertSuiteDirectory(suite);
 
 	const [paths, imports] = await Promise.all([

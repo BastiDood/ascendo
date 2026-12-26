@@ -60,22 +60,20 @@ export function registerOpenReport(
 				import('@ascendo/runner/pin'),
 				loadRenderer(),
 			]);
-			const [pins, files] = await toolResult(
-				Promise.all([
-					listPins(root, harness),
-					typeof id === 'undefined' ? listReports(root, harness, signal) : [],
-				]),
-			);
+			const pins = await toolResult(listPins(root, harness));
 			const current = pins.find(({ current }) => current);
-			const pin = typeof current === 'undefined' ? current : current.report;
-			const selected: DefaultReport =
-				typeof id === 'undefined'
-					? defaultReport(
-							harness,
-							files.values().map(({ id }) => id),
-							pin,
-						)
-					: { id };
+			const pin = current?.report;
+			let selected: DefaultReport;
+			if (typeof id === 'undefined') {
+				const files = await toolResult(listReports(root, harness, signal));
+				selected = defaultReport(
+					harness,
+					files.values().map(({ id }) => id),
+					pin,
+				);
+			} else {
+				selected = { id };
+			}
 
 			const { report } = await toolResult(
 				readReport({ root, harness, id: selected.id, signal }),

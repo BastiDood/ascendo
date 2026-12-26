@@ -16,6 +16,11 @@ export interface Import {
 	readonly imported: string;
 }
 
+/** An import whose importer is a module. */
+interface ModuleImport extends Import {
+	readonly importer: string;
+}
+
 class Source {
 	hash?: string;
 	target?: string;
@@ -54,8 +59,7 @@ export class ModuleGraph {
 		entry.hash = hashFile(bytes);
 	}
 
-	record(resolution: Import) {
-		const { specifier, importer, imported } = resolution;
+	record({ specifier, importer, imported }: Import) {
 		// A linked package of Ascendo is outside `node_modules`.
 		if (specifier.startsWith('@ascendo/')) return;
 
@@ -66,12 +70,14 @@ export class ModuleGraph {
 		const entry = this.#pathOf(specifier);
 		if (typeof entry !== 'undefined' && entry !== to) this.#record(entry, to);
 
+		if (typeof importer === 'undefined') return;
+
 		const from = this.#pathOf(importer);
-		if (typeof from !== 'undefined') this.#record(from, to, resolution);
+		if (typeof from !== 'undefined') this.#record(from, to, { specifier, importer, imported });
 	}
 
 	/** Tuple positions distinguish linked entries from imports between module URLs. */
-	#record(from: string, to: string, resolution?: Import) {
+	#record(from: string, to: string, resolution?: ModuleImport) {
 		const source = this.#source(from);
 		let edge:
 			| [entry: string, request: string, target: string]
@@ -94,8 +100,8 @@ export class ModuleGraph {
 		source.imports.set(JSON.stringify(edge), to);
 	}
 
-	#pathOf(url: string | undefined) {
-		if (typeof url === 'undefined' || !url.startsWith('file:')) return;
+	#pathOf(url: string) {
+		if (!url.startsWith('file:')) return;
 
 		const path = toPosix(relative(this.#suite, fileURLToPath(url)));
 		if (!path.split('/').includes('node_modules')) return path;
@@ -163,8 +169,8 @@ export class ModuleGraph {
 }
 
 // Node distinguishes module URLs even when they refer to the same file.
-function suffixOf(url: string | undefined) {
-	if (typeof url === 'undefined' || (!url.includes('?') && !url.includes('#'))) return '';
+function suffixOf(url: string) {
+	if (!url.includes('?') && !url.includes('#')) return '';
 
 	const { search, hash } = new URL(url);
 	return search + hash;

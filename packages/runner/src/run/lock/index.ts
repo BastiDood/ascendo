@@ -16,7 +16,7 @@ const LOCK = '+lock';
 /**
  * The wait after a refusal in milliseconds. On Windows, SQLite retries a refused request twice
  * with a sleep of one timer tick in between. Each refusal thus blocks the event loop for about 31 ms.
- * A wait of a second keeps that near 3% for each waiting lock. A lock is held for a Wave or a Turn.
+ * A wait of a second keeps that near 3% for each waiting lock. A lock is held for a Wave.
  * Noticing its release a second late is thus cheap.
  */
 const POLL = 1000;

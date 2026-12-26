@@ -15,8 +15,6 @@ export type Share = (typeof SHARES)[number];
  */
 export const SHARES = ['pins', 'results', 'transcripts'] as const;
 
-export const DEFAULT_SHARE: Share = 'transcripts';
-
 /** An ignore file of the project, such as one with `*.db` or `dist/`, must not split a session. */
 const CACHE = ['!/+cache/', '!/+cache/**'];
 
