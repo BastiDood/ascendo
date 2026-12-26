@@ -51,6 +51,9 @@ Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path the
 > [!WARNING] Moving a Case Changes Its ID
 > Settle the ID before you [pin a report](/docs/reports/#pins). Moving a case changes its ID, so Ascendo runs it again. The report lists it under `changed` and leaves it out of the comparison with the pin.
 
+> [!WARNING] Leave the Workspace Alone During a Run
+> Do not edit the files in `+workspace/` while `asc run` works. Ascendo reads the suite first. It copies the workspace of a case later, right before the case needs it. If the files changed in between, Ascendo [stops and asks you to run it again](/docs/troubleshooting/#a-workspace-changed-during-the-run). An edit after the copy takes effect in the next run.
+
 > [!NOTE] Names That Ascendo Fixes
 > Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
 

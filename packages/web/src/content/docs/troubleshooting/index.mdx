@@ -206,6 +206,18 @@ Run the same command again. Ascendo has deleted the stored history and starts th
 <FailureCard>
 
 ```text
+The `+workspace/` of case `<case>` changed after Ascendo read the suite.
+```
+
+#### A workspace changed during the run.
+
+You or a program edited the starting files of the case before Ascendo copied them. The agent would then start from other files than the ones that Ascendo filed the run under. Finish the edit and run the same command again. Finished runs stay stored.
+
+</FailureCard>
+
+<FailureCard>
+
+```text
 Another Ascendo command is running in this checkout.
 ```
 
