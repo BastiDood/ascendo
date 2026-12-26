@@ -4,7 +4,7 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "pnpm",
-			"version": "^12.30.1",
+			"version": "^12.31.0",
 			"onFail": "download"
 		},
 		"runtime": {
@@ -23,10 +23,10 @@
 	},
 	"devDependencies": {
 		"@ascendo/cli": "workspace:*",
-		"@astrojs/compiler-rs": "^0.5.3",
-		"@bastidood/eslint-plugin-slopstopper": "^0.20.0",
-		"@bastidood/oxfmt-config": "^0.8.0",
-		"@bastidood/oxlint-config": "^0.24.0",
+		"@astrojs/compiler-rs": "^0.6.0",
+		"@bastidood/eslint-plugin-slopstopper": "^0.22.0",
+		"@bastidood/oxfmt-config": "^0.8.1",
+		"@bastidood/oxlint-config": "^0.26.0",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"oxfmt": "^0.84.0",
