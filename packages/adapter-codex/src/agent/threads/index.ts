@@ -35,9 +35,13 @@ export interface RolloutLog {
 /** A line of a rollout that Codex does not write. The adapter must follow a new rollout format. */
 export class RolloutLineError extends Error {
 	override readonly name = 'RolloutLineError';
+	readonly rollout: string;
+	readonly line: number;
 
 	constructor(rollout: string, line: number, options: ErrorOptions) {
 		super(`Line ${line} of the Codex rollout \`${rollout}\` does not parse.`, options);
+		this.rollout = rollout;
+		this.line = line;
 	}
 }
 

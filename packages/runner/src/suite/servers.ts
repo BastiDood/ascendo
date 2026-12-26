@@ -29,6 +29,12 @@ export interface ServerFiles {
 
 export class InvalidToolLayoutError extends AscendoError {
 	override readonly name = 'InvalidToolLayoutError';
+	readonly file: string;
+
+	constructor(file: string, message: string) {
+		super(message);
+		this.file = file;
+	}
 }
 
 /** Discovery and sync both pass POSIX paths relative to the suite. */
@@ -69,6 +75,7 @@ function toServer(id: string, files: readonly string[]) {
 			default:
 				if (file.endsWith('.ts') && isModule(stemOf(file))) {
 					throw new InvalidToolLayoutError(
+						file,
 						`Unexpected Tool file \`${file}\`. Each Tool needs a directory with \`+tool.ts\` and \`+handler.ts\`.`,
 					);
 				}
@@ -80,7 +87,7 @@ function toServer(id: string, files: readonly string[]) {
 		const handler = `${directory}/+handler.ts`;
 		for (const path of [manifest, handler]) {
 			if (!entries.has(path)) {
-				throw new InvalidToolLayoutError(`Missing Tool file \`${path}\`.`);
+				throw new InvalidToolLayoutError(path, `Missing Tool file \`${path}\`.`);
 			}
 		}
 		tools.push({ name: posix.basename(directory), manifest, handler });
