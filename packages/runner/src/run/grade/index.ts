@@ -16,7 +16,13 @@ export { tally } from './judge/index.ts';
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
 export { judgeDigests, prepareJudge, StoredJudgement, scrubJudgement } from './judge/index.ts';
 export { SCORE, scrubScore, type Score } from './score.ts';
-export type { DigestedJudge, Judged, JudgeDigests, JudgeSession } from './judge/index.ts';
+export type {
+	DigestedJudge,
+	Judged,
+	JudgeDigests,
+	JudgeSession,
+	PreparedJudge,
+} from './judge/index.ts';
 export type { Ballot, JudgeContext };
 
 /** The last reply of a numbered Run or the reply to an earlier message in one Session. */

@@ -121,7 +121,7 @@ interface JudgeSource {
 	readonly shared: boolean;
 }
 
-type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
+export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 
 /** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
 export async function prepareJudge(
