@@ -5,12 +5,10 @@ import { createTemplate, ServerDatabase } from './database.ts';
 test('handlers can transact on declared tables but cannot change the schema', async () => {
 	expect.assertions(5);
 	const { bytes } = await createTemplate({
-		schema: {},
-		stateful: false,
 		sql: 'CREATE VIRTUAL TABLE docs USING fts5(title);',
 	});
 	using scope = new DisposableStack();
-	const source = new ServerDatabase({});
+	const source = new ServerDatabase();
 	const { client } = source.open(scope, bytes);
 	client.exec("BEGIN; INSERT INTO docs VALUES ('first'); SAVEPOINT edit;");
 	client.exec("UPDATE docs SET title = 'second'; RELEASE edit; COMMIT;");

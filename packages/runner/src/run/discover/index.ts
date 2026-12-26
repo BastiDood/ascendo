@@ -15,7 +15,7 @@ import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/se
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
 
-import { checkAdapters } from './adapters.ts';
+import { MissingAdapterError } from './adapters.ts';
 import type { Case, ContinuingCase, RootCase } from './case.ts';
 import { groupCaseFiles, type CaseFiles, type GraderFile } from './cases.ts';
 import { parentGradingOf } from './groups.ts';
@@ -91,7 +91,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		loadCases(suite, defaults, casePaths),
 		...serverFiles.values().map(async files => await loadServer(suite, files, config.database)),
 	]);
-	checkAdapters(servers, config.database);
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
@@ -170,12 +169,18 @@ async function loadServer(
 	]);
 
 	const server: Writable<Server> = {
-		database: new ServerDatabase(exports, adapter),
+		database: new ServerDatabase(adapter),
 		id,
 		schema: exports,
-		stateful: typeof schema !== 'undefined',
 		tools: loaded,
 	};
+	if (typeof schema !== 'undefined') {
+		if (typeof adapter === 'undefined') {
+			throw new MissingAdapterError(`Server \`${id}\` has a \`+schema.ts\``);
+		}
+		server.ddl = async () => await adapter.ddl(exports);
+	}
+
 	const statements = source?.trim();
 	if (typeof statements !== 'undefined' && statements !== '') server.sql = statements;
 	if (typeof catalog !== 'undefined') server.resources = catalog.default;

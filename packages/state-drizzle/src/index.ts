@@ -24,21 +24,11 @@ export const DRIZZLE = {
 		]);
 		return await generateMigration(empty, current);
 	},
-	isTable,
-	open(client, schema) {
-		const handle = drizzle({ client });
-		return {
-			handle,
-			insert(name, rows) {
-				// Discovery resolved every table name of a world against `isTable`.
-				const table = schema[name];
-				if (!is(table, SQLiteTable)) throw new TypeError(`\`${name}\` is not a table.`);
-				handle.insert(table).values(rows).run();
-			},
+	seederOf(table) {
+		if (!is(table, SQLiteTable)) return;
+		return (client, rows) => {
+			drizzle({ client }).insert(table).values(rows).run();
 		};
 	},
+	open: client => drizzle({ client }),
 } satisfies DatabaseAdapter<NodeSQLiteDatabase, never>;
-
-function isTable(value: unknown) {
-	return is(value, SQLiteTable);
-}

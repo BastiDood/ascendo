@@ -367,7 +367,7 @@ const DatabaseShape = z.looseObject({
 	id: z.string().min(1),
 	settings: AdapterSettings.exactOptional(),
 	ddl: AdapterFunction,
-	isTable: AdapterFunction,
+	seederOf: AdapterFunction,
 	open: AdapterFunction,
 });
 

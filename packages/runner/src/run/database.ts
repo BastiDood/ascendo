@@ -1,7 +1,9 @@
 import { DatabaseSync, constants } from 'node:sqlite';
 
-import type { DatabaseProvider, Row, SchemaModule } from '@ascendo/core/database';
+import type { DatabaseProvider, Row, Seeder } from '@ascendo/core/database';
 import type { Promisable } from 'type-fest';
+
+import type { Server } from './servers/index.ts';
 
 const {
 	SQLITE_DELETE,
@@ -19,48 +21,38 @@ const {
 } = constants;
 
 export interface Insert {
-	readonly table: string;
+	readonly seed: Seeder;
 	readonly rows: readonly Row[];
-}
-
-interface Schema {
-	readonly schema: SchemaModule;
-	readonly stateful: boolean;
-	readonly sql?: string;
 }
 
 export interface DatabaseTemplate {
 	readonly bytes: Uint8Array;
+	/** The statements that create the tables of `+schema.ts`. Absent without that file. */
 	readonly ddl: string | undefined;
 }
 
 /** Each Session deserializes a copy. The DDL runs once per Fake Server. */
-export async function createTemplate(
-	{ schema, stateful, sql }: Schema,
-	adapter?: DatabaseProvider,
-) {
-	// Discovery checked that a server with `+schema.ts` has an adapter.
-	const statements = stateful && typeof adapter !== 'undefined' ? await adapter.ddl(schema) : [];
+export async function createTemplate({ ddl, sql }: Pick<Server, 'ddl' | 'sql'>) {
+	const statements = await ddl?.();
 
 	using database = new DatabaseSync(':memory:');
-	for (const statement of statements) database.exec(statement);
-
+	if (typeof statements !== 'undefined') {
+		for (const statement of statements) database.exec(statement);
+	}
 	if (typeof sql !== 'undefined') database.exec(sql);
 
-	let ddl: string | undefined;
-	if (stateful) ddl = statements.join('\n').trim();
-
-	return { bytes: database.serialize(), ddl } satisfies DatabaseTemplate;
+	return {
+		bytes: database.serialize(),
+		ddl: statements?.join('\n').trim(),
+	} satisfies DatabaseTemplate;
 }
 
-/** A Fake Server uses the same schema and adapter for its World, Recordings, and read-only copies. */
+/** A Fake Server uses the same adapter for its World, its later states, and read-only copies. */
 export class ServerDatabase {
 	readonly #adapter: DatabaseProvider | undefined;
-	readonly #schema: SchemaModule;
 
-	constructor(schema: SchemaModule, adapter?: DatabaseProvider) {
+	constructor(adapter?: DatabaseProvider) {
 		this.#adapter = adapter;
-		this.#schema = schema;
 	}
 
 	open(
@@ -70,20 +62,16 @@ export class ServerDatabase {
 	) {
 		const client = scope.use(new DatabaseSync(':memory:'));
 		client.deserialize(bytes);
-		const opened = this.#adapter?.open(client, this.#schema);
+		const handle = typeof this.#adapter === 'undefined' ? client : this.#adapter.open(client);
 
 		if (start === 'read-only') {
 			client.exec('PRAGMA query_only = ON');
 		} else {
-			if (typeof opened !== 'undefined') {
-				for (const { table, rows } of start) {
-					if (rows.length > 0) opened.insert(table, rows);
-				}
-			}
+			for (const { seed, rows } of start) if (rows.length > 0) seed(client, rows);
 			client.setAuthorizer(authorizeHandler);
 		}
 
-		return new Database(client, typeof opened === 'undefined' ? client : opened.handle, this);
+		return new Database(client, handle, this);
 	}
 }
 

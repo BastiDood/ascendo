@@ -27,8 +27,8 @@ export interface Server {
 	/** The MCP server name, which a plugin that declares the server names too. */
 	readonly id: string;
 	readonly schema: SchemaModule;
-	/** The server has a `+schema.ts`, which only a database adapter reads. */
-	readonly stateful: boolean;
+	/** The statements that create the tables of `+schema.ts`. Absent without that file. */
+	readonly ddl?: () => Promise<readonly string[]>;
 	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
 	readonly sql?: string;
 	readonly tools: readonly NamedTool[];

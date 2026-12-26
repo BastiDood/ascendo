@@ -79,8 +79,7 @@ function serverOf(id: string) {
 	return {
 		id,
 		schema: {},
-		stateful: false,
 		tools: [],
-		database: new ServerDatabase({}),
+		database: new ServerDatabase(),
 	} satisfies Server;
 }

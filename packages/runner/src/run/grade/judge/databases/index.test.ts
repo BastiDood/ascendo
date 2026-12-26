@@ -19,8 +19,8 @@ test('the Judge snapshot retains mutations from the earlier message and the one 
 	await Promise.all([mkdir(earlier), mkdir(attempt)]);
 
 	const ddl = 'CREATE TABLE assets (title TEXT);';
-	const { bytes } = await createTemplate({ schema: {}, stateful: false, sql: ddl });
-	const source = new ServerDatabase({});
+	const { bytes } = await createTemplate({ sql: ddl });
+	const source = new ServerDatabase();
 	using scope = new DisposableStack();
 	const { client: first } = source.open(scope, bytes);
 	first.exec("INSERT INTO assets VALUES ('A')");
@@ -92,11 +92,7 @@ test('definitions include authored comments without opening a snapshot', () => {
 test('the Judge can aggregate rows but cannot modify state or reach another database', async () => {
 	expect.assertions(8);
 	const schema = 'CREATE TABLE items (id INTEGER); INSERT INTO items VALUES (1);';
-	const template = createTemplate({
-		schema: {},
-		stateful: false,
-		sql: schema,
-	});
+	const template = createTemplate({ sql: schema });
 	const databases = judgeDatabases({
 		ddl: {},
 		world: [{ server: { id: 'inventory', sql: schema } }],

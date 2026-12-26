@@ -17,13 +17,11 @@ test('named and collective selections share handles and preserve Server Set orde
 	using fs = create();
 	const directory = fs.mount();
 	const { bytes } = await createTemplate({
-		schema: {},
-		stateful: false,
 		sql: 'CREATE TABLE items (id INTEGER)',
 	});
 	const snapshot = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const world = ['accounts', 'orders', 'shipping', 'billing'].map(id => ({
-		server: { id, database: new ServerDatabase({}), schema: {}, tools: [], stateful: false },
+		server: { id, database: new ServerDatabase(), schema: {}, tools: [] },
 		inserts: [],
 		tools: [],
 	}));

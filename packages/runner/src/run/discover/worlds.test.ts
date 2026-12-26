@@ -6,7 +6,11 @@ import { ExcludedServerError, resolveWorld, ViewRowsError, WorldReferenceError }
 const ISSUES = { kind: 'table' };
 const SEARCH = { kind: 'view' };
 
-const database = { isTable: (value: unknown) => value === ISSUES };
+const database = {
+	seederOf(value: unknown) {
+		if (value === ISSUES) return seedIssues;
+	},
+};
 
 const tracker = {
 	id: 'tracker',
@@ -32,7 +36,7 @@ describe(resolveWorld, () => {
 		assert(typeof trackerStart !== 'undefined');
 
 		expect(trackerStart.inserts).toStrictEqual([
-			{ table: 'issues', rows: [{ id: 1, title: 'Crash' }] },
+			{ seed: seedIssues, rows: [{ id: 1, title: 'Crash' }] },
 		]);
 
 		assert(typeof mailStart !== 'undefined');
@@ -107,3 +111,7 @@ describe(resolveWorld, () => {
 		).toThrow(MissingAdapterError);
 	});
 });
+
+function seedIssues() {
+	throw new TypeError('Discovery inserts no rows.');
+}

@@ -12,13 +12,8 @@ export type SchemaModule = z.infer<typeof SchemaModule>;
 /** The exports of `+schema.ts`. Any export is allowed because a schema module can also export views, relations, and helpers. */
 export const SchemaModule = z.record(z.string(), z.unknown());
 
-/** A database of one session, which the adapter wraps for user code. */
-export interface OpenDatabase<Handle> {
-	/** The `db` that Tools, Resource readers, and Graders receive. */
-	readonly handle: Handle;
-	/** Inserts the rows of a world into the table that `+schema.ts` exports as `table`. */
-	readonly insert: (table: string, rows: readonly Row[]) => void;
-}
+/** Inserts the rows of a world into one table of a database. */
+export type Seeder = (client: DatabaseSync, rows: readonly Row[]) => void;
 
 /**
  * The schema layer of the fake servers, such as `DRIZZLE` from `@ascendo/state-drizzle`. Ascendo owns each
@@ -32,9 +27,10 @@ export interface DatabaseAdapter<Handle, Settings extends AdapterSettings> {
 	readonly settings?: Settings;
 	/** The statements that create the tables of `+schema.ts`, which run before `+schema.sql`. */
 	readonly ddl: (schema: SchemaModule) => Promise<readonly string[]>;
-	/** A world can seed only a table, not a view or another export. */
-	readonly isTable: (value: unknown) => boolean;
-	readonly open: (client: DatabaseSync, schema: SchemaModule) => OpenDatabase<Handle>;
+	/** What seeds the table that `+schema.ts` exports. Absent for a view or another export. */
+	readonly seederOf: (value: unknown) => Seeder | undefined;
+	/** The `db` that Tools, Resource readers, and Graders receive. */
+	readonly open: (client: DatabaseSync) => Handle;
 }
 
 /** The Runner passes each handle through to Suite code without using its adapter-specific methods. */

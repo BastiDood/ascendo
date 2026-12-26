@@ -355,7 +355,7 @@ function blocking(check: NamedGrader) {
 
 function serverOf(id: string) {
 	return {
-		server: { id, schema: {}, stateful: false, tools: [], database: new ServerDatabase({}) },
+		server: { id, schema: {}, tools: [], database: new ServerDatabase() },
 		digest: 'common',
 		full: 'full',
 		external: [`${id}/shared`],
