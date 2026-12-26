@@ -30,7 +30,7 @@ const RunInput = z
 			),
 	})
 	.describe(
-		'`mode` applies to the Cases selected by `globs`. Refreshing shared Recordings can cause other Cases to rerun later. For a Pin, choose `full` and omit `globs`.',
+		'`mode` applies to the Cases selected by `globs`. For a Pin, choose `full` and omit `globs`.',
 	);
 
 type RunOutput = z.infer<typeof RunOutput>;
@@ -71,7 +71,12 @@ const RunOutput = z
 							.describe(
 								'Standalone HTML Resource URI when the HTML Reporter is installed.',
 							),
-						failed: z.int().nonnegative().describe('Failed enforcement findings.'),
+						failed: z
+							.int()
+							.nonnegative()
+							.describe(
+								'Failed Grader requirements and Cases with Blocked Plugin Runs.',
+							),
 						unresolved: z.int().nonnegative().describe('Unresolved findings.'),
 						regressions: z
 							.array(z.enum(['target', 'canary']))
@@ -185,7 +190,7 @@ interface ReportInput extends Pick<Detail['input'], 'harness' | 'file'> {
 	readonly report: Pick<Detail['input']['report'], 'id' | 'stopped' | 'pinConflict'>;
 }
 
-interface HarnessOutcome extends Pick<Detail, 'failed' | 'unresolved' | 'regressions'> {
+interface HarnessOutcome extends Pick<Detail, 'failed' | 'unresolved' | 'regressed'> {
 	readonly input: ReportInput;
 }
 
@@ -206,7 +211,7 @@ export function summarize({ details, reason }: Evaluation, html?: UriTemplate) {
 				},
 				failed,
 				unresolved,
-				regressions,
+				regressed,
 			}) => {
 				const address = { harness, id };
 				return {
@@ -217,7 +222,7 @@ export function summarize({ details, reason }: Evaluation, html?: UriTemplate) {
 					file,
 					failed,
 					unresolved,
-					regressions,
+					regressions: regressed?.roles ?? [],
 					stopped: stopped?.reason,
 					pinConflict: typeof pinConflict !== 'undefined',
 				};

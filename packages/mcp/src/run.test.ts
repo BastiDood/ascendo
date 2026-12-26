@@ -15,12 +15,18 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 				file: 'first.json',
 				report: {
 					id,
-					recordings: [],
 					cases: [
 						{
 							id: 'refund',
 							plugin: { summary: { runs: 0 } },
-							enforcement: { cleared: [], passed: [], failed: [], unresolved: [] },
+							enforcement: {
+								cleared: [],
+								blocked: [],
+								passed: [],
+								failed: [],
+								unresolved: [],
+								comparisons: [],
+							},
 						},
 					],
 				},
@@ -28,7 +34,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 			{
 				harness: 'second',
 				file: 'second.json',
-				report: { id, recordings: [], cases: [], stopped: { reason: 'rate_limit' } },
+				report: { id, cases: [], stopped: { reason: 'rate_limit' } },
 			},
 		]),
 		HTML_REPORT.uri,

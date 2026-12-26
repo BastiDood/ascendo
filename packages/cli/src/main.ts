@@ -134,7 +134,7 @@ function modeCommand(mode: Mode, description: string) {
 		.addOption(
 			new Option(
 				'--refresh <scope>',
-				'Replace stored runs and their recordings for the selected cases in this scope.',
+				'Replace the stored Attempts of the selected cases in this scope.',
 			).choices(scopes),
 		)
 		.action(async (globs, { refresh, ...paths }) => {

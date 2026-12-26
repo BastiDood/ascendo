@@ -6,11 +6,11 @@ export function runGate({ reason, details }: CommandOutcome) {
 	for (const {
 		input: {
 			harness,
-			report: { stopped, pin },
+			report: { stopped },
 		},
 		failed,
 		unresolved,
-		regressions,
+		regressed,
 	} of details) {
 		if (typeof stopped !== 'undefined') messages.add(stopMessage(stopped, harness));
 		if (failed > 0) {
@@ -19,10 +19,10 @@ export function runGate({ reason, details }: CommandOutcome) {
 		if (unresolved > 0) {
 			messages.add(`Unresolved evidence for \`${harness}\`. See the report.`);
 		}
-		if (typeof pin !== 'undefined' && regressions.length > 0) {
-			const roles = regressions.map(role => roleLabel(role)).join(' and ');
+		if (typeof regressed !== 'undefined') {
+			const { pin, roles } = regressed;
 			messages.add(
-				`The plugin REGRESSED against pin \`${shortReportId(pin.report)}\` (${formatDate(pin.startedAt)}) on the ${roles} for \`${harness}\`.`,
+				`The plugin REGRESSED against pin \`${shortReportId(pin.report)}\` (${formatDate(pin.startedAt)}) on the ${roles.map(role => roleLabel(role)).join(' and ')} for \`${harness}\`.`,
 			);
 		}
 	}
