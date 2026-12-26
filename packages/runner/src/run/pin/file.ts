@@ -5,7 +5,6 @@ import {
 	PinInputs,
 	PinTally,
 	PluginDetails,
-	TurnDetails,
 	checkTally,
 	uniqueIds,
 } from '@ascendo/reporter';
@@ -15,20 +14,15 @@ export {
 	CaseObservations,
 	ConditionGraders,
 	PinInputs,
-	PinTally,
-	PluginDetails,
-	checkTally,
-	uniqueIds,
 	type PlannedInputs,
 } from '@ascendo/reporter';
 
 /** The version of the pin format. */
-export const PIN_VERSION = 5;
+export const PIN_VERSION = 6;
 
 const { shape: SharedInputs } = PinInputs.omit({
 	definitions: true,
 	observed: true,
-	turns: true,
 });
 
 export type Pin = z.infer<typeof Pin>;
@@ -61,9 +55,6 @@ export const Pin = z.strictObject({
 			}),
 		)
 		.check(uniqueIds('Case')),
-	turns: z
-		.array(z.strictObject({ id: z.string(), definition: z.string(), ...TurnDetails.shape }))
-		.check(uniqueIds('Turn')),
 });
 
 type Problem = 'selection' | 'missing' | 'mismatch' | 'immutable' | 'syntax' | 'schema';

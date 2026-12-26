@@ -20,7 +20,7 @@ interface Cleared extends Declaration {
 }
 export type Limit = DistributedPick<Finding, 'grader' | 'source' | 'policy' | 'limit'> | Cleared;
 
-type Attempt =
+export type EnforcedRun =
 	| InterruptedRun
 	| Pick<FinishedRun, 'case' | 'attempt' | 'status' | 'condition' | 'graders'>;
 
@@ -45,24 +45,20 @@ interface Evidence {
 /** Evaluate the final Wave once. Keep declarations even when no Attempt could start. */
 export function caseEnforcement(
 	limits: readonly Limit[],
-	runs: readonly Attempt[],
-	comparisons?: Comparisons,
+	runs: readonly EnforcedRun[],
+	{ id, requirements, pin }: Comparisons,
 ) {
+	const ids = new Set(limits.values().map(({ grader }) => grader));
+	for (const { grader } of requirements) ids.add(grader);
+
+	const byCondition = Map.groupBy(runs, ({ condition }) => condition);
+	const pluginRuns = byCondition.get('plugin') ?? [];
+	const plugin = collect(ids, pluginRuns);
 	const passed: Finding[] = [];
 	const failed: Finding[] = [];
 	const unresolved: Finding[] = [];
 	const cleared: Declaration[] = [];
 	const findings = { passed, failed, unresolved, cleared };
-	const enforcement: Writable<Enforcement> = findings;
-	const requirements = comparisons?.requirements ?? [];
-	if (limits.length === 0 && requirements.length === 0) return enforcement;
-
-	const ids = new Set(limits.values().map(({ grader }) => grader));
-	for (const { grader } of requirements) ids.add(grader);
-
-	const byCondition = Map.groupBy(runs, ({ condition }) => condition);
-	const plugin = collect(ids, byCondition.get('plugin') ?? []);
-
 	for (const requirement of limits) {
 		const { grader, policy, source } = requirement;
 
@@ -79,9 +75,15 @@ export function caseEnforcement(
 		findings[decideAbsolute(finding)].push(finding);
 	}
 
-	if (typeof comparisons === 'undefined' || requirements.length === 0) return enforcement;
+	const blocked = pluginRuns
+		.values()
+		.filter(({ status }) => status === 'blocked')
+		.map(({ attempt }) => attempt)
+		.toArray();
+	const enforcement: Writable<Enforcement> = { ...findings, blocked };
 
-	const { id, pin } = comparisons;
+	if (requirements.length === 0) return enforcement;
+
 	const baseline = collect(ids, byCondition.get('baseline') ?? []);
 
 	let missing: Evidence['missing'];
@@ -114,7 +116,7 @@ export function caseEnforcement(
 }
 
 /** Each planned Attempt contributes once to every Grader of its Condition. */
-function collect(ids: ReadonlySet<string>, runs: readonly Attempt[]) {
+function collect(ids: ReadonlySet<string>, runs: readonly EnforcedRun[]) {
 	const samples = new Map<
 		string,
 		{

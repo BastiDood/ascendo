@@ -123,14 +123,14 @@ describe(conflictOf, () => {
 		},
 	);
 
-	test('names a changed continuing case whose recorded turn observed an edited excerpt', () => {
+	test('names a changed continuing case whose earlier message observed an edited excerpt', () => {
 		expect.assertions(1);
 
-		// Turn T invoked skill A. Case C after T invoked nothing in its own session.
-		const turn = { [SKILL_A]: 'a1' };
+		// The earlier message invoked skill A. Case C invoked nothing in its own session.
+		const earlier = { [SKILL_A]: 'a1' };
 		const observed = observationsOf(
 			{ plugins: { p: P }, definitions: { c: { digest: 'c1', plugins: ['p'], shared: [] } } },
-			[{ case: 'c', condition: 'plugin', observed: unionOf([{}, turn]) }],
+			[{ case: 'c', condition: 'plugin', observed: unionOf([{}, earlier]) }],
 		);
 		const conflict = conflictOf(pinOf(observed), {
 			plugins: { p: { ...P, full: 'p2', excerpts: { [SKILL_A]: 'a2', [SKILL_B]: 'b1' } } },

@@ -21,16 +21,14 @@ const RECENT = 5;
 export interface FullSource extends Pick<Report, 'id' | 'startedAt' | 'version' | 'globs'> {
 	readonly inputs: PinInputs;
 	readonly cases: Pin['cases'];
-	readonly turns: Pin['turns'];
 	readonly stopped?: Report['stopped'];
 	readonly mode: 'full';
-	readonly incomplete?: boolean;
 	readonly verdicts: readonly Pick<RoleVerdict, 'role' | 'verdict'>[];
 }
 
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
-	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'incomplete' | 'stopped' | 'subset';
+	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'stopped' | 'subset';
 	readonly prefix: string;
 }
 
@@ -78,8 +76,6 @@ function reasonText(rejection: Rejection) {
 			return `Report \`${rejection.prefix}\` was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
 			return `Report \`${rejection.prefix}\` is a lite report. It runs only the first wave. Only a full report can be pinned.`;
-		case 'incomplete':
-			return 'A failed Turn assertion blocked Cases. Resolve the failed assertion before creating a Pin.';
 		case 'stopped':
 			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
 		case 'subset':
@@ -178,6 +174,7 @@ export function pinSourceOf(report: Report | undefined) {
 	for (const run of report.runs) {
 		switch (run.status) {
 			case 'completed':
+			case 'blocked':
 			case 'interrupted':
 				continue;
 
@@ -230,19 +227,9 @@ export function pinSourceOf(report: Report | undefined) {
 		});
 	}
 
-	const turns: Pin['turns'] = [];
-	for (const { id, recordings, triggers } of report.turns) {
-		const definition = inputs.turns[id];
-		if (typeof definition === 'undefined') return;
-		turns.push({ id, definition, recordings, triggers });
-	}
-
 	return {
 		version,
 		mode: report.mode,
-		incomplete:
-			(typeof report.incompleteRoles !== 'undefined' && report.incompleteRoles.length > 0) ||
-			report.recordings.some(({ blocked }) => blocked.length > 0),
 		id,
 		startedAt,
 		inputs,
@@ -250,17 +237,15 @@ export function pinSourceOf(report: Report | undefined) {
 		verdicts,
 		stopped,
 		cases,
-		turns,
 	} satisfies FullSource;
 }
 
 export function pinOf({
 	id,
 	startedAt,
-	// Each case and each turn holds its own definition. The observations hold the digests when the runs ran.
-	inputs: { definitions: _definitions, observed: _observed, turns: _turns, plugins, ...pinned },
+	// Each case holds its own definition. The observations hold the digests when the runs ran.
+	inputs: { definitions: _definitions, observed: _observed, plugins, ...pinned },
 	cases,
-	turns,
 }: FullSource) {
 	return {
 		version: PIN_VERSION,
@@ -271,7 +256,6 @@ export function pinOf({
 			Object.entries(plugins).map(([name, { full }]) => [name, full]),
 		),
 		cases,
-		turns,
 	} satisfies Pin;
 }
 
@@ -311,6 +295,5 @@ function graderTallies(graders: readonly GraderSummary[], errors: readonly Finis
 export function pinnableOf<T extends FullSource>(report?: T) {
 	if (typeof report === 'undefined') return 'unreadable';
 	if (typeof report.stopped !== 'undefined') return 'stopped';
-	if (report.incomplete === true) return 'incomplete';
 	return report.globs.length === 0 ? report : 'subset';
 }

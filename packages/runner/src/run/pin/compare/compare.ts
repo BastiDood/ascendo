@@ -4,7 +4,6 @@ import { ascending } from 'd3-array';
 import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { sameValue } from '#run/digest/index.ts';
 import type { Pin, PinInputs } from '#run/pin/file.ts';
-import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import { judgeRoles, NON_REGRESSION, type JudgedCase, type Tally } from '#run/score/index.ts';
 import { PARTS } from '#run/stale.ts';
@@ -50,12 +49,7 @@ function definitionOf(definitions: PinInputs['definitions'], id: string) {
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */
-export function comparePin(
-	pin: Pin,
-	inputs: PinInputs,
-	cases: readonly PinCase[],
-	roots?: ReadonlyMap<string, PlannedTurn>,
-) {
+export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[]) {
 	const matched = matchedOf(pin.cases, cases);
 	const counted = new Set(matched.values().map(({ entry: { id } }) => id));
 
@@ -67,28 +61,22 @@ export function comparePin(
 		cases: Object.fromEntries(
 			matched.values().map(({ reference }) => [reference.id, reference.plugin]),
 		),
-		turns: Object.fromEntries(
-			pin.turns
-				.values()
-				.filter(({ id, definition }) => inputs.turns[id] === definition)
-				.map(({ id, recordings, triggers }) => [id, { recordings, triggers }]),
-		),
 		changed: cases.reduce<string[]>((ids, { id }) => {
 			if (!counted.has(id)) ids.push(id);
 			return ids;
 		}, []),
-		baseline: judgeAgainstPin('baseline', roots, matched),
-		plugin: judgeAgainstPin('plugin', roots, matched),
+		baseline: judgeAgainstPin('baseline', matched),
+		plugin: judgeAgainstPin('plugin', matched),
 	} satisfies PinComparison;
 }
 
 /** A case of the report with the pinned case whose definition it matches. */
-interface MatchedCase<Case> {
-	readonly entry: Case;
+interface MatchedCase {
+	readonly entry: PinCase;
 	readonly reference: Pin['cases'][number];
 }
 
-function* graderEntries(matched: Iterable<MatchedCase<PinCase>>) {
+function* graderEntries(matched: Iterable<MatchedCase>) {
 	for (const {
 		reference: { id, graders },
 	} of matched) {
@@ -96,10 +84,10 @@ function* graderEntries(matched: Iterable<MatchedCase<PinCase>>) {
 	}
 }
 
-function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: readonly Case[]) {
+function matchedOf(pinnedCases: Pin['cases'], cases: readonly PinCase[]) {
 	const pinned = new Map(pinnedCases.values().map(entry => [entry.id, entry]));
 
-	return cases.reduce<MatchedCase<Case>[]>((matched, entry) => {
+	return cases.reduce<MatchedCase[]>((matched, entry) => {
 		const reference = pinned.get(entry.id);
 		if (typeof reference !== 'undefined' && reference.definition === entry.definition) {
 			matched.push({ entry, reference });
@@ -163,11 +151,7 @@ function changesOf(
 	return changes;
 }
 
-function judgeAgainstPin(
-	condition: Condition,
-	roots: ReadonlyMap<string, PlannedTurn> | undefined,
-	matched: readonly MatchedCase<PinCase>[],
-) {
+function judgeAgainstPin(condition: Condition, matched: readonly MatchedCase[]) {
 	const cases = matched.map(
 		({ entry, reference }) =>
 			({
@@ -177,5 +161,5 @@ function judgeAgainstPin(
 				reference: reference[condition],
 			}) satisfies JudgedCase,
 	);
-	return judgeRoles(cases, () => NON_REGRESSION, roots);
+	return judgeRoles(cases, () => NON_REGRESSION);
 }
