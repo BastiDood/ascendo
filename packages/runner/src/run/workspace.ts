@@ -1,57 +1,62 @@
-import type { Dirent } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { once } from '@ascendo/adapter/settle';
 import type { Workspace, WorkspaceChange, WorkspaceView } from '@ascendo/core';
 import { workspacePath } from '@ascendo/core/presets';
 
 import type { Start } from './chain.ts';
+import type { FinalWorkspaces, WorkspacePlan } from './finals/index.ts';
+import type { StoredEntry } from './store.ts';
 
-export interface WorkspaceRoots {
-	origin?: string | undefined;
-	root?: string;
+interface ChangedSession {
+	readonly start: Start;
+	readonly entry: StoredEntry;
+	readonly changes: readonly WorkspaceChange[];
 }
 
-/** Only a boundary that a check visits needs a view and its directory cache. */
+/** The Workspace at each boundary of a Session. A view reads single files where they already are. */
 export class SessionWorkspace implements Workspace {
-	readonly #start;
-	readonly #roots;
-	readonly changes;
-	#initial?: View;
-	#origin?: View;
-	#end?: View;
+	readonly initial: WorkspaceView;
+	readonly start: WorkspaceView;
+	readonly end: WorkspaceView;
+	readonly changes: readonly WorkspaceChange[];
+	readonly #finals: FinalWorkspaces;
+	readonly #final: () => Promise<WorkspacePlan>;
+	#opening?: Promise<string>;
+	#root?: string;
 
-	constructor(start: Start, roots: WorkspaceRoots, changes: readonly WorkspaceChange[]) {
-		this.#start = start;
-		this.#roots = roots;
+	constructor(finals: FinalWorkspaces, { start, entry, changes }: ChangedSession) {
+		this.#finals = finals;
+		this.#final = once(async () => await finals.after(start, entry));
+		this.initial = new PlannedView(async () => await finals.initial(start));
+		this.start = new PlannedView(async () => await finals.before(start));
+		this.end = new PlannedView(this.#final);
 		this.changes = changes;
 	}
 
+	/** Only a check that declared the whole Workspace can use it. */
 	get root() {
-		const { root } = this.#roots;
-		if (typeof root === 'undefined') throw new TypeError('The final Workspace is not loaded.');
-
-		return root;
-	}
-
-	get initial() {
-		if (typeof this.#initial === 'undefined') {
-			let world = this.#start;
-			while (world.kind === 'turn') world = world.origin;
-
-			this.#initial = new View(world.workspace?.directory);
+		if (typeof this.#root === 'undefined') {
+			throw new TypeError('The final Workspace is not loaded.');
 		}
-		return this.#initial;
+		return this.#root;
 	}
 
-	get start() {
-		this.#origin ??= new View(this.#roots.origin);
-		return this.#origin;
+	/** Every check that needs a directory shares one copy. */
+	async openRoot(disposables: AsyncDisposableStack) {
+		this.#opening ??= this.#copyRoot(disposables);
+		this.#root = await this.#opening;
 	}
 
-	get end() {
-		this.#end ??= new View(this.root);
-		return this.#end;
+	async #copyRoot(disposables: AsyncDisposableStack) {
+		return await this.#finals.open(disposables, await this.#final());
+	}
+
+	/** The private copy of a Judge. */
+	async copyTo(target: string) {
+		const plan = await this.#final();
+		await plan.copyTo(target);
 	}
 }
 
@@ -59,19 +64,18 @@ export class SessionWorkspace implements Workspace {
 const MAX_TEXT_LENGTH = 1024 * 1024;
 type Text = string | null | undefined;
 
-class View implements WorkspaceView {
-	readonly #root: string | undefined;
-	readonly #directories = new Map<string, Promise<Dirent[]>>();
+export class PlannedView implements WorkspaceView {
+	readonly #plan: () => Promise<WorkspacePlan>;
 	readonly #pending = new Map<string, Promise<Text>>();
 	#last?: { path: string; text: Text };
 
-	constructor(root?: string) {
-		this.#root = root;
+	constructor(plan: () => Promise<WorkspacePlan>) {
+		this.#plan = once(plan);
 	}
 
 	async exists(path: string) {
-		const file = await this.#regularFile(path);
-		return typeof file !== 'undefined';
+		const source = await this.#sourceOf(path);
+		return typeof source !== 'undefined';
 	}
 
 	async readText(path: string) {
@@ -94,10 +98,10 @@ class View implements WorkspaceView {
 	};
 
 	async #read(path: string) {
-		const location = await this.#regularFile(path);
-		if (typeof location === 'undefined') return;
+		const source = await this.#sourceOf(path);
+		if (typeof source === 'undefined') return;
 
-		const content = await readFile(location);
+		const content = await readFile(join(source, path));
 		if (content.includes(0)) return null;
 
 		try {
@@ -108,38 +112,10 @@ class View implements WorkspaceView {
 		}
 	}
 
-	async #regularFile(path: string) {
-		const parts = workspacePath(path).split('/');
-
-		if (typeof this.#root === 'undefined') return;
-
-		return await this.#descend(this.#root, parts.values());
+	/** The directory that has the file. Its name matches with case on every system. */
+	async #sourceOf(path: string) {
+		const name = workspacePath(path);
+		const { files } = await this.#plan();
+		return files.get(name);
 	}
-
-	/** Resolve each component by its exact name. Never descend through a link. */
-	async #descend(directory: string, parts: ArrayIterator<string>): Promise<string | undefined> {
-		const { value: name, done } = parts.next();
-		if (done === true) return;
-
-		const entries = await this.#directories.getOrInsertComputed(directory, this.#list);
-		const entry = entries.find(item => item.name === name);
-		if (typeof entry === 'undefined') return;
-
-		const next = join(directory, name);
-
-		if (entry.isDirectory()) return await this.#descend(next, parts);
-		if (!entry.isFile()) return;
-
-		const rest = parts.next();
-		if (rest.done === true) return next;
-	}
-
-	readonly #list = async (directory: string) => {
-		try {
-			return await readdir(directory, { withFileTypes: true });
-		} catch (error) {
-			this.#directories.delete(directory);
-			throw error;
-		}
-	};
 }

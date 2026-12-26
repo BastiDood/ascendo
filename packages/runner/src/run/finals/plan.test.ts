@@ -1,15 +1,14 @@
 import { expect, test } from 'vitest';
 
-import { planWorkspace } from './plan.ts';
+import { WorkspacePlan } from './plan.ts';
 
 test('a file replaces a directory with empty descendants while another becomes a directory', () => {
 	expect.assertions(2);
-	const start = {
-		directory: 'origin',
-		files: ['a/old.md', 'b', 'keep', 'edit'],
-		directories: ['a', 'a/empty', 'kept'],
-	};
-	const { files, directories } = planWorkspace('stored', start, [
+	const start = new WorkspacePlan(
+		new Map(['a/old.md', 'b', 'keep', 'edit'].map(path => [path, 'origin'])),
+		new Set(['a', 'a/empty', 'kept']),
+	);
+	const { files, directories } = start.after('stored', [
 		{ path: 'a', status: 'created' },
 		{ path: 'a/old.md', status: 'deleted' },
 		{ path: 'b', status: 'deleted' },
@@ -31,6 +30,6 @@ test('a file replaces a directory with empty descendants while another becomes a
 test('even a deletion must stay inside the Workspace', () => {
 	expect.assertions(1);
 	expect(() =>
-		planWorkspace('stored', void 0, [{ path: '../../outside.md', status: 'deleted' }]),
+		WorkspacePlan.EMPTY.after('stored', [{ path: '../../outside.md', status: 'deleted' }]),
 	).toThrow('outside the workspace');
 });

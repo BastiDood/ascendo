@@ -1,9 +1,8 @@
 import { settledValue } from '@ascendo/adapter/settle';
-import type { EvidenceSource, GradeContext, Trace, Workspace } from '@ascendo/core';
+import type { EvidenceSource, GradeContext, Trace } from '@ascendo/core';
 
 import type { Database } from '#run/database.ts';
 import { createTrace } from '#run/trace/index.ts';
-import { SessionWorkspace } from '#run/workspace.ts';
 
 import { SessionDatabases } from './databases.ts';
 import { EvidenceError, type Loading, type SessionEvidence } from './session.ts';
@@ -13,7 +12,6 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 	readonly #session;
 	#reading?: Promise<void>;
 	#trace?: Trace;
-	#workspace?: Workspace;
 	#connections?: SessionDatabases;
 
 	constructor(session: SessionEvidence) {
@@ -34,12 +32,7 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 	}
 
 	get workspace() {
-		this.#workspace ??= new SessionWorkspace(
-			this.#session.start,
-			this.#session.roots,
-			this.#session.stored.changes,
-		);
-		return this.#workspace;
+		return this.#session.workspace;
 	}
 
 	get db() {
@@ -84,6 +77,9 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 			case 'runtime':
 			case 'changes':
 			case 'initial':
+			case 'start':
+			case 'end':
+				// A view reads its files itself.
 				return;
 			case 'trace':
 				if (typeof this.#trace === 'undefined') {
@@ -91,14 +87,8 @@ export class CheckEvidence implements GradeContext<Database['handle']>, Disposab
 					return this.#reading;
 				}
 				return;
-			case 'start':
-				if ('origin' in this.#session.roots) return;
-
-				return this.#session.origin;
-			case 'end':
 			case 'workspace':
-				if (typeof this.#session.roots.root === 'undefined') return this.#session.end;
-				return;
+				return this.#session.openRoot();
 			case 'database':
 				return this.#databases.load(source.server);
 			case 'databases':

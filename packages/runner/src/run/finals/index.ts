@@ -1,29 +1,25 @@
-import { constants, copyFile, mkdir, mkdtemp, readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
-import { toPosix } from '@ascendo/adapter/paths';
 import { once } from '@ascendo/adapter/settle';
 
 import type { Start } from '#run/chain.ts';
 import { filesOf } from '#run/evidence/index.ts';
-import { removeTree, StagedPath } from '#run/files.ts';
-import { forEachInPool } from '#run/pool/index.ts';
+import { StagedPath } from '#run/files.ts';
 import type { StoredEntry } from '#run/store.ts';
 
-import { planWorkspace } from './plan.ts';
+import { WorkspacePlan } from './plan.ts';
 
-// The two flags are disjoint. A case collision on the host must never overwrite another file.
-const COPY_MODE = constants.COPYFILE_FICLONE + constants.COPYFILE_EXCL;
+export { WorkspacePlan } from './plan.ts';
 
 /**
- * A Recording supplies the start of every Session that continues it. Those readers share its
- * reconstruction for the Invocation. An Attempt needs its copy only until its Graders settle.
+ * The Workspaces before and after each message of an Attempt. The Store has only the files that each
+ * Session wrote. A reader of single files needs no copy.
  */
 export class FinalWorkspaces {
 	readonly #prefix;
-	readonly #turns = new Map<string, Promise<string>>();
-	readonly #starts = new Memo(listStart);
+	readonly #starts = new Memo(async (directory: string) => await WorkspacePlan.read(directory));
 
 	constructor(directory: string) {
 		this.#prefix = once(async () => {
@@ -32,67 +28,40 @@ export class FinalWorkspaces {
 		});
 	}
 
-	async open(disposables: AsyncDisposableStack, from: string | undefined, entry: StoredEntry) {
-		return await this.#build(from, entry, disposables);
+	/** Before the first message of the Attempt. */
+	async initial(start: Start): Promise<WorkspacePlan> {
+		return start.kind === 'turn'
+			? await this.initial(start.origin)
+			: await this.before(start);
 	}
 
-	async startOf(start: Start) {
-		if (start.kind === 'world') return start.workspace?.directory;
+	async before(start: Start) {
+		if (start.kind === 'turn') return await this.after(start.origin, start.entry);
 
-		const pending = this.#turns.getOrInsertComputed(start.entry.id, async () => {
-			const from = await this.startOf(start.origin);
-			return await this.#build(from, start.entry);
-		});
-		return await pending;
+		const { workspace } = start;
+		return typeof workspace === 'undefined'
+			? WorkspacePlan.EMPTY
+			: await this.#starts.get(workspace.directory);
 	}
 
-	async #build(
-		from: string | undefined,
-		{ id, evidence }: StoredEntry,
-		disposables?: AsyncDisposableStack,
-	) {
+	async after(start: Start, { id, evidence }: StoredEntry): Promise<WorkspacePlan> {
 		if (typeof evidence === 'undefined') {
 			throw new TypeError(`Session \`${id}\` has no evidence.`);
 		}
 
+		const plan = await this.before(start);
 		const { directory, changes } = evidence;
-		if (typeof from !== 'undefined' && changes.length === 0) return from;
+		if (changes.length === 0) return plan;
 
 		const { workspace } = filesOf(directory);
-		const start = typeof from === 'undefined' ? from : await this.#starts.get(from);
-		const { files, directories } = planWorkspace(workspace, start, changes);
+		return plan.after(workspace, changes);
+	}
+
+	/** A private directory with the files of the plan. */
+	async open(disposables: AsyncDisposableStack, plan: WorkspacePlan) {
 		const target = await mkdtemp(await this.#prefix());
-		try {
-			if (directories.size > 0) {
-				await forEachInPool(directories, async path => {
-					await mkdir(join(target, path), { recursive: true });
-				});
-			}
-
-			if (files.size > 0) {
-				await forEachInPool(files, async ([path, source]) => {
-					await copyFile(join(source, path), join(target, path), COPY_MODE);
-				});
-			}
-
-			disposables?.use(new StagedPath(target));
-			return target;
-		} catch (error) {
-			await removeTree(target);
-			throw error;
-		}
+		disposables.use(new StagedPath(target));
+		await plan.copyTo(target);
+		return target;
 	}
-}
-
-async function listStart(directory: string) {
-	const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-	const files: string[] = [];
-	const directories: string[] = [];
-	for (const entry of entries) {
-		const path = toPosix(relative(directory, join(entry.parentPath, entry.name)));
-
-		if (entry.isDirectory()) directories.push(path);
-		else if (entry.isFile()) files.push(path);
-	}
-	return { directory, files, directories };
 }

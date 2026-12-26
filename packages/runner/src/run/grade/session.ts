@@ -1,5 +1,4 @@
 import { Memo } from '@ascendo/adapter/memo';
-import { settledValue } from '@ascendo/adapter/settle';
 
 import type { Start } from '#run/chain.ts';
 import {
@@ -12,7 +11,7 @@ import {
 import type { Invocation } from '#run/invocation.ts';
 import { readDatabase, type Snapshots } from '#run/snapshot.ts';
 import type { StoredEntry } from '#run/store.ts';
-import type { WorkspaceRoots } from '#run/workspace.ts';
+import { SessionWorkspace } from '#run/workspace.ts';
 
 export type Loading = Promise<void> | undefined;
 
@@ -33,12 +32,10 @@ export class SessionEvidence implements AsyncDisposable {
 	readonly invocation;
 	readonly #entry;
 	readonly start;
-	readonly roots: WorkspaceRoots = {};
 	#files?: EvidenceFiles;
 	#index?: Promise<SessionManifest>;
 	#transcript?: SessionTranscript;
-	#starting?: Promise<void>;
-	#ending?: Promise<void>;
+	#workspace?: SessionWorkspace;
 	#snapshots?: Snapshots;
 
 	constructor({ invocation, entry, start }: SessionInputs, votes: boolean) {
@@ -88,14 +85,9 @@ export class SessionEvidence implements AsyncDisposable {
 	}
 
 	async judgeInputs(shared: boolean) {
-		const [index, final] = await Promise.allSettled([this.manifest, this.end]);
-		settledValue(final);
-		const { root } = this.roots;
-		if (typeof root === 'undefined') throw new TypeError('The final Workspace is not loaded.');
-
 		return {
-			session: settledValue(index),
-			workspace: root,
+			session: await this.manifest,
+			workspace: this.workspace,
 			blobs: this.#paths.blobs,
 			transcript: this.steps.lines(shared),
 			ddl: this.stored.ddl,
@@ -104,26 +96,17 @@ export class SessionEvidence implements AsyncDisposable {
 		};
 	}
 
-	get end() {
-		this.#ending ??= this.#readEnd();
-		return this.#ending;
+	get workspace() {
+		this.#workspace ??= new SessionWorkspace(this.invocation.finals, {
+			start: this.start,
+			entry: this.#entry,
+			changes: this.stored.changes,
+		});
+		return this.#workspace;
 	}
 
-	async #readEnd() {
-		await this.origin;
-		this.roots.root = await this.invocation.finals.open(
-			this.#resources,
-			this.roots.origin,
-			this.#entry,
-		);
-	}
-
-	get origin() {
-		this.#starting ??= this.#readStart();
-		return this.#starting;
-	}
-
-	async #readStart() {
-		this.roots.origin = await this.invocation.finals.startOf(this.start);
+	/** The copy goes away with the Evidence. */
+	async openRoot() {
+		await this.workspace.openRoot(this.#resources);
 	}
 }

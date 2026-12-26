@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import type { Database, EvidenceSource, GradeContext, Grader } from '@ascendo/core';
+import type { Database, EvidenceSource, GradeContext, Grader, Workspace } from '@ascendo/core';
 import {
 	and,
 	assertion,
@@ -24,14 +24,14 @@ import {
 import { expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
+import { WorkspacePlan } from './finals/index.ts';
 import { createTrace } from './trace/index.ts';
-import { SessionWorkspace } from './workspace.ts';
+import { PlannedView } from './workspace.ts';
 
-const WORLD = { kind: 'world', world: [], digest: 'start' } as const;
 const CONTEXT = {
 	runtime: 'claude',
 	trace: createTrace({ session: { errors: [] }, transcript: [], agents: [], gaps: [] }),
-	workspace: new SessionWorkspace(WORLD, { root: 'unused' }, []),
+	workspace: workspaceOf(WorkspacePlan.EMPTY),
 	db: new Map<string, Database>(),
 } satisfies GradeContext;
 
@@ -214,7 +214,7 @@ test('workspace views respect exact names, file types, and containment', async (
 	await writeFile(join(root, 'binary'), Buffer.from([0]));
 	await writeFile(join(volume, 'outside'), 'secret');
 	await symlink(volume, join(root, 'link'), 'junction');
-	const ctx = { ...CONTEXT, workspace: new SessionWorkspace(WORLD, { root }, []) };
+	const ctx = { ...CONTEXT, workspace: workspaceOf(await WorkspacePlan.read(root)) };
 	const { end: exact } = file('Case');
 	await expect(
 		and(exact.exists, exact.contains('[a.*]\r\nB'), not(exact.contains('draft'))).evaluate(ctx),
@@ -248,7 +248,7 @@ test('an I/O error propagates through negation and leaves the Workspace readable
 	const root = join(volume, 'lost');
 	const ctx = {
 		...CONTEXT,
-		workspace: new SessionWorkspace(WORLD, { root }, []),
+		workspace: workspaceOf(new WorkspacePlan(new Map([['a', root]]), new Set<string>())),
 	};
 	const { end } = file('a');
 	await expect(not(end.contains('x')).evaluate(ctx)).rejects.toMatchObject({
@@ -259,3 +259,15 @@ test('an I/O error propagates through negation and leaves the Workspace readable
 	await writeFile(join(root, 'a'), 'x');
 	await expect(end.contains('x').evaluate(ctx)).resolves.toMatchObject({ value: true });
 });
+
+/** The same Workspace at every boundary. */
+function workspaceOf(plan: WorkspacePlan) {
+	const view = new PlannedView(async () => await Promise.resolve(plan));
+	return {
+		initial: view,
+		start: view,
+		end: view,
+		root: 'unused',
+		changes: [],
+	} satisfies Workspace;
+}

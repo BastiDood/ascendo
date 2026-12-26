@@ -1,4 +1,4 @@
-import { constants, cp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
@@ -14,7 +14,7 @@ import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Rubric } from '#run/discover/index.ts';
 import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/schema.ts';
-import { ifExists } from '#run/files.ts';
+import { copyTree, ifExists } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { ReportedJudge } from '#run/reported.ts';
 import { castVotes } from '#run/schedule.ts';
@@ -26,6 +26,7 @@ import {
 import { NO_OVERRIDES, ownOverrides, type HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 import { NORMALIZATION_VERSION, type SessionIndex } from '#run/trace/index.ts';
+import type { SessionWorkspace } from '#run/workspace.ts';
 
 import { judgeDatabases, type DatabaseInputs } from './judge/databases.ts';
 import { REFERENCE, renderSession } from './judge/session.ts';
@@ -106,7 +107,7 @@ export interface JudgeSession extends Vote {
 interface JudgeInputs extends DatabaseInputs {
 	readonly blobs: string;
 	readonly transcript: AsyncIterable<string>;
-	readonly workspace: string;
+	readonly workspace: SessionWorkspace;
 	readonly session: SessionIndex;
 }
 
@@ -150,15 +151,9 @@ async function stageEvidence(cwd: string, { blobs, workspace, transcript, sessio
 		writeFile(join(cwd, '+transcript.jsonl'), transcript),
 		// Most sessions return no inline file.
 		ifExists(async () => {
-			await cp(blobs, join(cwd, basename(blobs)), {
-				recursive: true,
-				mode: constants.COPYFILE_FICLONE,
-			});
+			await copyTree(blobs, join(cwd, basename(blobs)));
 		}),
-		cp(workspace, join(cwd, '+workspace'), {
-			recursive: true,
-			mode: constants.COPYFILE_FICLONE,
-		}),
+		workspace.copyTo(join(cwd, '+workspace')),
 	]);
 }
 

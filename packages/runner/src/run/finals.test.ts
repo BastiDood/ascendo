@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import { create } from 'node:vfs';
 
 import type { AdapterSettings, WorkspaceChange } from '@ascendo/core';
-import { and, file, files as selectedFiles, not } from '@ascendo/core/presets';
+import {
+	and,
+	assertion,
+	file,
+	files as selectedFiles,
+	not,
+	pass,
+	workspace,
+} from '@ascendo/core/presets';
 import { expect, test } from 'vitest';
 
 import type { Start } from './chain.ts';
@@ -14,14 +22,14 @@ import type { DigestedServer } from './invocation.ts';
 import type { StoredEntry } from './store.ts';
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
-	expect.assertions(6);
+	expect.assertions(7);
 
 	using fs = create();
 	const volume = fs.mount();
 	const origin = join(volume, 'start');
 	await write(origin, { 'kept.md': 'kept', 'edited.md': 'old', 'gone.md': 'gone' });
-	const turn = join(volume, 'turn');
-	await write(join(turn, '+workspace'), { 'docs/made.md': 'by the turn' });
+	const earlier = join(volume, 'earlier');
+	await write(join(earlier, '+workspace'), { 'docs/made.md': 'by the earlier message' });
 	const run = join(volume, 'run');
 	await write(join(run, '+workspace'), { 'edited.md': 'new' });
 
@@ -32,10 +40,10 @@ test('puts the final workspace together from the start and the changes of each s
 		workspace: { directory: origin, hashes: new Map<string, string>() },
 	};
 	const finals = new FinalWorkspaces(join(volume, 'finals'));
-	const recorded = entry('turn', turn, [{ path: 'docs/made.md', status: 'created' }]);
+	const answered = entry('earlier', earlier, [{ path: 'docs/made.md', status: 'created' }]);
 	await using opened = new AsyncDisposableStack();
-	const middle = await finals.open(opened, origin, recorded);
-	const start = turnStart(recorded, world);
+	const start = turnStart(answered, world);
+	const middle = await finals.open(opened, await finals.before(start));
 	const changes: WorkspaceChange[] = [
 		{ path: 'edited.md', status: 'modified' },
 		{ path: 'gone.md', status: 'deleted' },
@@ -63,7 +71,7 @@ test('puts the final workspace together from the start and the changes of each s
 		discoveredCheck(
 			and(
 				not(initial.exists),
-				resumed.contains('by the turn'),
+				resumed.contains('by the earlier message'),
 				preserved,
 				end.exists,
 				not(created),
@@ -84,6 +92,17 @@ test('puts the final workspace together from the start and the changes of each s
 			),
 		).evaluate(ctx),
 	).resolves.toMatchObject({ value: true });
+	const everything = assertion({ workspace }, async ({ workspace: { initial, start, end } }) => {
+		const seen = await Promise.all([
+			initial.readText('edited.md'),
+			start.readText('docs/made.md'),
+			end.readText('edited.md'),
+		]);
+		return pass(seen.join('|'));
+	});
+	await expect(discoveredCheck(everything).evaluate(ctx)).resolves.toMatchObject({
+		rationale: 'old|by the earlier message|new',
+	});
 	const { root: final } = ctx.workspace;
 	const files = await readdir(final, { recursive: true });
 	expect(files.sort()).toStrictEqual(['docs', 'docs/made.md', 'edited.md', 'kept.md'].sort());
@@ -91,7 +110,7 @@ test('puts the final workspace together from the start and the changes of each s
 	await expect(readFile(join(middle, 'edited.md'), 'utf8')).resolves.toBe('old');
 });
 
-test('readers of a failed Recording share the failure and leave no partial Workspace', async () => {
+test('a failed copy leaves no partial Workspace', async () => {
 	expect.assertions(2);
 
 	using fs = create();
@@ -99,17 +118,16 @@ test('readers of a failed Recording share the failure and leave no partial Works
 	const root = join(volume, 'finals');
 	const finals = new FinalWorkspaces(root);
 	await write(join(volume, '+workspace'), { 'present.txt': 'ready' });
-	const recorded = entry('turn', volume, [
+	const answered = entry('earlier', volume, [
 		{ path: 'present.txt', status: 'created' },
 		{ path: 'missing.txt', status: 'created' },
 	]);
-	const start = turnStart(recorded, { kind: 'world', world: [], digest: 'start' });
-	const reads = await Promise.allSettled([finals.startOf(start), finals.startOf(start)]);
-
-	expect(reads).toMatchObject([
-		{ status: 'rejected', reason: { code: 'ENOENT' } },
-		{ status: 'rejected', reason: { code: 'ENOENT' } },
-	]);
+	const start = turnStart(answered, { kind: 'world', world: [], digest: 'start' });
+	const plan = await finals.before(start);
+	{
+		await using opened = new AsyncDisposableStack();
+		await expect(finals.open(opened, plan)).rejects.toMatchObject({ code: 'ENOENT' });
+	}
 	await expect(readdir(root)).resolves.toStrictEqual([]);
 });
 

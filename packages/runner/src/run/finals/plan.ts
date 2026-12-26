@@ -1,51 +1,81 @@
-import { dirname, resolve } from 'node:path';
+import { constants, copyFile, mkdir, readdir } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
 
-import { posixBelow } from '@ascendo/adapter/paths';
+import { posixBelow, toPosix } from '@ascendo/adapter/paths';
 import type { WorkspaceChange } from '@ascendo/core';
 
-interface StartListing {
-	readonly directory: string;
-	readonly files: readonly string[];
-	readonly directories: readonly string[];
-}
+import { forEachInPool } from '#run/pool/index.ts';
 
-/** A deletion hides the start file. A write selects the stored copy instead. */
-export function planWorkspace(
-	workspace: string,
-	start: StartListing | undefined,
-	changes: Iterable<WorkspaceChange>,
-) {
-	const files = new Map<string, string>();
-	const directories = new Set<string>();
-	const deleted = new Set<string>();
-	for (const { path, status } of changes) {
-		// Another machine can have written the entry.
-		if (path.length === 0 || posixBelow(workspace, resolve(workspace, path)) !== path) {
-			throw new TypeError(`The stored change \`${path}\` is outside the workspace.`);
-		}
+// The two flags are disjoint. A case collision on the host must never overwrite another file.
+const COPY_MODE = constants.COPYFILE_FICLONE + constants.COPYFILE_EXCL;
 
-		if (status === 'deleted') {
-			deleted.add(path);
-			continue;
-		}
+/** Where each file of a Workspace is. No directory needs to hold all of them. */
+export class WorkspacePlan {
+	static readonly EMPTY = new WorkspacePlan(new Map<string, string>(), new Set<string>());
 
-		files.set(path, workspace);
-		const parent = dirname(path);
-		if (parent !== '.') directories.add(parent);
+	/** The directory that has each file by the path of the file. */
+	readonly files: ReadonlyMap<string, string>;
+	readonly directories: ReadonlySet<string>;
+
+	constructor(files: ReadonlyMap<string, string>, directories: ReadonlySet<string>) {
+		this.files = files;
+		this.directories = directories;
 	}
 
-	if (typeof start !== 'undefined') {
-		const { directories: startDirectories, files: startFiles } = start;
-		for (const path of startDirectories) {
+	/** The plan of a directory that already holds every file. A link is no file. */
+	static async read(directory: string) {
+		const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+		const files = new Map<string, string>();
+		const directories = new Set<string>();
+		for (const entry of entries) {
+			const path = toPosix(relative(directory, join(entry.parentPath, entry.name)));
+
+			if (entry.isDirectory()) directories.add(path);
+			else if (entry.isFile()) files.set(path, directory);
+		}
+		return new WorkspacePlan(files, directories);
+	}
+
+	/** The plan after the changes of one Session. `workspace` has the files that it wrote. */
+	after(workspace: string, changes: Iterable<WorkspaceChange>) {
+		const files = new Map<string, string>();
+		const directories = new Set<string>();
+		const deleted = new Set<string>();
+		for (const { path, status } of changes) {
+			// Another machine can have written the entry.
+			if (path.length === 0 || posixBelow(workspace, resolve(workspace, path)) !== path) {
+				throw new TypeError(`The stored change \`${path}\` is outside the workspace.`);
+			}
+
+			if (status === 'deleted') {
+				deleted.add(path);
+				continue;
+			}
+
+			files.set(path, workspace);
+			const parent = dirname(path);
+			if (parent !== '.') directories.add(parent);
+		}
+
+		for (const path of this.directories) {
 			if (!replaced(path, files)) directories.add(path);
 		}
 
-		for (const path of startFiles) {
-			if (!deleted.has(path) && !files.has(path)) files.set(path, start.directory);
+		for (const [path, source] of this.files) {
+			if (!deleted.has(path) && !files.has(path)) files.set(path, source);
 		}
+		return new WorkspacePlan(files, directories);
 	}
 
-	return { files, directories };
+	async copyTo(target: string) {
+		await mkdir(target, { recursive: true });
+		await forEachInPool(this.directories, async path => {
+			await mkdir(join(target, path), { recursive: true });
+		});
+		await forEachInPool(this.files, async ([path, source]) => {
+			await copyFile(join(source, path), join(target, path), COPY_MODE);
+		});
+	}
 }
 
 /** A file can replace an entire directory, including its empty descendants. */

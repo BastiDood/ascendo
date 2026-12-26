@@ -16,7 +16,10 @@ import { z } from 'zod';
 import { createTrace } from '#run/trace/index.ts';
 import { TranscriptBuilder } from '#run/transcript/index.ts';
 
-import { SessionWorkspace } from './workspace.ts';
+import { WorkspacePlan } from './finals/index.ts';
+import { PlannedView } from './workspace.ts';
+
+const NO_FILES = new PlannedView(async () => await Promise.resolve(WorkspacePlan.EMPTY));
 
 const MAIN = { id: 'main' };
 const FIRST = { id: 'first', agent: 'extract', parentId: 'main', parentToolUseId: 'spawn-first' };
@@ -649,11 +652,13 @@ function context(
 	return {
 		runtime,
 		trace: createTrace({ session: { errors: [] }, main: 'main', transcript, agents, gaps }),
-		workspace: new SessionWorkspace(
-			{ kind: 'world', world: [], digest: 'start' },
-			{ root: 'unused' },
-			[],
-		),
+		workspace: {
+			initial: NO_FILES,
+			start: NO_FILES,
+			end: NO_FILES,
+			root: 'unused',
+			changes: [],
+		},
 		db: new Map<string, Database>(),
 	} satisfies GradeContext;
 }
