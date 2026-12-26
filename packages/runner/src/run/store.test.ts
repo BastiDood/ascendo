@@ -18,14 +18,14 @@ test('failed publication rolls back private parts and preserves the existing des
 	const existing = join(destination, 'existing');
 	await writeFile(existing, 'kept');
 
-	const publication = store.add({ chain: 'chain', id: 'run' }, async ({ recording }) => {
-		await mkdir(recording);
+	const publication = store.add({ chain: 'chain', id: 'run' }, async ({ resume }) => {
+		await mkdir(resume);
 		return {
 			hasGitFile: true,
-			recorded: true,
+			resumable: true,
 			session: {
 				startedAt: 'start',
-				versions: ['1'],
+				version: '1',
 				session: { errors: [] },
 				triggers: [],
 				state: {},

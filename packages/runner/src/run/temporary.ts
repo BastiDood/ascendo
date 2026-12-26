@@ -30,9 +30,9 @@ export class TemporaryDirectory {
 	}
 
 	/**
-	 * The directory of the project, which has the same path in every invocation. A recorded history
+	 * The directory of the project, which has the same path in every invocation. A stored history
 	 * names files in it. Another invocation of the project can hold it. This one then gets a new
-	 * directory and records its turns again.
+	 * directory and starts stored conversations over.
 	 */
 	static async forProject(root: string, resources: AsyncDisposableStack) {
 		const { project, parent } = await resolveParent(root);

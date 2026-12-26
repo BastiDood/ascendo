@@ -130,7 +130,7 @@ function entryOf(id: string, scores: readonly string[] = [id]) {
 		scores: new Set(scores),
 		session: {
 			startedAt: id,
-			versions: ['1.0.0'],
+			version: '1.0.0',
 			session: { errors: [] },
 			triggers: [],
 			state: {},

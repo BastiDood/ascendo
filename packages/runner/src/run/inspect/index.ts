@@ -9,7 +9,7 @@ import {
 	evidenceDirectory,
 	KEPT_LOCAL,
 	localDirectory,
-	recordingsDirectory,
+	resumeDirectory,
 } from '#artifacts.ts';
 import { CONDITIONS } from '#run/condition.ts';
 import { ifExists, listFiles, removeTree } from '#run/files.ts';
@@ -289,7 +289,7 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 /** Every harness with a session or a part of one. `+config.ts` can have dropped it. */
 async function listedHarnesses(root: string) {
 	const found = new Set<string>();
-	const parents = [cacheDirectory(root), evidenceDirectory(root), recordingsDirectory(root)];
+	const parents = [cacheDirectory(root), evidenceDirectory(root), resumeDirectory(root)];
 	const lists = await Promise.all(
 		parents.map(
 			async parent =>

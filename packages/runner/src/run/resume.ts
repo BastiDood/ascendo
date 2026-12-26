@@ -1,22 +1,23 @@
 import { link, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { once, settleAll } from '@ascendo/adapter/settle';
+import { settleAll } from '@ascendo/adapter/settle';
 import type { ContinuedHistory, ResumableHistory } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 import { copyTree, readJson, writeJson } from './files.ts';
 import { Totals } from './session.ts';
-import { databasesIn, hashWorkspace, linkDatabases, type WorldState } from './snapshot.ts';
+import { hashWorkspace, linkDatabases, type WorldState } from './snapshot.ts';
 
-const META = '+resume.json';
+/** The entry point of Resume Data. Its deletion ends the Resume Data. */
+const RESUME = '+resume.json';
 const HISTORY = '+history.jsonl';
 const WORKSPACE = '+workspace';
 const DATABASES = '+databases';
 
 export type ResumeContext = Readonly<z.infer<typeof Context>>;
 /**
- * What a recorded history depends on besides the account. The history names the directories of its
+ * What a stored history depends on besides the account. The history names the directories of its
  * invocation. The harness writes the prompt before it.
  */
 const Context = z.strictObject({
@@ -26,99 +27,99 @@ const Context = z.strictObject({
 	version: z.string(),
 });
 
-type Meta = Readonly<z.infer<typeof Meta>>;
+/** The entry point as the listing reads it. */
+export type ResumeMeta = Readonly<z.infer<typeof Meta>>;
 const Meta = z.strictObject({
 	...Context.shape,
 	/** The ID of the history. */
 	id: z.string(),
-	/** The directories of each session that recorded a part of the history, the latest first. */
+	/** The directories of each session that wrote a part of the history, the latest first. */
 	places: z.array(z.strictObject({ cwd: z.string(), state: z.string() })),
-	/** What the recorded session reported, which every session that continues it reports again. */
+	/** What the session reported. The next one reports it again. */
 	carried: Totals,
 });
 
-interface ResumeRequest extends ResumeContext {
-	/** Every Fake Server that the next session needs. */
-	readonly servers: readonly string[];
-	readonly fresh: boolean;
-}
-
 /**
- * What continues a recorded turn. The provider drops the reasoning of the history for another
- * account and after any change before it. It thus stays on the machine that recorded it.
+ * What the next message of an Attempt continues. The provider drops the reasoning of the history for another
+ * account and after any change before it. It thus stays on the machine that ran the Session.
  */
 export class ResumeData {
 	readonly carried: Totals;
-	readonly places: Meta['places'];
+	readonly places: ResumeMeta['places'];
 	readonly databases: string;
-	/** This invocation recorded the turn. */
-	readonly fresh: boolean;
 	readonly #directory: string;
-	#lost = false;
 
 	readonly history: ContinuedHistory;
-	/** The workspace at the end of the turn with the hash of each file. */
-	readonly workspace: () => Promise<{
-		readonly directory: string;
-		readonly hashes: ReadonlyMap<string, string>;
-	}>;
 
-	constructor(directory: string, { id, places, carried }: Meta, fresh: boolean) {
-		this.fresh = fresh;
+	constructor(directory: string, { id, places, carried }: ResumeMeta) {
 		this.#directory = directory;
 		this.carried = carried;
 		this.places = places;
 		this.databases = join(directory, DATABASES);
 		this.history = { id, places, file: join(directory, HISTORY) };
-		this.workspace = once(async () => {
-			const workspace = join(directory, WORKSPACE);
-			return { directory: workspace, hashes: await hashWorkspace(workspace) };
-		});
 	}
 
-	/** Absent when the recorded context differs or when a file is missing. The turn then records again. */
-	static async open(directory: string, { servers, fresh, ...context }: ResumeRequest) {
-		const meta = await readJson(join(directory, META), Meta);
-		if (meta?.invocation !== context.invocation || meta.version !== context.version) return;
-
-		const stored = await databasesIn(join(directory, DATABASES));
-		if (servers.every(server => stored.has(server))) {
-			return new ResumeData(directory, meta, fresh);
-		}
+	/** The workspace after the message with the hash of each file. */
+	async workspace() {
+		const directory = join(this.#directory, WORKSPACE);
+		return { directory, hashes: await hashWorkspace(directory) };
 	}
 
-	/** The provider no longer accepts the history. It never accepts it again. */
-	get lost() {
-		return this.#lost;
+	/** Absent without the data or when the recorded context differs. */
+	static async open(directory: string, context: ResumeContext) {
+		const meta = await readResume(directory, context);
+		if (typeof meta !== 'undefined') return new ResumeData(directory, meta);
 	}
 
-	/** No later session continues the history. One that already copies it still finds its files. */
+	/** The provider never accepts the history again. No later session continues it. One that already copies it still finds its files. */
 	async lose() {
-		this.#lost = true;
-		await rm(join(this.#directory, META), { force: true });
+		await rm(join(this.#directory, RESUME), { force: true });
 	}
 }
 
-export interface RecordedTurn extends Pick<WorldState, 'workspace'> {
-	/** The databases in the evidence of the turn. */
+/** Absent without Resume Data or when it depends on another `context`. */
+export async function readResume(directory: string, context: KnownContext) {
+	const meta = await readJson(join(directory, RESUME), Meta);
+	if (typeof meta !== 'undefined' && isUsable(meta, context)) return meta;
+}
+
+/** What a Session leaves for the next message. */
+export interface ResumeSource extends Pick<WorldState, 'workspace'> {
+	/** The databases in the evidence of the Session. */
 	readonly databases: string;
 	readonly context: ResumeContext;
 	/** Its file must be on the volume of the Store and never change. */
 	readonly history: ResumableHistory;
-	readonly places: Meta['places'];
+	readonly places: ResumeMeta['places'];
 	readonly carried: Totals;
 }
 
 export async function writeResume(
 	directory: string,
-	{ context, history: { id, file }, places, carried, workspace, databases }: RecordedTurn,
+	{ context, history: { id, file }, places, carried, workspace, databases }: ResumeSource,
 ) {
 	await mkdir(directory, { recursive: true });
 	await settleAll([
-		writeJson(join(directory, META), { ...context, id, places, carried } satisfies Meta),
+		writeJson(join(directory, RESUME), {
+			...context,
+			id,
+			places,
+			carried,
+		} satisfies ResumeMeta),
 		// One file on disk. It stays when `asc clean` deletes the raw logs.
 		link(file, join(directory, HISTORY)),
 		copyTree(workspace, join(directory, WORKSPACE)),
 		linkDatabases(databases, join(directory, DATABASES)),
 	]);
+}
+
+/** The listing does not know the temporary directory of the next Invocation. */
+interface KnownContext extends Pick<ResumeContext, 'version'> {
+	readonly invocation?: string;
+}
+
+/** Whether a Session can continue a history that was written in the `recorded` context. */
+export function isUsable(recorded: ResumeContext, { invocation, version }: KnownContext) {
+	const isInPlace = typeof invocation === 'undefined' || recorded.invocation === invocation;
+	return recorded.version === version && isInPlace;
 }

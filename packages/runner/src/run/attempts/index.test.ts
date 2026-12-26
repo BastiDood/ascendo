@@ -116,7 +116,7 @@ function session(id: string, digest: string, { after, reads = false }: Reply = {
 	const observed = reads ? state : {};
 	const stored: Writable<StoredEntry['session']> = {
 		startedAt: id,
-		versions: ['1.0.0'],
+		version: '1.0.0',
 		session: { errors: [] },
 		triggers: [],
 		state,

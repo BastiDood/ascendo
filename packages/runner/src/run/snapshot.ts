@@ -6,7 +6,7 @@ import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll } from '@ascendo/adapter/settle';
 
 import type { Database } from './database.ts';
-import { ifExists, listFiles } from './files.ts';
+import { listFiles } from './files.ts';
 
 const EXTENSION = '.db';
 
@@ -35,10 +35,10 @@ export async function writeDatabases(directory: string, worlds: WorldState['worl
  */
 export async function linkDatabases(from: string, to: string) {
 	await mkdir(to, { recursive: true });
-	const servers = await databasesIn(from);
+	const names = await readdir(from);
 	await settleAll(
-		servers.values().map(async id => {
-			await link(databaseOf(from, id), databaseOf(to, id));
+		names.map(async name => {
+			await link(join(from, name), join(to, name));
 		}),
 	);
 }
@@ -49,17 +49,6 @@ export interface Snapshots {
 
 export async function readDatabase(directory: string, server: string) {
 	return await readFile(databaseOf(directory, server));
-}
-
-/** The IDs of the servers with a database. Git keeps no empty directory. */
-export async function databasesIn(directory: string) {
-	const files = await ifExists(async () => await readdir(directory));
-	return new Set(
-		files
-			?.values()
-			.filter(file => file.endsWith(EXTENSION))
-			.map(file => file.slice(0, -EXTENSION.length)),
-	);
 }
 
 function databaseOf(directory: string, server: string) {

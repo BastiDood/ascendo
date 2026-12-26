@@ -1,7 +1,7 @@
 /**
  * Splits `.ascendo/` by who can use a file. `+pins/` holds the deliberate reference of each
  * harness. `+cache/` holds the sessions that every machine can reuse. `+local/` holds what only
- * this machine can use: what continues a recorded turn, evidence with Git files, and everything
+ * this machine can use: Resume Data, evidence with Git files, and everything
  * that is cheap to rebuild. Git ignores `+local/`.
  */
 
@@ -84,9 +84,9 @@ export function evidenceDirectory(root: string) {
 	return join(localDirectory(root), '+evidence');
 }
 
-/** What continues the turns that this machine recorded. */
-export function recordingsDirectory(root: string) {
-	return join(localDirectory(root), '+recordings');
+/** What continues the conversations of this machine. */
+export function resumeDirectory(root: string) {
+	return join(localDirectory(root), '+resume');
 }
 
 /** One lock file for each chain. */
@@ -109,7 +109,7 @@ export function htmlDirectory(root: string) {
 }
 
 /** What `asc clean logs` keeps below `+local/`. Rebuilding anything else costs no Session. */
-export const KEPT_LOCAL: readonly string[] = ['+evidence', '+recordings', '+types'];
+export const KEPT_LOCAL: readonly string[] = ['+evidence', '+resume', '+types'];
 
 /** The output that is cheap to rebuild. A consumer of the Runner writes its own output below it. */
 export function localDirectory(root: string) {

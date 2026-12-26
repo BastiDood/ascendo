@@ -11,7 +11,7 @@ import {
 	evidenceDirectory,
 	locksDirectory,
 	logsDirectory,
-	recordingsDirectory,
+	resumeDirectory,
 	stagingDirectory,
 } from '#artifacts.ts';
 
@@ -64,10 +64,10 @@ export type StoredSession = Readonly<z.infer<typeof StoredSession>>;
 export const StoredSession = z.strictObject({
 	/** An ISO instant. */
 	startedAt: z.string(),
-	/** The ID of the recorded session that this one continues. */
+	/** The ID of the Session that answered the message before. */
 	continues: z.string().exactOptional(),
-	/** The harness versions that ran the session and recorded the turns that it continues. */
-	versions: z.tuple([z.string()], z.string()).readonly(),
+	/** The harness version that ran the session. A later message of an Attempt never runs on another one. */
+	version: z.string(),
 	session: SessionDescription,
 	/** The excerpts that fired, which the report names after the triggers of the case. */
 	triggers: z.array(StoredExcerptId),
@@ -127,10 +127,11 @@ export interface StoredEntry extends ReusableSession {
 /** Where a new session writes its parts before they move into place. */
 export interface StagedSession {
 	readonly evidence: string;
-	readonly recording: string;
+	readonly resume: string;
 }
 
-interface ScoreTexts {
+interface WrittenScore {
+	readonly digest: string;
 	/** The score without what a grader wrote. */
 	readonly shared: string;
 	readonly full: string;
@@ -140,8 +141,8 @@ interface FilledSession {
 	readonly session: StoredSession;
 	/** The evidence holds a file that Git interprets. */
 	readonly hasGitFile: boolean;
-	/** The session is a turn that later sessions continue. */
-	readonly recorded: boolean;
+	/** The next message of the Attempt can follow. */
+	readonly resumable: boolean;
 }
 
 /**
@@ -151,7 +152,7 @@ interface FilledSession {
 export class Store {
 	readonly #cache: string;
 	readonly #evidence: string;
-	readonly #recordings: string;
+	readonly #resume: string;
 	readonly #locks: string;
 	readonly #logs: string;
 	readonly #staging: string;
@@ -161,7 +162,7 @@ export class Store {
 	constructor(root: string, harness: string, restore: PathMap = text => text) {
 		this.#cache = join(cacheDirectory(root), harness);
 		this.#evidence = join(evidenceDirectory(root), harness);
-		this.#recordings = join(recordingsDirectory(root), harness);
+		this.#resume = join(resumeDirectory(root), harness);
 		this.#locks = join(locksDirectory(root), harness);
 		this.#logs = join(logsDirectory(root), harness);
 		this.#staging = join(stagingDirectory(root), harness);
@@ -233,11 +234,11 @@ export class Store {
 		const entry = join(staged.path, '+entry');
 		const parts = {
 			evidence: join(staged.path, EVIDENCE),
-			recording: join(staged.path, '+recording'),
+			resume: join(staged.path, '+resume'),
 		};
 		await settleAll([entry, parts.evidence].map(async path => await makeDirectory(path)));
 
-		const { session, hasGitFile, recorded } = await fill(parts);
+		const { session, hasGitFile, resumable } = await fill(parts);
 		await writeJson(join(entry, SESSION), session);
 
 		const directory = join(this.#cache, chain, id);
@@ -249,7 +250,7 @@ export class Store {
 		} else {
 			await move(parts.evidence, join(entry, EVIDENCE));
 		}
-		if (recorded) await place(parts.recording, this.recordingOf(id), rollback);
+		if (resumable) await place(parts.resume, this.resumeOf(id), rollback);
 		await place(entry, directory);
 
 		// Publication transfers ownership of the private parts to the stored Session.
@@ -261,11 +262,6 @@ export class Store {
 			throw new TypeError(`Invalid stored session \`${id}\`.`);
 		}
 		return read;
-	}
-
-	/** What continues a recorded turn. */
-	recordingOf(id: string) {
-		return join(this.#recordings, id);
 	}
 
 	async #readEntry(chain: string, id: string) {
@@ -306,6 +302,11 @@ export class Store {
 		}
 	}
 
+	/** What the next message after the Session continues. */
+	resumeOf(id: string) {
+		return join(this.#resume, id);
+	}
+
 	/**
 	 * Absent when no grader with this digest scored the session or when the score is unreadable. Its
 	 * texts are withheld when this machine lacks the evidence.
@@ -324,17 +325,15 @@ export class Store {
 		return full ?? shared;
 	}
 
-	/** The caller holds the lock of the chain. */
+	/** Only a fresh grade of local Evidence writes a score. The caller holds the lock of the chain. */
 	async writeScore(
-		{ directory, evidence }: Pick<StoredEntry, 'directory' | 'evidence'>,
-		digest: string,
-		{ shared, full }: ScoreTexts,
+		{ directory }: Pick<StoredEntry, 'directory'>,
+		{ directory: evidence }: StoredEvidence,
+		{ digest, shared, full }: WrittenScore,
 	) {
 		// A reader takes the shared score as the proof that the other one is complete.
-		if (typeof evidence !== 'undefined') {
-			const { scores } = filesOf(evidence.directory);
-			await this.#replace(scoreOf(scores, digest), full);
-		}
+		const { scores } = filesOf(evidence);
+		await this.#replace(scoreOf(scores, digest), full);
 		await this.#replace(scoreOf(join(directory, SCORES), digest), shared);
 	}
 
@@ -384,7 +383,7 @@ export class Store {
 		});
 	}
 
-	/** Everything that quotes a session and everything that continues a recorded turn. The scores stay. */
+	/** Everything that quotes a session and all Resume Data. The scores stay. */
 	async listTranscripts() {
 		const chains = await this.listChains();
 		const shared = await Promise.all(
@@ -394,7 +393,7 @@ export class Store {
 				return await existing(paths);
 			}),
 		);
-		const local = await existing([this.#evidence, this.#recordings]);
+		const local = await existing([this.#evidence, this.#resume]);
 		return [...shared.flat(), ...local];
 	}
 
@@ -407,11 +406,7 @@ export class Store {
 		const ids = new Set([REACHED, BLOCKED, ...lists.flat()]);
 		const entries = await entriesOf(this.#evidence);
 		const evidence = directoriesOf(entries).map(chain => join(this.#evidence, chain));
-		const parents = [
-			this.#recordings,
-			...evidence,
-			...chains.map(({ directory }) => directory),
-		];
+		const parents = [this.#resume, ...evidence, ...chains.map(({ directory }) => directory)];
 		const orphans: string[] = [];
 		await Promise.all(
 			parents.map(async parent => {
