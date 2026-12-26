@@ -1,5 +1,6 @@
+import { isCounted } from '@ascendo/reporter';
+
 import { CONDITIONS, type Condition } from '#run/condition.ts';
-import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import {
 	hypothesisOf,
@@ -27,37 +28,28 @@ interface Trial {
 	readonly cases: number;
 	/** Use the same pinned Plugin tally for every Case in this synthetic Suite. */
 	readonly pin?: Tally;
-	readonly roots?: ReadonlyMap<string, PlannedTurn> | undefined;
 	/** The Case and Attempt indexes start at zero. */
 	readonly draw: (index: number, condition: Condition, attempt: number) => Draw;
 }
 
-interface Scores extends Record<Condition, number[]> {
-	readonly root: PlannedTurn | undefined;
-}
-
 interface Sample {
-	readonly scores: Scores[];
+	readonly scores: Record<Condition, number[]>[];
 	paid: number;
-	completed: number;
+	counted: number;
 	triggered?: number;
 }
 
 export type Outcome = ReturnType<typeof runTrial>;
 
 /** Plan once against the Baseline Condition. Judge against the Pin when there is one. */
-export function runTrial({ role, cases, pin, roots, draw }: Trial) {
+export function runTrial({ role, cases, pin, draw }: Trial) {
 	const sample: Sample = {
-		scores: Array.from({ length: cases }, (_, index) => ({
-			baseline: [],
-			plugin: [],
-			root: roots?.get(String(index)),
-		})),
+		scores: Array.from({ length: cases }, () => ({ baseline: [], plugin: [] })),
 		paid: 0,
-		completed: 0,
+		counted: 0,
 	};
 
-	const { runs, final } = runWaves(cases, (from, to) => drawWave(draw, from, to, sample));
+	const { runs, final } = runWaves((from, to) => drawWave(draw, from, to, sample));
 	const { scores, ...counts } = sample;
 	const judged = scores.map(
 		({ baseline, plugin }, index) =>
@@ -73,7 +65,6 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 		role,
 		typeof pin === 'undefined' ? hypothesisOf(role) : NON_REGRESSION,
 		judged,
-		roots,
 	);
 
 	// A Pin changes the reference for the Verdict. The Waves always compare against Baseline.
@@ -86,7 +77,7 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 	return { verdict, reason, finished: cases * CONDITIONS.length * runs, runs, ...counts };
 }
 
-/** Append only the new Attempts. The planner counts Cases with completed Runs on both sides. */
+/** Append only the new Attempts. The planner counts Cases with counted Runs on both sides. */
 function drawWave(draw: Trial['draw'], from: number, to: number, sample: Sample) {
 	for (const [index, scores] of sample.scores.entries()) {
 		for (const condition of CONDITIONS) {
@@ -97,8 +88,8 @@ function drawWave(draw: Trial['draw'], from: number, to: number, sample: Sample)
 					sample.triggered ??= 0;
 					if (triggered && status === 'completed') ++sample.triggered;
 				}
-				if (status !== 'completed') continue;
-				++sample.completed;
+				if (!isCounted(status)) continue;
+				++sample.counted;
 				scores[condition].push(score);
 			}
 		}

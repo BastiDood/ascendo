@@ -1,11 +1,9 @@
 import type { Interval, RoleVerdict, Verdict } from '@ascendo/reporter';
 import { fsum } from 'd3-array';
-import type { Writable } from 'type-fest';
 
-import type { PlannedTurn } from '#run/plan/index.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
-import { Evidence, isCounted, rateOf, type CountedCase } from './evidence.ts';
+import { Evidence, isComparable, rateOf, type CountedCase } from './evidence.ts';
 import { detectable, MARGIN, unionOf, type Tally } from './statistics.ts';
 
 export { VERDICTS, type RoleVerdict, type Verdict } from '@ascendo/reporter';
@@ -31,12 +29,11 @@ export interface JudgedCase {
 export function judgeRoles(
 	cases: readonly JudgedCase[],
 	hypothesisFor: (role: Role) => Hypothesis,
-	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
 	return ROLES.reduce<RoleVerdict[]>((verdicts, role) => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
 		if (members.length > 0) {
-			const { verdict } = judgeRole(role, hypothesisFor(role), members, roots);
+			const { verdict } = judgeRole(role, hypothesisFor(role), members);
 			verdicts.push(verdict);
 		}
 		return verdicts;
@@ -44,25 +41,16 @@ export function judgeRoles(
 }
 
 /** The planner and the Verdict share the same evidence in each simulated Role. */
-export function judgeRole(
-	role: Role,
-	hypothesis: Hypothesis,
-	members: Iterable<JudgedCase>,
-	roots?: ReadonlyMap<string, PlannedTurn>,
-) {
+export function judgeRole(role: Role, hypothesis: Hypothesis, members: Iterable<JudgedCase>) {
 	const counted: CountedCase[] = [];
 	const excluded: string[] = [];
 	for (const member of members) {
-		if (!isCounted(member)) {
+		if (!isComparable(member)) {
 			excluded.push(member.id);
 			continue;
 		}
 
-		counted.push({
-			subject: member.subject,
-			reference: member.reference,
-			root: roots?.get(member.id),
-		});
+		counted.push(member);
 	}
 
 	if (counted.length === 0) {
@@ -77,10 +65,8 @@ export function judgeRole(
 	}
 
 	const evidence = new Evidence(counted);
-	const { estimate, pooled, shared } = evidence;
-
-	// The paired interval assumes independent Cases. Shared branches contribute one sum per start.
-	const union = unionOf(pooled, shared ?? evidence.sample?.interval);
+	const { estimate, pooled, sample } = evidence;
+	const union = unionOf(pooled, sample?.interval);
 
 	// A difference of scores lies in [-1, 1]. The reported interval thus does too.
 	const interval = {
@@ -88,7 +74,7 @@ export function judgeRole(
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
 
-	const verdict: Writable<RoleVerdict> = {
+	const verdict: RoleVerdict = {
 		role,
 		...hypothesis,
 		cases: counted.length,
@@ -100,7 +86,6 @@ export function judgeRole(
 		verdict: verdictOf(hypothesis, interval),
 		detectable: detectable(union, estimate),
 	};
-	if (typeof evidence.recordings !== 'undefined') verdict.recordings = evidence.recordings;
 
 	return { verdict, evidence };
 }

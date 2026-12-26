@@ -1,7 +1,5 @@
 import { assert, describe, expect, test } from 'vitest';
 
-import type { PlannedTurn } from '#run/plan/index.ts';
-
 import { hypothesisOf, judgeRoles, NON_REGRESSION, verdictOf, type JudgedCase } from './verdict.ts';
 
 const target = hypothesisOf('target');
@@ -120,7 +118,7 @@ describe(judgeRoles, () => {
 		expect(targets.detectable).toBeCloseTo((4.3027 / 3) * (1 + 0.8416 / 1.96), 3);
 	});
 
-	test('names the cases without a completed run on both sides', () => {
+	test('names the cases without a counted run on both sides', () => {
 		expect.assertions(1);
 
 		const withoutReference = {
@@ -181,83 +179,12 @@ describe(judgeRoles, () => {
 	});
 });
 
-describe('shared Recordings', () => {
-	test('keeps Newcombe when the bound across starts alone would report a gain against the Pin', () => {
-		expect.assertions(2);
-
-		// Each pair gains 0.05 in total. The shared lower bound is
-		// 1.025 * (1/80)^(1/200) - 1 > 0. The pooled rates are too close to establish a gain.
-		const roots = new Map<string, PlannedTurn>();
-		const cases: JudgedCase[] = [];
-		for (let i = 0; i < 200; ++i) {
-			const root: PlannedTurn = {};
-			roots.set(`gain-${i}`, root);
-			roots.set(`loss-${i}`, root);
-			cases.push(judged(`gain-${i}`, 'target', 3, 0), judged(`loss-${i}`, 'target', 0, 2.85));
-		}
-
-		const [result] = judgeRoles(cases, () => NON_REGRESSION, roots);
-		assert(typeof result?.interval !== 'undefined');
-		expect(result.interval.lower).toBeCloseTo(-0.015, 3);
-		expect(result.verdict).toBe('SUSTAINED');
-	});
-
-	test('keeps Case weights when all gains come from a single start', () => {
-		expect.assertions(4);
-
-		const root: PlannedTurn = {};
-		const shared = Array.from({ length: 6 }, (_, i) => judged(`shared-${i}`, 'target', 3, 0));
-		const standalone = Array.from({ length: 6 }, (_, i) =>
-			judged(`alone-${i}`, 'target', 3, 3),
-		);
-		const cases = [...shared, ...standalone];
-		const roots = new Map(shared.map(({ id }) => [id, root] as const));
-		const [ordinary] = judgeRoles(cases, hypothesisOf);
-		const [withRoots] = judgeRoles(cases, hypothesisOf, roots);
-
-		assert(typeof ordinary !== 'undefined');
-		assert(typeof withRoots !== 'undefined');
-
-		expect(ordinary.verdict).toBe('IMPROVED');
-		expect(withRoots.estimate).toBe(ordinary.estimate);
-		expect(withRoots.interval).toStrictEqual({ lower: -1, upper: 1 });
-		expect(withRoots.verdict).toBe('INCONCLUSIVE');
-	});
-
-	test('requires distinct starts to sustain a Canary', () => {
-		expect.assertions(4);
-
-		const cases = canaries(12);
-		const root: PlannedTurn = {};
-		const shared = new Map(cases.map(({ id }) => [id, root] as const));
-		const distinct = new Map(cases.map(({ id }) => [id, {}] as const));
-		const [one] = judgeRoles(cases, hypothesisOf, shared);
-		const [many] = judgeRoles(cases, hypothesisOf, distinct);
-
-		assert(typeof one !== 'undefined');
-		assert(typeof many !== 'undefined');
-
-		expect(one.verdict).toBe('INCONCLUSIVE');
-		expect(many.verdict).toBe('SUSTAINED');
-		expect(one.recordings).toStrictEqual({
-			cases: 12,
-			roots: 1,
-			largest: 12,
-		});
-		expect(many.recordings).toStrictEqual({
-			cases: 12,
-			roots: 12,
-			largest: 1,
-		});
-	});
-});
-
 /** Canaries that pass all three runs in both conditions. */
 function canaries(count: number) {
 	return Array.from({ length: count }, (_, index) => judged(`c${index}`, 'canary', 3, 3));
 }
 
-/** A case with three completed runs in each condition and the given sums of scores. */
+/** A case with three Counted Runs in each condition and the given sums of scores. */
 function judged(id: string, role: JudgedCase['role'], subject: number, reference: number) {
 	return {
 		id,

@@ -1,22 +1,25 @@
 import type { Trigger } from '@ascendo/core';
-import type {
-	CaseSummary,
-	ComparedCaseSummary,
-	ComparedRoleSummary,
-	ConditionResult,
-	ConditionSummary,
-	GraderOutcome,
-	GraderSummary,
-	MeasuredSummary,
-	ScoredRun,
-	SuiteSummary,
-	Summary,
-	TriggerCount,
-	TriggerReading,
+import {
+	isCounted,
+	lastMessage,
+	type AnsweredMessage,
+	type CaseSummary,
+	type ComparedCaseSummary,
+	type ComparedRoleSummary,
+	type ConditionResult,
+	type ConditionSummary,
+	type GraderOutcome,
+	type GraderSummary,
+	type MeasuredSummary,
+	type ScoredRun,
+	type SuiteSummary,
+	type Summary,
+	type TriggerCount,
+	type TriggerReading,
 } from '@ascendo/reporter';
 import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
-import type { Writable } from 'type-fest';
+import type { NonEmptyTuple, Writable } from 'type-fest';
 
 import type { Condition } from '#run/condition.ts';
 import { compareTriggers, triggerKey } from '#run/invoked.ts';
@@ -107,7 +110,14 @@ export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseIn
 			role,
 			plugin,
 			triggers: readTriggers(
-				pluginRuns.filter(({ status }) => isCompleted(status)),
+				// Only a completed Run received the message of the Case.
+				pluginRuns.reduce<TriggerSample[]>((samples, run) => {
+					if (run.status === 'completed') {
+						const { triggers } = lastMessage(run);
+						samples.push({ score: run.score, triggers });
+					}
+					return samples;
+				}, []),
 				triggers,
 			),
 			flags: [],
@@ -115,10 +125,8 @@ export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseIn
 	});
 }
 
-/** A Session that could fire a Trigger. A Recording has no score. */
-export interface TriggerSample extends Pick<ScoredRun, 'triggers'> {
-	readonly score?: number;
-}
+/** A Run that could fire a Trigger. */
+interface TriggerSample extends Pick<ScoredRun, 'score'>, Pick<AnsweredMessage, 'triggers'> {}
 
 interface FiredTrigger {
 	readonly trigger: Trigger;
@@ -126,7 +134,7 @@ interface FiredTrigger {
 }
 
 /** Counts the Sessions that fired each Trigger. Each of them lists a Trigger once. */
-export function readTriggers(
+function readTriggers(
 	samples: readonly TriggerSample[],
 	{ checked, expected }: TriggerExpectation,
 ) {
@@ -149,6 +157,7 @@ export function readTriggers(
 	});
 
 	return {
+		runs: samples.length,
 		checked,
 		expected: wanted,
 		unexpected: seen
@@ -194,13 +203,13 @@ export function compareCases(runs: Iterable<ScoredRun>, cases: readonly CaseSumm
 	});
 }
 
-/** Summarizes the completed runs of one condition of one case; `finished` counts the errored runs too. */
+/** Summarizes the counted runs of one condition of one case; `finished` counts the errored runs too. */
 function summarizeRuns(finished: readonly ScoredRun[]) {
 	const scores: number[] = [];
-	const graderScores = new Map<string, [number, ...number[]]>();
+	const graderScores = new Map<string, Writable<NonEmptyTuple<number>>>();
 	const unavailable = new Map<string, number>();
 	for (const { status, score, graders } of finished) {
-		if (!isCompleted(status)) continue;
+		if (!isCounted(status)) continue;
 
 		scores.push(score);
 		for (const grader of graders) {
@@ -238,12 +247,7 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 	} satisfies ConditionResult;
 }
 
-/** Only a completed run counts; an errored session may have stopped before its triggers and graders. */
-function isCompleted(status: ScoredRun['status']) {
-	return status === 'completed';
-}
-
-export function summarize(scores: readonly [number, ...number[]]): MeasuredSummary;
+export function summarize(scores: NonEmptyTuple<number>): MeasuredSummary;
 export function summarize(scores: readonly number[]): Summary;
 export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
@@ -347,7 +351,7 @@ export function summarizeSuite(conditions: Iterable<SuiteCondition>) {
 	return suite;
 }
 
-/** Average the Case rates already computed up to the shortest completed series. */
+/** Average the Case rates already computed up to the shortest series. */
 function ratesUpTo(depth: number, key: 'passAtK' | 'passHatK', cases: readonly Summary[]) {
 	return Array.from(
 		{ length: depth },

@@ -103,16 +103,14 @@ function own(edit: string, attempts: readonly Attempt[]) {
 	return length;
 }
 
-let started = 0;
-
 function attemptOf(triggered: boolean, digest: string, score: number) {
-	const id = String(++started).padStart(12, '0');
 	return {
-		id,
-		startedAt: id,
+		// Neither the reuse rule nor the simulation reads them.
+		id: '',
+		startedAt: '',
 		completed: true,
 		state: { [EXCERPT]: digest },
-		observed: { whole: [], excerpts: triggered ? { [EXCERPT]: digest } : {} },
+		observed: triggered ? { [EXCERPT]: digest } : {},
 		draw: { status: 'completed', score, triggered },
 	} satisfies Attempt;
 }

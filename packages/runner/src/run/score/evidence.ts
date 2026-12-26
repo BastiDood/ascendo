@@ -1,97 +1,62 @@
 import { fsum } from 'd3-array';
 
-import type { PlannedTurn } from '#run/plan/index.ts';
-
 import {
 	newcombe,
 	paired,
 	pooledOf,
-	startInterval,
 	type Interval,
 	type PairedSample,
 	type Pooled,
 	type Tally,
 } from './statistics.ts';
 
-export interface RecordingCounts {
-	readonly cases: number;
-	readonly roots: number;
-	readonly largest: number;
-}
-
-/** The tallies of one counted case: a completed run on both sides. */
+/** The tallies of one counted case: a counted run on both sides. */
 export interface CountedCase {
-	readonly root?: PlannedTurn | undefined;
 	readonly subject: Tally;
 	readonly reference: Tally;
 }
 
-/** Group completed pairs by first Turn. Each standalone Case contributes one start. */
+/** What a Verdict and the planner read of the counted Cases. Every Case counts equally. */
 export class Evidence {
-	readonly recordings?: RecordingCounts;
-	readonly shared?: Interval;
 	readonly subject: Pooled;
 	readonly reference: Pooled;
 	readonly pooled: Interval;
 	readonly estimate: number;
-
-	readonly #differences: readonly number[];
-	#sample: PairedSample;
+	/** Absent for one Case. */
+	readonly sample: PairedSample;
 
 	constructor(counted: readonly CountedCase[]) {
-		const starts = new Map<PlannedTurn, number[]>();
-		const sums: number[] = [];
-		let largest = 0;
-
-		this.#differences = counted.map(({ subject, reference, root }) => {
-			const difference = rateOf(subject) - rateOf(reference);
-
-			if (typeof root === 'undefined') {
-				sums.push(difference);
-			} else {
-				const group = starts.getOrInsertComputed(root, () => []);
-				group.push(difference);
-				largest = Math.max(largest, group.length);
-			}
-
-			return difference;
-		});
-
-		if (starts.size > 0) {
-			this.recordings = { cases: counted.length - sums.length, roots: starts.size, largest };
-		}
-
-		if (largest > 1) {
-			for (const group of starts.values()) sums.push(fsum(group));
-			this.shared = startInterval(largest, counted.length, sums);
-		}
-
+		const differences = counted.map(
+			({ subject, reference }) => rateOf(subject) - rateOf(reference),
+		);
 		this.subject = pooledOf(counted, ({ subject }) => subject);
 		this.reference = pooledOf(counted, ({ reference }) => reference);
 		this.pooled = newcombe(this.subject, this.reference);
-		this.estimate = fsum(this.#differences) / this.#differences.length;
-	}
-
-	/** A shared Verdict never reads the paired spread. Planning first checks the start floor. */
-	get sample() {
-		this.#sample ??= paired(this.estimate, this.#differences);
-		return this.#sample;
+		this.estimate = fsum(differences) / differences.length;
+		this.sample = paired(this.estimate, differences);
 	}
 }
 
-/** The mean score of the subject minus that of the reference; absent unless both completed a run. */
+/** The mean score of the subject minus that of the reference; absent unless both have a counted run. */
 export function differenceOf(subject: Tally, reference: Tally) {
-	if (!isCounted({ subject, reference })) return;
+	if (!isComparable({ subject, reference })) return;
 
 	return rateOf(subject) - rateOf(reference);
 }
 
-/** A case counts when both sides completed a run. */
-export function isCounted({ subject, reference }: CountedCase) {
+type RunCount = Pick<Tally, 'runs'>;
+
+interface ComparedRuns {
+	readonly subject: RunCount;
+	readonly reference: RunCount;
+}
+
+/** A Case counts when both sides have a counted Run. */
+export function isComparable({ subject, reference }: ComparedRuns) {
 	return subject.runs > 0 && reference.runs > 0;
 }
 
-/** The mean score of the completed runs of a tally; it needs a completed run. */
+/** The mean score of the counted runs of a tally; it needs one. */
 export function rateOf({ total, runs }: Tally) {
 	return total / runs;
 }

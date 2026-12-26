@@ -1,15 +1,13 @@
-import type { WaveStop } from '@ascendo/reporter';
+import { isCounted, type FinishedRun, type WaveStop } from '@ascendo/reporter';
 import { fsum, mean, variance } from 'd3-array';
 
 import type { Condition } from '#run/condition.ts';
-import type { PlannedTurn } from '#run/plan/index.ts';
 
-import { Evidence } from './evidence.ts';
+import { Evidence, isComparable } from './evidence.ts';
 import {
 	detectable,
 	MARGIN,
 	newcombe,
-	startFloor,
 	unionOf,
 	type Interval,
 	type Pooled,
@@ -21,9 +19,8 @@ export const TARGET = MARGIN;
 
 export type { SizingReason, WaveStop } from '@ascendo/reporter';
 
-/** The scores of the completed runs of one counted case. */
+/** The scores of the counted runs of one case. */
 export interface SizedCase {
-	readonly root?: PlannedTurn | undefined;
 	readonly baseline: readonly number[];
 	readonly plugin: readonly number[];
 }
@@ -32,7 +29,7 @@ export interface SizedCase {
 export interface SizedRun {
 	readonly case: string;
 	readonly condition: Condition;
-	readonly status: 'completed' | 'errored';
+	readonly status: FinishedRun['status'];
 	readonly score: number;
 }
 
@@ -52,45 +49,33 @@ interface Spread {
 	readonly cases: number;
 	readonly critical: number;
 	readonly estimate: number;
-	/** The planner keeps the paired spread even when sibling changes cancel within a start. */
 	readonly union: Interval;
-	readonly shared: Interval | undefined;
 	readonly between: number;
 	readonly perRun: number;
 	readonly plugin: number;
 	readonly baseline: number;
 }
 
-/** The cases among `ids` with a completed run in each condition, the same cases that a verdict counts. */
-export function sizedCasesOf(
-	ids: Iterable<string>,
-	runs: Iterable<SizedRun | InterruptedRun>,
-	roots?: ReadonlyMap<string, PlannedTurn>,
-) {
-	interface Scores extends Record<Condition, number[]> {
-		root?: PlannedTurn;
-	}
-
-	const scores = new Map<string, Scores>();
-	for (const id of ids) {
-		const entry: Scores = { baseline: [], plugin: [] };
-		const root = roots?.get(id);
-		if (typeof root !== 'undefined') entry.root = root;
-		scores.set(id, entry);
-	}
+/** The cases among `ids` with a counted run in each condition, the same cases that a verdict counts. */
+export function sizedCasesOf(ids: Iterable<string>, runs: Iterable<SizedRun | InterruptedRun>) {
+	const scores = new Map<string, Record<Condition, number[]>>();
+	for (const id of ids) scores.set(id, { baseline: [], plugin: [] });
 
 	for (const run of runs) {
-		if (run.status === 'completed') scores.get(run.case)?.[run.condition].push(run.score);
+		if (run.status === 'interrupted' || !isCounted(run.status)) continue;
+		scores.get(run.case)?.[run.condition].push(run.score);
 	}
 
 	return countedCases(scores.values());
 }
 
-/** Each Case needs completed Runs on both sides before the planner can use its variance. */
+/** Each Case needs counted Runs on both sides before the planner can use its variance. */
 export function countedCases(scores: Iterable<SizedCase>) {
 	const cases: SizedCase[] = [];
 	for (const sized of scores) {
-		if (sized.baseline.length > 0 && sized.plugin.length > 0) cases.push(sized);
+		const { baseline, plugin } = sized;
+		const subject = { runs: plugin.length };
+		if (isComparable({ subject, reference: { runs: baseline.length } })) cases.push(sized);
 	}
 	return cases;
 }
@@ -102,12 +87,8 @@ export function countedCases(scores: Iterable<SizedCase>) {
  * decision is made once and reads the width of the interval, never the verdict: deciding again after
  * every wave would let the stop follow the estimate and inflate the false verdicts.
  */
-export function plannedRuns(
-	cases: readonly SizedCase[],
-	{ runs, maxRuns }: Budget,
-	selected = cases.length,
-) {
-	const spread = spreadOf(cases, selected);
+export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budget) {
+	const spread = spreadOf(cases);
 	if (typeof spread === 'undefined') return runs;
 	if (detectable(spread.union, spread.estimate) <= TARGET) return runs;
 
@@ -129,7 +110,7 @@ export function waveStopOf(
 	{ runs, maxRuns }: Budget,
 	evidence?: Evidence,
 ): WaveStop {
-	const spread = spreadOf(cases, cases.length, evidence);
+	const spread = spreadOf(cases, evidence);
 	if (typeof spread === 'undefined') return { runs, reason: 'needs-cases' };
 	if (detectable(spread.union, spread.estimate) <= TARGET) return { runs, reason: 'reached' };
 
@@ -170,33 +151,26 @@ function neededRuns(spread: Spread, runs: number) {
 	return reached;
 }
 
-/** Only predict more Runs when the starting points permit the target. */
-function spreadOf(cases: readonly SizedCase[], selected: number, known?: Evidence) {
+/** One case has no spread to measure. */
+function spreadOf(cases: readonly SizedCase[], known?: Evidence) {
 	if (cases.length < 2) return;
 
 	const evidence =
 		known ??
 		new Evidence(
-			cases.map(({ baseline, plugin, root }) => ({
-				root,
+			cases.map(({ baseline, plugin }) => ({
 				subject: tallyOf(plugin),
 				reference: tallyOf(baseline),
 			})),
 		);
 
-	const { recordings } = evidence;
-	if (typeof recordings !== 'undefined' && recordings.largest > 1) {
-		const starts = cases.length - recordings.cases + recordings.roots;
-		if (startFloor({ groups: starts, largest: recordings.largest, selected }) > TARGET) return;
-	}
-
-	const { sample, shared, estimate, pooled, subject: plugin, reference: baseline } = evidence;
+	const { sample, estimate, pooled, subject: plugin, reference: baseline } = evidence;
 	if (typeof sample === 'undefined') throw new TypeError('Missing spread for two or more Cases.');
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
 	const baselineRun = perRunOf(cases, 'baseline', baseline);
 
-	// The noise that the runs of each case add to its difference at the runs that it completed.
+	// The noise that the runs of each case add to its difference at its counted runs.
 	const noise = fsum(
 		cases,
 		({ plugin, baseline }) => pluginRun / plugin.length + baselineRun / baseline.length,
@@ -205,8 +179,7 @@ function spreadOf(cases: readonly SizedCase[], selected: number, known?: Evidenc
 	return {
 		cases: cases.length,
 		estimate,
-		union: unionOf(pooled, sample.interval, shared),
-		shared,
+		union: unionOf(pooled, sample.interval),
 		critical: sample.critical,
 		between: Math.max(0, sample.spread - noise / cases.length),
 		perRun: pluginRun + baselineRun,
@@ -232,7 +205,7 @@ function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes,
 
 /** The interval at `runs` per case with the rate of each condition and the spread held. */
 function predictedUnion(
-	{ cases, critical, estimate, between, perRun, plugin, baseline, shared }: Spread,
+	{ cases, critical, estimate, between, perRun, plugin, baseline }: Spread,
 	runs: number,
 ) {
 	const total = cases * runs;
@@ -242,17 +215,15 @@ function predictedUnion(
 			{ successes: baseline * total, runs: total },
 		),
 		around(estimate, critical * Math.sqrt((between + perRun / runs) / cases)),
-		shared,
 	);
 }
 
 /** The interval with endless runs: only the spread between the cases is left. */
-function limitUnion({ cases, critical, estimate, between, plugin, baseline, shared }: Spread) {
+function limitUnion({ cases, critical, estimate, between, plugin, baseline }: Spread) {
 	const difference = plugin - baseline;
 	return unionOf(
 		{ lower: difference, upper: difference },
 		around(estimate, critical * Math.sqrt(between / cases)),
-		shared,
 	);
 }
 

@@ -145,16 +145,17 @@ function passes(runs: number) {
 }
 
 describe(sizedCasesOf, () => {
-	test('a case counts only with a completed run in each condition as a verdict counts it', () => {
+	test('a Case counts only with a completed or blocked Run in each Condition as a Verdict counts it', () => {
 		expect.assertions(1);
 
 		const runs = [
 			{ case: 'a', condition: 'baseline', status: 'completed', score: 1 },
 			{ case: 'a', condition: 'plugin', status: 'completed', score: 0.5 },
 			{ case: 'a', condition: 'plugin', status: 'errored', score: 0 },
+			{ case: 'a', condition: 'plugin', status: 'blocked', score: 0 },
 			{ case: 'b', condition: 'baseline', status: 'completed', score: 1 },
 			{ case: 'b', condition: 'plugin', status: 'errored', score: 0 },
 		] as const;
-		expect(sizedCasesOf(['a', 'b'], runs)).toStrictEqual([{ baseline: [1], plugin: [0.5] }]);
+		expect(sizedCasesOf(['a', 'b'], runs)).toStrictEqual([{ baseline: [1], plugin: [0.5, 0] }]);
 	});
 });

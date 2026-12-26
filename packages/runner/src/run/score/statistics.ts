@@ -32,21 +32,21 @@ export interface Pooled {
 	readonly runs: number;
 }
 
-/** The completed runs of one condition of one case. */
+/** The counted runs of one condition of one case. */
 export interface Tally {
 	readonly runs: number;
 	/** The sum of the scores, as fractional passes. */
 	readonly total: number;
 }
 
-/** The scores of the completed runs of one side of several cases, as fractional passes. */
+/** The scores of the counted runs of one side of several cases, as fractional passes. */
 export function pooledOf<Case>(cases: Iterable<Case>, sideOf: (entry: Case) => Tally) {
 	const successes = new Adder();
 	let runs = 0;
 	for (const entry of cases) {
-		const { total, runs: completed } = sideOf(entry);
+		const { total, runs: counted } = sideOf(entry);
 		successes.add(total);
-		runs += completed;
+		runs += counted;
 	}
 
 	return { successes: successes.valueOf(), runs } satisfies Pooled;
@@ -98,59 +98,6 @@ export function paired(center: number, differences: readonly number[]) {
 	return { spread, critical, interval: { lower: center - half, upper: center + half } };
 }
 
-/**
- * An independent start contributes the sum of its Case differences. For either sign the
- * factors 1 +/- sum / scale are nonnegative. Independence, AM-GM and Markov bound their
- * product even when starts have different sizes and expected gains. See the scoring
- * architecture for the inversion. Split each tail across scales before looking at the scores.
- */
-export function startInterval(largest: number, cases: number, sums: readonly number[]) {
-	const groups = sums.length;
-	if (groups === 1) return { lower: -1, upper: 1 };
-
-	// The first scale is tight for consistent gains. Larger scales tolerate opposing gains.
-	const scales = 1 + Math.ceil(Math.log2(groups) / 2);
-	let lower = -1;
-	let upper = 1;
-	for (let index = 0; index < scales; ++index) {
-		const scale = largest * 2 ** index;
-
-		// The shares 1/2, 1/6, 1/12, ... telescope to one.
-		const logRisk = Math.log(TAIL / ((index + 1) * (index + 2)));
-		let positive = logRisk;
-		let negative = logRisk;
-		for (const sum of sums) {
-			const ratio = sum / scale;
-			positive += Math.log1p(ratio);
-			negative += Math.log1p(-ratio);
-		}
-
-		const factor = (groups * scale) / cases;
-		lower = Math.max(lower, factor * Math.expm1(positive / groups));
-		upper = Math.min(upper, -factor * Math.expm1(negative / groups));
-	}
-
-	return { lower, upper };
-}
-
-/**
- * A lower bound on the detectable effect when Cases share a start. Equal scores attain
- * the smallest radius at the first scale. Extra completed pairs can only increase the
- * numerator, so use all selected Cases in the denominator to allow for recovery.
- */
-export function startFloor({
-	groups,
-	largest,
-	selected,
-}: {
-	groups: number;
-	largest: number;
-	selected: number;
-}) {
-	const radius = -Math.expm1(Math.log(TAIL / 2) / groups);
-	return Math.min(1, (groups * largest * radius) / selected) * DETECTABLE_FACTOR;
-}
-
 // The simulator repeatedly uses the same small Case counts. Bound storage for long-lived callers.
 const criticalValues = new Map<number, number>();
 
@@ -160,18 +107,14 @@ function criticalValue(cases: number) {
 		: criticalValues.getOrInsertComputed(cases, count => tQuantile(UPPER, count - 1));
 }
 
-/** Span the applicable bounds. Only Wave planning can require all three. */
-export function unionOf(pooled: Interval, other: Interval | undefined, shared?: Interval) {
-	let { lower, upper } = pooled;
-	if (typeof other !== 'undefined') {
-		lower = Math.min(lower, other.lower);
-		upper = Math.max(upper, other.upper);
-	}
-	if (typeof shared !== 'undefined') {
-		lower = Math.min(lower, shared.lower);
-		upper = Math.max(upper, shared.upper);
-	}
-	return { lower, upper };
+/** Span both intervals. One Case has no paired interval. */
+export function unionOf(pooled: Interval, other?: Interval) {
+	return typeof other === 'undefined'
+		? pooled
+		: ({
+				lower: Math.min(pooled.lower, other.lower),
+				upper: Math.max(pooled.upper, other.upper),
+			} satisfies Interval);
 }
 
 /**

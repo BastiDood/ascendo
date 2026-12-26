@@ -23,14 +23,14 @@ class Series {
 	paid = 0;
 	withoutTrigger?: number;
 
-	add({ verdict, reason, finished, completed, runs, paid, triggered }: Outcome) {
+	add({ verdict, reason, finished, counted, runs, paid, triggered }: Outcome) {
 		++this.length;
 		const verdictCount = this.verdicts.get(verdict.verdict) ?? 0;
 		this.verdicts.set(verdict.verdict, verdictCount + 1);
 		const stopCount = this.stops.get(reason) ?? 0;
 		this.stops.set(reason, stopCount + 1);
 		this.finished += finished;
-		this.errors += finished - completed;
+		this.errors += finished - counted;
 		this.excluded += verdict.excluded.length;
 		this.runs += runs;
 		this.paid += paid;

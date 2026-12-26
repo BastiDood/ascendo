@@ -1,3 +1,4 @@
+import type { Trigger } from '@ascendo/core';
 import { assert, describe, expect, test } from 'vitest';
 
 import {
@@ -129,7 +130,7 @@ describe('suite summary', () => {
 		});
 	});
 
-	test('leaves out and names a case without a completed run', () => {
+	test('leaves out and names a case without a counted run', () => {
 		expect.assertions(1);
 
 		const suite = summarizeSuite([
@@ -199,7 +200,7 @@ describe(summarizeCases, () => {
 		expect.assertions(1);
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const [entry] = summarizeCases(
-			[{ ...run('a', 'plugin', 0.75), triggers: [skill] }],
+			[run('a', 'plugin', 0.75, [skill])],
 			[
 				{
 					id: 'a',
@@ -213,6 +214,7 @@ describe(summarizeCases, () => {
 		assert(typeof entry !== 'undefined');
 
 		expect(entry.triggers).toStrictEqual({
+			runs: 1,
 			checked: ['skill'],
 			expected: [fired, fired],
 			unexpected: [],
@@ -223,14 +225,8 @@ describe(summarizeCases, () => {
 		expect.assertions(1);
 
 		const runs = [
-			{
-				...run('a', 'plugin', 1),
-				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-			},
-			{
-				...run('a', 'plugin', 1),
-				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-			},
+			run('a', 'plugin', 1, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
+			run('a', 'plugin', 1, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
 			run('a', 'plugin', 0.25),
 		] satisfies ScoredRun[];
 		const [a] = summarizeCases(runs, [
@@ -262,18 +258,11 @@ describe(summarizeCases, () => {
 		expect.assertions(1);
 
 		const runs = [
+			run('a', 'plugin', 1, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
+			run('a', 'plugin', 1, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
 			{
-				...run('a', 'plugin', 1),
-				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-			},
-			{
-				...run('a', 'plugin', 1),
-				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-			},
-			{
-				...run('a', 'plugin', 0),
+				...run('a', 'plugin', 0, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
 				status: 'errored',
-				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
 			},
 		] satisfies ScoredRun[];
 		const [a] = summarizeCases(runs, [
@@ -299,7 +288,7 @@ describe(summarizeCases, () => {
 
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
-		const runs = [{ ...run('a', 'plugin', 1), triggers: [skill, agent] }];
+		const runs = [run('a', 'plugin', 1, [skill, agent])];
 		const unexpected = ([[], ['skill'], ['skill', 'agent']] as const).map(checked => {
 			const [a] = summarizeCases(runs, [
 				{ id: 'a', role: 'target', triggers: { checked, expected: [] } },
@@ -316,7 +305,7 @@ describe(summarizeCases, () => {
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
 		const [a] = summarizeCases(
-			[{ ...run('a', 'plugin', 1), triggers: [agent] }],
+			[run('a', 'plugin', 1, [agent])],
 			[
 				{
 					id: 'a',
@@ -329,6 +318,7 @@ describe(summarizeCases, () => {
 		assert(typeof a !== 'undefined');
 
 		expect(a.triggers).toStrictEqual({
+			runs: 1,
 			checked: ['skill', 'agent'],
 			expected: [{ ...skill, fired: 0, skippedMean: 1 }],
 			unexpected: [{ ...agent, fired: 1, firedMean: 1 }],
@@ -390,7 +380,7 @@ describe(compareCases, () => {
 		expect(canary.flags).toStrictEqual([]);
 	});
 
-	test('counts only completed runs and leaves the difference out without one in each condition', () => {
+	test('leaves the difference out without a counted run in each condition', () => {
 		expect.assertions(3);
 
 		const runs = [
@@ -417,18 +407,23 @@ function runsIn(id: string, which: ScoredRun['condition'], ...scores: readonly n
 	return scores.map(score => run(id, which, score));
 }
 
-function run(id: string, which: ScoredRun['condition'], score: number) {
+function run(
+	id: string,
+	which: ScoredRun['condition'],
+	score: number,
+	triggers: readonly Trigger[] = [],
+) {
 	return {
 		case: id,
 		condition: which,
 		status: 'completed',
 		score,
 		graders: [],
-		triggers: [],
+		messages: [{ triggers }],
 	} satisfies ScoredRun;
 }
 
-describe('summaries without a completed run', () => {
+describe('summaries without a counted run', () => {
 	test('leave the mean out of the case and of the suite', () => {
 		expect.assertions(2);
 
