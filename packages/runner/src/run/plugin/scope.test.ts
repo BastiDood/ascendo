@@ -1,5 +1,5 @@
 import type { Excerpt, Activation, PluginFiles } from '@ascendo/core/harness';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, SetRequired } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { ResolvedScope } from './reads/index.ts';
@@ -269,7 +269,7 @@ describe(scopeDigest, () => {
 			...a,
 			activation: {
 				...a.activation,
-				names: a.activation.names.toReversed(),
+				names: ['alpha', 'a'] as const,
 				includes: a.activation.includes.toReversed(),
 			},
 		};
@@ -336,11 +336,11 @@ function bodyOf(
 	path: string,
 	{
 		kind = 'skill',
-		names = [],
+		names,
 		includes = [],
 		executes = false,
 		surface = false,
-	}: Partial<Activation>,
+	}: SetRequired<Partial<Activation>, 'names'>,
 ) {
 	return {
 		path,

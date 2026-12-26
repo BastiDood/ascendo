@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 
 import type { Root } from '@ascendo/core/harness';
 import decodeUriComponent from 'decode-uri-component';
+import type { NonEmptyTuple } from 'type-fest';
 
 import { normalizeText } from './normalize.ts';
 
@@ -51,15 +52,21 @@ interface Unexplained {
 	readonly type: 'unexplained';
 }
 
-/** The files of a plugin that the text spells after its root, if any. */
+/** A plugin whose root the text spells without a file after it, such as a directory, a glob, or a variable. */
+interface Unnamed {
+	readonly type: 'unnamed';
+	readonly plugin: string;
+}
+
+/** The files of a plugin that the text spells after its root. */
 interface Named {
 	readonly type: 'named';
 	readonly plugin: string;
-	readonly files: readonly string[];
+	readonly files: NonEmptyTuple<string>;
 }
 
 /** What one occurrence of a marker names. */
-export type Mention = Unexplained | Named;
+export type Mention = Unexplained | Unnamed | Named;
 
 const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 
@@ -201,7 +208,10 @@ function* mentionsIn(text: string, markers: Markers) {
 			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
 			for (const candidate of candidates) {
 				const files = walkFiles(candidate, text, end + candidate.path.length);
-				yield { type: 'named', plugin: candidate.plugin, files } satisfies Named;
+				const { plugin } = candidate;
+				yield typeof files === 'undefined'
+					? ({ type: 'unnamed', plugin } satisfies Unnamed)
+					: ({ type: 'named', plugin, files } satisfies Named);
 			}
 
 			if (candidates.length > 0) continue;
@@ -209,7 +219,7 @@ function* mentionsIn(text: string, markers: Markers) {
 			const extended = extendedBy(text, end, followers).toArray();
 			if (extended.length === 0) yield UNEXPLAINED;
 			for (const plugin of extended) {
-				yield { type: 'named', plugin, files: [] } satisfies Named;
+				yield { type: 'unnamed', plugin } satisfies Unnamed;
 			}
 		}
 	}
@@ -235,17 +245,22 @@ function extendedBy(text: string, start: number, followers: readonly Follower[])
 /**
  * The files whose path the text spells from `start` and every file whose path extends one of them
  * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
- * extends the first one. The files below the first one are therefore all of them.
+ * extends the first one. The files below the first one are therefore all of them. Absent when the
+ * text spells no file.
  */
-function walkFiles({ slash, trie }: Follower, text: string, start: number) {
-	if (slash && text.charAt(start) !== '/') return [];
+function walkFiles(
+	{ slash, trie }: Follower,
+	text: string,
+	start: number,
+): Named['files'] | undefined {
+	if (slash && text.charAt(start) !== '/') return;
 
 	let node: PathTrie | undefined = trie;
 	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
-		if (node.files.length > 0) return filesBelow(node).toArray();
+		const [first] = node.files;
+		if (typeof first !== 'undefined') return [first, ...filesBelow(node).drop(1)];
 		node = node.children.get(text.charAt(index));
 	}
-	return [];
 }
 
 function* filesBelow({ files, children }: PathTrie): Generator<string> {

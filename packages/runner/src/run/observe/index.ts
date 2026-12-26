@@ -361,21 +361,19 @@ class Tally {
 	/**
 	 * An inert file observes its excerpts. A surface file observes nothing. A script that
 	 * `dangerouslyDeclaredReads` declares observes what it reads with a disclosure. Any other script can read any
-	 * plugin. A mention that names no file names a directory, a glob, or a variable, whose reads
-	 * observation cannot tell.
+	 * plugin. An unnamed mention names a directory, a glob, or a variable, whose reads observation
+	 * cannot tell.
 	 */
 	attribute(mention: Mention, cause: Cause) {
 		switch (mention.type) {
 			case 'unexplained':
 				this.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
 				return;
+			case 'unnamed':
+				this.pessimize({ plugin: mention.plugin, reason: 'unexplained', cause });
+				return;
 			case 'named': {
 				const { plugin, files } = mention;
-				if (files.length === 0) {
-					this.pessimize({ plugin, reason: 'unexplained', cause });
-					return;
-				}
-
 				const index = this.#indexes.get(plugin);
 				if (typeof index === 'undefined') {
 					throw new TypeError(

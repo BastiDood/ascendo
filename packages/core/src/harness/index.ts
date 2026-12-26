@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { Except, Promisable, UnknownRecord } from 'type-fest';
+import type { Except, NonEmptyTuple, Promisable, UnknownRecord } from 'type-fest';
 
 import type { AdapterSettings } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
@@ -351,7 +351,7 @@ export interface Activation {
 	 * Every name by which the harness invokes the excerpt within its plugin. The harness invokes it
 	 * as `<plugin>:<name>`. No other excerpt of the plugin carries one of them for the same kind.
 	 */
-	readonly names: readonly string[];
+	readonly names: NonEmptyTuple<string>;
 	/** The excerpts of the plugin that the harness loads together with this one, such as the skills that an agent preloads. */
 	readonly includes: readonly ExcerptKey[];
 	/** Loading the excerpt runs code of the plugin that no record of the session shows, such as a hook in the front matter of a skill. */

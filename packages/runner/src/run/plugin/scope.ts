@@ -53,8 +53,6 @@ export function checkScope(
 		if (typeof activation === 'undefined') continue;
 
 		const { kind, names } = activation;
-		if (names.length === 0) throw fail(`gives the ${part} of ${path} no name.`);
-
 		invoked.add(`${part}:${path}`);
 		for (const own of names) {
 			const key = `${kind}:${own}` as const;

@@ -564,7 +564,7 @@ function promptOf({ anchor, place, attributes, hooks }: Prompt) {
  * The name of the place and the `name` of the front matter within its namespace. A name of an
  * anchor omits the plugin, which leads the namespace.
  */
-function namesOf({ namespace, leaf }: Place, { name }: Attributes) {
+function namesOf({ namespace, leaf }: Place, { name }: Attributes): Activation['names'] {
 	const [, ...within] = namespace;
 	const primary = [...within, leaf].join(':');
 

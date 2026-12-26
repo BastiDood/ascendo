@@ -78,7 +78,7 @@ function* readersOf(
 ) {
 	let hidden = texts === null;
 	for (const { mention } of mentionsInCall(texts ?? [], names)) {
-		if (mention.type === 'unexplained' || mention.files.length === 0) {
+		if (mention.type !== 'named') {
 			hidden = true;
 			continue;
 		}

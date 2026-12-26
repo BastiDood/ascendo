@@ -48,11 +48,15 @@ function excerptTrigger(id: ExcerptId, plugins: ReadonlyMap<string, Pick<Session
 	const plugin = id.slice(0, id.indexOf(':'));
 	const copy = plugins.get(plugin);
 	const activation = copy?.index.activations.get(id);
-	const [name] = activation?.names ?? [];
-	if (typeof activation === 'undefined' || typeof name === 'undefined') {
+	if (typeof activation === 'undefined') {
 		throw new TypeError(`No plugin scope names the excerpt \`${id}\`.`);
 	}
-	return { plugin, kind: activation.kind, name } satisfies Trigger;
+
+	const {
+		kind,
+		names: [name],
+	} = activation;
+	return { plugin, kind, name } satisfies Trigger;
 }
 
 /** The order of triggers by plugin, kind, and name. */

@@ -29,7 +29,7 @@ function scope(...excerpts: readonly Excerpt[]) {
 	return { excerpts } satisfies Pick<PluginScope, 'excerpts'>;
 }
 
-function anchor(path: string, kind: Activation['kind'], ...names: readonly string[]) {
+function anchor(path: string, kind: Activation['kind'], ...names: Activation['names']) {
 	return {
 		path,
 		part: 'body',

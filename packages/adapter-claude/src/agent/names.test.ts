@@ -17,7 +17,7 @@ const PROBE = {
 	} satisfies PluginScope,
 };
 
-function anchor(path: string, kind: Activation['kind'], ...names: string[]) {
+function anchor(path: string, kind: Activation['kind'], ...names: Activation['names']) {
 	return {
 		path,
 		part: 'body',
