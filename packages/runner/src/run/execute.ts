@@ -17,7 +17,7 @@ import { shareCheckout } from './lock/index.ts';
 export function bindRun(
 	evaluateSuite: (
 		input: EvaluationOptions,
-		onEvent?: RunOptions['onEvent'],
+		onEvent: RunOptions['onEvent'],
 	) => Promise<readonly HarnessReport[]>,
 ) {
 	return async function runSuite({ present, onEvent, signal, ...options }: RunOptions) {
@@ -31,7 +31,7 @@ export function bindRun(
 		const observer = new AbortController();
 		const reports = await evaluateSuite(
 			{ ...options, startedAt, signal: AbortSignal.any([interrupt.signal, observer.signal]) },
-			typeof onEvent === 'undefined' ? onEvent : forward,
+			forward,
 		);
 		observer.signal.throwIfAborted();
 
@@ -42,7 +42,7 @@ export function bindRun(
 		function forward(event: InvocationEvent) {
 			if (observer.signal.aborted) return;
 			try {
-				onEvent?.(event);
+				onEvent(event);
 			} catch (error) {
 				// Let active Sessions drain before propagating the observer's error.
 				observer.abort(error);

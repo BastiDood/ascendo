@@ -24,7 +24,6 @@ interface OperationResults {
 interface Invocation<K extends keyof Operations> {
 	readonly operation: K;
 	readonly input: Parameters<Operations[K]>[0];
-	readonly events?: boolean;
 }
 export type Request = { [K in keyof Operations]: Invocation<K> }[keyof Operations];
 
@@ -53,7 +52,7 @@ export async function isolate<T extends Request>(
 ) {
 	const url = new URL(entry.endsWith('.ts') ? '../worker.ts' : '../worker.mjs', entry);
 	await using worker = new Worker(url, {
-		workerData: { ...request, events: typeof onEvent !== 'undefined' } satisfies Request,
+		workerData: request,
 		transferList:
 			request.operation === 'run' ? [transferableAbortSignal(request.input.signal)] : [],
 		stdout: true,

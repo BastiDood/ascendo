@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from 'vitest';
 
-import { Scheduler, castVotes, scheduleAttempts } from './schedule.ts';
+import { Scheduler, castVotes } from './schedule.ts';
 
 test('a stop rejects queued Sessions immediately but keeps the running slot until settlement', async () => {
 	expect.assertions(3);
@@ -69,110 +69,4 @@ describe(castVotes, () => {
 		).rejects.toThrow('failed');
 		expect(started).toStrictEqual([1]);
 	});
-});
-
-test('cached grades and the next sequential Session can proceed before earlier grades finish', async () => {
-	expect.assertions(5);
-	const lengths: number[] = [];
-	const gate: PromiseWithResolvers<void> = Promise.withResolvers();
-	const grading: PromiseWithResolvers<void> = Promise.withResolvers();
-	const next: PromiseWithResolvers<void> = Promise.withResolvers();
-	const starts = new Map([[5, next]]);
-	const events: string[] = [];
-	const result = scheduleAttempts<number, number>({ first: 3, last: 5 }, 'sequential', {
-		cached: new Map([
-			[1, 1],
-			[4, 4],
-			[6, 6],
-		]),
-		onFinished(value) {
-			events.push(`done ${value}`);
-		},
-		async run(attempt, remaining) {
-			lengths.push(remaining);
-			events.push(`run ${attempt}`);
-			starts.get(attempt)?.resolve();
-			await gate.promise;
-			return attempt;
-		},
-		async grade(attempt, session) {
-			events.push(`grade ${attempt}`);
-			await grading.promise;
-			return session;
-		},
-		interrupt(_, error) {
-			throw error;
-		},
-	});
-	expect(events).toStrictEqual(['run 3', 'grade 4']);
-	gate.resolve();
-	await next.promise;
-	expect(lengths).toStrictEqual([2, 1]);
-	expect(events).toContain('grade 3');
-	expect(events).not.toContain('done 4');
-	grading.resolve();
-	await expect(result).resolves.toStrictEqual([3, 4, 5]);
-});
-
-test('a failed parallel Session cannot release the Chain before its sibling finishes', async () => {
-	expect.assertions(4);
-	const lengths: number[] = [];
-	const sessions = Array.from({ length: 2 }, () => Promise.withResolvers<number>());
-	const [first, second, ...rest] = sessions;
-	assert(typeof first !== 'undefined');
-	assert(typeof second !== 'undefined');
-	assert(rest.length === 0);
-	const interrupted: PromiseWithResolvers<void> = Promise.withResolvers();
-	const events: number[] = [];
-	const finished: number[] = [];
-	const result = scheduleAttempts({ first: 1, last: 2 }, 'parallel', {
-		cached: new Map<number, number>(),
-		onFinished(value) {
-			finished.push(value);
-		},
-		async run(attempt, remaining) {
-			lengths.push(remaining);
-			events.push(attempt);
-			const session = sessions[attempt - 1];
-			assert(typeof session !== 'undefined');
-			return await session.promise;
-		},
-		async grade() {
-			return await second.promise;
-		},
-		interrupt() {
-			interrupted.resolve();
-			return 0;
-		},
-	});
-	expect(lengths).toStrictEqual([1, 1]);
-	expect(events).toStrictEqual([1, 2]);
-	first.reject(new Error('failed'));
-	await interrupted.promise;
-	expect(finished).toStrictEqual([0]);
-	second.resolve(2);
-	await expect(result).resolves.toStrictEqual([0, 2]);
-});
-
-test('a failed prerequisite interrupts dependent Runs without starting them', async () => {
-	expect.assertions(2);
-	const started: number[] = [];
-	const result = await scheduleAttempts<number, number>({ first: 1, last: 3 }, 'sequential', {
-		cached: new Map<number, number>(),
-		run(attempt) {
-			started.push(attempt);
-			throw new Error('failed');
-		},
-		async grade(_, session) {
-			return await Promise.resolve(session);
-		},
-		interrupt(attempt) {
-			return -attempt;
-		},
-		onFinished(value) {
-			started.push(value);
-		},
-	});
-	expect(started).toStrictEqual([1, -1, -2, -3]);
-	expect(result).toStrictEqual([-1, -2, -3]);
 });

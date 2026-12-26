@@ -1,7 +1,8 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { settleAll } from '@ascendo/adapter/settle';
+import { Memo } from '@ascendo/adapter/memo';
+import { once, settleAll } from '@ascendo/adapter/settle';
 import { fsum } from 'd3-array';
 
 import {
@@ -11,16 +12,15 @@ import {
 	localDirectory,
 	resumeDirectory,
 } from '#artifacts.ts';
-import { CONDITIONS } from '#run/condition.ts';
 import { ifExists, listFiles, removeTree } from '#run/files.ts';
 import { codeDigests, graderSources, judgeDigests } from '#run/grade/index.ts';
-import { planChains } from '#run/plan/index.ts';
+import { planConversations } from '#run/plan/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
 import { observationDigests } from '#run/reuse.ts';
 import { selectCases } from '#run/select.ts';
 import { AgentSettings, resolveSettings } from '#run/settings.ts';
-import { copyStarts } from '#run/starts.ts';
+import { digestStarts } from '#run/starts.ts';
 import { Store } from '#run/store.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
@@ -174,38 +174,32 @@ async function sessionCuts(
 	const cuts: Cut[] = [];
 	for (const id of new Set([...harnesses.keys(), ...listed])) {
 		const own = harnesses.get(id);
-		let store: Store;
 		// A harness that the configuration no longer lists keeps nothing.
-		let kept = NOTHING;
-		if (typeof own === 'undefined') {
-			store = new Store(root, id);
-		} else {
-			({ store } = own);
-			// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
-			kept = await keptSessions(own, scope);
-		}
-
 		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
-		const chains = await chainCuts(store, kept);
+		const kept = typeof own === 'undefined' ? NOTHING : await keptSessions(own, scope);
+		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
+		const chains = await chainCuts(own ?? openStore(root, id), kept);
 		cuts.push(...chains);
 	}
 	return cuts;
 }
 
-async function chainCuts(store: Store, kept: KeptSessions) {
+type OpenStore = Pick<Inspected, 'store' | 'stored'>;
+
+async function chainCuts({ store, stored }: OpenStore, kept: KeptSessions) {
 	const cuts: Cut[] = [];
 	await forEachInPool(await store.listChains(), async ({ key, directory }) => {
 		const keep = kept.get(key);
-		const chain = await store.load(key);
 		if (typeof keep === 'undefined') {
 			cuts.push({
 				paths: [directory],
-				sessions: chain.sessions.length + chain.broken.length,
+				sessions: await store.count(key),
 				apply: async () => await store.delete([directory]),
 			});
 			return;
 		}
 
+		const chain = await stored.get(key);
 		const ids = chain.sessions
 			.values()
 			.filter(({ id }) => !keep.has(id))
@@ -253,7 +247,7 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 		servers,
 	} = await prepareSuite(source, directory);
 	const cases = selectCases(discovered, globs);
-	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
+	const starts = await digestStarts(modules, cases);
 	const checks = codeDigests(graderSources(modules));
 
 	const harnesses = new Map(
@@ -268,22 +262,26 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 				id,
 				{
 					agentSettings: new AgentSettings(run),
-					servers,
 					plugins: own,
-					digests: observationDigests(own.values(), servers.values()),
+					digests: observationDigests(own.values(), servers),
 					starts,
-					store: new Store(source.root, id),
+					version: once(harness.version),
+					...openStore(source.root, id),
 					codeDigests: checks,
 					judgeDigests: judgeDigests(judge),
-					chains: planChains({
-						cases: cases.filter(({ harness }) => harness.has(id)),
-						conditions: CONDITIONS,
-					}),
+					conversations: planConversations(
+						cases.filter(({ harness }) => harness.has(id)),
+					),
 				} satisfies Inspected,
 			] as const;
 		}),
 	);
 	return { cases, harnesses };
+}
+
+function openStore(root: string, harness: string) {
+	const store = new Store(root, harness);
+	return { store, stored: new Memo(async key => await store.load(key)) } satisfies OpenStore;
 }
 
 /** Every harness with a session or a part of one. `+config.ts` can have dropped it. */

@@ -4,14 +4,12 @@ import { basename, join } from 'node:path';
 import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { RateLimit } from '@ascendo/core/harness';
-import type { RunRecord } from '@ascendo/reporter';
 
 import { writeReport } from '#report.ts';
 
-import { runChain, type Running } from './attempt.ts';
-import type { ChainRuns } from './chain-runs.ts';
 import { CONDITIONS } from './condition.ts';
-import type { EvaluationOptions, HarnessReport, InvocationEvent } from './contract.ts';
+import type { EvaluationOptions, HarnessReport, RunOptions } from './contract.ts';
+import { Conversation, type ProgressEvents, type WaveBudget } from './conversation/index.ts';
 import { createTemplate } from './database.ts';
 import type { Case, ConfigExport } from './discover/index.ts';
 import { FinalWorkspaces } from './finals/index.ts';
@@ -21,30 +19,31 @@ import { machineNames, restoring } from './leak.ts';
 import { Ledger } from './ledger.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
 import { preparePins, type PreparePin } from './pin/prepare/index.ts';
-import { planChains, type Chain, type PlannedTurn } from './plan/index.ts';
-import { checkStart } from './preflight.ts';
+import { planConversations } from './plan/index.ts';
 import { harnessCopies, prepareSuite } from './prepare.ts';
 import { createReportId } from './report-id.ts';
-import { buildReport, recordingRoots } from './report/index.ts';
+import { buildReport } from './report/index.ts';
 import { observationDigests } from './reuse.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
 import { plannedRuns, sizedCasesOf, waveStopOf, type WaveStop } from './score/index.ts';
 import { selectCases } from './select.ts';
+import type { DigestedServer } from './servers/index.ts';
 import { AgentSettings, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
-import { Turns } from './turns/index.ts';
 import { FIRST_WAVE } from './wave.ts';
 
 /** What every harness of the invocation shares: the suite, the scheduler, and the stop for a failure. */
 interface SharedRun extends Pick<
 	Invocation,
-	'root' | 'refreshConditions' | 'servers' | 'templates' | 'listings' | 'starts' | 'codeDigests'
+	'root' | 'refreshConditions' | 'templates' | 'starts' | 'codeDigests'
 > {
 	readonly mode: Mode;
+	/** Every Fake Server of the Suite. */
+	readonly servers: readonly DigestedServer[];
 	/** The copy of every plugin of the plugin source under the scope of each harness by plugin name and then by harness ID. */
 	readonly plugins: ReadonlyMap<string, ReadonlyMap<string, ObservedCopy>>;
 	readonly env: EvaluationOptions['env'];
@@ -60,7 +59,6 @@ interface SharedRun extends Pick<
 	readonly startedAt: string;
 	readonly concurrency: number;
 	readonly votes: number;
-	readonly preflight: boolean;
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
@@ -76,7 +74,7 @@ export type EvaluationResult = Awaited<ReturnType<typeof evaluate>>;
  */
 export async function evaluate(
 	{ startedAt, root, suite, source, mode, globs, env, refresh, signal }: EvaluationOptions,
-	onEvent?: (event: InvocationEvent) => void,
+	onEvent: RunOptions['onEvent'],
 ) {
 	await using resources = new AsyncDisposableStack();
 	const { path: directory } = resources.use(await TemporaryDirectory.forProject(root, resources));
@@ -84,14 +82,12 @@ export async function evaluate(
 		config,
 		servers,
 		cases: discovered,
-		listings,
 		modules,
 		plugins,
 		loaded,
 	} = await prepareSuite({ root, suite, source }, directory);
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
-
 	const shared: SharedRun = {
 		root,
 		mode,
@@ -108,17 +104,15 @@ export async function evaluate(
 		startedAt,
 		concurrency: config.concurrency,
 		votes: config.judge.votes,
-		preflight: config.stopOnRecordingFailure,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		databaseGrades: new Scheduler(config.concurrency),
 		plugins,
 		servers,
-		templates: new Memo(async server => await createTemplate(server, config.database)),
-		listings,
+		templates: new Memo(async server => await createTemplate(server)),
 		starts,
 		codeDigests: codeDigests(graderSources(modules)),
-		preparePin: preparePins({ root, suite, modules, plugins: loaded.plugins }),
+		preparePin: preparePins({ root, plugins: loaded.plugins }),
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
@@ -132,26 +126,7 @@ export async function evaluate(
 	for (const {
 		pinContext: { conflict },
 	} of started) {
-		if (typeof conflict !== 'undefined') onEvent?.({ type: 'conflict', conflict });
-	}
-
-	if (shared.preflight) {
-		await settleAll(
-			started.flatMap(({ harness, running: { invocation, turns }, chains }) =>
-				chains
-					.values()
-					.filter(({ turn }) => typeof turn !== 'undefined')
-					.map(
-						async chain =>
-							await checkStart(turns.startOf(chain, FIRST_WAVE), {
-								harness,
-								signal: invocation.signal,
-								failure: shared.failure,
-							}),
-					)
-					.toArray(),
-			),
-		);
+		if (typeof conflict !== 'undefined') onEvent({ type: 'conflict', conflict });
 	}
 
 	let total = 0;
@@ -162,13 +137,13 @@ export async function evaluate(
 				await runHarness(shared, each, {
 					onPlanned(count) {
 						total += count;
-						onEvent?.({
+						onEvent({
 							type: 'planned',
 							progress: { finished, total, harness: each.harness },
 						});
 					},
 					onFinished(run) {
-						onEvent?.({
+						onEvent({
 							type: 'finished',
 							run,
 							progress: { finished: ++finished, total, harness: each.harness },
@@ -182,7 +157,7 @@ export async function evaluate(
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
 /**
- * Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots.
+ * Starts one harness, plans its conversations, and reads its pin, so that its runs only wait for slots.
  */
 async function startHarness(
 	{
@@ -194,13 +169,11 @@ async function startHarness(
 		directory,
 		concurrency,
 		votes,
-		preflight,
 		scheduler,
 		databaseGrades,
 		plugins: copies,
 		servers,
 		templates,
-		listings,
 		starts,
 		codeDigests,
 		preparePin,
@@ -243,44 +216,31 @@ async function startHarness(
 		agentSettings: new AgentSettings(settings.run),
 		runtime: harness.runtime,
 		plugins,
-		digests: observationDigests(plugins.values(), servers.values()),
-		servers,
+		digests: observationDigests(plugins.values(), servers),
 		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		store,
 		scheduler,
 		databaseGrades,
-		runs: harness.scheduling?.runs ?? 'sequential',
+		runs: harness.scheduling?.runs ?? 'first-then-parallel',
 		agents: join(homes, '+agents'),
 		judges: join(homes, '+judges'),
 		finals: new FinalWorkspaces(join(homes, '+finals')),
 		signal: halt,
 		versions: { run, judge },
 		templates,
-		listings,
 		starts,
 		codeDigests,
 		judgeDigests: judgeDigests(settings.judge),
 		names,
 		voteOrder: judgeHarness.scheduling?.votes ?? 'first-then-parallel',
 	};
-	const chains = planChains({
-		cases,
-		conditions: CONDITIONS,
-		runs: invocation.runs,
-		preflight,
-		voteOrder: invocation.voteOrder,
-	});
 	return {
 		harness: harness.id,
-		running: {
-			invocation,
-			turns: new Turns(invocation),
-			opened: new Map<Chain<Case>, ChainRuns>(),
-		} satisfies Running,
+		invocation,
+		conversations: planConversations(cases).map(own => new Conversation(invocation, own)),
 		stop,
 		cases,
-		chains,
 		pinContext: await preparePin(invocation, cases),
 	};
 }
@@ -288,27 +248,21 @@ async function startHarness(
 /** A role with the reason that its waves stopped. */
 type RoleWaves = readonly [role: Role, waves: WaveStop];
 
-/** What a harness reports while its waves run. */
-interface HarnessProgress {
-	readonly onPlanned: (count: number) => void;
-	readonly onFinished: (run: RunRecord) => void;
-}
-
 /** The roles of a harness run their waves side by side on the shared scheduler. */
 async function runHarness(
 	{ root, id, suite, globs, startedAt, mode, signal, failure, maxRuns }: SharedRun,
-	{ harness, running, stop, cases, chains, pinContext }: StartedHarness,
-	progress: HarnessProgress,
+	{ harness, invocation, conversations, stop, cases, pinContext }: StartedHarness,
+	progress: ProgressEvents,
 ) {
-	const { invocation, turns, opened } = running;
-	const roots = recordingRoots(cases);
-
 	const roles = await settleAll(
 		ROLES.reduce<Promise<WaveResult>[]>((started, role) => {
-			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
+			const own = conversations.filter(({ planned }) => planned.case.role === role);
 			if (own.length > 0 && !invocation.signal.aborted) {
 				started.push(
-					runWaves({ running, failure, maxRuns, chains: own, roots, ...progress }, role),
+					runWaves(
+						{ invocation, failure, maxRuns, conversations: own, ...progress },
+						role,
+					),
 				);
 			}
 			return started;
@@ -333,8 +287,7 @@ async function runHarness(
 		versions: invocation.versions,
 		cases,
 		runs,
-		recordings: await turns.recordings(opened),
-		chains: opened,
+		conversations,
 		waves,
 		maxRuns,
 		stopped,
@@ -348,90 +301,80 @@ async function runHarness(
 }
 
 /** What the waves of one role run with. */
-interface Waves extends HarnessProgress {
-	readonly roots: ReadonlyMap<string, PlannedTurn>;
-
-	readonly running: Running;
+interface Waves extends ProgressEvents {
+	readonly invocation: Invocation;
 	readonly failure: AbortController;
 	readonly maxRuns: number;
-	/** The chains of the cases of the role. */
-	readonly chains: readonly Chain<Case>[];
+	/** Those of the cases of the role. */
+	readonly conversations: readonly Conversation[];
 }
 
 type WaveResult = Awaited<ReturnType<typeof runWaves>>;
 
 /**
  * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
- * of new runs. After the first wave, the planner sizes at most one more wave from its completed
+ * of new runs. After the first wave, the planner sizes at most one more wave from its counted
  * runs, once, up to `maxRuns`. `lite` caps `maxRuns` at the first wave. It thus plans no second
  * wave. A stopped harness runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
-	const { roots, chains } = waves;
-	const ids = new Set(chains.values().map(({ case: { id } }) => id));
+	const { conversations } = waves;
+	const ids = new Set(conversations.values().map(({ planned }) => planned.case.id));
 
 	const first = await runWave(waves, { runs: FIRST_WAVE, before: 0 });
 	if (first.stopped) return { role, records: first.records };
 
-	const planned = plannedRuns(
-		sizedCasesOf(ids, first.records, roots),
-		{ runs: FIRST_WAVE, maxRuns: waves.maxRuns },
-		ids.size,
-	);
+	const planned = plannedRuns(sizedCasesOf(ids, first.records), {
+		runs: FIRST_WAVE,
+		maxRuns: waves.maxRuns,
+	});
 	const runs = Math.max(planned, storedRuns(waves));
 	const { records, stopped } =
 		runs > FIRST_WAVE ? await runWave(waves, { runs, before: FIRST_WAVE }) : first;
 	if (stopped) return { role, records };
 
-	const sized = sizedCasesOf(ids, records, roots);
+	const sized = sizedCasesOf(ids, records);
 	const stop = waveStopOf(sized, { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: stop };
 }
 
 /**
- * The runs that every chain of the role already has. An edit of a grader can change the planned
+ * The runs that every conversation of the role already has. An edit of a grader can change the planned
  * runs. The role never counts fewer runs than an earlier invocation paid for.
  */
-function storedRuns({ running: { opened }, chains, maxRuns }: Waves) {
+function storedRuns({ conversations, maxRuns }: Waves) {
 	let runs = maxRuns;
-	for (const chain of chains) {
-		const own = opened.get(chain);
-		// An assertion blocked the case.
-		if (typeof own !== 'undefined') runs = Math.min(runs, own.entries.length);
+	for (const { opened } of conversations) {
+		if (typeof opened === 'undefined') return 0;
+		runs = Math.min(runs, opened.conversation.runs.held);
 	}
 	return runs;
 }
 
-interface Wave {
-	/** The runs of each case in each condition after the wave. */
-	readonly runs: number;
-	/** Those before it. */
-	readonly before: number;
-}
-
-/** Brings every chain of the role to the runs of the wave, side by side. */
+/** Brings every conversation of the role to the runs of the wave, side by side. */
 async function runWave(
-	{ running, failure, chains, onPlanned, onFinished }: Waves,
-	{ runs, before }: Wave,
+	{ invocation: { signal }, failure, conversations, onPlanned, onFinished }: Waves,
+	{ runs, before }: WaveBudget,
 ) {
 	const planned = runs - before;
-	onPlanned(chains.length * planned);
+	onPlanned(conversations.length * planned);
 
 	const results = await settleAll(
-		chains.map(async chain => {
-			const records = await runChain(running, chain, {
-				runs,
-				failure,
-				onPlanned,
-				onFinished,
-			});
-			// An assertion blocked the case. None of its runs will finish.
-			if (records === null) onPlanned(-planned);
-			return records;
-		}),
+		conversations.map(
+			async conversation =>
+				await conversation.run({
+					runs,
+					before,
+					fail(error) {
+						if (!signal.aborted) failure.abort(error);
+					},
+					onPlanned,
+					onFinished,
+				}),
+		),
 	);
 	return {
-		records: results.filter(records => records !== null).flat(),
-		stopped: running.invocation.signal.aborted || results.includes(null),
+		records: results.flat(),
+		stopped: signal.aborted,
 	};
 }

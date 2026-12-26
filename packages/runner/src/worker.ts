@@ -20,10 +20,7 @@ async function dispatch(request: Request) {
 	switch (request.operation) {
 		case 'run': {
 			const { evaluate } = await import('#run/index.ts');
-			const result =
-				request.events === true
-					? await evaluate(request.input, forward)
-					: await evaluate(request.input);
+			const result = await evaluate(request.input, forward);
 			port.postMessage({ type: 'result', result } satisfies ResponseFor<'run'>);
 			return;
 		}

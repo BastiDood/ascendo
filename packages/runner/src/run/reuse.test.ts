@@ -59,15 +59,6 @@ describe(reusableSessions, () => {
 		expect(idsOf([other, reader])).toStrictEqual(['b1']);
 	});
 
-	test('a session that this machine cannot use still counts for its reads', () => {
-		expect.assertions(1);
-
-		const sessions = wave('a', OLD_LABELS, SKILL);
-		sessions.push(session('b1', OLD_LABELS, [LABELS]));
-		const chain = chainOf(sessions);
-		expect(reusableSessions(chain, DIGESTS, ({ id }) => id !== 'b1')).toStrictEqual([]);
-	});
-
 	test('keeps the reads of deleted sessions', () => {
 		expect.assertions(1);
 
@@ -81,14 +72,6 @@ describe(reusableSessions, () => {
 		const sessions = wave('a', OLD_LABELS, SKILL);
 		sessions.push(session('b1', NOW, []));
 		expect(idsOf(sessions, { broken: ['c1'] })).toStrictEqual(['b1']);
-	});
-
-	test('gives the same sessions in the same order whatever store they come from', () => {
-		expect.assertions(1);
-
-		const mine = [session('b', NOW, [], '2026-01-02'), session('c', NOW, [], '2026-01-01')];
-		const theirs = session('a', NOW, [], '2026-01-02');
-		expect(idsOf([...mine, theirs])).toStrictEqual(idsOf([theirs, ...mine.toReversed()]));
 	});
 });
 

@@ -37,7 +37,7 @@ export interface StoredChain<Session extends ReusableSession = ReusableSession> 
 export type CurrentDigests = ReadonlyMap<string, string>;
 
 /**
- * The completed sessions that stand for the current plugins, the earliest first. An edit of a
+ * The completed sessions that stand for the current plugins in no order. An edit of a
  * dependency that any session of the chain ever reached rules out every session that ran before the
  * edit. The sessions that happened to skip it would otherwise hide the edit from every later run. A
  * session that this machine cannot use still counts toward what the chain reached.
@@ -48,14 +48,11 @@ export type CurrentDigests = ReadonlyMap<string, string>;
 export function reusableSessions<Session extends ReusableSession>(
 	chain: StoredChain<Session>,
 	digests: CurrentDigests,
-	usable: (session: Session) => boolean = () => true,
 ) {
 	const reach = reachOf(chain);
-	return chain.sessions
-		.filter(
-			session => session.completed && holds(reach, session.state, digests) && usable(session),
-		)
-		.sort(compareStarts);
+	return chain.sessions.filter(
+		({ completed, state }) => completed && holds(reach, state, digests),
+	);
 }
 
 /**

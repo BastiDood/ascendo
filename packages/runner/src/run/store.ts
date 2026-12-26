@@ -425,6 +425,12 @@ export class Store {
 		const names = directoriesOf(entries);
 		return names.map(key => ({ key, directory: join(this.#cache, key) }));
 	}
+
+	/** The number of sessions of a chain with the unreadable ones. */
+	async count(chain: string) {
+		const { length } = await sessionsIn(join(this.#cache, chain));
+		return length;
+	}
 }
 
 /**

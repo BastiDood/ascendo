@@ -14,7 +14,7 @@ interface RunInput extends SuiteSource {
 	readonly globs: readonly string[];
 	/** The environment of the host. The harness takes its credentials and nothing else from it. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Replaces selected chains and their recordings in all conditions or in the named condition. */
+	/** Replaces selected chains in all conditions or in the named condition. */
 	readonly refresh?: (typeof REFRESH_SCOPES)[number];
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
@@ -26,7 +26,7 @@ export interface EvaluationOptions extends RunInput {
 }
 
 export interface RunOptions extends RunInput {
-	readonly onEvent?: ((event: InvocationEvent) => void) | undefined;
+	readonly onEvent: (event: InvocationEvent) => void;
 	/** Finish derived output before clean can delete the reports. */
 	readonly present?: (reports: readonly HarnessReport[], html: string) => Promise<void>;
 }
