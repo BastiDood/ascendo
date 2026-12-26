@@ -22,7 +22,7 @@ export async function* decodeLines<Entry>(
 	}
 }
 
-const Tagged = z.looseObject({ type: z.string() });
+const Tagged = z.object({ type: z.string() });
 const Unknown = z.looseObject({ type: z.literal('unknown'), value: z.unknown() });
 
 /**
@@ -37,6 +37,12 @@ export function openUnion<Known extends z.ZodDiscriminatedUnion>(known: Known) {
 		},
 		z.discriminatedUnion('type', [known, Unknown]),
 	);
+}
+
+/** Parses a value whose `type` an option of `known` lists. Absent for a new `type`. */
+export function parseListed<Known extends z.ZodDiscriminatedUnion>(known: Known, value: unknown) {
+	const { type } = Tagged.parse(value);
+	if (listsTag(known, type)) return known.parse(value);
 }
 
 /** Whether an option of `known` has this tag. A value with such a tag must parse. */

@@ -27,14 +27,7 @@ import type {
 import type { Except, Writable } from 'type-fest';
 import { z } from 'zod';
 
-import {
-	decode,
-	hasKind,
-	entryOrigin,
-	type Operation,
-	type Response,
-	type CodexEntry,
-} from '#entries.ts';
+import { decode, hasKind, type Operation, type Response, type CodexEntry } from '#entries.ts';
 import { tokensOf } from '#tokens.ts';
 
 interface RolloutEntries {
@@ -84,12 +77,13 @@ export async function codexActivity(
 			senders: index.paths,
 		};
 		const reply = new OpenReply(sink);
+		const thread = index.threads.getOrInsert(id, { id });
 		let ordinal = 0;
 		// oxlint-disable-next-line no-await-in-loop -- one line of one thread at a time
 		for await (const row of entries()) {
 			const at = ordinal++;
-			if (entryOrigin(at, inherited) !== 'owned') continue;
-			index.recordRow(id, row);
+			if (at < inherited) continue;
+			recordRow(thread, row);
 			for (const record of rolloutRecords(id, row, files)) {
 				if (record.kind === 'thread' && record.phase === 'started') {
 					index.recordSpawn(id, record);
@@ -209,38 +203,6 @@ class ThreadIndex {
 		return paths;
 	}
 
-	/** Some rows tell about the whole thread and not about one event. */
-	recordRow(id: string, row: CodexEntry) {
-		const thread = this.threads.get(id);
-		if (typeof thread === 'undefined') return;
-		switch (row.kind) {
-			case 'token_usage_record': {
-				const { response_id: replyId, model, usage } = row.payload;
-				countReply(thread, {
-					id: replyId,
-					model,
-					usage: tokensOf(usage),
-					...metadata({
-						reasoningTokens: usage.reasoning_output_tokens,
-						effort: thread.effort,
-					}),
-				});
-				break;
-			}
-			case 'turn_context':
-				if (typeof row.payload.effort === 'string') thread.effort = row.payload.effort;
-				break;
-			case 'turn':
-				recordTurn(thread, row);
-				break;
-			case 'event_msg':
-			case 'response_item':
-			case 'session_meta':
-			case 'unknown':
-				break;
-		}
-	}
-
 	recordSpawn(parentId: string, { childId: id, toolUseId, model }: ThreadRecord) {
 		if (!this.threads.has(id)) this.gaps.push({ kind: 'missing-transcript', agentId: id });
 
@@ -250,6 +212,36 @@ class ThreadIndex {
 		if (child.parentId === parentId && typeof toolUseId === 'string') {
 			child.parentToolUseId = toolUseId;
 		}
+	}
+}
+
+/** Some rows tell about the whole thread and not about one event. */
+function recordRow(thread: ThreadDraft, row: CodexEntry) {
+	switch (row.kind) {
+		case 'token_usage_record': {
+			const { response_id: replyId, model, usage } = row.payload;
+			countReply(thread, {
+				id: replyId,
+				model,
+				usage: tokensOf(usage),
+				...metadata({
+					reasoningTokens: usage.reasoning_output_tokens,
+					effort: thread.effort,
+				}),
+			});
+			break;
+		}
+		case 'turn_context':
+			if (typeof row.payload.effort === 'string') thread.effort = row.payload.effort;
+			break;
+		case 'turn':
+			recordTurn(thread, row);
+			break;
+		case 'event_msg':
+		case 'response_item':
+		case 'session_meta':
+		case 'unknown':
+			break;
 	}
 }
 

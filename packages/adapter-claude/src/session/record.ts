@@ -5,12 +5,11 @@ import type {
 	SDKSystemMessage,
 	UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { HarnessDescription, Totals } from '@ascendo/core/harness';
-import type { Writable } from 'type-fest';
+import type { HarnessDescription } from '@ascendo/core/harness';
 
 import { nameCallByTool } from '#inputs.ts';
 
-import { describeSession, reportedTotals } from './result.ts';
+import { describeSession } from './result.ts';
 
 /** A subagent as the hook of Claude Code reports its start. */
 export interface StartedAgent {
@@ -36,8 +35,6 @@ export interface RecordedSession {
 	/** Absent when the session ended early. */
 	readonly result: SDKResultMessage | undefined;
 	readonly description: HarnessDescription;
-	/** Absent when the session ended without a result. */
-	readonly totals?: Totals;
 }
 
 /** What the messages and the callbacks of one session reported, observed one at a time. */
@@ -105,7 +102,7 @@ export class SessionRecord {
 	get session() {
 		const init = this.#init;
 		const result = this.#result;
-		const session: Writable<RecordedSession> = {
+		return {
 			prompt: this.#prompt,
 			messages: this.#messages,
 			started: this.#started,
@@ -114,8 +111,6 @@ export class SessionRecord {
 			init,
 			result,
 			description: describeSession({ init, result }),
-		};
-		if (typeof result !== 'undefined') session.totals = reportedTotals(result);
-		return session;
+		} satisfies RecordedSession;
 	}
 }

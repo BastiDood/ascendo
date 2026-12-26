@@ -1,7 +1,7 @@
-import { listsTag, openUnion } from '@ascendo/adapter/evidence';
+import { openUnion, parseListed } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
-const Tagged = z.object({ type: z.string() });
+const TAG = { type: z.string() };
 const Id = z.string().nullish();
 const InputText = z.looseObject({ type: z.literal('input_text'), text: z.string() });
 const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), text: z.string() });
@@ -192,20 +192,15 @@ const Operation = z.discriminatedUnion('type', [
 ]);
 
 const Completed = z.looseObject({
-	item: z.looseObject(Tagged.shape),
+	type: z.literal('item_completed'),
+	item: z.looseObject(TAG),
 	turn_id: Id,
 	started_at_ms: z.number().nullish(),
 	completed_at_ms: z.number().nullish(),
 });
 
 export type RolloutLine = z.infer<typeof Line>;
-export const Line = z.object({ ...Tagged.shape, payload: z.unknown() });
-
-/** Only the part of a rollout at or after its first owned ordinal can establish new activity. */
-export function entryOrigin(ordinal: number, inherited: number | undefined) {
-	if (typeof inherited === 'undefined') return;
-	return ordinal < inherited ? 'inherited' : 'owned';
-}
+export const Line = z.object({ ...TAG, payload: z.unknown() });
 
 export type Spent = z.infer<typeof Spent>;
 /** The tokens of one reply of the model. */
@@ -248,8 +243,8 @@ export function decodeFacts({ type, payload }: RolloutLine) {
 }
 
 function turnFact(payload: unknown) {
-	const { type } = Tagged.parse(payload);
-	return listsTag(Turn, type) ? { kind: 'turn' as const, turn: Turn.parse(payload) } : null;
+	const turn = parseListed(Turn, payload);
+	return typeof turn === 'undefined' ? null : { kind: 'turn' as const, turn };
 }
 
 const Envelope = z.looseObject({
@@ -294,29 +289,24 @@ const TurnEvent = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('turn_aborted'), reason: Id }),
 ]);
 
+const EventMessage = z.discriminatedUnion('type', [TurnEvent, Completed]);
+
 export type RolloutItem = ReturnType<typeof rolloutItem>;
 
 /** A new item is opaque. A malformed known Tool must still fail Observation. */
 export function rolloutItem(type: string, payload: unknown) {
 	switch (type) {
 		case 'response_item': {
-			const { type: tag } = Tagged.parse(payload);
-			if (!listsTag(Response, tag)) return;
-
-			return { kind: type, item: Response.parse(payload) } as const;
+			const item = parseListed(Response, payload);
+			return typeof item === 'undefined' ? item : ({ kind: type, item } as const);
 		}
 		case 'event_msg': {
-			const { type: tag } = Tagged.parse(payload);
-			if (listsTag(TurnEvent, tag)) {
-				return { kind: 'turn', turn: TurnEvent.parse(payload) } as const;
-			}
-			if (tag !== 'item_completed') return;
+			const event = parseListed(EventMessage, payload);
+			if (typeof event === 'undefined') return;
+			if (event.type !== 'item_completed') return { kind: 'turn', turn: event } as const;
 
-			const event = Completed.parse(payload);
-			if (!listsTag(Operation, event.item.type)) return;
-
-			const item = Operation.parse(event.item);
-			return { kind: type, event, item } as const;
+			const item = parseListed(Operation, event.item);
+			return typeof item === 'undefined' ? item : ({ kind: type, event, item } as const);
 		}
 		default:
 			break;

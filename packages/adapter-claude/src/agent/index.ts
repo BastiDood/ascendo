@@ -5,6 +5,7 @@ import type { Writable } from 'type-fest';
 import { secretOf } from '#credentials.ts';
 import { exposeServers } from '#servers.ts';
 import { runSession, type Sandbox, type SessionOptions } from '#session/index.ts';
+import { reportedTotals } from '#session/result.ts';
 import { agentOptions, type ClaudeSettings } from '#settings.ts';
 
 import { listHistories, movedWorkspace, writeHistory } from './history.ts';
@@ -91,7 +92,7 @@ export async function runAgent(
 	};
 	if (session.hidesName) outcome.unmapped = true;
 	if (typeof started === 'string') outcome.main = started;
-	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
+	if (typeof session.result !== 'undefined') outcome.totals = reportedTotals(session.result);
 	if (
 		typeof continues !== 'undefined' &&
 		lostReasoning(session.messages.values().filter(message => message.type === 'assistant'))

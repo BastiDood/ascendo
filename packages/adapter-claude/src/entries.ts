@@ -1,4 +1,4 @@
-import { listsTag, openUnion } from '@ascendo/adapter/evidence';
+import { listsTag, openUnion, parseListed } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
 import { roleOf } from './events.ts';
@@ -204,9 +204,9 @@ export function decode(value: unknown) {
 	if (type === 'system' && typeof subtype === 'string' && listsTag(SystemEntry, subtype)) {
 		return decodeSystem(value);
 	}
-	if (!listsTag(Entry, type)) return { kind: 'unknown' as const };
 
-	const entry = Entry.parse(value);
+	const entry = parseListed(Entry, value);
+	if (typeof entry === 'undefined') return { kind: 'unknown' as const };
 	switch (entry.type) {
 		case 'result':
 			return {

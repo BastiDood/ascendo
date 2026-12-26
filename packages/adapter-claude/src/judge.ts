@@ -11,9 +11,9 @@ import type {
 	JudgeSetup,
 } from '@ascendo/core/harness';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { Writable } from 'type-fest';
 
 import { runSession, type Sandbox } from './session/index.ts';
+import { reportedTotals } from './session/result.ts';
 import type { ClaudeVoteSettings } from './settings.ts';
 
 const ALLOWED = ['Read', 'Grep', 'Glob', 'Bash'];
@@ -58,7 +58,7 @@ async function castVote(
 		mcpServers.evidence = { type: 'sdk', name: 'evidence', instance: mcp };
 	}
 
-	const session = await runSession({
+	const { description, result } = await runSession({
 		prompt,
 		options: {
 			...settings,
@@ -82,20 +82,22 @@ async function castVote(
 		onTotals,
 	});
 
-	const outcome: Writable<JudgeOutcome> = {
-		session: session.description,
-		result: verdictOf(session.result),
-	};
-	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
-
-	return outcome;
-}
-
-function verdictOf(result: SDKResultMessage | undefined) {
 	if (typeof result === 'undefined') {
 		const reason = 'the session ended with no result.';
-		return { type: 'failure', reason } satisfies JudgeFailure;
+		return {
+			session: description,
+			result: { type: 'failure', reason },
+		} satisfies JudgeOutcome;
 	}
+
+	return {
+		session: description,
+		totals: reportedTotals(result),
+		result: verdictOf(result),
+	} satisfies JudgeOutcome;
+}
+
+function verdictOf(result: SDKResultMessage) {
 	if (result.subtype !== 'success') {
 		const reason = `the session ended with \`${result.subtype}\`.`;
 		return { type: 'failure', reason } satisfies JudgeFailure;

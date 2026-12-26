@@ -10,7 +10,6 @@ import {
 	decodeFacts,
 	Line,
 	Meta,
-	entryOrigin,
 	hasKind,
 	rolloutItem,
 	type RolloutLine,
@@ -172,8 +171,12 @@ export async function readRollout(
 	{ name, boundary: { inherited }, entries }: RolloutLog,
 ) {
 	const facts: Writable<RolloutFacts> = { usage: {} };
+
+	// No line of a rollout with an unknown boundary can establish new activity.
+	if (typeof inherited === 'undefined') return facts;
+
 	for await (const [ordinal, line] of entries) {
-		if (entryOrigin(ordinal, inherited) !== 'owned') continue;
+		if (ordinal < inherited) continue;
 
 		recordFacts(facts, line);
 		const item = itemOf(name, ordinal + 1, line);
