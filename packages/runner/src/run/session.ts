@@ -9,7 +9,7 @@ import {
 export { SessionDescription, Totals };
 export type { HarnessDescription, TokenUsage };
 
-export type SessionKind = 'agent' | 'judge' | 'recording';
+export type SessionKind = 'agent' | 'judge';
 
 /** An errored session is graded like a completed one. No summary counts it. No later run reuses it. */
 export function statusOf(errors: SessionDescription['errors']) {
@@ -18,7 +18,7 @@ export function statusOf(errors: SessionDescription['errors']) {
 
 /** What the reported totals of a session count wrongly. */
 export interface Corrections {
-	/** What the recorded turns before the session spent. */
+	/** What the messages before the session spent. */
 	readonly carried?: Totals;
 	/** What the subagents spent when the totals leave them out. */
 	readonly delegated?: Totals;

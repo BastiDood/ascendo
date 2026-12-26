@@ -59,8 +59,6 @@ export interface NextMessage {
 	/** The Session that answered the message before. */
 	readonly entry: StoredEntry;
 	readonly resume: ResumeData;
-	/** This Invocation ran that Session. */
-	readonly own: boolean;
 }
 
 export type OpenMessage = FirstMessage | NextMessage;

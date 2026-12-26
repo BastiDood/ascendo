@@ -35,7 +35,7 @@ describe(ownTotals, () => {
 	});
 });
 
-test('adds what subagents spent after it subtracts what the recording spent', () => {
+test('adds what subagents spent after it subtracts what the earlier messages spent', () => {
 	expect.assertions(1);
 
 	const reported = { usage: { large: tokens(15, 100) } };

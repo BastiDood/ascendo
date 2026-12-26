@@ -19,7 +19,7 @@ describe(Ledger, () => {
 		});
 	});
 
-	test('counts running totals once and leaves out what the recording spent', () => {
+	test('counts running totals once and leaves out what the earlier messages spent', () => {
 		expect.assertions(1);
 
 		const ledger = new Ledger();
@@ -29,19 +29,17 @@ describe(Ledger, () => {
 		expect(ledger.totals.agent).toMatchObject({ inputTokens: 8 });
 	});
 
-	test('leaves out the cost of a kind with a session without a cost and keeps the other kinds', () => {
-		expect.assertions(3);
+	test('leaves out the cost of a kind with a session without a cost and keeps the other kind', () => {
+		expect.assertions(2);
 
 		const ledger = new Ledger();
 		ledger.add('judge', { costUsd: 0.5, usage: { opus: tokens(1) } });
 		ledger.add('judge', { usage: { gpt: tokens(1) } });
 		ledger.add('agent', { costUsd: 0.25, usage: { opus: tokens(1) } });
 
-		const { judge, agent, recording } = ledger.totals;
+		const { judge, agent } = ledger.totals;
 		expect(judge).not.toHaveProperty('costUsd');
 		expect(agent).toHaveProperty('costUsd', 0.25);
-		// A kind without a session spent nothing.
-		expect(recording).toHaveProperty('costUsd', 0);
 	});
 });
 

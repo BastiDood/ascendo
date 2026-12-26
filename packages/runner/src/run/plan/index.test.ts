@@ -22,16 +22,14 @@ describe(planConversations, () => {
 });
 
 describe(messagePriority, () => {
-	test('the first of two sequential Attempts ranks above every later message', () => {
+	test('an earlier message ranks above every later one', () => {
 		expect.assertions(1);
 
-		const ranks = [2, 1].flatMap(attempts =>
-			[0, 1, 2].map(message =>
-				messagePriority({ messages: 3, message, attempts, judgeSteps: 2 }),
-			),
+		const ranks = [0, 1, 2].map(message =>
+			messagePriority({ messages: 3, message, judgeSteps: 2 }),
 		);
 
 		// The last message still waits for two dependent Votes.
-		expect(ranks).toStrictEqual([8, 7, 6, 5, 4, 3]);
+		expect(ranks).toStrictEqual([5, 4, 3]);
 	});
 });

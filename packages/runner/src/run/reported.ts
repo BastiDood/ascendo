@@ -32,7 +32,7 @@ export const ReportedAgent = z.strictObject({
 	delegated: Totals.exactOptional(),
 	lostReasoning: z.boolean().exactOptional(),
 	unmapped: z.literal(true).exactOptional(),
-}) satisfies z.ZodType<Except<AgentOutcome, 'histories' | 'recording'>>;
+}) satisfies z.ZodType<Except<AgentOutcome, 'histories'>>;
 
 export const ReportedJudge = z.strictObject({
 	session: Description,

@@ -1,8 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import type { Scheduling } from '@ascendo/core/harness';
-
 import { TemporaryDirectory } from './temporary.ts';
 
 /** Enough of a session key to keep the directories of one invocation apart. */
@@ -19,17 +17,6 @@ export interface SessionPaths {
 	 * the state of a session outside its home keeps it here, such as `CODEX_HOME` of `codex()`.
 	 */
 	readonly state: string;
-}
-
-/** Parallel Attempts need distinct homes. Sequential Attempts reuse the same path. */
-export function attemptPaths(
-	root: string,
-	key: string,
-	{ attempt, runs }: { readonly attempt: number; readonly runs: Scheduling['runs'] },
-) {
-	const name = nameOf(key);
-	const home = runs === 'parallel' ? `${name}-${attempt}` : name;
-	return sessionPathsOf(join(root, home), '+workspace');
 }
 
 /**

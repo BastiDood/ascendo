@@ -9,7 +9,7 @@ import type { Except, Writable } from 'type-fest';
 import type { Ledger } from '#run/ledger.ts';
 import { ReportedAgent } from '#run/reported.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
-import { describeSession, type Corrections, type SessionKind, type Totals } from '#run/session.ts';
+import { describeSession, type Corrections, type Totals } from '#run/session.ts';
 import { hashWorkspace } from '#run/snapshot.ts';
 
 import { diffHashes } from './changes.ts';
@@ -23,18 +23,14 @@ export interface Sandbox {
 	readonly ledger: Ledger;
 }
 
-export interface AgentRun extends Except<
-	HarnessRun,
-	'servers' | 'continues' | 'record' | 'onTotals'
-> {
+export interface AgentRun extends Except<HarnessRun, 'servers' | 'continues' | 'onTotals'> {
 	readonly sandbox: Sandbox;
-	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
 	readonly before: ReadonlyMap<string, string>;
 	readonly resume?: Resume;
 }
 
-/** A recorded history to continue and the totals that it carries. */
+/** The history of the message before and the totals that it carries. */
 export interface Resume {
 	readonly history: ContinuedHistory;
 	readonly carried: Totals;
@@ -44,7 +40,6 @@ export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
 
 export async function runAgent({
 	sandbox: { sessions, ledger },
-	kind,
 	worlds,
 	before,
 	resume,
@@ -69,9 +64,8 @@ export async function runAgent({
 	// The first Fake Server failure ends the session. Its error becomes the error of the run.
 	const session: Writable<Except<HarnessRun, 'servers'>> = {
 		...run,
-		record: kind === 'recording',
 		signal: AbortSignal.any([signal, serverFailure.signal]),
-		onTotals: ledger.meter(kind, carried),
+		onTotals: ledger.meter('agent', carried),
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.history;
 
@@ -81,18 +75,24 @@ export async function runAgent({
 	});
 	serverFailure.signal.throwIfAborted();
 
-	const { histories, recording, ...details } = reported;
-	const outcome: Writable<typeof reported> = {
+	const { histories, ...details } = reported;
+	const outcome = {
 		...redactValue(details, ReportedAgent, credential),
 		histories,
-	};
-	if (typeof recording !== 'undefined') outcome.recording = recording;
+	} satisfies typeof reported;
 
 	const spent: Writable<Corrections> = {};
 	if (typeof carried !== 'undefined') spent.carried = carried;
 	if (typeof outcome.delegated !== 'undefined') {
 		spent.delegated = outcome.delegated;
-		ledger.add(kind, outcome.delegated);
+		ledger.add('agent', outcome.delegated);
+	}
+
+	const { session: description } = outcome;
+	const errors = [...description.errors];
+	// A reply without the earlier reasoning says nothing about the plugin.
+	if (outcome.lostReasoning === true) {
+		errors.push('The provider dropped the reasoning of the earlier messages.');
 	}
 
 	const after = await hashWorkspace(run.cwd);
@@ -100,7 +100,7 @@ export async function runAgent({
 	return {
 		raw: run.raw,
 		outcome,
-		session: describeSession(outcome.session, outcome.totals, spent),
+		session: describeSession({ ...description, errors }, outcome.totals, spent),
 		changes: diffHashes(before, after),
 		handlers: fakes
 			.values()

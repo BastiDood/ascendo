@@ -13,11 +13,10 @@ export type { CostTotals };
 export class Ledger {
 	readonly #agent = new Tally();
 	readonly #judge = new Tally();
-	readonly #recording = new Tally();
 
 	/**
 	 * Counts one session whose reports are running totals. Each report adds only what the session
-	 * spent since the one before it. `carried` is what its recording spent.
+	 * spent since the one before it. `carried` is what the messages before it spent.
 	 */
 	meter(kind: SessionKind, carried?: Totals) {
 		let counted = carried;
@@ -37,8 +36,6 @@ export class Ledger {
 				return this.#agent;
 			case 'judge':
 				return this.#judge;
-			case 'recording':
-				return this.#recording;
 		}
 	}
 
@@ -46,7 +43,6 @@ export class Ledger {
 		return {
 			agent: this.#agent.totals,
 			judge: this.#judge.totals,
-			recording: this.#recording.totals,
 		} satisfies CostTotals;
 	}
 }

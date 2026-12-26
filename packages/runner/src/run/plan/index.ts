@@ -39,13 +39,11 @@ interface NextMessage {
 	readonly messages: number;
 	/** The index of the next one. */
 	readonly message: number;
-	/** The Attempts that wait for each other. */
-	readonly attempts: number;
 	/** The Votes of the slowest Judge of the Case that wait for each other. */
 	readonly judgeSteps: number;
 }
 
 /** The Sessions and the Votes that the longest remaining path of a Case still takes with the next message. */
-export function messagePriority({ messages, message, attempts, judgeSteps }: NextMessage) {
-	return attempts * messages - message + judgeSteps;
+export function messagePriority({ messages, message, judgeSteps }: NextMessage) {
+	return messages - message + judgeSteps;
 }

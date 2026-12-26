@@ -2,27 +2,7 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { attemptPaths, sessionPathsOf } from './homes.ts';
-
-describe(attemptPaths, () => {
-	test('reuses the same paths for sequential Runs', () => {
-		expect.assertions(1);
-		const key = 'a'.repeat(64);
-		expect(attemptPaths('root', key, { attempt: 1, runs: 'sequential' })).toStrictEqual(
-			attemptPaths('root', key, { attempt: 2, runs: 'sequential' }),
-		);
-	});
-
-	test('separates all directories of parallel Attempts', () => {
-		expect.assertions(4);
-		const key = 'a'.repeat(64);
-		const first = attemptPaths('root', key, { attempt: 1, runs: 'parallel' });
-		const second = attemptPaths('root', key, { attempt: 2, runs: 'parallel' });
-		for (const field of ['home', 'cwd', 'state', 'temp'] as const) {
-			expect(first[field]).not.toBe(second[field]);
-		}
-	});
-});
+import { sessionPathsOf } from './homes.ts';
 
 describe(sessionPathsOf, () => {
 	test('gives each home a state directory of its own, outside that home', () => {

@@ -265,10 +265,15 @@ export type Aliases = Readonly<Record<string, string>>;
 /** The other spellings of a path keyed by kind. */
 export type Spell = (path: string) => Aliases;
 
+/** The first Session can write a prompt prefix that the ones after it read from the cache of the provider. */
+type Order = 'first-then-parallel' | 'parallel';
+
 /** The order in which a Harness can submit Runs and Votes for slots. */
 export interface Scheduling {
-	readonly runs: 'sequential' | 'parallel';
-	readonly votes: 'first-then-parallel' | 'parallel';
+	/** The Runs of one Case in one Condition. */
+	readonly runs: Order;
+	/** The Votes of one Judge on one Run. */
+	readonly votes: Order;
 }
 
 type OverridesOf<T> = string extends keyof T ? AdapterSettings : Partial<T>;
@@ -293,7 +298,7 @@ export interface Harness<
 	Agent extends AdapterSettings = AdapterSettings,
 	Vote extends AdapterSettings = Agent,
 > {
-	/** Omission preserves sequential Runs and a separate first Vote for each Judge. */
+	/** Omission lets the first Run and the first Vote finish before the others start. */
 	readonly scheduling?: Scheduling;
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;

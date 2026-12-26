@@ -350,7 +350,7 @@ const HarnessFields = {
 	...SessionFields,
 	scheduling: z
 		.strictObject({
-			runs: z.enum(['sequential', 'parallel']),
+			runs: z.enum(['first-then-parallel', 'parallel']),
 			votes: z.enum(['first-then-parallel', 'parallel']),
 		})
 		.exactOptional(),
