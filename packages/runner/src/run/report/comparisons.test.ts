@@ -18,6 +18,8 @@ const NONE = { passes: 0, runs: 3 };
 const ONE = { passes: 1, runs: 3 };
 const TWO = { passes: 2, runs: 3 };
 const ALL = { passes: 3, runs: 3 };
+const NO_RUNS = { passes: 0, runs: 0 };
+const NO_PIN = { plugin: NO_RUNS, baseline: NO_RUNS, pinned: 'missing-pin' } as const;
 
 test('a blocked Run leaves the requirements of every Grader of its Case unresolved', () => {
 	expect.assertions(2);
@@ -52,11 +54,17 @@ describe(decideComparison, () => {
 	test('compares exact fractions even when subtraction rounds across the boundary', () => {
 		expect.assertions(3);
 
-		expect(decideComparison(DROP, { plugin: TWO, pinnedPlugin: ALL })).toMatchObject({
+		expect(
+			decideComparison(DROP, {
+				...NO_PIN,
+				plugin: TWO,
+				pinned: { plugin: ALL, baseline: NO_RUNS },
+			}),
+		).toMatchObject({
 			decision: 'passed',
 			change: { lower: -1 / 3, upper: -1 / 3 },
 		});
-		expect(decideComparison(MINIMUM, { baseline: TWO, plugin: ALL })).toMatchObject({
+		expect(decideComparison(MINIMUM, { ...NO_PIN, baseline: TWO, plugin: ALL })).toMatchObject({
 			decision: 'passed',
 			change: { lower: 1 / 3, upper: 1 / 3 },
 		});
@@ -66,7 +74,7 @@ describe(decideComparison, () => {
 					...MINIMUM,
 					limit: { passes: 3_000_000_000_000_001, per: 9_000_000_000_000_002 },
 				},
-				{ baseline: NONE, plugin: ONE },
+				{ ...NO_PIN, baseline: NONE, plugin: ONE },
 			),
 		).toMatchObject({ decision: 'failed' });
 	});
@@ -74,10 +82,10 @@ describe(decideComparison, () => {
 	test('distinguishes insufficient improvement from an unattainable minimum', () => {
 		expect.assertions(3);
 
-		const missed = decideComparison(MINIMUM, { baseline: TWO, plugin: TWO });
+		const missed = decideComparison(MINIMUM, { ...NO_PIN, baseline: TWO, plugin: TWO });
 		expect(missed.decision).toBe('failed');
 		expect(missed).not.toHaveProperty('reason');
-		expect(decideComparison(MINIMUM, { baseline: ALL, plugin: ALL })).toMatchObject({
+		expect(decideComparison(MINIMUM, { ...NO_PIN, baseline: ALL, plugin: ALL })).toMatchObject({
 			decision: 'unattainable',
 			change: { lower: 0, upper: 0 },
 			ceiling: 0,
@@ -87,12 +95,14 @@ describe(decideComparison, () => {
 	test('a negative minimum permits a bounded decrease without a Pin', () => {
 		expect.assertions(2);
 		const allowed = { ...MINIMUM, limit: { passes: -1, per: 3 } };
-		expect(decideComparison(allowed, { baseline: TWO, plugin: ONE })).toMatchObject({
+		expect(decideComparison(allowed, { ...NO_PIN, baseline: TWO, plugin: ONE })).toMatchObject({
 			decision: 'passed',
 		});
-		expect(decideComparison(allowed, { baseline: TWO, plugin: NONE })).toMatchObject({
-			decision: 'failed',
-		});
+		expect(decideComparison(allowed, { ...NO_PIN, baseline: TWO, plugin: NONE })).toMatchObject(
+			{
+				decision: 'failed',
+			},
+		);
 	});
 
 	test('a rising Baseline can reduce Plugin Effect without reducing the Plugin pass rate', () => {
@@ -100,8 +110,7 @@ describe(decideComparison, () => {
 		const evidence = {
 			plugin: ALL,
 			baseline: TWO,
-			pinnedPlugin: { passes: 5, runs: 5 },
-			pinnedBaseline: { passes: 1, runs: 5 },
+			pinned: { plugin: { passes: 5, runs: 5 }, baseline: { passes: 1, runs: 5 } },
 		};
 
 		expect(decideComparison(DROP, evidence)).toMatchObject({
@@ -118,7 +127,7 @@ describe(decideComparison, () => {
 	test('allows equality at the ceiling in Changes Since Pin', () => {
 		expect.assertions(2);
 
-		const evidence = { plugin: ALL, baseline: TWO, pinnedPlugin: TWO, pinnedBaseline: NONE };
+		const evidence = { plugin: ALL, baseline: TWO, pinned: { plugin: TWO, baseline: NONE } };
 		expect(decideComparison(EFFECT, evidence)).toStrictEqual({
 			...EFFECT,
 			decision: 'passed',
@@ -133,7 +142,7 @@ describe(decideComparison, () => {
 
 	test('uses the entire range of signed effects including a reversal of both Conditions', () => {
 		expect.assertions(3);
-		const evidence = { plugin: NONE, baseline: ALL, pinnedPlugin: ALL, pinnedBaseline: NONE };
+		const evidence = { plugin: NONE, baseline: ALL, pinned: { plugin: ALL, baseline: NONE } };
 
 		expect(decideComparison(EFFECT, evidence)).toMatchObject({
 			decision: 'unattainable',
@@ -146,33 +155,41 @@ describe(decideComparison, () => {
 			decideComparison(EFFECT, {
 				plugin: ALL,
 				baseline: NONE,
-				pinnedPlugin: NONE,
-				pinnedBaseline: ALL,
+				pinned: { plugin: NONE, baseline: ALL },
 			}),
 		).toMatchObject({ decision: 'passed', change: { lower: 2, upper: 2 } });
 	});
 
 	test('requires only relevant evidence and never substitutes zero for a missing rate', () => {
 		expect.assertions(6);
-		const evidence = { plugin: ONE, pinnedPlugin: TWO, baseline: NONE };
+		const evidence = {
+			plugin: ONE,
+			baseline: NONE,
+			pinned: { plugin: TWO, baseline: NO_RUNS },
+		};
 		expect(decideComparison(DROP, evidence)).toMatchObject({ decision: 'passed' });
 		expect(decideComparison(EFFECT, evidence)).toMatchObject({
 			decision: 'unresolved',
 			reason: 'missing-pinned-baseline',
 		});
-		expect(decideComparison(DROP, { plugin: ONE })).toMatchObject({
+		expect(
+			decideComparison(DROP, {
+				...evidence,
+				pinned: { plugin: NO_RUNS, baseline: NO_RUNS },
+			}),
+		).toMatchObject({
 			decision: 'unresolved',
 			reason: 'missing-pinned-plugin',
 		});
-		expect(decideComparison(MINIMUM, { plugin: ONE })).toMatchObject({
+		expect(decideComparison(MINIMUM, { ...NO_PIN, plugin: ONE })).toMatchObject({
 			decision: 'unresolved',
 			reason: 'incomplete-baseline',
 		});
-		expect(decideComparison(DROP, { plugin: { passes: 0, runs: 0 } })).toMatchObject({
+		expect(decideComparison(DROP, NO_PIN)).toMatchObject({
 			decision: 'unresolved',
 			reason: 'incomplete-plugin',
 		});
-		expect(decideComparison({ ...EFFECT, limit: null }, {})).toMatchObject({
+		expect(decideComparison({ ...EFFECT, limit: null }, NO_PIN)).toMatchObject({
 			decision: 'cleared',
 		});
 	});
@@ -245,13 +262,14 @@ describe('comparison evidence', () => {
 	test('uses the most favorable Baseline to determine whether an improvement is attainable', () => {
 		expect.assertions(2);
 		expect(
-			decideComparison(MINIMUM, { plugin: ALL, baseline: { ...TWO, unknown: 1 } }),
+			decideComparison(MINIMUM, { ...NO_PIN, plugin: ALL, baseline: { ...TWO, unknown: 1 } }),
 		).toMatchObject({
 			decision: 'unresolved',
 			change: { lower: 0, upper: 1 / 3 },
 		});
 		expect(
 			decideComparison(MINIMUM, {
+				...NO_PIN,
 				plugin: ALL,
 				baseline: { passes: 3, runs: 4, unknown: 1 },
 			}),

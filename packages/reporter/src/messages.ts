@@ -1,6 +1,7 @@
 import type { NonEmptyTuple } from 'type-fest';
 
 import type { AnsweredMessage, FinishedRun, RunRecord } from './schema.ts';
+import { knownTotal } from './totals.ts';
 
 /** The message whose Session ended the Run. */
 export function lastMessage<Message>({
@@ -30,13 +31,7 @@ export function sessionTotal(
 	{ messages }: { readonly messages: readonly Pick<AnsweredMessage, 'session'>[] },
 	field: 'costUsd' | 'durationMs' | 'turns',
 ) {
-	let total = 0;
-	for (const { session } of messages) {
-		const value = session[field];
-		if (typeof value === 'undefined') return;
-		total += value;
-	}
-	return total;
+	return knownTotal(messages.values().map(({ session }) => session[field]));
 }
 
 /** How an Attempt fared at a message before the one of its Case. */
@@ -76,13 +71,12 @@ export function messageResult(run: RunRecord, index: number): MessageResult {
  * An errored Session can have stopped before its Triggers and its Graders. It tells nothing about the
  * Case. A blocked Run is a failure of the agent.
  */
-export function isCounted(status: RunRecord['status']) {
+export function isCounted(status: FinishedRun['status']) {
 	switch (status) {
 		case 'completed':
 		case 'blocked':
 			return true;
 		case 'errored':
-		case 'interrupted':
 			return false;
 	}
 }

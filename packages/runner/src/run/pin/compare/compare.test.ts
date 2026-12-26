@@ -4,7 +4,7 @@ import { assert, describe, expect, test } from 'vitest';
 import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from '#run/pin/file.ts';
 import { caseEnforcement } from '#run/report/comparisons.ts';
 
-import { comparePin, type PinCase } from './compare.ts';
+import { comparePin, type ReportCase } from './compare.ts';
 
 test('rejects a duplicate Grader ID within a Condition', () => {
 	expect.assertions(1);
@@ -119,13 +119,8 @@ describe(comparePin, () => {
 			return {
 				id,
 				role: 'target' as const,
-				definition: 'same',
-				baseline: TALLY,
-				plugin: {
-					total: score * runs.length,
-					runs: runs.length,
-					summary: { runs: runs.length },
-				},
+				baseline: { summary: TALLY },
+				plugin: { summary: { total: score * runs.length, runs: runs.length } },
 				enforcement: caseEnforcement(
 					[
 						{
@@ -141,7 +136,11 @@ describe(comparePin, () => {
 			};
 		});
 
-		const pin = comparePin(pinWith(pinned), INPUTS, cases);
+		const pin = comparePin(
+			pinWith(pinned),
+			inputsWith(Object.fromEntries(cases.map(({ id }) => [id, 'same']))),
+			cases,
+		);
 		expect(pin.plugin).toMatchObject([{ cases: 529, verdict: 'SUSTAINED' }]);
 
 		const {
@@ -171,9 +170,9 @@ describe(comparePin, () => {
 			})),
 		);
 
-		const { graders: matched } = comparePin(pin, INPUTS, [
-			current('same', 'old'),
-			current('edited', 'new'),
+		const { graders: matched } = comparePin(pin, inputsWith({ same: 'old', edited: 'new' }), [
+			current('same'),
+			current('edited'),
 		]);
 
 		expect(matched).toStrictEqual({ same: graders });
@@ -181,7 +180,7 @@ describe(comparePin, () => {
 
 	test('leaves out a pinned Case without a counted Run', () => {
 		expect.assertions(1);
-		const cases = ['a', 'b'].map(id => current(id, id));
+		const cases = ['a', 'b'].map(id => current(id));
 		const pin = pinWith([
 			{ id: 'a', definition: 'a', baseline: TALLY, plugin: TALLY, observed: NOTHING },
 			{
@@ -192,7 +191,7 @@ describe(comparePin, () => {
 				observed: NOTHING,
 			},
 		]);
-		const { baseline, plugin } = comparePin(pin, INPUTS, cases);
+		const { baseline, plugin } = comparePin(pin, inputsWith({ a: 'a', b: 'b' }), cases);
 		expect([baseline, plugin]).toMatchObject([
 			[{ cases: 2, excluded: [] }],
 			[{ cases: 1, excluded: ['b'] }],
@@ -206,11 +205,11 @@ describe(comparePin, () => {
 			{ id: 'same', definition: 'a', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 			{ id: 'edited', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 		]);
-		const { changed, plugin, cases } = comparePin(pin, INPUTS, [
-			current('same', 'a'),
-			current('edited', 'b2'),
-			current('new', 'c'),
-		]);
+		const { changed, plugin, cases } = comparePin(
+			pin,
+			inputsWith({ same: 'a', edited: 'b2', new: 'c' }),
+			[current('same'), current('edited'), current('new')],
+		);
 
 		expect(changed).toStrictEqual(['edited', 'new']);
 		expect(cases).toStrictEqual({ same: TALLY });
@@ -274,6 +273,23 @@ function pinWith(cases: Pin['cases']) {
 	} satisfies Pin;
 }
 
-function current(id: string, definition: string) {
-	return { id, role: 'target', definition, baseline: TALLY, plugin: TALLY } satisfies PinCase;
+function inputsWith(digests: Readonly<Record<string, string>>) {
+	return {
+		...INPUTS,
+		definitions: Object.fromEntries(
+			Object.entries(digests).map(([id, digest]) => [
+				id,
+				{ digest, plugins: [], shared: [] },
+			]),
+		),
+	} satisfies PinInputs;
+}
+
+function current(id: string) {
+	return {
+		id,
+		role: 'target',
+		baseline: { summary: TALLY },
+		plugin: { summary: TALLY },
+	} satisfies ReportCase;
 }

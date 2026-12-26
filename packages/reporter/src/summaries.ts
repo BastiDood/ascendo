@@ -75,7 +75,11 @@ const ConditionSummary = z.strictObject({
 });
 
 export type MeasuredSummary = Readonly<z.infer<typeof MeasuredSummary>>;
-const MeasuredSummary = z.strictObject({ ...Summary.shape, mean: Probability });
+const MeasuredSummary = z.strictObject({
+	...Summary.shape,
+	runs: z.int().positive(),
+	mean: Probability,
+});
 
 export type GraderSummary = Readonly<z.infer<typeof GRADER_SUMMARY>>;
 const GRADER_SUMMARY = z.strictObject({
@@ -90,8 +94,9 @@ const ConditionResult = z.strictObject({
 	graders: z.array(GRADER_SUMMARY).readonly(),
 });
 
-export type Flag = z.infer<typeof Flags>;
-const Flags = z.enum(['SATURATED']);
+export type Flag = Readonly<z.infer<typeof Flag>>;
+/** The Baseline mean score leaves the Plugin little room to improve. */
+const Flag = z.strictObject({ kind: z.literal('SATURATED'), baselineMean: Probability });
 
 export type CaseSummary = Readonly<z.infer<typeof CaseSummary>>;
 const CaseSummary = z.strictObject({
@@ -99,7 +104,7 @@ const CaseSummary = z.strictObject({
 	role: z.enum(ROLES),
 	plugin: ConditionResult,
 	triggers: TriggerReading,
-	flags: z.array(Flags).readonly(),
+	flags: z.array(Flag).readonly(),
 });
 
 export type ComparedCaseSummary = Readonly<z.infer<typeof ComparedCaseSummary>>;
@@ -112,6 +117,15 @@ export const ComparedCaseSummary = z.strictObject({
 export type Verdict = (typeof VERDICTS)[number];
 export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
 
+export type RoleMeasurement = Readonly<z.infer<typeof RoleMeasurement>>;
+const RoleMeasurement = z.strictObject({
+	subjectMean: Probability,
+	referenceMean: Probability,
+	estimate: z.number(),
+	interval: Interval,
+	detectable: z.number().nonnegative(),
+});
+
 export type RoleVerdict = Readonly<z.infer<typeof RoleVerdict>>;
 export const RoleVerdict = z.strictObject({
 	test: z.enum(['superiority', 'non-inferiority', 'non-regression']),
@@ -119,12 +133,9 @@ export const RoleVerdict = z.strictObject({
 	role: z.enum(ROLES),
 	cases: Count,
 	excluded: z.array(z.string()).readonly(),
-	subjectMean: Probability.exactOptional(),
-	referenceMean: Probability.exactOptional(),
-	estimate: z.number().exactOptional(),
-	interval: Interval.exactOptional(),
+	/** Absent when no Case counts. */
+	measured: RoleMeasurement.exactOptional(),
 	verdict: z.enum(VERDICTS),
-	detectable: z.number().nonnegative().exactOptional(),
 });
 
 export type WaveStop = Readonly<z.infer<typeof WaveStop>>;

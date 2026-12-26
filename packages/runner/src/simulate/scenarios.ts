@@ -89,11 +89,11 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: random => ({
 			full: runTrial({
 				role: 'canary',
-				cases: 18,
-				draw(index, condition) {
+				cases: Array.from({ length: 18 }, (_, index) => ({ exposed: index === 0 })),
+				draw({ exposed }, condition) {
 					if (condition === 'baseline') return { status: 'completed', score: 1 };
 
-					const triggered = index === 0 && random() < 0.1;
+					const triggered = exposed && random() < 0.1;
 					return { status: 'completed', score: triggered ? 0 : 1, triggered };
 				},
 			}),
@@ -109,7 +109,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: random => ({
 			full: runTrial({
 				role: 'canary',
-				cases: 18,
+				cases: Array.from({ length: 18 }),
 				pin: { total: 10, runs: 10 },
 				draw: (_, condition) => ({
 					status: 'completed',
@@ -124,7 +124,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: random => ({
 			full: runTrial({
 				role: 'canary',
-				cases: 18,
+				cases: Array.from({ length: 18 }),
 				draw(_, condition) {
 					const pair =
 						condition === 'plugin' && random() < 0.1 / 0.875
@@ -142,7 +142,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: random => ({
 			full: runTrial({
 				role: 'target',
-				cases: 12,
+				cases: Array.from({ length: 12 }),
 				draw: () => ({
 					status: random() < 0.2 ? 'errored' : 'completed',
 					score: random() < 0.5 ? 1 : 0,
@@ -155,7 +155,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: random => ({
 			full: runTrial({
 				role: 'canary',
-				cases: 18,
+				cases: Array.from({ length: 18 }),
 				draw: (_, condition) =>
 					condition === 'plugin' && random() < 0.15
 						? { status: 'errored', score: 0 }
@@ -174,14 +174,11 @@ function bernoulli(role: Role, rates: readonly Rates[]) {
 	return (random: Random) => ({
 		full: runTrial({
 			role,
-			cases: rates.length,
-			draw(index, condition) {
-				const own = rates[index];
-				if (typeof own === 'undefined') {
-					throw new TypeError(`No rates for Case \`${index}\`.`);
-				}
-				return { status: 'completed', score: random() < own[condition] ? 1 : 0 };
-			},
+			cases: rates,
+			draw: (own, condition) => ({
+				status: 'completed',
+				score: random() < own[condition] ? 1 : 0,
+			}),
 		}),
 	});
 }

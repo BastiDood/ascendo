@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import {
 	absoluteEvidence,
 	difference,
@@ -13,7 +14,7 @@ import {
 	type PinComparison,
 	type Requirement,
 } from '@ascendo/reporter';
-import type { DistributedPick, Writable } from 'type-fest';
+import type { DistributedPick } from 'type-fest';
 
 interface Cleared extends Declaration {
 	readonly limit: null;
@@ -34,12 +35,16 @@ interface Sample extends PassCount {
 	readonly unknown?: number;
 }
 
+/** The outcomes of one Grader. A Grader that the Pin does not have has no Runs there. */
+interface PinnedSamples {
+	readonly plugin: Sample;
+	readonly baseline: Sample;
+}
+
 interface Evidence {
-	readonly plugin?: Sample | undefined;
-	readonly baseline?: Sample | undefined;
-	readonly pinnedPlugin?: Sample | undefined;
-	readonly pinnedBaseline?: Sample | undefined;
-	readonly missing?: undefined | 'missing-pin' | 'unmatched-case';
+	readonly plugin: Sample;
+	readonly baseline: Sample;
+	readonly pinned: PinnedSamples | 'missing-pin' | 'unmatched-case';
 }
 
 /** Evaluate the final Wave once. Keep declarations even when no Attempt could start. */
@@ -48,12 +53,9 @@ export function caseEnforcement(
 	runs: readonly EnforcedRun[],
 	{ id, requirements, pin }: Comparisons,
 ) {
-	const ids = new Set(limits.values().map(({ grader }) => grader));
-	for (const { grader } of requirements) ids.add(grader);
-
 	const byCondition = Map.groupBy(runs, ({ condition }) => condition);
 	const pluginRuns = byCondition.get('plugin') ?? [];
-	const plugin = collect(ids, pluginRuns);
+	const plugin = new Memo((grader: string) => sampleOf(grader, pluginRuns));
 	const passed: Finding[] = [];
 	const failed: Finding[] = [];
 	const unresolved: Finding[] = [];
@@ -67,10 +69,7 @@ export function caseEnforcement(
 			continue;
 		}
 
-		const sample = plugin.get(grader);
-		if (typeof sample === 'undefined') throw new TypeError(`Missing Grader \`${grader}\`.`);
-
-		const { runs, misses, incomplete, unavailable } = sample;
+		const { runs, misses, incomplete, unavailable } = plugin.get(grader);
 		const finding = { ...requirement, runs, misses, incomplete, unavailable };
 		findings[decideAbsolute(finding)].push(finding);
 	}
@@ -80,94 +79,60 @@ export function caseEnforcement(
 		.filter(({ status }) => status === 'blocked')
 		.map(({ attempt }) => attempt)
 		.toArray();
-	const enforcement: Writable<Enforcement> = { ...findings, blocked };
-
-	if (requirements.length === 0) return enforcement;
-
-	const baseline = collect(ids, byCondition.get('baseline') ?? []);
-
-	let missing: Evidence['missing'];
-	let pinned: NonNullable<PinComparison['graders']>[string] | undefined;
-	if (typeof pin === 'undefined') {
-		missing = 'missing-pin';
-	} else if (Object.hasOwn(pin.cases, id)) {
-		const { graders } = pin;
-		if (typeof graders !== 'undefined' && Object.hasOwn(graders, id)) pinned = graders[id];
-	} else {
-		missing = 'unmatched-case';
-	}
-
-	const { plugin: previous = [], baseline: reference = [] } = pinned ?? {};
-	const pinnedPlugin = pinnedSamples(previous);
-	const pinnedBaseline = pinnedSamples(reference);
-
-	enforcement.comparisons = requirements.map(requirement => {
+	const baselineRuns = byCondition.get('baseline') ?? [];
+	const baseline = new Memo((grader: string) => sampleOf(grader, baselineRuns));
+	const previous = pinnedGraders(pin, id);
+	const comparisons = requirements.map(requirement => {
 		const { grader } = requirement;
 		return decideComparison(requirement, {
 			plugin: plugin.get(grader),
 			baseline: baseline.get(grader),
-			pinnedPlugin: pinnedPlugin.get(grader),
-			pinnedBaseline: pinnedBaseline.get(grader),
-			missing,
+			pinned:
+				typeof previous === 'string'
+					? previous
+					: {
+							plugin: pinnedSample(grader, previous.plugin),
+							baseline: pinnedSample(grader, previous.baseline),
+						},
 		});
 	});
 
-	return enforcement;
+	return { ...findings, blocked, comparisons } satisfies Enforcement;
 }
 
 /** Each planned Attempt contributes once to every Grader of its Condition. */
-function collect(ids: ReadonlySet<string>, runs: readonly EnforcedRun[]) {
-	const samples = new Map<
-		string,
-		{
-			runs: number;
-			passes: number;
-			unknown: number;
-			misses: number[];
-			incomplete: number[];
-			unavailable: number[];
-		}
-	>();
-	for (const id of ids) {
-		samples.set(id, {
-			runs: runs.length,
-			passes: 0,
-			unknown: 0,
-			misses: [],
-			incomplete: [],
-			unavailable: [],
-		});
-	}
-
+function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
+	let passes = 0;
+	const misses: number[] = [];
+	const incomplete: number[] = [];
+	const unavailable: number[] = [];
 	for (const run of runs) {
-		const grades = run.status === 'interrupted' ? [] : run.graders;
-		const results = new Map(grades.values().map(grade => [grade.id, grade]));
-
-		for (const [id, sample] of samples) {
-			const grade = results.get(id);
-			const result =
-				run.status === 'interrupted' || typeof grade === 'undefined'
-					? 'incomplete'
-					: gradeResult(grade, run.status);
-
-			switch (result) {
-				case 'passed':
-					++sample.passes;
-					break;
-				case 'failed':
-					sample.misses.push(run.attempt);
-					break;
-				case 'unavailable':
-				case 'incomplete':
-					++sample.unknown;
-					sample.incomplete.push(run.attempt);
-					if (result === 'unavailable') sample.unavailable.push(run.attempt);
-					break;
-			}
+		const { attempt } = run;
+		const result = resultOf(grader, run);
+		switch (result) {
+			case 'passed':
+				++passes;
+				break;
+			case 'failed':
+				misses.push(attempt);
+				break;
+			case 'unavailable':
+			case 'incomplete':
+				incomplete.push(attempt);
+				if (result === 'unavailable') unavailable.push(attempt);
+				break;
 		}
 	}
 
-	return samples;
+	const { length: unknown } = incomplete;
+	return { runs: runs.length, passes, unknown, misses, incomplete, unavailable };
+}
+
+function resultOf(grader: string, run: EnforcedRun) {
+	if (run.status === 'interrupted') return 'incomplete';
+
+	const grade = run.graders.find(({ id }) => id === grader);
+	return typeof grade === 'undefined' ? 'incomplete' : gradeResult(grade, run.status);
 }
 
 /** An errored Run can establish a failure. It cannot establish a pass. */
@@ -202,13 +167,24 @@ function decideAbsolute(finding: Finding) {
 			);
 }
 
-function pinnedSamples(graders: NonNullable<PinComparison['graders']>[string]['plugin']) {
-	const samples = new Map<string, Sample>();
-	for (const { id, passes, runs, unavailable = 0 } of graders) {
-		samples.set(id, { passes, runs, unknown: unavailable });
-	}
+type PinnedGraders = NonNullable<PinComparison['graders']>[string];
 
-	return samples;
+function pinnedGraders(pin: Comparisons['pin'], id: string) {
+	if (typeof pin === 'undefined') return 'missing-pin';
+
+	const { cases, graders = {} } = pin;
+	if (!Object.hasOwn(cases, id)) return 'unmatched-case';
+
+	const none = { plugin: [], baseline: [] } satisfies PinnedGraders;
+	return Object.hasOwn(graders, id) ? (graders[id] ?? none) : none;
+}
+
+function pinnedSample(grader: string, graders: PinnedGraders['plugin']): Sample {
+	const tally = graders.find(({ id }) => id === grader);
+	if (typeof tally === 'undefined') return { passes: 0, runs: 0 };
+
+	const { passes, runs, unavailable = 0 } = tally;
+	return { passes, runs, unknown: unavailable };
 }
 
 /** Compare exact proportions before converting the signed Change for display. */
@@ -240,11 +216,12 @@ export function decideComparison(
 		}
 		case 'maxPassRateDrop':
 		case 'maxEffectDrop': {
-			if (typeof evidence.missing !== 'undefined') {
-				return { ...active, decision: 'unresolved', reason: evidence.missing };
+			const { pinned } = evidence;
+			if (typeof pinned === 'string') {
+				return { ...active, decision: 'unresolved', reason: pinned };
 			}
 
-			const previous = bounds(evidence.pinnedPlugin);
+			const previous = bounds(pinned.plugin);
 			if (typeof previous === 'undefined') {
 				return { ...active, decision: 'unresolved', reason: 'missing-pinned-plugin' };
 			}
@@ -258,7 +235,7 @@ export function decideComparison(
 				return { ...active, decision: 'unresolved', reason: 'incomplete-baseline' };
 			}
 
-			const pinnedBaseline = bounds(evidence.pinnedBaseline);
+			const pinnedBaseline = bounds(pinned.baseline);
 			if (typeof pinnedBaseline === 'undefined') {
 				return { ...active, decision: 'unresolved', reason: 'missing-pinned-baseline' };
 			}
@@ -286,10 +263,9 @@ export function decideComparison(
 		: { ...active, decision, change };
 }
 
-function bounds(sample: Sample | undefined) {
-	if (typeof sample === 'undefined' || sample.runs === 0) return;
+function bounds({ runs, passes, unknown = 0 }: Sample) {
+	if (runs === 0) return;
 
-	const { runs, passes, unknown = 0 } = sample;
 	const denominator = BigInt(runs);
 	return {
 		lower: { numerator: BigInt(passes), denominator },

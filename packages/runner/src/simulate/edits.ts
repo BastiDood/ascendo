@@ -25,65 +25,58 @@ export function successiveEdits(random: Random) {
 	const outcomes: Record<string, Outcome> = {};
 	let baselineDepth: number = FIRST_WAVE;
 	for (const edit of ['first', 'second']) {
-		// The two Invocations use the same draws at the same Attempt indexes when both run them.
-		const fresh = Array.from({ length: CASES }, () =>
-			Array.from({ length: DEFAULT_MAX_RUNS }, () => {
+		const digests = new Map([[EXCERPT, edit]]);
+		const cases = history.map(({ baseline, plugin }) => {
+			// The two Invocations use the same draws at the same Attempt indexes when both run them.
+			const fresh = Array.from({ length: DEFAULT_MAX_RUNS }, () => {
 				const triggered = random() < EXPOSURE;
 				return attemptOf(triggered, edit, triggered ? 0 : 1);
-			}),
-		);
-		const digests = new Map([[EXCERPT, edit]]);
-		const counted = history.map(({ plugin }, index) => {
+			});
 			const reused = reusableAfter(digests, plugin);
 			let runs = reused;
 			// A new Run that reads the edited body rules out the older ones.
 			while (runs.length < FIRST_WAVE) {
 				for (let missing = FIRST_WAVE - runs.length; missing > 0; --missing) {
-					plugin.push(freshAttempt(index, own(edit, plugin), fresh));
+					plugin.push(freshAttempt(own(edit, plugin), fresh));
 				}
 				runs = reusableAfter(digests, plugin);
 			}
-			return { reused: new Set(reused), runs };
+			return { baseline, plugin, fresh, reused: new Set(reused), runs };
 		});
 
 		outcomes[`${edit} edit with Store reuse`] = runTrial({
 			role: 'canary',
-			cases: CASES,
+			cases,
 			pin,
-			draw(index, condition, attempt) {
-				const chain = history[index];
-				const known = counted[index];
-				if (typeof chain === 'undefined' || typeof known === 'undefined') {
-					throw new TypeError(`No Chain for Case \`${index}\`.`);
-				}
+			draw({ baseline, plugin, fresh, reused, runs }, condition, attempt) {
 				if (condition === 'baseline') {
-					const stored = chain.baseline[attempt];
+					const stored = baseline[attempt];
 					if (typeof stored !== 'undefined') return { ...stored, reused: true };
-					chain.baseline.push(PASS);
+					baseline.push(PASS);
 					return PASS;
 				}
 
-				const stored = known.runs[attempt];
+				const stored = runs[attempt];
 				if (typeof stored !== 'undefined') {
-					return { ...stored.draw, reused: known.reused.has(stored) };
+					return { ...stored.draw, reused: reused.has(stored) };
 				}
 
-				const current = freshAttempt(index, own(edit, chain.plugin), fresh);
-				chain.plugin.push(current);
+				const current = freshAttempt(own(edit, plugin), fresh);
+				plugin.push(current);
 				return current.draw;
 			},
 		});
 		const storedRuns = baselineDepth;
 		const refreshed = runTrial({
 			role: 'canary',
-			cases: CASES,
+			cases,
 			pin,
-			draw(index, condition, attempt) {
+			draw({ fresh }, condition, attempt) {
 				if (condition === 'baseline') {
 					return attempt < storedRuns ? { ...PASS, reused: true } : PASS;
 				}
 
-				const { draw } = freshAttempt(index, attempt, fresh);
+				const { draw } = freshAttempt(attempt, fresh);
 				return draw;
 			},
 		});
@@ -115,10 +108,10 @@ function attemptOf(triggered: boolean, digest: string, score: number) {
 	} satisfies Attempt;
 }
 
-function freshAttempt(index: number, attempt: number, attempts: readonly Attempt[][]) {
-	const drawn = attempts[index]?.[attempt];
+function freshAttempt(attempt: number, attempts: readonly Attempt[]) {
+	const drawn = attempts[attempt];
 	if (typeof drawn === 'undefined') {
-		throw new TypeError(`No draw for Attempt \`${attempt}\` of Case \`${index}\`.`);
+		throw new TypeError(`No draw for Attempt \`${attempt}\`.`);
 	}
 	return drawn;
 }
@@ -129,15 +122,10 @@ export function selectedEdit(random: Random) {
 	const candidates = Array.from({ length: 8 }, () =>
 		runTrial({
 			role: 'target',
-			cases: baseline.length,
-			draw(index, condition, attempt) {
+			cases: baseline,
+			draw(chain, condition, attempt) {
 				if (condition === 'plugin') {
 					return { status: 'completed', score: random() < 0.5 ? 1 : 0 };
-				}
-
-				const chain = baseline[index];
-				if (typeof chain === 'undefined') {
-					throw new TypeError(`No Baseline Chain for Case \`${index}\`.`);
 				}
 
 				const stored = chain.get(attempt);
@@ -152,12 +140,10 @@ export function selectedEdit(random: Random) {
 	const [first, ...remaining] = candidates;
 	if (typeof first === 'undefined') throw new TypeError('No candidate edit.');
 
-	// Every Run completes, so each candidate has an interval.
+	// Every Run completes. Each candidate thus has a measurement.
 	const best = remaining.reduce(
 		(best, candidate) =>
-			lowerBound(candidate.verdict.interval) > lowerBound(best.verdict.interval)
-				? candidate
-				: best,
+			lowerBound(candidate.verdict) > lowerBound(best.verdict) ? candidate : best,
 		first,
 	);
 	return {
@@ -165,13 +151,15 @@ export function selectedEdit(random: Random) {
 		'best of 8 edits': { ...best, paid: candidates.reduce((sum, { paid }) => sum + paid, 0) },
 		'fresh confirmation of best edit': runTrial({
 			role: 'target',
-			cases: baseline.length,
+			cases: baseline,
 			draw: () => ({ status: 'completed', score: random() < 0.5 ? 1 : 0 }),
 		}),
 	};
 }
 
-function lowerBound(interval: Outcome['verdict']['interval']) {
-	if (typeof interval === 'undefined') throw new TypeError('No interval for the candidate edit.');
-	return interval.lower;
+function lowerBound({ measured }: Outcome['verdict']) {
+	if (typeof measured === 'undefined') {
+		throw new TypeError('No measurement for the candidate edit.');
+	}
+	return measured.interval.lower;
 }

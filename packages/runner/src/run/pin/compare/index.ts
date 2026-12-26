@@ -10,19 +10,19 @@ import type { Pin } from '#run/pin/file.ts';
 import { observationsOf } from '#run/pin/observed.ts';
 import { VersionCollector } from '#run/stale.ts';
 
-import { casesOf, comparePin } from './compare.ts';
+import { comparePin } from './compare.ts';
 
 export type { Pin };
 
 interface Comparison {
 	readonly shared: PlannedInputs;
 	readonly finished: readonly FinishedRun[];
-	readonly compared: readonly ComparedCaseSummary[];
+	readonly summaries: readonly ComparedCaseSummary[];
 	readonly pinned: Pin | undefined;
 }
 
 /** Record the inputs of every report even when there is no current Pin. */
-export function compareWithPin({ shared, finished, compared, pinned }: Comparison) {
+export function compareWithPin({ shared, finished, summaries, pinned }: Comparison) {
 	const inputs = {
 		...shared,
 		versions: versionsOf(finished),
@@ -31,7 +31,7 @@ export function compareWithPin({ shared, finished, compared, pinned }: Compariso
 
 	if (typeof pinned === 'undefined') return { inputs };
 
-	const pin = comparePin(pinned, inputs, casesOf(inputs.definitions, compared));
+	const pin = comparePin(pinned, inputs, summaries);
 	return { inputs, pin };
 }
 

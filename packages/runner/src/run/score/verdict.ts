@@ -80,12 +80,14 @@ export function judgeRole(role: Role, hypothesis: Hypothesis, members: Iterable<
 		...hypothesis,
 		cases: counted.length,
 		excluded,
-		subjectMean: fsum(counted, ({ subject }) => rateOf(subject)) / counted.length,
-		referenceMean: fsum(counted, ({ reference }) => rateOf(reference)) / counted.length,
-		estimate,
-		interval,
+		measured: {
+			subjectMean: fsum(counted, ({ subject }) => rateOf(subject)) / counted.length,
+			referenceMean: fsum(counted, ({ reference }) => rateOf(reference)) / counted.length,
+			estimate,
+			interval,
+			detectable: detectable(union, estimate),
+		},
 		verdict: verdictOf(hypothesis, interval),
-		detectable: detectable(union, estimate),
 	};
 
 	return { verdict, evidence };

@@ -8,6 +8,7 @@ import {
 	type ComparedRoleSummary,
 	type ConditionResult,
 	type ConditionSummary,
+	type Flag,
 	type GraderOutcome,
 	type GraderSummary,
 	type MeasuredSummary,
@@ -21,7 +22,6 @@ import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
-import type { Condition } from '#run/condition.ts';
 import { compareTriggers, triggerKey } from '#run/invoked.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
@@ -53,12 +53,13 @@ export {
 	VERDICTS,
 } from './verdict.ts';
 
-export type { CheckGrade, Flag, JudgeGrade, RoleSummary } from '@ascendo/reporter';
+export type { CheckGrade, JudgeGrade, RoleSummary } from '@ascendo/reporter';
 export type {
 	CaseSummary,
 	ComparedCaseSummary,
 	ComparedRoleSummary,
 	ConditionSummary,
+	Flag,
 	GraderOutcome,
 	ScoredRun,
 	SuiteSummary,
@@ -97,15 +98,29 @@ interface TriggerExpectation extends Pick<TriggerReading, 'checked'> {
 	readonly expected: readonly Trigger[];
 }
 
-/** Summarizes the plugin condition of each case and its triggers. */
-export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseInput[]) {
-	const byCase = runsByCase(runs, 'plugin');
-	return cases.map(({ id, role, triggers }) => {
-		const pluginRuns = byCase.get(id) ?? [];
+/** Both Conditions of a Case beside its definition. */
+export interface ComparedCase<Definition extends CaseInput> {
+	readonly definition: Definition;
+	readonly summary: ComparedCaseSummary;
+}
+
+export function compareCases<Definition extends CaseInput>(
+	runs: Iterable<ScoredRun>,
+	cases: readonly Definition[],
+) {
+	const byCase = Map.groupBy(runs, ({ case: id }) => id);
+	return cases.map((definition): ComparedCase<Definition> => {
+		const { id, role, triggers } = definition;
+		const { baseline: baselineRuns = [], plugin: pluginRuns = [] } = Object.groupBy(
+			byCase.get(id) ?? [],
+			({ condition }) => condition,
+		);
+		const baseline = summarizeRuns(baselineRuns);
 		const plugin = summarizeRuns(pluginRuns);
-		return {
+		const summary: Writable<ComparedCaseSummary> = {
 			id,
 			role,
+			baseline,
 			plugin,
 			triggers: readTriggers(
 				// Only a completed Run received the message of the Case.
@@ -118,8 +133,11 @@ export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseIn
 				}, []),
 				triggers,
 			),
-			flags: [],
-		} satisfies CaseSummary;
+			flags: flagsOf(role, baseline.summary.mean),
+		};
+		const difference = differenceOf(plugin.summary, baseline.summary);
+		if (typeof difference !== 'undefined') summary.difference = difference;
+		return { definition, summary };
 	});
 }
 
@@ -180,25 +198,6 @@ function triggerCount(
 	if (typeof firedMean !== 'undefined') result.firedMean = firedMean;
 	if (typeof skippedMean !== 'undefined') result.skippedMean = skippedMean;
 	return result;
-}
-
-/** Adds the baseline condition to each case. It also adds the difference of the means and the `SATURATED` flag. */
-export function compareCases(runs: Iterable<ScoredRun>, cases: readonly CaseSummary[]) {
-	const byCase = runsByCase(runs, 'baseline');
-	return cases.map(({ id, role, plugin, triggers, flags }) => {
-		const baseline = summarizeRuns(byCase.get(id) ?? []);
-		const compared: Writable<ComparedCaseSummary> = {
-			id,
-			role,
-			baseline,
-			plugin,
-			triggers,
-			flags: saturatedOf(role, baseline.summary.mean) ? ['SATURATED', ...flags] : flags,
-		};
-		const difference = differenceOf(plugin.summary, baseline.summary);
-		if (typeof difference !== 'undefined') compared.difference = difference;
-		return compared;
-	});
 }
 
 /** Summarizes the counted runs of one condition of one case; `finished` counts the errored runs too. */
@@ -267,22 +266,15 @@ export function summarize(scores: readonly number[]) {
 	return summary;
 }
 
-/** The runs of `condition` by case, so that no case reads the runs of the others. */
-function runsByCase(runs: Iterable<ScoredRun>, condition: Condition) {
-	const byCase = new Map<string, ScoredRun[]>();
-	for (const run of runs) {
-		if (run.condition === condition) byCase.getOrInsertComputed(run.case, () => []).push(run);
-	}
-	return byCase;
-}
-
 /** Only a target needs room to gain; a canary is meant to pass without the plugin. */
-function saturatedOf(role: Role, baseline: number | undefined) {
+function flagsOf(role: Role, baselineMean: number | undefined): readonly Flag[] {
 	switch (role) {
 		case 'target':
-			return typeof baseline !== 'undefined' && baseline >= CEILING;
+			return typeof baselineMean === 'undefined' || baselineMean < CEILING
+				? []
+				: [{ kind: 'SATURATED', baselineMean }];
 		case 'canary':
-			return false;
+			return [];
 	}
 }
 

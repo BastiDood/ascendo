@@ -1,6 +1,6 @@
 import { runTrial, type Draw, type Random, type Scenario } from './index.ts';
 
-const CASES = 12;
+const CASES = Array.from({ length: 12 });
 const LOSS = 0.1;
 
 /**
@@ -12,14 +12,14 @@ export const CONVERSATIONS = [
 	{
 		name: 'One shared first reply (12 Canaries at the margin, all Runs of a Condition continue it)',
 		sample(random) {
-			const lost = Array.from({ length: CASES }, () => random() < LOSS);
+			const cases = CASES.map(() => ({ lost: random() < LOSS }));
 			return {
 				full: runTrial({
 					role: 'canary',
-					cases: CASES,
-					draw: (index, condition) => ({
+					cases,
+					draw: ({ lost }, condition) => ({
 						status: 'completed',
-						score: condition === 'plugin' && lost[index] === true ? 0 : 1,
+						score: condition === 'plugin' && lost ? 0 : 1,
 					}),
 				}),
 			};

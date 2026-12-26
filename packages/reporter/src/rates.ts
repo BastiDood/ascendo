@@ -8,9 +8,9 @@ interface Fraction {
 	readonly denominator: bigint;
 }
 
-export function rate(sample: PassCount | undefined) {
-	if (typeof sample === 'undefined' || sample.runs === 0) return;
-	return { numerator: BigInt(sample.passes), denominator: BigInt(sample.runs) };
+/** `runs` must be positive. */
+export function rate({ passes, runs }: PassCount) {
+	return { numerator: BigInt(passes), denominator: BigInt(runs) };
 }
 
 export type Difference = ReturnType<typeof difference>;

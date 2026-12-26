@@ -253,7 +253,7 @@ export type Reuse = Readonly<z.infer<typeof Reuse>>;
 const Reuse = z.discriminatedUnion('type', [
 	/**
 	 * `unscored` sessions lack the evidence that a new grader needs on this machine. A `stranded`
-	 * Attempt waits for a message that only the machine of its Sessions can send.
+	 * Attempt did not finish the current messages. Only the machine of its Sessions can continue it.
 	 */
 	z.strictObject({
 		type: z.enum(['reused', 'new', 'forced', 'errored', 'unreadable', 'unscored', 'stranded']),
@@ -320,7 +320,7 @@ const Enforcement = z.strictObject({
 	cleared: z.array(DECLARATION).readonly(),
 	/** The Plugin Attempts that a Grader of an earlier message ended. */
 	blocked: z.array(z.int()).readonly(),
-	comparisons: z.array(ComparisonDecision).readonly().exactOptional(),
+	comparisons: z.array(ComparisonDecision).readonly(),
 });
 
 export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;

@@ -34,8 +34,8 @@ class Series {
 		this.excluded += verdict.excluded.length;
 		this.runs += runs;
 		this.paid += paid;
-		if (typeof verdict.estimate !== 'undefined') {
-			this.total += verdict.estimate;
+		if (typeof verdict.measured !== 'undefined') {
+			this.total += verdict.measured.estimate;
 			++this.estimates;
 		}
 		if (typeof triggered !== 'undefined') {

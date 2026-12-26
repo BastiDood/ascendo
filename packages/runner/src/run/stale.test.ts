@@ -5,7 +5,7 @@ import { isStale, staleRunsOf, staleText } from './stale.ts';
 const CURRENT = { run: '2', judge: '5' };
 
 describe(isStale, () => {
-	test('a session, a turn that it continues, or a vote of another version causes a Version Mismatch', () => {
+	test('a Session, a message before it, or a Vote of another version causes a Version Mismatch', () => {
 		expect.assertions(4);
 
 		expect(isStale({ run: ['2'], judge: ['5'] }, CURRENT)).toBe(false);

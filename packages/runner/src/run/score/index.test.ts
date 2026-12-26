@@ -7,7 +7,6 @@ import {
 	scoreRun,
 	summarize,
 	summarizeSuite,
-	summarizeCases,
 	type CaseInput,
 	type ScoredRun,
 } from './index.ts';
@@ -61,7 +60,7 @@ describe('run scoring', () => {
 			{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, value: true, score: 1 },
 		];
 		expect(scoreRun(graders)).toStrictEqual({ score: 0, passed: false });
-		const cases = summarizeCases(
+		const cases = summarized(
 			[
 				{ ...run('a', 'plugin', 0), graders },
 				{ ...run('a', 'plugin', 0), graders, status: 'errored' },
@@ -163,8 +162,8 @@ describe(compareRoles, () => {
 			run('c', 'baseline', 1),
 		];
 
-		const roles = compareRoles(compared(cases, runs));
-		const targets = compareRoles(compared(cases.slice(1), runs));
+		const roles = compareRoles(summarized(runs, cases));
+		const targets = compareRoles(summarized(runs, cases.slice(1)));
 
 		expect(
 			roles.map(({ role, plugin, baseline }) => [role, plugin.mean, baseline.mean]),
@@ -176,16 +175,16 @@ describe(compareRoles, () => {
 	});
 });
 
-describe(summarizeCases, () => {
+describe('the Plugin Condition of a Case', () => {
 	test('includes a Grader mean of zero and omits Graders with only errored Runs', () => {
 		expect.assertions(2);
 		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, score: 0, value: 0 }];
-		const [entry] = compared(
-			[{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } }],
+		const [entry] = summarized(
 			[
 				{ ...run('a', 'baseline', 0), graders, status: 'errored' },
 				{ ...run('a', 'plugin', 0), graders },
 			],
+			[{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } }],
 		);
 
 		assert(typeof entry !== 'undefined');
@@ -199,7 +198,7 @@ describe(summarizeCases, () => {
 	test('repeating an expected Trigger preserves each firing', () => {
 		expect.assertions(1);
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
-		const [entry] = summarizeCases(
+		const [entry] = summarized(
 			[run('a', 'plugin', 0.75, [skill])],
 			[
 				{
@@ -229,7 +228,7 @@ describe(summarizeCases, () => {
 			run('a', 'plugin', 1, [{ plugin: 'p', kind: 'skill', name: 'triage' }]),
 			run('a', 'plugin', 0.25),
 		] satisfies ScoredRun[];
-		const [a] = summarizeCases(runs, [
+		const [a] = summarized(runs, [
 			{
 				id: 'a',
 				role: 'target',
@@ -265,7 +264,7 @@ describe(summarizeCases, () => {
 				status: 'errored',
 			},
 		] satisfies ScoredRun[];
-		const [a] = summarizeCases(runs, [
+		const [a] = summarized(runs, [
 			{
 				id: 'a',
 				role: 'target',
@@ -290,7 +289,7 @@ describe(summarizeCases, () => {
 		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
 		const runs = [run('a', 'plugin', 1, [skill, agent])];
 		const unexpected = ([[], ['skill'], ['skill', 'agent']] as const).map(checked => {
-			const [a] = summarizeCases(runs, [
+			const [a] = summarized(runs, [
 				{ id: 'a', role: 'target', triggers: { checked, expected: [] } },
 			]);
 			return a?.triggers.unexpected.map(({ kind }) => kind);
@@ -304,7 +303,7 @@ describe(summarizeCases, () => {
 
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
-		const [a] = summarizeCases(
+		const [a] = summarized(
 			[run('a', 'plugin', 1, [agent])],
 			[
 				{
@@ -328,7 +327,7 @@ describe(summarizeCases, () => {
 	test('gives the Wilson interval of the pass rate, not of the fractional passes', () => {
 		expect.assertions(2);
 
-		const [a] = summarizeCases(runsIn('a', 'plugin', 1, 0.5, 1), [
+		const [a] = summarized(runsIn('a', 'plugin', 1, 0.5, 1), [
 			{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } },
 		]);
 
@@ -346,10 +345,9 @@ describe(compareCases, () => {
 		expect.assertions(2);
 
 		const runs = [...runsIn('a', 'plugin', 1, 1, 1), ...runsIn('a', 'baseline', 0, 0, 1)];
-		const [a] = compared(
-			[{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } }],
-			runs,
-		);
+		const [a] = summarized(runs, [
+			{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } },
+		]);
 		assert(typeof a !== 'undefined');
 
 		expect(a.difference).toBeCloseTo(2 / 3);
@@ -365,18 +363,15 @@ describe(compareCases, () => {
 			...runsIn('canary', 'plugin', 1, 1),
 			...runsIn('canary', 'baseline', 1, 1),
 		];
-		const [target, canary] = compared(
-			[
-				{ id: 'target', role: 'target', triggers: { checked: [], expected: [] } },
-				{ id: 'canary', role: 'canary', triggers: { checked: [], expected: [] } },
-			],
-			runs,
-		);
+		const [target, canary] = summarized(runs, [
+			{ id: 'target', role: 'target', triggers: { checked: [], expected: [] } },
+			{ id: 'canary', role: 'canary', triggers: { checked: [], expected: [] } },
+		]);
 
 		assert(typeof target !== 'undefined');
 		assert(typeof canary !== 'undefined');
 
-		expect(target.flags).toStrictEqual(['SATURATED']);
+		expect(target.flags).toStrictEqual([{ kind: 'SATURATED', baselineMean: 0.9 }]);
 		expect(canary.flags).toStrictEqual([]);
 	});
 
@@ -387,10 +382,9 @@ describe(compareCases, () => {
 			...runsIn('a', 'plugin', 1, 0),
 			{ ...run('a', 'baseline', 0), status: 'errored' },
 		] satisfies ScoredRun[];
-		const [a] = compared(
-			[{ id: 'a', role: 'canary', triggers: { checked: [], expected: [] } }],
-			runs,
-		);
+		const [a] = summarized(runs, [
+			{ id: 'a', role: 'canary', triggers: { checked: [], expected: [] } },
+		]);
 		assert(typeof a !== 'undefined');
 
 		expect(a.baseline.summary).toMatchObject({ runs: 0, finished: 1 });
@@ -399,8 +393,8 @@ describe(compareCases, () => {
 	});
 });
 
-function compared(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
-	return compareCases(runs, summarizeCases(runs, cases));
+function summarized(runs: readonly ScoredRun[], cases: readonly CaseInput[]) {
+	return compareCases(runs, cases).map(({ summary }) => summary);
 }
 
 function runsIn(id: string, which: ScoredRun['condition'], ...scores: readonly number[]) {

@@ -1,8 +1,8 @@
-import type { Merge } from 'type-fest';
+import type { Merge, Writable } from 'type-fest';
 
 import type { ComparisonReason, ComparisonDecision } from './comparisons.ts';
 import type { Role } from './role.ts';
-import type { Finding, Report, ReportedCase } from './schema.ts';
+import type { Finding, PinComparison, Report, ReportedCase } from './schema.ts';
 
 interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 	readonly plugin: { readonly summary: { readonly runs: number } };
@@ -17,11 +17,18 @@ export interface GateInput {
 	readonly report: GateReport;
 }
 
+interface Regression {
+	readonly pin: PinComparison;
+	/** The Roles whose Plugin Runs regressed against the Pin. */
+	readonly roles: readonly Role[];
+}
+
 interface Detail<T extends GateInput> {
 	readonly input: T;
 	readonly failed: number;
 	readonly unresolved: number;
-	readonly regressions: readonly Role[];
+	/** Absent for a stopped report and without a regression. */
+	readonly regressed?: Regression;
 }
 
 type LocatedFinding = Merge<Finding, UnresolvedCase>;
@@ -74,19 +81,21 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 		if (failed.length > 0) reasons.add('failed');
 		if (unresolved.length > 0) reasons.add('unresolved');
 
-		const regressions =
-			typeof stopped === 'undefined'
-				? (pin?.plugin
-						.filter(({ verdict }) => verdict === 'REGRESSED')
-						.map(({ role }) => role) ?? [])
-				: [];
-		if (regressions.length > 0) reasons.add('regressed');
-		details.push({
+		const detail: Writable<Detail<T>> = {
 			input,
 			failed: failed.length,
 			unresolved: unresolved.length,
-			regressions,
-		});
+		};
+		if (typeof stopped === 'undefined' && typeof pin !== 'undefined') {
+			const roles = pin.plugin
+				.filter(({ verdict }) => verdict === 'REGRESSED')
+				.map(({ role }) => role);
+			if (roles.length > 0) {
+				reasons.add('regressed');
+				detail.regressed = { pin, roles };
+			}
+		}
+		details.push(detail);
 	}
 	return {
 		reason: PRIORITY.find(reason => reasons.has(reason)) ?? ('success' as const),
@@ -111,18 +120,19 @@ export type EnforcementIssue = FailedIssue | UnresolvedCase;
 export function enforcementFindings(cases: Iterable<Evidence>) {
 	const failed: FailedIssue[] = [];
 	const unresolved: EnforcementIssue[] = [];
-	for (const { id, enforcement, plugin } of cases) {
-		const { blocked } = enforcement;
+	for (const {
+		id,
+		enforcement: { blocked, comparisons, failed: breaches, unresolved: gaps },
+		plugin,
+	} of cases) {
 		if (blocked.length > 0) failed.push({ case: id, blocked });
 
-		for (const finding of enforcement.failed) failed.push({ case: id, ...finding });
+		for (const finding of breaches) failed.push({ case: id, ...finding });
 
-		for (const finding of enforcement.unresolved) unresolved.push({ case: id, ...finding });
+		for (const finding of gaps) unresolved.push({ case: id, ...finding });
 
 		if (plugin.summary.runs === 0) unresolved.push({ case: id });
 
-		const { comparisons } = enforcement;
-		if (typeof comparisons === 'undefined') continue;
 		for (const comparison of comparisons) {
 			const { grader, policy } = comparison;
 

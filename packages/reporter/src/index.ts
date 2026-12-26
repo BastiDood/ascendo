@@ -13,6 +13,7 @@ export {
 	graderComparisons,
 	passDrops,
 	pluginReadings,
+	type GraderChange,
 	type GraderComparison,
 	type PassDrop,
 	type PluginReading,
@@ -101,6 +102,7 @@ export {
 	type GraderSummary,
 	type Interval,
 	type MeasuredSummary,
+	type RoleMeasurement,
 	type RoleSummary,
 	type RoleVerdict,
 	type SizedVerdict,
@@ -123,6 +125,7 @@ export {
 	type PessimizationWarning,
 	type Warning,
 } from './warnings.ts';
+export { knownTotal } from './totals.ts';
 export {
 	isCounted,
 	isReused,

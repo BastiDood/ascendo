@@ -1,8 +1,6 @@
 import {
-	CONDITIONS,
 	POLICIES,
 	REPORT_VERSION,
-	type ComparedCaseSummary,
 	type CostTotals,
 	type HarnessVersions,
 	type Mode,
@@ -11,7 +9,6 @@ import {
 	type PlannedInputs,
 	type Report,
 	type ReportedCase,
-	type ReportedRecording,
 	type Requirement,
 	type Role,
 	type RoleVerdict,
@@ -19,25 +16,22 @@ import {
 	type Settings,
 	type SizedVerdict,
 	type Stop,
-	type TurnSummary,
 	type WaveStop,
 } from '@ascendo/reporter';
-import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
-import { turnKey, type Case, type Turn } from '#run/discover/index.ts';
+import { conversationOf, gradersOf, type Case, type CaseGraders } from '#run/discover/index.ts';
 import { compareWithPin, type Pin } from '#run/pin/compare/index.ts';
-import type { Chain, PlannedTurn } from '#run/plan/index.ts';
+import type { PlannedConversation } from '#run/plan/index.ts';
 import type { Reuse } from '#run/reuse.ts';
 import {
 	compareCases,
 	compareRoles,
 	hypothesisOf,
 	judgeRoles,
-	readTriggers,
-	summarizeCases,
 	CONFIDENCE,
 	type CaseInput,
+	type ComparedCase,
 	POWER,
 	TARGET,
 } from '#run/score/index.ts';
@@ -49,22 +43,19 @@ import { caseEnforcement, type Limit } from './comparisons.ts';
 export type { FinishedRun, InterruptedRun } from '@ascendo/reporter';
 export type { Report, ReportedCase, RunRecord };
 
-interface ReportTurn extends PlannedTurn, Pick<Turn, 'id' | 'triggers'> {
-	readonly conversation: Pick<Turn['conversation'], 'id'>;
+interface LinkedCase extends Pick<Case, 'id'> {
+	readonly after?: LinkedCase | undefined;
 }
 
-interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
-	readonly continues?: ReportTurn;
-}
+interface ReportCaseInput extends CaseInput, CaseGraders, LinkedCase {}
 
-interface Reused {
-	readonly reuse: Reuse;
+interface ReportedConversation {
+	readonly planned: Pick<PlannedConversation, 'case' | 'condition'>;
+	/** Absent when a stop came before the first Wave. */
+	readonly opened: { readonly reuse: Reuse } | undefined;
 }
-type OpenedChain = readonly [chain: Pick<Chain<Case>, 'case' | 'condition'>, runs: Reused];
 
 export interface ReportInput {
-	/** Every Recording that a Case reached. */
-	readonly recordings?: readonly ReportedRecording[];
 	readonly id: string;
 	readonly suite: string;
 	readonly globs: readonly string[];
@@ -73,9 +64,10 @@ export interface ReportInput {
 	readonly settings: Settings;
 	readonly versions: HarnessVersions;
 	readonly cases: readonly ReportCaseInput[];
+	/** The Runs of each Case are ordered by Condition and then by Attempt. */
 	readonly runs: readonly RunRecord[];
-	/** Why each chain that the invocation opened reused its sessions or ran them. */
-	readonly chains: Iterable<OpenedChain>;
+	/** Why each conversation reused its sessions or ran them. */
+	readonly conversations: Iterable<ReportedConversation>;
 	/** How the waves of each role stopped. */
 	readonly waves: ReadonlyMap<Role, WaveStop>;
 	readonly maxRuns: number;
@@ -89,7 +81,6 @@ export interface ReportInput {
 }
 
 export function buildReport({
-	recordings = [],
 	id,
 	suite,
 	globs,
@@ -99,7 +90,7 @@ export function buildReport({
 	versions,
 	cases,
 	runs,
-	chains,
+	conversations,
 	waves,
 	maxRuns,
 	stopped,
@@ -108,26 +99,20 @@ export function buildReport({
 	pinned,
 	pinConflict,
 }: ReportInput) {
-	// The report lists the runs of each case condition by condition, then attempt by attempt.
 	const byCase = Map.groupBy(runs, ({ case: evalCase }) => evalCase);
 	const sorted: RunRecord[] = [];
 	for (const { id } of cases) {
 		const own = byCase.get(id);
-		if (typeof own !== 'undefined') sorted.push(...own.sort(byConditionAndAttempt));
+		if (typeof own !== 'undefined') sorted.push(...own);
 	}
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
-	const compared = compareCases(finished, summarizeCases(finished, cases));
-	const blocked = new Set<string>();
-	for (const { blocked: own } of recordings) for (const id of own) blocked.add(id);
-
+	const compared = compareCases(finished, cases);
+	const summaries = compared.map(({ summary }) => summary);
 	const nothingRan = typeof stopped !== 'undefined' && runs.length === 0;
-	const incomplete = new Set<Role>();
-	for (const { id, role } of cases) if (nothingRan || blocked.has(id)) incomplete.add(role);
-
-	const complete = compared.filter(({ role }) => !incomplete.has(role));
-	const roots = recordingRoots(cases);
-	const { inputs, pin } = compareWithPin({ shared, finished, compared, roots, pinned });
+	// Without any Run, a Verdict would describe nothing.
+	const judged = nothingRan ? [] : summaries;
+	const { inputs, pin } = compareWithPin({ shared, finished, summaries, pinned });
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,
@@ -141,123 +126,48 @@ export function buildReport({
 		stale: staleRunsOf(finished, versions),
 		confidence: CONFIDENCE,
 		power: POWER,
-		recordings,
 		runs: sorted,
 		cost,
-		cases: reportedCases(compared, chains, byCase, pin, cases),
-		turns: summarizeTurns(cases, recordings),
-		roles: compareRoles(complete),
+		cases: reportedCases({ compared, conversations, runs: byCase, pin }),
+		roles: compareRoles(judged),
 		verdicts: judgeRoles(
-			complete.map(({ id, role, plugin, baseline }) => ({
+			judged.map(({ id, role, plugin, baseline }) => ({
 				id,
 				role,
 				subject: plugin.summary,
 				reference: baseline.summary,
 			})),
 			hypothesisOf,
-			roots,
 		).map(verdict => withWaves(verdict, waves)),
 		sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (incomplete.size > 0) report.incompleteRoles = incomplete.values().toArray();
 	if (typeof pin !== 'undefined') {
-		report.pin = {
-			...pin,
-			baseline: pin.baseline.filter(({ role }) => !incomplete.has(role)),
-			plugin: pin.plugin.filter(({ role }) => !incomplete.has(role)),
-		};
+		report.pin = nothingRan ? { ...pin, baseline: [], plugin: [] } : pin;
 	}
 	if (typeof pinConflict !== 'undefined') report.pinConflict = pinConflict;
 	return report;
 }
 
-function byConditionAndAttempt(
-	{ condition: first, attempt: firstAttempt }: RunRecord,
-	{ condition: second, attempt: secondAttempt }: RunRecord,
-) {
-	const byCondition = CONDITIONS.indexOf(first) - CONDITIONS.indexOf(second);
-	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
+interface CaseResults {
+	readonly compared: Iterable<ComparedCase<ReportCaseInput>>;
+	readonly conversations: Iterable<ReportedConversation>;
+	/** The Runs of each Case by its ID. */
+	readonly runs: ReadonlyMap<string, readonly RunRecord[]>;
+	readonly pin: PinComparison | undefined;
 }
 
-/** Each Turn before a selected Case with the Triggers of its Plugin Recordings. */
-function summarizeTurns(cases: Iterable<ReportCaseInput>, recordings: Iterable<ReportedRecording>) {
-	const members = new Map<ReportTurn, string[]>();
-	for (const { id, continues } of cases) {
-		for (let turn = continues; typeof turn !== 'undefined'; turn = turn.parent) {
-			members.getOrInsertComputed(turn, () => []).push(id);
-		}
-	}
-
-	const plugin = Iterator.from(recordings).filter(({ condition }) => condition === 'plugin');
-	const byTurn = Map.groupBy(plugin, ({ turn }) => turn);
-	return members
-		.entries()
-		.map(([turn, ids]) => {
-			const id = turnKey(turn);
-			const own = byTurn.get(id) ?? [];
-			const summary: Writable<TurnSummary> = {
-				id,
-				cases: ids,
-				recordings: own.length,
-				triggers: readTriggers(
-					own.map(({ triggers }) => ({ triggers })),
-					turn.triggers,
-				),
-			};
-			if (typeof turn.parent !== 'undefined') summary.after = turnKey(turn.parent);
-			return summary;
-		})
-		.toArray()
-		.sort(({ id: a }, { id: b }) => ascending(a, b));
-}
-
-interface ContinuingCase {
-	readonly id: string;
-	readonly continues?: PlannedTurn;
-}
-
-/** Discovery links each Turn once. Even different branches resume the same first Recording per Condition. */
-export function recordingRoots(cases: Iterable<ContinuingCase>) {
-	const roots = new Map<string, PlannedTurn>();
-	for (const { id, continues } of cases) {
-		if (typeof continues === 'undefined') continue;
-
-		let root = continues;
-		while (typeof root.parent !== 'undefined') root = root.parent;
-		roots.set(id, root);
-	}
-	return roots;
-}
-
-function reportedCases(
-	cases: Iterable<ComparedCaseSummary>,
-	chains: Iterable<OpenedChain>,
-	runs: ReadonlyMap<string, readonly RunRecord[]>,
-	pin: PinComparison | undefined,
-	definitions: readonly ReportCaseInput[],
-) {
-	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
-	const byCase = Map.groupBy(
-		chains,
-		([
-			{
-				case: { id },
-			},
-		]) => id,
-	);
+function reportedCases({ compared, conversations, runs, pin }: CaseResults) {
+	const byCase = Map.groupBy(conversations, ({ planned }) => planned.case.id);
 	const results: ReportedCase[] = [];
-	for (const summary of cases) {
-		const definition = byId.get(summary.id);
-		if (typeof definition === 'undefined') {
-			throw new TypeError(`Missing Case definition for \`${summary.id}\`.`);
-		}
-
+	for (const { definition, summary } of compared) {
 		const reuses: ReportedCase['reuse'] = {};
 		const own = byCase.get(summary.id);
 		if (typeof own !== 'undefined') {
-			for (const [{ condition }, { reuse }] of own) reuses[condition] = reuse;
+			for (const { planned, opened } of own) {
+				if (typeof opened !== 'undefined') reuses[planned.condition] = opened.reuse;
+			}
 		}
 
 		const attempts = runs.get(summary.id) ?? [];
@@ -268,22 +178,23 @@ function reportedCases(
 			pin,
 		});
 
-		const result: Writable<ReportedCase> = { ...summary, enforcement, reuse: reuses };
-		const { continues } = definition;
-		if (typeof continues !== 'undefined') result.after = turnKey(continues);
-		results.push(result);
+		const before = conversationOf<LinkedCase>(definition)
+			.slice(0, -1)
+			.map(({ id }) => id);
+		results.push({ ...summary, before, enforcement, reuse: reuses });
 	}
 
 	return results;
 }
 
+/** Keep the declaration even if a stop interrupts every Plugin Attempt. */
 function requirementsOf(definition: ReportCaseInput) {
 	const limits: Limit[] = [];
 	const requirements: Requirement[] = [];
 	for (const {
 		id: grader,
 		settings: { reliability, resolution, comparisons },
-	} of declarations(definition)) {
+	} of gradersOf(definition)) {
 		if (reliability !== null) limits.push({ grader, ...reliability });
 		if (resolution !== null) limits.push({ grader, ...resolution });
 
@@ -294,13 +205,6 @@ function requirementsOf(definition: ReportCaseInput) {
 	}
 
 	return { limits, requirements };
-}
-
-/** Keep the declaration even if a stop interrupts every Plugin Attempt. */
-function* declarations({ graders, judges }: ReportCaseInput) {
-	for (const { id, grader } of graders) yield { id, settings: grader };
-
-	for (const { id, frontMatter } of judges) yield { id, settings: frontMatter };
 }
 
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {

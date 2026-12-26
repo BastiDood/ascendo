@@ -23,17 +23,22 @@ export interface Draw extends Pick<SizedRun, 'status' | 'score'> {
 	readonly triggered?: boolean;
 }
 
-interface Trial {
+interface Trial<Case> {
 	readonly role: Role;
-	readonly cases: number;
+	/** What the draws read of each Case. */
+	readonly cases: readonly Case[];
 	/** Use the same pinned Plugin tally for every Case in this synthetic Suite. */
 	readonly pin?: Tally;
-	/** The Case and Attempt indexes start at zero. */
-	readonly draw: (index: number, condition: Condition, attempt: number) => Draw;
+	/** The Attempt indexes start at zero. */
+	readonly draw: (subject: Case, condition: Condition, attempt: number) => Draw;
 }
 
-interface Sample {
-	readonly scores: Record<Condition, number[]>[];
+interface SampledCase<Case> extends Record<Condition, number[]> {
+	readonly subject: Case;
+}
+
+interface Sample<Case> {
+	readonly scores: SampledCase<Case>[];
 	paid: number;
 	counted: number;
 	triggered?: number;
@@ -42,9 +47,9 @@ interface Sample {
 export type Outcome = ReturnType<typeof runTrial>;
 
 /** Plan once against the Baseline Condition. Judge against the Pin when there is one. */
-export function runTrial({ role, cases, pin, draw }: Trial) {
-	const sample: Sample = {
-		scores: Array.from({ length: cases }, () => ({ baseline: [], plugin: [] })),
+export function runTrial<Case>({ role, cases, pin, draw }: Trial<Case>) {
+	const sample: Sample<Case> = {
+		scores: cases.map(subject => ({ subject, baseline: [], plugin: [] })),
 		paid: 0,
 		counted: 0,
 	};
@@ -74,15 +79,15 @@ export function runTrial({ role, cases, pin, draw }: Trial) {
 			? waveStopOf(final, budget, evidence)
 			: waveStopOf(final, budget);
 
-	return { verdict, reason, finished: cases * CONDITIONS.length * runs, runs, ...counts };
+	return { verdict, reason, finished: cases.length * CONDITIONS.length * runs, runs, ...counts };
 }
 
 /** Append only the new Attempts. The planner counts Cases with counted Runs on both sides. */
-function drawWave(draw: Trial['draw'], from: number, to: number, sample: Sample) {
-	for (const [index, scores] of sample.scores.entries()) {
+function drawWave<Case>(draw: Trial<Case>['draw'], from: number, to: number, sample: Sample<Case>) {
+	for (const { subject, ...scores } of sample.scores) {
 		for (const condition of CONDITIONS) {
 			for (let attempt = from; attempt < to; ++attempt) {
-				const { score, status, reused, triggered } = draw(index, condition, attempt);
+				const { score, status, reused, triggered } = draw(subject, condition, attempt);
 				if (reused !== true) ++sample.paid;
 				if (typeof triggered !== 'undefined') {
 					sample.triggered ??= 0;

@@ -152,10 +152,7 @@ function neededRuns(spread: Spread, runs: number) {
 	return reached;
 }
 
-/** One case has no spread to measure. */
 function spreadOf(cases: readonly SizedCase[], known?: Evidence) {
-	if (cases.length < 2) return;
-
 	const evidence =
 		known ??
 		new Evidence(
@@ -166,7 +163,8 @@ function spreadOf(cases: readonly SizedCase[], known?: Evidence) {
 		);
 
 	const { sample, estimate, pooled, subject: plugin, reference: baseline } = evidence;
-	if (typeof sample === 'undefined') throw new TypeError('Missing spread for two or more Cases.');
+	// Fewer than two Cases have no spread to measure.
+	if (typeof sample === 'undefined') return;
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
 	const baselineRun = perRunOf(cases, 'baseline', baseline);

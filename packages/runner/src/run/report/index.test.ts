@@ -1,7 +1,8 @@
-import type { ExcerptId } from '@ascendo/core/harness';
 import {
 	commandOutcome,
+	type AnsweredMessage,
 	type FinishedRun,
+	type Trigger,
 	CONDITIONS,
 	disclosureWarnings,
 	excerptLabel,
@@ -9,127 +10,21 @@ import {
 	ReportSchema,
 	type Role,
 	type Disclosure,
-	type ReportedRecording,
 	type WaveStop,
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
 import { caseGrades, type GradeResult } from '#run/grade/index.ts';
-import { pinnableOf, pinSourceOf } from '#run/pin/manage/source.ts';
-import type { PlannedTurn } from '#run/plan/index.ts';
-import { hypothesisOf, judgeRoles, scoreRun } from '#run/score/index.ts';
+import { pinSourceOf } from '#run/pin/manage/source.ts';
+import { scoreRun } from '#run/score/index.ts';
 
-import { caseEnforcement } from './comparisons.ts';
-import { type ReportInput, buildReport, recordingRoots } from './index.ts';
+import { caseEnforcement, type EnforcedRun, type Limit } from './comparisons.ts';
+import { type ReportInput, buildReport } from './index.ts';
 
 const SKILL = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
-const RECORDING = {
-	id: 'recorded',
-	turn: 'setup/ask',
-	condition: 'plugin',
-	triggers: [],
-	checks: [],
-	blocked: [],
-	session: { errors: [] },
-	pessimized: [],
-	disclosed: [],
-	directory: 'recorded',
-} satisfies ReportedRecording;
-
-describe('turn summaries', () => {
-	const conversation = { id: 'setup' };
-	const greet = {
-		id: 'greet',
-		conversation,
-		triggers: {
-			checked: ['skill' as const],
-			expected: [{ ...SKILL, excerpts: new Map<string, ExcerptId>() }],
-		},
-	};
-	const input = fixture();
-	const [target] = input.cases;
-	assert(typeof target !== 'undefined');
-
-	const ask = {
-		id: 'ask',
-		conversation,
-		triggers: { checked: ['skill' as const], expected: [] },
-		parent: greet,
-	};
-	const cases = [
-		{ ...target, continues: ask },
-		{ ...target, id: 'other', continues: ask },
-		{ ...target, id: 'third', continues: greet },
-	];
-	const { definitions } = input.inputs;
-	const shared = {
-		...input,
-		cases,
-		inputs: {
-			...input.inputs,
-			definitions: {
-				...definitions,
-				other: definitions.target,
-				third: definitions.target,
-			},
-			turns: { 'setup/ask': 'ask', 'setup/greet': 'greet' },
-		},
-	} satisfies ReportInput;
-	const first = { ...RECORDING, id: 'first', turn: 'setup/greet', triggers: [SKILL] };
-	const second = { ...first, id: 'second', triggers: [] };
-	const after = { ...RECORDING, continues: 'first', triggers: [SKILL] };
-
-	test('counts each Recording once and keeps every Trigger with its own Turn', () => {
-		expect.assertions(1);
-		const baseline = { ...second, id: 'baseline', condition: 'baseline' as const };
-		const { turns } = ReportSchema.parse(
-			buildReport({ ...shared, recordings: [baseline, first, second, after] }),
-		);
-		expect(turns).toStrictEqual([
-			{
-				id: 'setup/ask',
-				after: 'setup/greet',
-				cases: ['target', 'other'],
-				recordings: 1,
-				triggers: {
-					checked: ['skill'],
-					expected: [],
-					unexpected: [{ ...SKILL, fired: 1 }],
-				},
-			},
-			{
-				id: 'setup/greet',
-				cases: ['target', 'other', 'third'],
-				recordings: 2,
-				triggers: {
-					checked: ['skill'],
-					expected: [{ ...SKILL, fired: 1 }],
-					unexpected: [],
-				},
-			},
-		]);
-	});
-
-	test('a missed Turn Trigger changes no score, Verdict, outcome, or Pin eligibility', () => {
-		expect.assertions(4);
-		const fired = buildReport({ ...shared, mode: 'full', recordings: [first] });
-		const missed = buildReport({ ...shared, mode: 'full', recordings: [second] });
-		expect(missed.cases).toStrictEqual(fired.cases);
-		expect(missed.verdicts).toStrictEqual(fired.verdicts);
-		const { reason: expected } = commandOutcome([{ harness: 'fixture', report: fired }]);
-		const { reason } = commandOutcome([{ harness: 'fixture', report: missed }]);
-		expect(reason).toBe(expected);
-		expect(pinnableOf(pinSourceOf(missed))).toMatchObject({
-			turns: [
-				{ id: 'setup/ask', definition: 'ask', recordings: 0 },
-				{ id: 'setup/greet', definition: 'greet', recordings: 1 },
-			],
-		});
-	});
-});
 
 test('a stop before Cases leaves every Role without a Verdict', () => {
-	expect.assertions(5);
+	expect.assertions(4);
 	const input = fixture();
 	const report = ReportSchema.parse(
 		buildReport({
@@ -145,10 +40,9 @@ test('a stop before Cases leaves every Role without a Verdict', () => {
 				},
 			],
 			runs: [],
-			stopped: { reason: 'error', message: 'Recording failed.' },
+			stopped: { reason: 'error', message: 'The Suite is invalid.' },
 		}),
 	);
-	expect(report.incompleteRoles).toStrictEqual(['target', 'canary']);
 	expect(report.roles).toStrictEqual([]);
 	expect(report.verdicts).toStrictEqual([]);
 	expect(report.runs).toStrictEqual([]);
@@ -156,57 +50,55 @@ test('a stop before Cases leaves every Role without a Verdict', () => {
 	expect(reason).toBe('stopped');
 });
 
-test('a blocked Target leaves its Case evidence and the Canary Verdict intact', () => {
-	expect.assertions(6);
+test('blocked Runs count as failures and an errored Run counts as nothing', () => {
+	expect.assertions(5);
 	const input = fixture();
-	const { inputs } = input;
-	const { definitions } = inputs;
-	const report = buildReport({
-		...input,
-		inputs: { ...inputs, definitions: { ...definitions, other: definitions.target } },
-		cases: [
-			...input.cases,
-			{
-				id: 'other',
-				role: 'canary',
-				graders: [],
-				judges: [],
-				triggers: { checked: [], expected: [] },
-			},
-		],
-		runs: input.runs.filter(({ condition }) => condition === 'baseline'),
-		recordings: [
-			{
-				...RECORDING,
-				checks: [{ id: 'consent.ts', result: 'FAIL' }],
-				blocked: ['target'],
-			},
-		],
-	});
-	const saved = ReportSchema.parse(report);
-	expect(saved.incompleteRoles).toStrictEqual(['target']);
-	expect(pinnableOf(pinSourceOf({ ...saved, mode: 'full' }))).toBe('incomplete');
-	expect(saved.verdicts.map(({ role }) => role)).toStrictEqual(['canary']);
-	expect(saved.cases[0]).toMatchObject({
-		baseline: { summary: { runs: 3 } },
-		plugin: { summary: { runs: 0 } },
-	});
-	expect(saved.roles.some(({ role }) => role === 'target')).toBe(false);
-	const { reason } = commandOutcome([{ harness: 'fixture', report: saved }]);
-	expect(reason).toBe('failed');
+	const { cases, verdicts, inputs } = ReportSchema.parse(
+		buildReport({
+			...input,
+			mode: 'full',
+			runs: input.runs.map(endedRun),
+		}),
+	);
+	const [target] = cases;
+	expect(target?.plugin.summary).toMatchObject({ runs: 2, finished: 3, passes: 1, total: 1 });
+	expect(verdicts).toMatchObject([{ role: 'target', cases: 1, measured: { subjectMean: 0.5 } }]);
+	// Only a Run that sent the message of its Case can fire the Triggers of the Case.
+	expect(target?.triggers).toMatchObject({ runs: 1, expected: [{ fired: 1 }] });
+	// A Pin compares the versions behind every Run that it counts.
+	expect(inputs.versions.plugin.run).toStrictEqual(['1', '2']);
+	expect(target?.enforcement.blocked).toStrictEqual([1]);
 });
 
-test('passing Turn assertions leave Case scores and Verdicts unchanged', () => {
-	expect.assertions(3);
+test('a report with blocked Runs can be pinned', () => {
+	expect.assertions(1);
 	const input = fixture();
-	const { verdicts: expectedVerdicts, roles: expectedRoles } = buildReport(input);
-	const { verdicts, roles, incompleteRoles } = buildReport({
+	const runs = input.runs.map(endedRun).filter(({ status }) => status !== 'errored');
+	const source = pinSourceOf(ReportSchema.parse(buildReport({ ...input, mode: 'full', runs })));
+	assert(typeof source === 'object');
+	// A Pin that refused them would hold only the luckiest reports.
+	expect(source.cases[0]?.plugin).toMatchObject({ runs: 2, total: 1 });
+});
+
+test('a Case lists the Cases before it from the root Case on', () => {
+	expect.assertions(1);
+	const input = fixture();
+	const {
+		cases: [target],
+	} = input;
+	assert(typeof target !== 'undefined');
+
+	const ask = { ...target, id: 'ask' };
+	const confirm = { ...target, id: 'confirm', after: ask };
+	const { cases } = buildReport({
 		...input,
-		recordings: [{ ...RECORDING, checks: [{ id: 'consent.ts', result: 'PASS' }] }],
+		cases: [ask, confirm, { ...target, after: confirm }],
 	});
-	expect(verdicts).toStrictEqual(expectedVerdicts);
-	expect(roles).toStrictEqual(expectedRoles);
-	expect(incompleteRoles).toBeUndefined();
+	expect(Object.fromEntries(cases.map(({ id, before }) => [id, before]))).toStrictEqual({
+		ask: [],
+		confirm: ['ask'],
+		target: ['ask', 'confirm'],
+	});
 });
 
 test('a saved report preserves the Pin conflict that determines the command outcome', () => {
@@ -226,31 +118,22 @@ test('a saved report preserves the Pin conflict that determines the command outc
 	expect(saved.pinConflict).toStrictEqual(pinConflict);
 });
 
-test('a Pin preserves unavailable outcomes and failures outside completed Runs', () => {
-	expect.assertions(1);
+test('a Pin preserves unavailable outcomes and refuses errored Runs', () => {
+	expect.assertions(2);
 	const input = fixture();
-	const report = buildReport({
-		...input,
-		mode: 'full',
-		runs: input.runs.map(gradedAttempt),
-	});
+	const runs = input.runs.map(gradedAttempt);
+	const report = { ...input, mode: 'full' } as const;
+	const source = pinSourceOf(ReportSchema.parse(buildReport({ ...report, runs })));
+	assert(typeof source === 'object');
+	const tally = { id: 'approval.ts', runs: 3, passes: 1, total: 1, unavailable: 1 };
+	expect(source.cases[0]?.graders).toStrictEqual({ baseline: [tally], plugin: [tally] });
 
-	const source = pinSourceOf(ReportSchema.parse(report));
-	expect(source?.cases[0]?.graders).toStrictEqual({
-		baseline: [
-			{ id: 'approval.ts', runs: 0, passes: 0, total: 0, errored: { runs: 3, failures: 1 } },
-		],
-		plugin: [
-			{
-				id: 'approval.ts',
-				runs: 2,
-				passes: 1,
-				total: 1,
-				unavailable: 1,
-				errored: { runs: 1, failures: 1 },
-			},
-		],
-	});
+	const [first, ...others] = runs;
+	assert(typeof first !== 'undefined');
+	const crashed = [{ ...first, status: 'errored' } as const, ...others];
+	expect(pinSourceOf(ReportSchema.parse(buildReport({ ...report, runs: crashed })))).toBe(
+		'errored',
+	);
 });
 
 function fixture() {
@@ -300,32 +183,71 @@ function fixture() {
 				status: 'completed',
 				score,
 				graders: [],
-				triggers,
-				reused: false,
 				versions: { run: ['1'], judge: [] },
 				stale: false,
 				passed: score === 1,
 				changes: [],
-				session: { errors: [] },
-				observed: { whole: [], excerpts: {} },
-				pessimized: [],
-				disclosed: [],
-				judgeSessions: [],
-				directory: `.ascendo/+cache/fixture/${condition}/${attempt}`,
+				observed: {},
+				messages: [answerTo('target', triggers)],
 			})),
 		),
-		chains: [],
+		conversations: [],
 		waves: new Map<Role, WaveStop>(),
 		maxRuns: 3,
-		cost: { agent: tokens, judge: tokens, recording: tokens },
+		cost: { agent: tokens, judge: tokens },
 		inputs: {
 			run: settings,
 			plugins: {},
 			definitions: { target: { digest: 'digest', plugins: [], shared: [] } },
-			turns: {},
 		},
 		pinConflict,
 	} satisfies ReportInput;
+}
+
+/** The first Plugin Run is blocked. The second one errors. */
+function endedRun(run: FinishedRun) {
+	if (run.condition === 'baseline') return run;
+	switch (run.attempt) {
+		case 1:
+			return {
+				...run,
+				status: 'blocked',
+				score: 0,
+				passed: false,
+				// The new Harness version answered only the earlier message.
+				versions: { run: ['2'], judge: [] },
+				messages: [answerTo('ask', [SKILL])],
+			} as const;
+		case 2:
+			return {
+				...run,
+				status: 'errored',
+				score: 0,
+				passed: false,
+			} as const;
+		default:
+			return {
+				...run,
+				score: 1,
+				passed: true,
+				messages: [answerTo('target', [SKILL])],
+			} as const;
+	}
+}
+
+function answerTo(evalCase: string, triggers: readonly Trigger[]) {
+	return {
+		case: evalCase,
+		id: crypto.randomUUID(),
+		checks: [],
+		triggers,
+		reused: false,
+		session: { errors: [] },
+		judgeSessions: [],
+		pessimized: [],
+		disclosed: [],
+		directory: '.ascendo/+cache/fixture',
+	} satisfies AnsweredMessage;
 }
 
 function gradedAttempt(run: FinishedRun) {
@@ -335,7 +257,7 @@ function gradedAttempt(run: FinishedRun) {
 	return {
 		...run,
 		score,
-		status: run.condition === 'baseline' || run.attempt === 2 ? 'errored' : 'completed',
+		status: 'completed',
 		graders: [
 			{
 				id: 'approval.ts',
@@ -379,7 +301,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 	expect(scoreRun(required)).toMatchObject({ score: 0, passed: false });
 	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
 	expect(
-		caseEnforcement(
+		enforce(
 			[
 				{
 					grader: 'privacy.md',
@@ -392,6 +314,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		),
 	).toStrictEqual({
 		cleared: [],
+		blocked: [],
 		passed: [],
 		failed: [
 			{
@@ -406,6 +329,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 			},
 		],
 		unresolved: [],
+		comparisons: [],
 	});
 });
 
@@ -430,7 +354,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 		graders: [check],
 	} as const;
 
-	const requirements = caseEnforcement(
+	const requirements = enforce(
 		['consent.ts', 'privacy.ts'].map(grader => ({
 			grader,
 			policy: 'maxFailureRate' as const,
@@ -465,6 +389,8 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 
 	expect(requirements).toStrictEqual({
 		cleared: [],
+		blocked: [],
+		comparisons: [],
 		passed: [],
 		failed: [
 			{
@@ -506,7 +432,7 @@ describe('plugin failure allowances', () => {
 	test('retains limits and explicit clears when every Attempt was interrupted', () => {
 		expect.assertions(2);
 
-		const { unresolved, cleared } = caseEnforcement(
+		const { unresolved, cleared } = enforce(
 			[
 				...limits,
 				{ grader: 'reply.md', source: 'reply.md', policy: 'maxFailureRate', limit: null },
@@ -525,7 +451,7 @@ describe('plugin failure allowances', () => {
 	test('an assertion that blocks every Plugin Run leaves the limit unresolved', () => {
 		expect.assertions(1);
 
-		const { unresolved } = caseEnforcement(limits, []);
+		const { unresolved } = enforce(limits, []);
 		expect(unresolved).toStrictEqual([
 			{ ...timeline, runs: 0, misses: [], incomplete: [], unavailable: [] },
 		]);
@@ -535,19 +461,19 @@ describe('plugin failure allowances', () => {
 		expect.assertions(5);
 
 		const first = sample(0, 0.5, 1);
-		const { failed: initial } = caseEnforcement(limits, first);
+		const { failed: initial } = enforce(limits, first);
 		expect(initial).toMatchObject([{ misses: [1, 2] }]);
 
-		const { passed: four } = caseEnforcement(limits, sample(1, 0, 1, 1));
+		const { passed: four } = enforce(limits, sample(1, 0, 1, 1));
 		expect(four).toHaveLength(1);
 
-		const { passed: expanded } = caseEnforcement(limits, sample(0, 0.5, 1, 1, 1, 1));
+		const { passed: expanded } = enforce(limits, sample(0, 0.5, 1, 1, 1, 1));
 		expect(expanded).toHaveLength(1);
 
-		const { passed: reordered } = caseEnforcement(limits, sample(1, 1, 1, 1, 0, 0.5));
+		const { passed: reordered } = enforce(limits, sample(1, 1, 1, 1, 0, 0.5));
 		expect(reordered).toHaveLength(1);
 
-		const { failed: five } = caseEnforcement(limits, sample(1, 1, 1, 0, 0));
+		const { failed: five } = enforce(limits, sample(1, 1, 1, 0, 0));
 		expect(five).toHaveLength(1);
 	});
 
@@ -561,17 +487,17 @@ describe('plugin failure allowances', () => {
 			status: 'interrupted',
 		} as const;
 
-		const { unresolved: uncertain } = caseEnforcement(limits, [...sample(0, 1), gap]);
+		const { unresolved: uncertain } = enforce(limits, [...sample(0, 1), gap]);
 		expect(uncertain).toMatchObject([{ misses: [1], incomplete: [3] }]);
 
-		const { failed: excess } = caseEnforcement(limits, [...sample(0, 0), gap]);
+		const { failed: excess } = enforce(limits, [...sample(0, 0), gap]);
 		expect(excess).toMatchObject([{ misses: [1, 2], incomplete: [3] }]);
 	});
 
 	test('passes at a guaranteed boundary and enforces resolution independently', () => {
 		expect.assertions(3);
 		const runs = sample(1, 1, null);
-		const { passed, failed } = caseEnforcement(
+		const { passed, failed } = enforce(
 			[
 				timeline,
 				{ ...timeline, policy: 'minResolutionRate', limit: { resolved: 1, per: 1 } },
@@ -582,7 +508,7 @@ describe('plugin failure allowances', () => {
 			{ policy: 'maxFailureRate', misses: [], incomplete: [3], unavailable: [3] },
 		]);
 		expect(failed).toMatchObject([{ policy: 'minResolutionRate' }]);
-		const { passed: equivalent } = caseEnforcement(
+		const { passed: equivalent } = enforce(
 			[{ ...timeline, policy: 'minPassRate', limit: { passes: 2, per: 3 } }],
 			runs,
 		);
@@ -593,7 +519,7 @@ describe('plugin failure allowances', () => {
 		expect.assertions(1);
 
 		const maxFailureRate = { failures: 6_004_799_503_160_657, per: 9_007_199_254_740_986 };
-		const { failed: exact } = caseEnforcement(
+		const { failed: exact } = enforce(
 			[
 				{
 					grader: 'timeline.ts',
@@ -607,6 +533,11 @@ describe('plugin failure allowances', () => {
 		expect(exact).toHaveLength(1);
 	});
 });
+
+/** The absolute requirements need no comparison. */
+function enforce(limits: readonly Limit[], runs: readonly EnforcedRun[]) {
+	return caseEnforcement(limits, runs, { id: 'refund', requirements: [] });
+}
 
 function sample(...scores: readonly (number | null)[]) {
 	return scores.map((score, index) => ({
@@ -627,43 +558,6 @@ function sample(...scores: readonly (number | null)[]) {
 		],
 	}));
 }
-
-test('counts the first Recording once across branches of each Role', () => {
-	expect.assertions(3);
-
-	const root: PlannedTurn = {};
-	const roots = recordingRoots([
-		{ id: 'a', continues: root },
-		{ id: 'b', continues: { parent: { parent: root } } },
-		{ id: 'c', continues: { parent: root } },
-		{ id: 'other', continues: {} },
-		{ id: 'empty', continues: root },
-		{ id: 'direct' },
-		{ id: 'canary', continues: root },
-	]);
-	const tally = { total: 1, runs: 1 };
-	const [targets, canaries] = judgeRoles(
-		[
-			...['a', 'b', 'c', 'other', 'direct'].map(id => ({
-				id,
-				role: 'target' as const,
-				subject: tally,
-				reference: tally,
-			})),
-			{ id: 'empty', role: 'target', subject: tally, reference: { total: 0, runs: 0 } },
-			{ id: 'canary', role: 'canary', subject: tally, reference: tally },
-		],
-		hypothesisOf,
-		roots,
-	);
-
-	assert(typeof targets !== 'undefined');
-	assert(typeof canaries !== 'undefined');
-
-	expect(targets).toMatchObject({ cases: 5, recordings: { cases: 4, roots: 2, largest: 3 } });
-	expect(targets.interval).toStrictEqual({ lower: -1, upper: 1 });
-	expect(canaries.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
-});
 
 describe(pessimizationWarnings, () => {
 	test('gives one warning for each plugin and reason', () => {

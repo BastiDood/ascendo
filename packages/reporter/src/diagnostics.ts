@@ -24,14 +24,23 @@ interface GraderSample extends PassCount {
 	readonly unavailable?: number;
 }
 
-interface GraderChange {
+export interface GraderChange {
 	readonly meanChange: number;
 	readonly passRateChange: number;
 }
 
-interface GraderMetrics extends Partial<GraderChange> {
+interface EffectChange extends GraderChange {
+	/** The pinned Plugin Effect. */
+	readonly from: GraderChange;
+	/** The current Plugin Effect. */
+	readonly to: GraderChange;
+}
+
+interface GraderMetrics {
 	readonly baseline?: GraderSample;
 	readonly plugin?: GraderSample;
+	/** The Plugin Effect. Absent unless both Conditions have a sample. */
+	readonly change?: GraderChange;
 }
 
 interface Cleared extends Declaration {
@@ -53,7 +62,7 @@ export interface GraderComparison extends GraderMetrics {
 	readonly plugin?: MeasuredGrader;
 	readonly pinned?: GraderMetrics;
 	readonly sincePin?: Partial<Readonly<Record<Condition, GraderChange>>>;
-	readonly effectChange?: GraderChange;
+	readonly effectChange?: EffectChange;
 }
 
 interface ComparisonBuilder extends Writable<GraderComparison> {
@@ -91,11 +100,8 @@ export function graderComparisons(
 		allowances.push({ ...declaration, decision: 'cleared' });
 	}
 
-	const { comparisons } = entry.enforcement;
-	if (typeof comparisons !== 'undefined') {
-		for (const { grader: id } of comparisons) {
-			rows.getOrInsertComputed(id, () => ({ id, allowances: [] }));
-		}
+	for (const { grader } of entry.enforcement.comparisons) {
+		rows.getOrInsertComputed(grader, id => ({ id, allowances: [] }));
 	}
 
 	const { graders: history = {} } = pin ?? {};
@@ -120,18 +126,20 @@ export function graderComparisons(
 
 	for (const row of rows.values()) {
 		const current = graderChange(row.baseline, row.plugin);
-		if (typeof current !== 'undefined') Object.assign(row, current.metrics);
+		if (typeof current !== 'undefined') row.change = current.metrics;
 
 		if (typeof row.pinned === 'undefined') continue;
 
 		const previous = graderChange(row.pinned.baseline, row.pinned.plugin);
 		if (typeof previous === 'undefined') continue;
-		row.pinned = { ...row.pinned, ...previous.metrics };
+		row.pinned = { ...row.pinned, change: previous.metrics };
 
 		if (typeof current === 'undefined') continue;
 
 		const { value: passRateChange } = difference(current.exact, previous.exact);
 		row.effectChange = {
+			from: previous.metrics,
+			to: current.metrics,
 			passRateChange,
 			meanChange: current.metrics.meanChange - previous.metrics.meanChange,
 		};
@@ -143,11 +151,7 @@ export function graderComparisons(
 function graderChange(from: GraderSample | undefined, to: GraderSample | undefined) {
 	if (typeof from === 'undefined' || typeof to === 'undefined') return;
 
-	const before = rate(from);
-	const after = rate(to);
-	if (typeof before === 'undefined' || typeof after === 'undefined') return;
-
-	const exact = difference(after, before);
+	const exact = difference(rate(to), rate(from));
 	return {
 		exact,
 		metrics: { meanChange: to.mean - from.mean, passRateChange: exact.value },
