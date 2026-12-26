@@ -8,6 +8,7 @@ import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError, type AdapterSettings } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
+import type { Except } from 'type-fest';
 import { z } from 'zod';
 
 import type { Sandbox } from '#run/agent/index.ts';
@@ -215,6 +216,13 @@ async function castInSlot(
 	);
 }
 
+/** A Judge with where the Store keeps its Votes and what casts new ones. */
+export interface DigestedJudge {
+	readonly digest: string;
+	readonly schema: z.ZodType<StoredJudgement>;
+	readonly ballot: Except<Ballot, 'logs'>;
+}
+
 export type JudgeDigests = ReturnType<typeof judgeDigests>;
 
 /** Each Harness resolves the same Judge independently for both the Pin and its Votes. */
@@ -252,7 +260,11 @@ export function judgeDigests(harness: HarnessSettings) {
 			});
 			return z.NEVER;
 		});
-		return { ballot, schema, digest: digestValue({ context, ...ballot }) };
+		return {
+			ballot,
+			schema,
+			digest: digestValue({ context, ...ballot }),
+		} satisfies DigestedJudge;
 	});
 }
 

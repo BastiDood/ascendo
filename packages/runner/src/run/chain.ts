@@ -10,7 +10,7 @@ import type { ResumeData } from './resume.ts';
 import type { Server } from './servers/index.ts';
 import type { Overrides } from './settings.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
-import type { StoredEntry } from './store.ts';
+import type { StoredEntry, StoredEvidence } from './store.ts';
 
 export interface WorldStart extends StartCopy {
 	readonly kind: 'world';
@@ -58,6 +58,15 @@ export function versionsOf(start: Start, version: string) {
 		for (const own of entry.session.versions) if (own !== version) others.add(own);
 	}
 	return [version, ...others] as const;
+}
+
+/** Only complete Evidence can rebuild a Workspace. */
+export function withEvidence(
+	earlier: readonly StoredEvidence[] | undefined,
+	{ evidence }: Pick<StoredEntry, 'evidence'>,
+) {
+	if (typeof earlier === 'undefined' || typeof evidence === 'undefined') return;
+	return [...earlier, evidence];
 }
 
 /** The turns that a session continues, the nearest first. */
