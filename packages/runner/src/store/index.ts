@@ -40,18 +40,19 @@ import {
 	type StoredReply,
 } from './session.ts';
 
-export type { FilledSession, LocalReply, OpenChains, StagedSession } from './chains.ts';
-export { writeResume, type ResumeData } from './resume.ts';
-export {
-	WITHHELD,
-	type BlockedRecord,
-	type SessionDetails,
-	type StoredChains,
-	type StoredEvidence,
-	type StoredRecord,
-	type StoredReply,
-	type StoredSession,
-} from './session.ts';
+export type { FilledSession, LocalReply, StagedSession } from './chains.ts';
+export { writeResume } from './resume.ts';
+export { WITHHELD, type StoredEvidence } from './session.ts';
+export type {
+	BlockedRecord,
+	OpenChains,
+	ResumeData,
+	SessionDetails,
+	StoredChains,
+	StoredRecord,
+	StoredReply,
+	StoredSession,
+};
 
 const Reached = z.array(z.string());
 

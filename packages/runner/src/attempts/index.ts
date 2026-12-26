@@ -11,9 +11,9 @@ import { covers, type ConversationFacts, type ReplyFacts } from './facts.ts';
 import { lastOf, linkAttempts, type Attempt } from './link.ts';
 import { recordedPart } from './records.ts';
 
-export { lastOf, type Attempt };
+export type { Gate, MessageFacts } from './facts.ts';
 export { missingRecord } from './records.ts';
-export type { ConversationFacts, Gate, MessageFacts } from './facts.ts';
+export { lastOf, type Attempt, type ConversationFacts };
 
 /** One Run that the caller asks for. */
 export type Slot<Reply> = FinishedSlot<Reply> | ContinuedSlot<Reply> | NewSlot;

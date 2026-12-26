@@ -23,10 +23,11 @@ import { selectCases } from './select.ts';
 import { resolveSettings, type Settings } from './settings.ts';
 import { digestStarts } from './starts.ts';
 
+export type { PlannedMessage } from './plan.ts';
 export { UnmatchedGlobError } from './select.ts';
-export type { PlannedConversation, PlannedMessage } from './plan.ts';
-export type { HarnessSettings, Settings } from './settings.ts';
+export type { HarnessSettings } from './settings.ts';
 export type { Start, WorkspaceSource } from './starts.ts';
+export type { PlannedConversation, Settings };
 
 /** Where an invocation finds the suite and the plugins. */
 export interface SuiteSource {

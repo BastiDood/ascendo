@@ -13,7 +13,8 @@ import type { ObservedCopy } from './capture/observe/index.ts';
 import { SessionHomes } from './homes.ts';
 import { launch, type Launch } from './launch/index.ts';
 
-export { observedCopies, type ObservedCopy } from './capture/observe/index.ts';
+export { observedCopies } from './capture/observe/index.ts';
+export type { ObservedCopy };
 
 /** The reply that a message follows with what the harness needs to continue it. */
 export interface Previous {

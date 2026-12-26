@@ -28,15 +28,15 @@ import {
 	type GradedReply,
 	type GradedRun,
 } from './errors.ts';
-import type { EvidencePool } from './evidence.ts';
+import { EvidencePool } from './evidence.ts';
 import { judge, prepareJudge } from './judge/index.ts';
 import type { Scored } from './outcomes.ts';
 import type { GradedSession } from './session.ts';
 
 export { longestJudge } from './judge/votes.ts';
-export { EvidencePool } from './evidence.ts';
-export { blockedGrades, gradesOf, type Scored, type SessionGrades } from './outcomes.ts';
+export { blockedGrades, gradesOf, type SessionGrades } from './outcomes.ts';
 export { FinalWorkspaces } from './workspaces/index.ts';
+export { EvidencePool, type Scored };
 
 /** Only the holder of the lock writes scores. */
 export type ScoreWriter = Pick<OpenChains, 'writeScore' | 'logsOf'>;

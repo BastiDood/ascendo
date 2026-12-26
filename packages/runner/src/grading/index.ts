@@ -5,24 +5,23 @@ import type { z } from 'zod';
 import type { Case, CaseGraders, Judge, NamedGrader } from '#suite/discover/index.ts';
 
 import type { CodeDigests } from './digest.ts';
-import {
+import { StoredJudgement, type DigestedJudge, type JudgeDigests } from './judge.ts';
+import { SCORE, type Score } from './score.ts';
+
+export { codeDigests, graderSources } from './digest.ts';
+export {
+	judgeDigests,
 	scrubJudgement,
-	StoredJudgement,
+	SYSTEM_PROMPT,
 	tally,
 	type Ballot,
-	type DigestedJudge,
 	type Judged,
-	type JudgeDigests,
 	type JudgeSession,
 	type Vote,
 } from './judge.ts';
-import { SCORE, scrubScore, type Score } from './score.ts';
-
-export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export { judgeDigests, SYSTEM_PROMPT, type JudgeDigests } from './judge.ts';
 export { renderSession } from './reference/index.ts';
-export { scrubJudgement, scrubScore, StoredJudgement, tally };
-export type { Ballot, Judged, JudgeSession, Score, Vote };
+export { scrubScore } from './score.ts';
+export { StoredJudgement, type CodeDigests, type JudgeDigests, type Score };
 
 /** The digests of the Graders for one Harness. The Votes come from its judge harness. */
 export interface GraderDigests {
