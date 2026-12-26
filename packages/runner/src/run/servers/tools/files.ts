@@ -3,13 +3,9 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { ContentBlock, FileBlock } from '@ascendo/core';
-import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '@ascendo/core/harness';
-
-import type { ToolResult } from './parse.ts';
+import { CONTENT_TAG } from '@ascendo/core/harness';
 
 export type ReadBlock = Exclude<ContentBlock, FileBlock>;
-
-export type ReadResult = Exclude<ToolResult, ContentBlock | ContentBlock[]> | readonly ReadBlock[];
 
 interface TextFile {
 	readonly type: 'text';
@@ -20,16 +16,7 @@ interface BinaryFile {
 	readonly mimeType: string;
 }
 
-export async function readFiles(result: ToolResult): Promise<ReadResult> {
-	if (typeof result === 'string' || ERROR_TAG in result || STRUCTURED_TAG in result) {
-		return result;
-	}
-
-	const blocks = CONTENT_TAG in result ? [result] : result;
-	return await Promise.all(blocks.map(async block => await readBlock(block)));
-}
-
-async function readBlock(block: ContentBlock) {
+export async function readBlock(block: ContentBlock) {
 	return block.type === 'file' ? await readFileBlock(block.url) : block;
 }
 

@@ -7,7 +7,6 @@ import { z } from 'zod';
 import type { ToolFile } from '#suite/servers.ts';
 
 import { error, file, link, structured } from './context.ts';
-import { readFiles } from './files.ts';
 import type { HandlerContext, ToolExport } from './module.ts';
 import { RecordedResult } from './parse.ts';
 import { convertError, convertResult } from './result.ts';
@@ -180,12 +179,12 @@ async function callTool({ tool, attempt, args, db, faults, executed, handlerPath
 	const ctx = { input, db, call: { attempt }, error, structured, file, link };
 	// Faults and invalid arguments skip the handler.
 	executed.add(handlerPath);
-	const converted = convertResult(await readFiles(tool.handler(ctx)));
+	const converted = await convertResult(tool.handler(ctx));
 	const { output } = tool;
-	const { structured: value } = converted;
-	if (typeof output === 'undefined' || typeof value === 'undefined') return converted;
+	const { recorded } = converted;
+	if (typeof output === 'undefined' || recorded.type !== 'structured') return converted;
 
-	const checked = await output['~standard'].validate(value);
+	const checked = await output['~standard'].validate(recorded.value);
 	if (typeof checked.issues === 'undefined') return converted;
 
 	const message = describeIssues(

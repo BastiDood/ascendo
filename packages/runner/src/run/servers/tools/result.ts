@@ -3,6 +3,7 @@ import {
 	type LinkContent,
 	type ResponseContent,
 	type ToolResponse,
+	CONTENT_TAG,
 	ERROR_TAG,
 	STRUCTURED_TAG,
 } from '@ascendo/core/harness';
@@ -10,22 +11,22 @@ import type { Writable, WritableDeep } from 'type-fest';
 
 import type { JsonObject } from '#run/servers/metadata.ts';
 
-import type { ReadBlock, ReadResult } from './files.ts';
+import { readBlock, type ReadBlock } from './files.ts';
+import type { ToolResult } from './parse.ts';
 
 export interface Converted {
 	readonly response: WritableDeep<ToolResponse>;
 	/** What graders see in `trace.calls`. */
 	readonly recorded: CallResult<unknown>;
-	/** The value of a `structured()` result. The output schema validates it. */
-	readonly structured?: JsonObject;
 }
 
-export function convertResult(result: ReadResult): Converted {
+export async function convertResult(result: ToolResult): Promise<Converted> {
 	if (typeof result === 'string') return convertText(result);
 	if (ERROR_TAG in result) return convertError(result[ERROR_TAG]);
-	return STRUCTURED_TAG in result
-		? convertStructured(result[STRUCTURED_TAG])
-		: convertBlocks(result);
+	if (STRUCTURED_TAG in result) return convertStructured(result[STRUCTURED_TAG]);
+
+	const blocks = CONTENT_TAG in result ? [result] : result;
+	return convertBlocks(await Promise.all(blocks.map(async block => await readBlock(block))));
 }
 
 function convertText(text: string) {
@@ -42,7 +43,6 @@ function convertStructured(data: JsonObject) {
 			structuredContent: data,
 		},
 		recorded: { type: 'structured', value: data },
-		structured: data,
 	} satisfies Converted;
 }
 

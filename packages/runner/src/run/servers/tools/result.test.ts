@@ -5,10 +5,10 @@ import { error, link } from './context.ts';
 import { convertResult } from './result.ts';
 
 describe('tool result conversion', () => {
-	test('answers a string with one text block and records it as text', () => {
+	test('answers a string with one text block and records it as text', async () => {
 		expect.assertions(1);
 
-		const converted = convertResult('Issue 4820');
+		const converted = await convertResult('Issue 4820');
 
 		expect(converted).toStrictEqual({
 			response: { content: [{ type: 'text', text: 'Issue 4820' }] },
@@ -16,10 +16,12 @@ describe('tool result conversion', () => {
 		});
 	});
 
-	test('preserves a single text block as a block list', () => {
+	test('preserves a single text block as a block list', async () => {
 		expect.assertions(1);
 
-		const { recorded } = convertResult([{ [CONTENT_TAG]: true, type: 'text', text: 'Issue' }]);
+		const { recorded } = await convertResult([
+			{ [CONTENT_TAG]: true, type: 'text', text: 'Issue' },
+		]);
 
 		expect(recorded).toStrictEqual({
 			type: 'blocks',
@@ -27,11 +29,11 @@ describe('tool result conversion', () => {
 		});
 	});
 
-	test('keeps a resource link distinct from an empty text answer', () => {
+	test('keeps a resource link distinct from an empty text answer', async () => {
 		expect.assertions(1);
 
 		const block = { uri: 'docs://item', name: 'item' };
-		const { recorded } = convertResult([link(block)]);
+		const { recorded } = await convertResult([link(block)]);
 
 		expect(recorded).toStrictEqual({
 			type: 'blocks',
@@ -39,10 +41,10 @@ describe('tool result conversion', () => {
 		});
 	});
 
-	test('answers a structured result with structured content and its JSON text', () => {
+	test('answers a structured result with structured content and its JSON text', async () => {
 		expect.assertions(1);
 
-		const converted = convertResult({ [STRUCTURED_TAG]: { id: 4820 } });
+		const converted = await convertResult({ [STRUCTURED_TAG]: { id: 4820 } });
 
 		expect(converted).toStrictEqual({
 			response: {
@@ -50,14 +52,13 @@ describe('tool result conversion', () => {
 				structuredContent: { id: 4820 },
 			},
 			recorded: { type: 'structured', value: { id: 4820 } },
-			structured: { id: 4820 },
 		});
 	});
 
-	test('answers an error with a tool error and records its message', () => {
+	test('answers an error with a tool error and records its message', async () => {
 		expect.assertions(2);
 
-		const { response, recorded } = convertResult(error('Issue 4820 not found.'));
+		const { response, recorded } = await convertResult(error('Issue 4820 not found.'));
 		expect(response.isError).toBe(true);
 		expect(recorded).toStrictEqual({ type: 'error', text: 'Issue 4820 not found.' });
 	});

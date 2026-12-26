@@ -23,6 +23,17 @@ export class FakeResourceError extends AscendoError {
 	}
 }
 
+/** The reader that a URI selects with its arguments already bound. */
+interface SelectedReader {
+	/** The MIME type of a content that names none. */
+	readonly mimeType?: string | undefined;
+	readonly read: (snapshot: Snapshot) => Promise<ResourceData | undefined>;
+}
+
+interface Snapshot {
+	readonly db: Database['handle'];
+}
+
 /** Bind one Session to the shared catalog. A missing result from the selected reader is final. */
 export class ServedResources implements ResourceServer {
 	readonly resources: ResourceServer['resources'];
@@ -55,14 +66,7 @@ export class ServedResources implements ResourceServer {
 
 		let content: ResourceData | undefined;
 		try {
-			content = await this.#database.withSnapshot(async snapshot => {
-				if (typeof selected === 'function') {
-					return await selected(Object.assign(snapshot, { uri }));
-				}
-
-				const { read, params, search } = selected;
-				return await read(Object.assign(snapshot, { params, search }));
-			});
+			content = await this.#database.withSnapshot(selected.read);
 		} catch (error) {
 			const failure = new FakeResourceError(this.#id, uri, { cause: error });
 			this.#onFailure(failure);
@@ -72,11 +76,7 @@ export class ServedResources implements ResourceServer {
 		if (typeof content === 'undefined') return;
 
 		const body: Writable<ReadResourceContent> = { uri, ...content };
-		if (
-			typeof body.mimeType === 'undefined' &&
-			typeof selected !== 'function' &&
-			typeof selected.mimeType !== 'undefined'
-		) {
+		if (typeof body.mimeType === 'undefined' && typeof selected.mimeType !== 'undefined') {
 			body.mimeType = selected.mimeType;
 		}
 		return body;
@@ -84,11 +84,18 @@ export class ServedResources implements ResourceServer {
 }
 
 /** A path claim rules out the raw reader even when every matching template rejects the query. */
-function resolveReader({ routes, fallback }: ResourceCatalog, uri: string) {
-	if (routes.length === 0) return fallback;
+function resolveReader(
+	{ routes, fallback }: ResourceCatalog,
+	uri: string,
+): SelectedReader | undefined {
+	let raw: SelectedReader | undefined;
+	if (typeof fallback !== 'undefined') {
+		raw = { read: async snapshot => await fallback(Object.assign(snapshot, { uri })) };
+	}
+	if (routes.length === 0) return raw;
 
 	const url = URL.parse(uri);
-	if (url?.username !== '' || url.password !== '' || url.href.includes('#')) return fallback;
+	if (url?.username !== '' || url.password !== '' || url.href.includes('#')) return raw;
 
 	let query: ParsedUrlQuery | undefined;
 	for (const { protocol, host, route, mutableDefault, read, listing } of routes) {
@@ -107,14 +114,15 @@ function resolveReader({ routes, fallback }: ResourceCatalog, uri: string) {
 		} catch {
 			continue;
 		}
+
 		// Route0 reuses default Date instances across calls.
+		const own = mutableDefault ? structuredClone(search) : search;
 		return {
-			read,
-			params,
-			search: mutableDefault ? structuredClone(search) : search,
 			mimeType: listing.mimeType,
+			// A spread would read `db` and copy the database.
+			read: async snapshot => await read(Object.assign(snapshot, { params, search: own })),
 		};
 	}
 
-	if (typeof query === 'undefined') return fallback;
+	if (typeof query === 'undefined') return raw;
 }
