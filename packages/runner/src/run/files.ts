@@ -70,9 +70,16 @@ export async function writeJson(file: string, value: JsonValue) {
 	await writeFile(file, `${JSON.stringify(value)}\n`);
 }
 
-/** Requests copy-on-write. A file system without it makes ordinary copies. */
+/**
+ * Requests copy-on-write. A file system without it makes ordinary copies. A relative link stays
+ * relative. It would otherwise name the source, which goes away with its Session.
+ */
 export async function copyTree(from: string, to: string) {
-	await cp(from, to, { recursive: true, mode: constants.COPYFILE_FICLONE });
+	await cp(from, to, {
+		recursive: true,
+		verbatimSymlinks: true,
+		mode: constants.COPYFILE_FICLONE,
+	});
 }
 
 /**
