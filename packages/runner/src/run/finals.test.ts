@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import type { AdapterSettings, WorkspaceChange } from '@ascendo/core';
+import type { WorkspaceChange } from '@ascendo/core';
 import {
 	and,
 	assertion,
@@ -14,11 +14,11 @@ import {
 } from '@ascendo/core/presets';
 import { expect, test } from 'vitest';
 
-import type { Start } from './chain.ts';
+import { Start } from './chain.ts';
 import { discoveredCheck } from './discover/check.fixture.ts';
 import { FinalWorkspaces } from './finals/index.ts';
 import { CheckEvidence, SessionEvidence } from './grade/index.ts';
-import type { StoredEntry } from './store.ts';
+import type { StoredEvidence } from './store.ts';
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
 	expect.assertions(7);
@@ -32,16 +32,16 @@ test('puts the final workspace together from the start and the changes of each s
 	const run = join(volume, 'run');
 	await write(join(run, '+workspace'), { 'edited.md': 'new' });
 
-	const world: Start = {
-		kind: 'world',
+	const root = {
 		world: [],
 		digest: 'start',
+		external: [],
 		workspace: { directory: origin, hashes: new Map<string, string>() },
 	};
 	const finals = new FinalWorkspaces(join(volume, 'finals'));
-	const answered = entry('earlier', earlier, [{ path: 'docs/made.md', status: 'created' }]);
+	const answered = evidenceIn(earlier, [{ path: 'docs/made.md', status: 'created' }]);
 	await using opened = new AsyncDisposableStack();
-	const start = turnStart(answered, world);
+	const start = new Start(root, [answered]);
 	const middle = await finals.open(opened, await finals.before(start));
 	const changes: WorkspaceChange[] = [
 		{ path: 'edited.md', status: 'modified' },
@@ -54,7 +54,7 @@ test('puts the final workspace together from the start and the changes of each s
 				restore: text => text,
 				finals,
 			},
-			entry: entry('run', run, changes),
+			evidence: evidenceIn(run, changes),
 			start,
 		},
 		false,
@@ -116,11 +116,11 @@ test('a failed copy leaves no partial Workspace', async () => {
 	const root = join(volume, 'finals');
 	const finals = new FinalWorkspaces(root);
 	await write(join(volume, '+workspace'), { 'present.txt': 'ready' });
-	const answered = entry('earlier', volume, [
+	const answered = evidenceIn(volume, [
 		{ path: 'present.txt', status: 'created' },
 		{ path: 'missing.txt', status: 'created' },
 	]);
-	const start = turnStart(answered, { kind: 'world', world: [], digest: 'start' });
+	const start = new Start({ world: [], digest: 'start', external: [] }, [answered]);
 	const plan = await finals.before(start);
 	{
 		await using opened = new AsyncDisposableStack();
@@ -139,57 +139,6 @@ async function write(directory: string, files: Readonly<Record<string, string>>)
 	);
 }
 
-function turnStart(recorded: StoredEntry, origin: Start) {
-	const conversation = { id: 'setup', directory: 'setup' };
-	return {
-		kind: 'turn',
-		job: {
-			turn: {
-				id: 'ask',
-				conversation,
-				prompt: '',
-				triggers: { checked: [], expected: [] },
-				overrides: new Map<string, AdapterSettings>(),
-				plugins: [],
-				world: [],
-				directory: 'setup/ask',
-				graders: [],
-				judges: [],
-			},
-			condition: 'plugin',
-			before: null,
-			judgeSteps: 0,
-			downstream: 0,
-			priority: 0,
-		},
-		origin,
-		entry: recorded,
-		world: [],
-		digest: recorded.id,
-	} satisfies Start;
-}
-
-function entry(id: string, evidence: string, changes: WorkspaceChange[]) {
-	const observed = {};
-	return {
-		id,
-		chain: 'chain',
-		startedAt: id,
-		completed: true,
-		state: {},
-		observed,
-		directory: id,
-		evidence: { directory: evidence, ddl: {}, changes },
-		scores: new Set<string>(),
-		session: {
-			startedAt: id,
-			versions: ['1.0.0'],
-			session: { errors: [] },
-			triggers: [],
-			state: {},
-			observed,
-			pessimized: [],
-			disclosed: [],
-		},
-	} satisfies StoredEntry;
+function evidenceIn(directory: string, changes: WorkspaceChange[]) {
+	return { directory, ddl: {}, changes } satisfies StoredEvidence;
 }

@@ -80,15 +80,17 @@ export function conflictOf(
  * longer has differs.
  */
 function* unheldOf(observed: CaseObservations[Condition], current: PlannedInputs['plugins']) {
-	const chain = chainOf(current, Object.keys(observed));
+	const chain = new Map(
+		chainOf(current, Object.keys(observed)).map(entry => [entry.plugin.name, entry]),
+	);
 	for (const [name, { surface, scope, excerpts }] of Object.entries(observed)) {
-		const link = chain.get(name);
-		const plugin = current[name];
+		const now = chain.get(name);
 		const holds =
-			link?.surface === surface &&
-			link.scope === scope &&
+			now?.link.surface === surface &&
+			now.link.scope === scope &&
 			Object.entries(excerpts).every(([id, digest]) => {
-				const currentDigest = id === `${name}:*` ? plugin?.full : plugin?.excerpts[id];
+				const { full, excerpts } = now.plugin;
+				const currentDigest = id === `${name}:*` ? full : excerpts[id];
 				return currentDigest === digest;
 			});
 		if (!holds) yield name;

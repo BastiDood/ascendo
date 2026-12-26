@@ -192,10 +192,10 @@ describe(surfaceDigests, () => {
 		];
 
 		const alone = surfaceDigests(digested.slice(0, 1))
-			.map(({ surface }) => surface)
+			.map(({ link }) => link.surface)
 			.toArray();
 		const together = surfaceDigests(digested)
-			.map(({ surface }) => surface)
+			.map(({ link }) => link.surface)
 			.toArray();
 
 		expect(alone).toStrictEqual([surfaceDigest(probe)]);

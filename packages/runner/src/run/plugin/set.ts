@@ -25,16 +25,18 @@ export function loadedPlugins<Plugin>(
 	}
 }
 
+/** The digests of a plugin that decide its part of a Chain Key. */
+export type SurfaceInputs = Pick<PluginDigests, 'full' | 'surface' | 'scope' | 'opaque'>;
+
 /**
- * The surface digest and the scope digest of each plugin of a set in set order. A process of a
+ * The surface digest and the scope digest of each plugin of a set in set order, beside the plugin. A process of a
  * plugin can read the files of every plugin of the session. When any plugin of the set is opaque,
  * every plugin of the set has its full digest as its surface digest.
  */
-export function surfaceDigests(
-	set: readonly Pick<PluginDigests, 'full' | 'surface' | 'scope' | 'opaque'>[],
-) {
+export function surfaceDigests<Plugin extends SurfaceInputs>(set: readonly Plugin[]) {
 	const executes = set.some(({ opaque }) => opaque);
-	return set
-		.values()
-		.map(({ full, surface, scope }) => ({ surface: executes ? full : surface, scope }));
+	return set.values().map(plugin => {
+		const { full, surface, scope } = plugin;
+		return { plugin, link: { surface: executes ? full : surface, scope } };
+	});
 }

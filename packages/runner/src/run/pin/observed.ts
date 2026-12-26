@@ -57,16 +57,9 @@ function observationOf(
 	union: ReadonlyMap<string, string> | undefined,
 	set: readonly string[],
 ) {
-	const chain = chainOf(digests, set);
 	return Object.fromEntries(
-		set.map(name => {
-			const link = chain.get(name);
-			const plugin = digests[name];
-			// Discovery checks that the plugin source has every plugin of a set.
-			if (typeof link === 'undefined' || typeof plugin === 'undefined') {
-				throw new TypeError(`The plugin source has no plugin \`${name}\`.`);
-			}
-
+		chainOf(digests, set).map(({ plugin, link }) => {
+			const { name } = plugin;
 			const whole = `${name}:*`;
 			const excerpts =
 				typeof union === 'undefined'
@@ -82,8 +75,8 @@ function observationOf(
 }
 
 /**
- * The surface digest and the scope digest of each plugin of a set by name. A plugin that the
- * plugin source does not have is absent. Execution spreads over the plugins that it has.
+ * Each plugin of a set with its surface digest and its scope digest. A plugin that the plugin source
+ * does not have is absent. Execution spreads over the plugins that it has.
  */
 export function chainOf(digests: SourceDigests, set: readonly string[]) {
 	const present = set.reduce<PresentPlugin[]>((found, name) => {
@@ -93,6 +86,5 @@ export function chainOf(digests: SourceDigests, set: readonly string[]) {
 		if (typeof plugin !== 'undefined') found.push({ ...plugin, name });
 		return found;
 	}, []);
-	const links = surfaceDigests(present).toArray();
-	return new Map(present.values().map(({ name }, index) => [name, links[index]]));
+	return surfaceDigests(present);
 }

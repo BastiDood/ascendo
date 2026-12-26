@@ -8,17 +8,16 @@ import {
 	type SessionManifest,
 	type EvidenceFiles,
 } from '#run/evidence/index.ts';
+import { SessionWorkspace } from '#run/grade/workspace.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { readDatabase, type Snapshots } from '#run/snapshot.ts';
-import type { StoredEntry } from '#run/store.ts';
-
-import { SessionWorkspace } from './workspace.ts';
+import type { StoredEvidence } from '#run/store.ts';
 
 export type Loading = Promise<void> | undefined;
 
 interface SessionInputs {
 	readonly invocation: Pick<Invocation, 'runtime' | 'restore' | 'finals'>;
-	readonly entry: StoredEntry;
+	readonly evidence: StoredEvidence;
 	readonly start: Start;
 }
 
@@ -31,7 +30,7 @@ export class SessionEvidence implements AsyncDisposable {
 	readonly #votes;
 	readonly #resources = new AsyncDisposableStack();
 	readonly invocation;
-	readonly #entry;
+	readonly stored;
 	readonly start;
 	#files?: EvidenceFiles;
 	#index?: Promise<SessionManifest>;
@@ -39,22 +38,15 @@ export class SessionEvidence implements AsyncDisposable {
 	#workspace?: SessionWorkspace;
 	#snapshots?: Snapshots;
 
-	constructor({ invocation, entry, start }: SessionInputs, votes: boolean) {
+	constructor({ invocation, evidence, start }: SessionInputs, votes: boolean) {
 		this.#votes = votes;
 		this.invocation = invocation;
-		this.#entry = entry;
+		this.stored = evidence;
 		this.start = start;
 	}
 
 	async [Symbol.asyncDispose]() {
 		await this.#resources.disposeAsync();
-	}
-
-	get stored() {
-		if (typeof this.#entry.evidence === 'undefined') {
-			throw new TypeError(`Session \`${this.#entry.id}\` has no Evidence on this machine.`);
-		}
-		return this.#entry.evidence;
 	}
 
 	get snapshots() {
@@ -98,11 +90,7 @@ export class SessionEvidence implements AsyncDisposable {
 	}
 
 	get workspace() {
-		this.#workspace ??= new SessionWorkspace(this.invocation.finals, {
-			start: this.start,
-			entry: this.#entry,
-			changes: this.stored.changes,
-		});
+		this.#workspace ??= new SessionWorkspace(this.invocation.finals, this.start, this.stored);
 		return this.#workspace;
 	}
 

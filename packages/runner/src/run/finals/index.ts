@@ -7,7 +7,7 @@ import { once } from '@ascendo/adapter/settle';
 import type { Start } from '#run/chain.ts';
 import { filesOf } from '#run/evidence/index.ts';
 import { StagedPath } from '#run/files.ts';
-import type { StoredEntry } from '#run/store.ts';
+import type { StoredEvidence } from '#run/store.ts';
 
 import { WorkspacePlan } from './plan.ts';
 
@@ -28,33 +28,26 @@ export class FinalWorkspaces {
 		});
 	}
 
-	/** Before the first message of the Attempt. */
-	async initial(start: Start): Promise<WorkspacePlan> {
-		return start.kind === 'turn'
-			? await this.initial(start.origin)
-			: await this.before(start);
+	async after(start: Start, evidence: StoredEvidence) {
+		return changed(await this.before(start), evidence);
 	}
 
+	/** A check that declares only other Evidence can still ask for it on a machine that lacks a part. */
 	async before(start: Start) {
-		if (start.kind === 'turn') return await this.after(start.origin, start.entry);
+		const { earlier } = start;
+		if (typeof earlier === 'undefined') {
+			throw new TypeError('This machine lacks the Evidence of an earlier message.');
+		}
 
-		const { workspace } = start;
+		const initial = await this.initial(start);
+		return earlier.reduce((plan, evidence) => changed(plan, evidence), initial);
+	}
+
+	/** Before the first message of the Attempt. */
+	async initial({ root: { workspace } }: Start) {
 		return typeof workspace === 'undefined'
 			? WorkspacePlan.EMPTY
 			: await this.#starts.get(workspace.directory);
-	}
-
-	async after(start: Start, { id, evidence }: StoredEntry): Promise<WorkspacePlan> {
-		if (typeof evidence === 'undefined') {
-			throw new TypeError(`Session \`${id}\` has no evidence.`);
-		}
-
-		const plan = await this.before(start);
-		const { directory, changes } = evidence;
-		if (changes.length === 0) return plan;
-
-		const { workspace } = filesOf(directory);
-		return plan.after(workspace, changes);
 	}
 
 	/** A private directory with the files of the plan. */
@@ -64,4 +57,11 @@ export class FinalWorkspaces {
 		await plan.copyTo(target);
 		return target;
 	}
+}
+
+function changed(plan: WorkspacePlan, { directory, changes }: StoredEvidence) {
+	if (changes.length === 0) return plan;
+
+	const { workspace } = filesOf(directory);
+	return plan.after(workspace, changes);
 }

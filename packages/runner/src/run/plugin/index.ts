@@ -31,7 +31,7 @@ export type { PluginCopy };
 export { isInert, parseFrontMatter, splitFrontMatter } from '@ascendo/adapter/plugin';
 export { PluginSourceError };
 export type { LoadedSource };
-export { loadedPlugins, surfaceDigests } from './set.ts';
+export { loadedPlugins, surfaceDigests, type SurfaceInputs } from './set.ts';
 export { checkScope } from './scope.ts';
 export type { PluginDigests };
 export { DeclaredReadsError, resolveScopes } from './reads/index.ts';

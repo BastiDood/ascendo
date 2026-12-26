@@ -7,13 +7,7 @@ import { workspacePath } from '@ascendo/core/presets';
 
 import type { Start } from '#run/chain.ts';
 import type { FinalWorkspaces, WorkspacePlan } from '#run/finals/index.ts';
-import type { StoredEntry } from '#run/store.ts';
-
-interface ChangedSession {
-	readonly start: Start;
-	readonly entry: StoredEntry;
-	readonly changes: readonly WorkspaceChange[];
-}
+import type { StoredEvidence } from '#run/store.ts';
 
 /** The Workspace at each boundary of a Session. A view reads single files where they already are. */
 export class SessionWorkspace implements Workspace {
@@ -26,13 +20,13 @@ export class SessionWorkspace implements Workspace {
 	#opening?: Promise<string>;
 	#root?: string;
 
-	constructor(finals: FinalWorkspaces, { start, entry, changes }: ChangedSession) {
+	constructor(finals: FinalWorkspaces, start: Start, evidence: StoredEvidence) {
 		this.#finals = finals;
-		this.#final = once(async () => await finals.after(start, entry));
+		this.#final = once(async () => await finals.after(start, evidence));
 		this.initial = new PlannedView(async () => await finals.initial(start));
 		this.start = new PlannedView(async () => await finals.before(start));
 		this.end = new PlannedView(this.#final);
-		this.changes = changes;
+		this.changes = evidence.changes;
 	}
 
 	/** Only a check that declared the whole Workspace can use it. */

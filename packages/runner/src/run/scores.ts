@@ -1,6 +1,8 @@
 import type { EvidenceSource } from '@ascendo/core';
+import type { NonEmptyTuple } from 'type-fest';
 import type { z } from 'zod';
 
+import type { KeyedMessage } from './chain.ts';
 import type { Case, CaseGraders, Judge, NamedGrader } from './discover/index.ts';
 import { SCORE, type DigestedJudge, type Score, type StoredJudgement } from './grade/index.ts';
 import type { Invocation } from './invocation.ts';
@@ -16,19 +18,6 @@ interface OwnedGraders extends CaseGraders {
 export interface Grading extends OwnedGraders {
 	/** Another message can follow. */
 	readonly followed: boolean;
-}
-
-/** The last message scores the Run. An earlier one needs only the Graders that can end the conversation. */
-export function gradingOf(messages: readonly Case[], subject: Case): Grading {
-	const { graders, judges } = subject;
-	return messages.at(-1) === subject
-		? { subject, graders, judges, followed: false }
-		: {
-				subject,
-				graders: graders.filter(({ grader }) => grader.blockOnFailure),
-				judges: judges.filter(({ frontMatter }) => frontMatter.blockOnFailure),
-				followed: true,
-			};
 }
 
 type ScoredSession = Pick<StoredEntry, 'evidence' | 'scores'>;
@@ -146,6 +135,50 @@ export class ScorePlan {
 /** Whether the scores of the blocking Graders of one reply end the conversation. */
 export function isBlocked(scores: Iterable<number>) {
 	return Iterator.from(scores).some(score => score < 1);
+}
+
+/** One message of a conversation with what grades its reply. */
+export interface Message extends KeyedMessage {
+	/** The scores of the blocking Graders before the last message and of every Grader after it. */
+	readonly scores: ScorePlan;
+	/** Another message can follow. */
+	readonly followed: boolean;
+}
+
+export async function prepareMessages(
+	digests: Pick<Invocation, 'codeDigests' | 'judgeDigests'>,
+	[first, ...others]: Readonly<NonEmptyTuple<KeyedMessage>>,
+) {
+	const messages = [first, ...others].map(({ case: subject }) => subject);
+	return await Promise.all([
+		prepare(first),
+		...others.map(async message => await prepare(message)),
+	]);
+
+	async function prepare({ case: subject, key }: KeyedMessage) {
+		const grading = gradingOf(messages, subject);
+		const scores = await ScorePlan.create(digests, grading);
+		return { case: subject, key, scores, followed: grading.followed } satisfies Message;
+	}
+}
+
+/** The last message scores the Run. An earlier one needs only the Graders that can end the conversation. */
+export function gradingOf(messages: readonly Case[], subject: Case): Grading {
+	const { graders, judges } = subject;
+	return messages.at(-1) === subject
+		? { subject, graders, judges, followed: false }
+		: {
+				subject,
+				graders: graders.filter(({ grader }) => grader.blockOnFailure),
+				judges: judges.filter(({ frontMatter }) => frontMatter.blockOnFailure),
+				followed: true,
+			};
+}
+
+export function messageAt(messages: readonly Message[], index: number) {
+	const message = messages[index];
+	if (typeof message === 'undefined') throw new TypeError(`No message \`${index}\`.`);
+	return message;
 }
 
 function needsPriorWorkspace({ kind }: EvidenceSource) {
