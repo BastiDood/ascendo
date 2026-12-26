@@ -4,10 +4,11 @@ import { Worker } from 'node:worker_threads';
 
 import { AscendoError } from '@ascendo/core';
 
+import type { clean } from '#clean/index.ts';
+import type { CleanResult } from '#clean/scopes.ts';
+import type { listCases } from '#list/index.ts';
 import type { InvocationEvent, RunOptions } from '#run/contract.ts';
 import type { evaluate, EvaluationResult } from '#run/index.ts';
-import type { clean, listCases } from '#run/inspect/index.ts';
-import type { CleanResult } from '#run/inspect/scopes.ts';
 
 interface Operations {
 	run: typeof evaluate;

@@ -1,8 +1,9 @@
 import { isolate } from '#isolate/index.ts';
 import { exclusive } from '#lock/index.ts';
-import type { CleanOptions } from '#run/inspect/scopes.ts';
 
-export { CLEANUPS, type Cleanup, type Measured } from '#run/inspect/scopes.ts';
+import type { CleanOptions } from './scopes.ts';
+
+export { CLEANUPS, type Cleanup, type Measured } from './scopes.ts';
 export type { CleanOptions };
 
 export const clean = exclusive(

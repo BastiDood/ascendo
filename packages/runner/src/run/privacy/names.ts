@@ -1,13 +1,5 @@
 import { hostname, userInfo } from 'node:os';
 
-import {
-	replacingLocations,
-	restoringMachine,
-	type Locations,
-	type Machine,
-	type PathMap,
-} from '@ascendo/adapter/locations';
-
 type NameKind = (typeof KINDS)[number];
 const KINDS = ['user', 'hostname', 'computer'] as const;
 
@@ -22,47 +14,13 @@ export function machineNames() {
 	return { user: username, hostname: full, computer } satisfies MachineNames;
 }
 
-const OPEN = '{{ascendo:';
+/** Every placeholder starts with it. */
+export const OPEN = '{{ascendo:';
 /** A placeholder can hold the name of a plugin. */
 const LONGEST_PLACEHOLDER = 128;
 
-/**
- * Hides the directories and the names of the machine in everything that a session wrote. A path can
- * contain the name of the user. The locations thus go first.
- */
-export class Redaction {
-	readonly directories: PathMap;
-	readonly #searches: readonly NameSearch[];
-
-	constructor(locations: Locations, machine: Machine, names: MachineNames) {
-		this.directories = replacingLocations(locations, machine);
-		this.#searches = searchesOf(names);
-	}
-
-	readonly identifiers = (text: string) => withoutNames(text, this.#searches);
-	readonly scrub = (text: string) => this.identifiers(this.directories(text));
-}
-
-/** Gives stored JSON the directories and the names of the user who reads it. */
-export function restoring(machine: Machine, names: MachineNames) {
-	const restore = restoringMachine(machine);
-	const forms = searchesOf(names).flatMap(({ forms }) =>
-		forms.map(({ placeholder, name }) => ({
-			placeholder,
-			json: JSON.stringify(name).slice(1, -1),
-		})),
-	);
-	return (text =>
-		text.includes(OPEN)
-			? forms.reduce(
-					(read, { placeholder, json }) => read.replaceAll(placeholder, json),
-					restore(text),
-				)
-			: text) satisfies PathMap;
-}
-
 /** One name with the spellings that a reader gets back as they were. */
-interface NameSearch {
+export interface NameSearch {
 	readonly lower: string;
 	/** Stands for the name as the machine spells it and for any other letter case. */
 	readonly native: string;
@@ -70,7 +28,7 @@ interface NameSearch {
 }
 
 /** An empty name would match everywhere. */
-function searchesOf(names: MachineNames) {
+export function searchesOf(names: MachineNames) {
 	return KINDS.reduce<NameSearch[]>((searches, kind) => {
 		const name = names[kind];
 		if (name === '') return searches;
@@ -91,7 +49,7 @@ function searchesOf(names: MachineNames) {
 	}, []);
 }
 
-function withoutNames(text: string, searches: readonly NameSearch[]) {
+export function withoutNames(text: string, searches: readonly NameSearch[]) {
 	const found = occurrences(text, searches);
 	if (found.length === 0) return text;
 

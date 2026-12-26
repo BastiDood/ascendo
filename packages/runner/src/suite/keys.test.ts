@@ -7,7 +7,7 @@ import type { DigestedServer } from '#servers/index.ts';
 
 import { caseOf } from './discover/cases/case.fixture.ts';
 import { keyMessages } from './keys.ts';
-import { AgentSettings, type HarnessSettings } from './settings.ts';
+import type { HarnessSettings } from './settings.ts';
 
 const DOCS = serverOf('docs');
 const TRACKER = serverOf('tracker');
@@ -28,7 +28,7 @@ describe(keyMessages, () => {
 	});
 
 	test('separates the Conditions, the start, and the Surface of each loaded Plugin', () => {
-		expect.assertions(4);
+		expect.assertions(3);
 
 		const key = keyOf([]);
 		expect(keyOf([], { start: 'edited' })).not.toBe(key);
@@ -36,8 +36,6 @@ describe(keyMessages, () => {
 		const plugin = keyOf([], { condition: 'plugin', surface: '1' });
 		expect(plugin).not.toBe(key);
 		expect(keyOf([], { condition: 'plugin', surface: '2' })).not.toBe(plugin);
-		// The Baseline Condition loads no Plugin.
-		expect(keyOf([], { surface: '2' })).toBe(key);
 	});
 
 	test('two Cases after the same message share no Session', () => {
@@ -90,16 +88,9 @@ function keyOf(
 ) {
 	const world = set.map(server => ({ server, inserts: [], tools: [] }));
 	const evalCase = caseOf({ overrides: new Map([['stub', section]]), plugins: ['docs'], world });
-	const [{ key }] = keyMessages(
-		{
-			agentSettings: new AgentSettings(run),
-			plugins: new Map([
-				['docs', { digests: { surface, scope: 'scope', full: 'full', opaque: false } }],
-			]),
-			starts: new Map([[evalCase, { digest: start, external: [] }]]),
-		},
-		{ case: evalCase, condition, messages: [evalCase] },
-	);
+	const plugin = { digests: { surface, scope: 'scope', full: 'full', opaque: false } };
+	const plugins = condition === 'plugin' ? [plugin] : [];
+	const [{ key }] = keyMessages({ case: evalCase, condition, run, plugins, start });
 	return key;
 }
 
@@ -112,14 +103,14 @@ interface Messages {
 function keysOf({ id = 'refund/yes', first = 'Refund order 12.', second = 'Yes.' }: Messages) {
 	const ask = caseOf({ id: 'refund/ask', prompt: first });
 	const evalCase = caseOf({ id, prompt: second, after: ask });
-	return keyMessages(
-		{
-			agentSettings: new AgentSettings(RUN),
-			plugins: new Map<string, never>(),
-			starts: new Map([[ask, { digest: 'start', external: [] }]]),
-		},
-		{ case: evalCase, condition: 'baseline', messages: [ask, evalCase] },
-	).map(({ key }) => key);
+	const messages = keyMessages({
+		case: evalCase,
+		condition: 'baseline',
+		run: RUN,
+		plugins: [],
+		start: 'start',
+	});
+	return messages.map(({ key }) => key);
 }
 
 function serverOf(id: string) {

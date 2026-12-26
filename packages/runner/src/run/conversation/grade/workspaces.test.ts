@@ -15,11 +15,14 @@ import {
 import { expect, test } from 'vitest';
 
 import type { StoredEvidence } from '#store/index.ts';
+import { caseOf } from '#suite/discover/cases/case.fixture.ts';
 import { discoveredCheck } from '#suite/discover/cases/check.fixture.ts';
-import { Start } from '#suite/keys.ts';
 
-import { CheckEvidence } from './index.ts';
+import { CheckEvidence } from './checks/index.ts';
 import { FinalWorkspaces } from './workspaces/index.ts';
+
+const START = { id: 'refund', digest: 'start', external: [] };
+const MESSAGE = { case: caseOf(), key: 'chain', settings: {} };
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
 	expect.assertions(7);
@@ -33,17 +36,16 @@ test('puts the final workspace together from the start and the changes of each s
 	const run = join(volume, 'run');
 	await write(join(run, '+workspace'), { 'edited.md': 'new' });
 
-	const root = {
-		world: [],
-		digest: 'start',
-		external: [],
-		workspace: { directory: origin, hashes: new Map<string, string>() },
-	};
-	const finals = new FinalWorkspaces(join(volume, 'finals'));
-	const answered = evidenceIn(earlier, [{ path: 'docs/made.md', status: 'created' }]);
+	const copy = { directory: origin, hashes: new Map<string, string>() };
+	const workspaces = new FinalWorkspaces(join(volume, 'finals'), {
+		workspace: async () => await Promise.resolve(copy),
+	});
+	const answered = [evidenceIn(earlier, [{ path: 'docs/made.md', status: 'created' }])];
 	await using opened = new AsyncDisposableStack();
-	const start = new Start(root, [answered]);
-	const middle = await finals.open(opened, await finals.before(start));
+	const middle = await workspaces.open(
+		opened,
+		await workspaces.before({ start: START, earlier: answered }),
+	);
 	const changes: WorkspaceChange[] = [
 		{ path: 'edited.md', status: 'modified' },
 		{ path: 'gone.md', status: 'deleted' },
@@ -51,9 +53,10 @@ test('puts the final workspace together from the start and the changes of each s
 	await using ctx = new CheckEvidence({
 		runtime: 'claude',
 		restore: text => text,
-		finals,
+		workspaces,
+		conversation: { start: START, messages: [MESSAGE] },
+		earlier: answered,
 		evidence: evidenceIn(run, changes),
-		start,
 	});
 	const { initial, start: resumed, preserved, end, created } = file('docs/made.md');
 	const { initial: before, modified, end: after } = file('edited.md');
@@ -108,17 +111,20 @@ test('a failed copy leaves no partial Workspace', async () => {
 	using fs = create();
 	const volume = fs.mount();
 	const root = join(volume, 'finals');
-	const finals = new FinalWorkspaces(root);
+	const workspaces = new FinalWorkspaces(root, {
+		async workspace() {
+			await Promise.resolve();
+		},
+	});
 	await write(join(volume, '+workspace'), { 'present.txt': 'ready' });
 	const answered = evidenceIn(volume, [
 		{ path: 'present.txt', status: 'created' },
 		{ path: 'missing.txt', status: 'created' },
 	]);
-	const start = new Start({ world: [], digest: 'start', external: [] }, [answered]);
-	const plan = await finals.before(start);
+	const plan = await workspaces.before({ start: START, earlier: [answered] });
 	{
 		await using opened = new AsyncDisposableStack();
-		await expect(finals.open(opened, plan)).rejects.toMatchObject({ code: 'ENOENT' });
+		await expect(workspaces.open(opened, plan)).rejects.toMatchObject({ code: 'ENOENT' });
 	}
 	await expect(readdir(root)).resolves.toStrictEqual([]);
 });

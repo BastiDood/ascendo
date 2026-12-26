@@ -1,15 +1,27 @@
 import { addUsage } from '@ascendo/adapter/evidence';
 import {
+	type ExcerptId,
 	type HarnessDescription,
 	SessionDescription,
 	type TokenUsage,
 	Totals,
 } from '@ascendo/core/harness';
+import { z } from 'zod';
 
 export { SessionDescription, Totals };
 export type { HarnessDescription, TokenUsage };
 
-export type SessionKind = 'agent' | 'judge';
+export const StoredExcerptId = z.templateLiteral([
+	z.string(),
+	':',
+	z.enum(['file', 'front', 'body']),
+	':',
+	z.string(),
+]) satisfies z.ZodType<ExcerptId>;
+
+const { costUsd: _, usage: __, ...described } = SessionDescription.shape;
+/** What a harness itself describes. The Runner adds what the session spent. */
+export const ReportedDescription = z.strictObject(described);
 
 /** An errored session is graded like a completed one. No summary counts it. No later run reuses it. */
 export function statusOf(errors: SessionDescription['errors']) {

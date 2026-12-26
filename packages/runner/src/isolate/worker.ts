@@ -26,13 +26,13 @@ async function dispatch(request: Request) {
 			return;
 		}
 		case 'list': {
-			const { listCases } = await import('#run/inspect/index.ts');
+			const { listCases } = await import('#list/index.ts');
 			const result = await listCases(request.input);
 			port.postMessage({ type: 'result', result } satisfies ResponseFor<'list'>);
 			return;
 		}
 		case 'clean': {
-			const { clean } = await import('#run/inspect/index.ts');
+			const { clean } = await import('#clean/index.ts');
 			const result = await clean(request.input);
 			port.postMessage({ type: 'result', result } satisfies ResponseFor<'clean'>);
 		}

@@ -334,18 +334,23 @@ async function defined({
 			: caseOf({ ...own, after: caseOf({ ...shared, id: 'ask', ...before }) });
 
 	const inputs = {
-		settings,
-		judgeDigests: judgeDigests(settings.judge),
-		codeDigests: codeDigests(
-			async ({ id: owner }, { id }) =>
-				await Promise.resolve({
-					digest: id === 'other.ts' ? otherSource : 'answer source',
-					external: [`${owner}/${id}`],
-				}),
-		),
-		starts: new Map([[evalCase.after ?? evalCase, { digest: start, external: ['world'] }]]),
+		run: settings.run,
+		graders: {
+			judgeDigests: judgeDigests(settings.judge),
+			codeDigests: codeDigests(
+				async ({ id: owner }, { id }) =>
+					await Promise.resolve({
+						digest: id === 'other.ts' ? otherSource : 'answer source',
+						external: [`${owner}/${id}`],
+					}),
+			),
+		},
 	};
-	return await caseDefinition(inputs, evalCase);
+	return await caseDefinition(inputs, evalCase, {
+		id: 'ask',
+		digest: start,
+		external: ['world'],
+	});
 }
 
 function blocking(check: NamedGrader) {

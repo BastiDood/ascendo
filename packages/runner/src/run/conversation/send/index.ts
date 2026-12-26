@@ -1,88 +1,126 @@
-import { messageAt, type Message } from '#grading/index.ts';
-import type { Invocation } from '#run/invocation.ts';
-import { ResumeData } from '#store/resume.ts';
-import type { NextMessage, Start } from '#suite/keys.ts';
-import type { PlannedConversation } from '#suite/plan.ts';
+import type { Writable } from 'type-fest';
 
-import { captureSession } from './capture/index.ts';
+import { loadedPlugins } from '#plugins/index.ts';
+import type { StartStates } from '#run/conversation/starts.ts';
+import type { Privacy } from '#run/privacy/index.ts';
+import type { Slots } from '#run/schedule.ts';
+import type { StartedHarness } from '#run/usage.ts';
+import type { OpenChains, ResumeData, Store, StoredReply } from '#store/index.ts';
+import type { PlannedConversation } from '#suite/index.ts';
+
+import { capture } from './capture/index.ts';
+import type { ObservedCopy } from './capture/observe/index.ts';
 import { SessionHomes } from './homes.ts';
-import { Warmup } from './warmup.ts';
+import { launch, type Launch } from './launch/index.ts';
 
-interface SentConversation {
-	readonly planned: PlannedConversation;
-	/** Where the first message begins. */
-	readonly start: Start;
-	readonly messages: readonly Message[];
-	/** The priority of the message at an index. */
-	readonly priorityOf: (message: number) => number;
+export { observedCopies, type ObservedCopy } from './capture/observe/index.ts';
+
+/** The reply that a message follows with what the harness needs to continue it. */
+export interface Previous {
+	readonly reply: StoredReply;
+	readonly resume: ResumeData;
 }
 
-/** Sends the messages of one conversation. Each reply is a stored Session. */
+export interface NextMessage {
+	readonly index: number;
+	/** Absent for the first message. */
+	readonly previous?: Previous;
+	/** The Sessions and Votes that wait for the reply. */
+	readonly priority: number;
+}
+
+interface SenderParts {
+	readonly agent: StartedHarness;
+	readonly slots: Slots;
+	/** Holds the homes of the Sessions. */
+	readonly homes: string;
+	readonly starts: StartStates;
+	readonly privacy: Privacy;
+	/** Every plugin of the plugin source by name. */
+	readonly plugins: ReadonlyMap<string, ObservedCopy>;
+	/** The temporary directory of the Invocation. A stored history names files in it. */
+	readonly directory: string;
+}
+
+/** Sends messages to one harness. Each reply is a stored Session. */
 export class MessageSender {
-	readonly #invocation: Invocation;
-	readonly #conversation: SentConversation;
+	readonly #agent: StartedHarness;
+	readonly #slots: Slots;
 	readonly #homes: SessionHomes;
-	readonly #warmup: Warmup;
-	/** What the next message needs by the ID of the Session before it. Absent on another machine. */
-	readonly #resumes = new Map<string, Promise<ResumeData | undefined>>();
+	readonly #starts: StartStates;
+	readonly #privacy: Privacy;
+	readonly #plugins: ReadonlyMap<string, ObservedCopy>;
+	/** What the next message of another Invocation depends on. */
+	readonly #context: { readonly invocation: string; readonly version: string };
 
-	constructor(invocation: Invocation, conversation: SentConversation) {
-		this.#invocation = invocation;
-		this.#conversation = conversation;
-		this.#homes = new SessionHomes(invocation.agents);
-		this.#warmup = new Warmup(invocation.runs);
+	constructor({ agent, slots, homes, starts, privacy, plugins, directory }: SenderParts) {
+		this.#agent = agent;
+		this.#slots = slots;
+		this.#homes = new SessionHomes(homes);
+		this.#starts = starts;
+		this.#privacy = privacy;
+		this.#plugins = plugins;
+		this.#context = { invocation: directory, version: agent.version };
 	}
 
-	/** `next` is absent for the first message. */
-	async send(index: number, next?: NextMessage) {
-		const { scheduler, signal } = this.#invocation;
+	/** Only the holder of the lock stores a Session. */
+	async send(
+		chains: Pick<OpenChains, 'add' | 'lose'>,
+		conversation: PlannedConversation,
+		{ index, previous, priority }: NextMessage,
+	) {
 		const {
-			planned: { condition },
-			start,
+			condition,
 			messages,
-			priorityOf,
-		} = this.#conversation;
-		const {
-			key,
-			case: { prompt, overrides, plugins },
-			followed,
-		} = messageAt(messages, index);
+			messages: [root],
+		} = conversation;
+		const message = messages[index];
+		if (typeof message === 'undefined') throw new TypeError(`No message \`${index}\`.`);
 
+		const plugins = loadedPlugins(this.#plugins, condition, root.case.plugins);
 		// No dependency waits inside the priority queue.
-		return await this.#warmup.run(
-			async waiting =>
-				await scheduler.run(
-					priorityOf(index) + waiting,
-					signal,
-					async () =>
-						await captureSession(this.#invocation, {
-							chain: key,
-							resumable: followed,
-							condition,
-							message: next ?? { kind: 'first', start },
-							prompt,
-							overrides,
-							plugins,
-							paths: this.#homes.next(key),
-						}),
-				),
-		);
-	}
-
-	/** The next message can use the directories of the earlier ones again. */
-	reserve({ places }: ResumeData) {
-		for (const { state } of places) this.#homes.reserve(state);
-	}
-
-	async resumeOf(session: string) {
-		const { store, directory, versions } = this.#invocation;
-		return await this.#resumes.getOrInsertComputed(
-			session,
+		return await this.#slots.run(
+			priority,
 			async () =>
-				await ResumeData.open(store.resumeOf(session), {
-					invocation: directory,
-					version: versions.run,
+				await chains.add(index, async staged => {
+					// The home and the databases stay open through the last write of the Store.
+					await using resources = new AsyncDisposableStack();
+					const job: Writable<Launch> = {
+						conversation,
+						message,
+						plugins,
+						paths: this.#homes.next(message.key),
+						logs: staged.logs,
+						signal: this.#slots.signal,
+					};
+					if (typeof previous !== 'undefined') job.resume = previous.resume;
+
+					const startedAt = Temporal.Now.instant().toString();
+					const launched = await launch(resources, this.#agent, this.#starts, job);
+					const { lostReasoning = false } = launched.agent.outcome;
+					// The next Invocation then starts a new Attempt.
+					if (lostReasoning && typeof previous !== 'undefined') {
+						await chains.lose(previous.reply);
+					}
+					return await capture(staged, this.#agent, this.#privacy, {
+						...job,
+						launched,
+						startedAt,
+						previous,
+						context: this.#context,
+						isFollowed: index < messages.length - 1,
+					});
 				}),
 		);
+	}
+
+	/** What the message after a reply continues. Absent on another machine. */
+	async resumeOf(store: Pick<Store, 'readResume'>, reply: StoredReply) {
+		const resume = await store.readResume(reply, this.#context);
+		// The next message can use the directories of the earlier ones again.
+		if (typeof resume !== 'undefined') {
+			for (const { state } of resume.places) this.#homes.reserve(state);
+		}
+		return resume;
 	}
 }

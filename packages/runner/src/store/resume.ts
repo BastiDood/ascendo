@@ -15,7 +15,7 @@ const HISTORY = '+history.jsonl';
 const WORKSPACE = '+workspace';
 const DATABASES = '+databases';
 
-export type ResumeContext = Readonly<z.infer<typeof Context>>;
+type RecordedContext = Readonly<z.infer<typeof Context>>;
 /**
  * What a stored history depends on besides the account. The history names the directories of its
  * invocation. The harness writes the prompt before it.
@@ -27,8 +27,7 @@ const Context = z.strictObject({
 	version: z.string(),
 });
 
-/** The entry point as the listing reads it. */
-export type ResumeMeta = Readonly<z.infer<typeof Meta>>;
+type ResumeMeta = Readonly<z.infer<typeof Meta>>;
 const Meta = z.strictObject({
 	...Context.shape,
 	/** The ID of the history. */
@@ -70,15 +69,15 @@ export class ResumeData {
 		const meta = await readResume(directory, context);
 		if (typeof meta !== 'undefined') return new ResumeData(directory, meta);
 	}
+}
 
-	/** The provider never accepts the history again. No later session continues it. One that already copies it still finds its files. */
-	async lose() {
-		await rm(join(this.#directory, RESUME), { force: true });
-	}
+/** The provider never accepts the history again. No later session continues it. One that already copies it still finds its files. */
+export async function loseResume(directory: string) {
+	await rm(join(directory, RESUME), { force: true });
 }
 
 /** Absent without Resume Data or when it depends on another `context`. */
-export async function readResume(directory: string, context: KnownContext) {
+async function readResume(directory: string, context: ResumeContext) {
 	const meta = await readJson(join(directory, RESUME), Meta);
 	if (typeof meta !== 'undefined' && isUsable(meta, context)) return meta;
 }
@@ -87,7 +86,7 @@ export async function readResume(directory: string, context: KnownContext) {
 export interface ResumeSource extends Pick<WorldState, 'workspace'> {
 	/** The databases in the evidence of the Session. */
 	readonly databases: string;
-	readonly context: ResumeContext;
+	readonly context: RecordedContext;
 	/** Its file must be on the volume of the Store and never change. */
 	readonly history: ResumableHistory;
 	readonly places: ResumeMeta['places'];
@@ -114,12 +113,12 @@ export async function writeResume(
 }
 
 /** The listing does not know the temporary directory of the next Invocation. */
-interface KnownContext extends Pick<ResumeContext, 'version'> {
+export interface ResumeContext extends Pick<RecordedContext, 'version'> {
 	readonly invocation?: string;
 }
 
 /** Whether a Session can continue a history that was written in the `recorded` context. */
-export function isUsable(recorded: ResumeContext, { invocation, version }: KnownContext) {
+export function isUsable(recorded: RecordedContext, { invocation, version }: ResumeContext) {
 	const isInPlace = typeof invocation === 'undefined' || recorded.invocation === invocation;
 	return recorded.version === version && isInPlace;
 }

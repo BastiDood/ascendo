@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { GraderError, withFailure } from './index.ts';
+import { GraderError, withFailure } from './errors.ts';
 
 const FAILURE = {
 	case: 'fruits',

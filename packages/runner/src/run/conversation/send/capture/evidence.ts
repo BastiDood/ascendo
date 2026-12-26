@@ -18,7 +18,7 @@ import type { Writable } from 'type-fest';
 import { filesOf } from '#evidence/index.ts';
 import { forEachInPool } from '#pool/index.ts';
 import type { AgentResult } from '#run/conversation/send/launch/agent.ts';
-import type { Redaction } from '#run/privacy.ts';
+import type { Redaction } from '#run/privacy/index.ts';
 import { copyFiles, writeDatabases, type WorldState } from '#snapshots/index.ts';
 
 import { scrubbedNames, scrubbedCalls, scrubRecord, scrubThread } from './scrub.ts';

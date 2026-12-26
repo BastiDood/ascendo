@@ -1,7 +1,7 @@
 import type { Database } from '#database/index.ts';
 import type { Server } from '#servers/index.ts';
 import { openStoredDatabase } from '#snapshots/index.ts';
-import type { Start } from '#suite/keys.ts';
+import type { Case } from '#suite/discover/index.ts';
 
 /** Each Code Grader sees the same handle for a Fake Server. */
 export class SessionDatabases implements Disposable {
@@ -11,7 +11,7 @@ export class SessionDatabases implements Disposable {
 	#handles: ReadonlyMap<string, Database['handle']> = new Map<string, Database['handle']>();
 
 	/** `directory` holds the databases that the Session left. */
-	constructor(directory: string, world: Start['world']) {
+	constructor(directory: string, world: Case['world']) {
 		this.#directory = directory;
 		this.#world = world;
 	}

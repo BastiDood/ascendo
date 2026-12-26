@@ -2,7 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
-import { once, settleAll } from '@ascendo/adapter/settle';
+import { settleAll } from '@ascendo/adapter/settle';
 import { fsum } from 'd3-array';
 
 import {
@@ -13,42 +13,13 @@ import {
 	resumeDirectory,
 } from '#artifacts.ts';
 import { ifExists, listFiles, removeTree } from '#files/index.ts';
-import { codeDigests, graderSources, judgeDigests } from '#grading/index.ts';
 import { forEachInPool } from '#pool/index.ts';
-import { observationDigests } from '#reuse/index.ts';
 import { Store } from '#store/index.ts';
-import { harnessCopies, prepareSuite, type SuiteSource } from '#suite/index.ts';
-import { planConversations } from '#suite/plan.ts';
-import { selectCases } from '#suite/select.ts';
-import { AgentSettings, resolveSettings } from '#suite/settings.ts';
-import { digestStarts } from '#suite/starts.ts';
+import { prepareSuite, type PreparedHarness, type SuiteSource } from '#suite/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
-import {
-	keptSessions,
-	pendingCases,
-	type Inspected,
-	type KeptSessions,
-	type SessionScope,
-} from './reach.ts';
+import { keptSessions, type ChainReader, type KeptSessions, type SessionScope } from './kept.ts';
 import type { CleanOptions, CleanResult, Measured } from './scopes.ts';
-
-export interface ListOptions extends SuiteSource {
-	readonly globs: readonly string[];
-}
-
-/** The exclusive checkout lock keeps the store stable throughout the listing. */
-export async function listCases({ globs, ...source }: ListOptions) {
-	await using temporary = await TemporaryDirectory.create(source.root);
-	const { cases, harnesses } = await inspect(source, temporary.path, globs);
-	const lists = await Promise.all(harnesses.values().map(async own => await pendingCases(own)));
-	const pending = new Set(lists.flat());
-	return cases
-		.values()
-		.filter(({ id }) => pending.has(id))
-		.map(({ id }) => id)
-		.toArray();
-}
 
 /** Deletes what the cleanup names. A team that shares the cache loses it with the next commit. */
 export async function clean(options: CleanOptions) {
@@ -68,11 +39,11 @@ export async function clean(options: CleanOptions) {
 export async function measure(source: SuiteSource) {
 	await using temporary = new AsyncDisposableStack();
 	const { root } = source;
-	const inspected = await inspectAll(source, temporary);
+	const harnesses = await openHarnesses(source, temporary);
 	return {
 		logs: await measureCuts(await logCuts(root)),
-		unused: await measureCuts(await sessionCuts(root, inspected, 'unused')),
-		superseded: await measureCuts(await sessionCuts(root, inspected, 'superseded')),
+		unused: await measureCuts(await sessionCuts(root, harnesses, 'unused')),
+		superseded: await measureCuts(await sessionCuts(root, harnesses, 'superseded')),
 		transcripts: await measureCuts(await transcriptCuts(root)),
 	} satisfies Measured;
 }
@@ -92,8 +63,8 @@ async function cutsOf(options: CleanOptions, disposables: AsyncDisposableStack) 
 			return await transcriptCuts(options.root);
 		case 'unused':
 		case 'superseded': {
-			const inspected = await inspectAll(options, disposables);
-			return await sessionCuts(options.root, inspected, options.kind);
+			const harnesses = await openHarnesses(options, disposables);
+			return await sessionCuts(options.root, harnesses, options.kind);
 		}
 	}
 }
@@ -157,34 +128,52 @@ async function eachStore(root: string, list: (store: Store) => Promise<readonly 
 	);
 }
 
-async function inspectAll(source: SuiteSource, disposables: AsyncDisposableStack) {
-	const { path } = disposables.use(await TemporaryDirectory.create(source.root));
-	const { harnesses } = await inspect(source, path, []);
-	return harnesses;
+/** The sessions of one harness. */
+interface OpenStore {
+	readonly store: Store;
+	readonly stored: ChainReader;
 }
 
-const NOTHING: KeptSessions = new Map<string, ReadonlySet<string>>();
+/** A harness of `+config.ts` with the conversations that `asc run full` would open. */
+interface OpenHarness extends OpenStore, Pick<PreparedHarness, 'conversations'> {}
+
+/** It reads the inputs of a Run without starting a Harness. */
+async function openHarnesses(source: SuiteSource, disposables: AsyncDisposableStack) {
+	const { root } = source;
+	const { path } = disposables.use(await TemporaryDirectory.create(root));
+	const { harnesses } = await prepareSuite(source, [], path);
+	return new Map(
+		harnesses.map(({ harness: { id }, conversations }) => [
+			id,
+			{ conversations, ...openStore(root, id) } satisfies OpenHarness,
+		]),
+	);
+}
 
 async function sessionCuts(
 	root: string,
-	harnesses: ReadonlyMap<string, Inspected>,
+	harnesses: ReadonlyMap<string, OpenHarness>,
 	scope: SessionScope,
 ) {
 	const listed = await listedHarnesses(root);
 	const cuts: Cut[] = [];
 	for (const id of new Set([...harnesses.keys(), ...listed])) {
-		const own = harnesses.get(id);
 		// A harness that the configuration no longer lists keeps nothing.
+		const own = harnesses.get(id) ?? { conversations: [], ...openStore(root, id) };
 		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
-		const kept = typeof own === 'undefined' ? NOTHING : await keptSessions(own, scope);
+		const kept = await keptSessions(own.conversations, own.stored, scope);
 		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
-		const chains = await chainCuts(own ?? openStore(root, id), kept);
+		const chains = await chainCuts(own, kept);
 		cuts.push(...chains);
 	}
 	return cuts;
 }
 
-type OpenStore = Pick<Inspected, 'store' | 'stored'>;
+function openStore(root: string, harness: string) {
+	const store = new Store(root, harness);
+	const stored = new Memo(async (key: string) => await store.readChain(key));
+	return { store, stored } satisfies OpenStore;
+}
 
 async function chainCuts({ store, stored }: OpenStore, kept: KeptSessions) {
 	const cuts: Cut[] = [];
@@ -235,53 +224,6 @@ async function sizeOf(path: string) {
 async function statOf(path: string) {
 	const found = await stat(path);
 	return { isFile: found.isFile(), size: found.size };
-}
-
-/** Resolve the inputs of a Run without starting a Harness. */
-async function inspect(source: SuiteSource, directory: string, globs: readonly string[]) {
-	const {
-		config,
-		cases: discovered,
-		modules,
-		plugins,
-		servers,
-	} = await prepareSuite(source, directory);
-	const cases = selectCases(discovered, globs);
-	const starts = await digestStarts(modules, cases);
-	const checks = codeDigests(graderSources(modules));
-
-	const harnesses = new Map(
-		config.harness.values().map(harness => {
-			const { id } = harness;
-			const own = harnessCopies(plugins, id);
-			const { run, judge } = resolveSettings(harness, {
-				concurrency: config.concurrency,
-				votes: config.judge.votes,
-			});
-			return [
-				id,
-				{
-					agentSettings: new AgentSettings(run),
-					plugins: own,
-					digests: observationDigests(own.values(), servers),
-					starts,
-					version: once(harness.version),
-					...openStore(source.root, id),
-					codeDigests: checks,
-					judgeDigests: judgeDigests(judge),
-					conversations: planConversations(
-						cases.filter(({ harness }) => harness.has(id)),
-					),
-				} satisfies Inspected,
-			] as const;
-		}),
-	);
-	return { cases, harnesses };
-}
-
-function openStore(root: string, harness: string) {
-	const store = new Store(root, harness);
-	return { store, stored: new Memo(async key => await store.load(key)) } satisfies OpenStore;
 }
 
 /** Every harness with a session or a part of one. `+config.ts` can have dropped it. */

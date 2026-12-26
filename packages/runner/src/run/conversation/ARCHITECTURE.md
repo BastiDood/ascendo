@@ -2,6 +2,26 @@
 
 This subsystem brings each Case to its Runs in one Condition. It sends the messages of the Conversation one after another. It decides after each reply whether the next message follows. It resumes the stored Attempts that lack a message after an edit.
 
+## Lifetime
+
+One Conversation serves all Waves of its Case in one Condition. Only the holder of its lock can store a Session, a score, or a record of a Blocked Attempt:
+
+```mermaid
+flowchart TB
+    lock["Take the lock and read the Chains"] --> decide{"Decide which Attempts count"}
+    subgraph slots["Slots without a record, side by side"]
+        send["Send the next message and store the reply"] --> check{"Blocking Graders of the reply"}
+        check -->|"every one scores 1"| send
+        check -->|"the Attempt ended"| grade["Grade the last reply and record the Run"]
+    end
+    decide -->|"continue or new"| send
+    decide -->|"finish"| grade
+    grade --> decide
+    decide -->|"every slot has a record"| release["Record the Blocked Attempts and release the lock"]
+```
+
+A later Wave reads only what the earlier ones did not. A stored reply never changes. Only its scores can grow.
+
 ## Attempts
 
 Every Attempt starts at the first message with a Session of its own. Take a Case `refund/yes` whose message "Yes" follows the message of `refund/ask`. Its Graders score only the reply to "Yes":

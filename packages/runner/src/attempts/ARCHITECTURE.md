@@ -1,6 +1,28 @@
 # Stored Attempts
 
-This document describes which stored Attempts of a Conversation count.
+This subsystem decides which stored Attempts of a Conversation count and what each Run still needs. `asc run` and `asc list` share the decision.
+
+## The Decision
+
+The decision reads nothing and sends nothing. It gets the facts of one Conversation and the number of Runs that a Wave wants. If a fact is missing, it returns a question instead of an answer. The caller answers the question and decides again:
+
+```mermaid
+flowchart TB
+    facts["Facts: Chains, records of Blocked Attempts, current digests, known answers"] --> decide{"Decide"}
+    decide -->|"question"| ask["Can this machine continue these Sessions? Does a Blocking Grader end these Attempts?"]
+    ask -->|"answer"| facts
+    decide -->|"decision"| slots["One slot per Run: finish, continue, or new"]
+```
+
+| Slot     | What the Run Still Needs                                                                   |
+| -------- | ------------------------------------------------------------------------------------------ |
+| Finish   | No message. A score can still be missing.                                                  |
+| Continue | The next message after the last valid reply. The Blocking Graders decide about the others. |
+| New      | A new Attempt from the first message                                                       |
+
+- **Two callers.** `asc run` answers a question about a Blocking Grader by running it when the Store lacks its score. `asc list` answers from the Store alone.
+- **New Sessions.** Each Session that the Invocation ran becomes a fact as soon as it is stored. An errored one counts too. Without it, the decision would ask for the same message without an end.
+- **Repetition.** The Runner decides again after each new Session until every slot has a record. A decision thus never depends on an earlier one.
 
 ## The Rule
 
@@ -38,7 +60,7 @@ flowchart TB
 
 ## Order
 
-The current Attempts come first. The resumable ones follow. Nobody thus pays for the open messages of another version while enough Attempts belong to this one. Each group is in the order of its first Session. A new Session can read an edited file that the older ones skipped. The older Attempts then lose their replies from that message on. The Runner selects again after each new Session. The Runs keep no score from before.
+The current Attempts come first. The resumable ones follow. Nobody thus pays for the open messages of another version while enough Attempts belong to this one. Each group is in the order of its first Session. A new Session can read an edited file that the older ones skipped. The older Attempts then lose their replies from that message on. The Runs keep no score from before.
 
 ## Remaining Biases
 

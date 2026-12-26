@@ -1,19 +1,23 @@
 import { digestValue } from '#digest.ts';
-import { gradingOf, type Grading } from '#grading/index.ts';
-import type { Invocation } from '#run/invocation.ts';
+import { gradingOf, type GraderDigests, type Grading } from '#grading/index.ts';
 import type { SourceDigest } from '#sources/index.ts';
 import { conversationOf, gradersOf, type Case } from '#suite/discover/index.ts';
+import type { HarnessSettings, Start } from '#suite/index.ts';
 import { serverDigests } from '#suite/keys.ts';
-import { startOf } from '#suite/starts.ts';
 
-type DefinitionInputs = Pick<Invocation, 'settings' | 'codeDigests' | 'judgeDigests' | 'starts'>;
+interface DefinitionInputs {
+	readonly run: Pick<HarnessSettings, 'harness'>;
+	readonly graders: GraderDigests;
+}
 
 /** A Pin compares what the Case measures. Enforcement applies to the results of each Invocation. */
-export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
+export async function caseDefinition(
+	inputs: DefinitionInputs,
+	evalCase: Case,
+	{ digest: start, external: imported }: Start,
+) {
 	const { plugins, world } = evalCase;
 	const messages = conversationOf(evalCase);
-	const [first] = messages;
-	const { digest: start, external: imported } = startOf(inputs.starts, first);
 	const defined = await Promise.all(
 		messages.map(
 			async message => await messageDefinition(inputs, gradingOf(messages, message)),
@@ -40,7 +44,7 @@ export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
 
 /** Of an earlier message, only its prompt, its overrides, and the Graders that can block a Run affect a later Case. */
 async function messageDefinition(
-	{ settings, codeDigests, judgeDigests }: DefinitionInputs,
+	{ run, graders: { codeDigests, judgeDigests } }: DefinitionInputs,
 	{ subject, graders, judges }: Grading,
 ) {
 	const digests = codeDigests.get(subject);
@@ -49,7 +53,7 @@ async function messageDefinition(
 	);
 	const definition = {
 		prompt: subject.prompt,
-		overrides: subject.overrides.get(settings.run.harness) ?? {},
+		overrides: subject.overrides.get(run.harness) ?? {},
 		checks: Object.fromEntries(checks.map(({ id, source }) => [id, source.digest])),
 		judges: judges.map(judge => {
 			const { digest } = judgeDigests.get(judge);

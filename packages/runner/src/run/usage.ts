@@ -1,61 +1,41 @@
-import type { CostTotals } from '@ascendo/reporter';
+import type { HarnessSessions } from '@ascendo/core/harness';
 import { Adder } from 'd3-array';
 
-import { ownTotals, type SessionKind, type TokenUsage, type Totals } from '#session/index.ts';
+import { ownTotals, type TokenUsage, type Totals } from '#session/index.ts';
 
-export type { KindTotals } from '@ascendo/reporter';
-export type { CostTotals };
+/** A harness that runs the agent Sessions or casts the Votes of this Invocation. */
+export interface StartedHarness {
+	readonly sessions: HarnessSessions;
+	/** No key covers it, so that an upgrade reuses the store and marks what it reuses as stale. */
+	readonly version: string;
+	readonly meter: Meter;
+}
 
 /**
  * Every session adds its tokens and its cost as it reports them, so that a session whose run is
  * stopped or reused later still counts toward what this invocation spent.
  */
-export class Ledger {
-	readonly #agent = new Tally();
-	readonly #judge = new Tally();
-
-	/**
-	 * Counts one session whose reports are running totals. Each report adds only what the session
-	 * spent since the one before it. `carried` is what the messages before it spent.
-	 */
-	meter(kind: SessionKind, carried?: Totals) {
-		let counted = carried;
-		return (totals: Totals) => {
-			this.add(kind, ownTotals(totals, counted));
-			counted = totals;
-		};
-	}
-
-	add(kind: SessionKind, totals: Totals) {
-		this.#tallyOf(kind).add(totals);
-	}
-
-	#tallyOf(kind: SessionKind) {
-		switch (kind) {
-			case 'agent':
-				return this.#agent;
-			case 'judge':
-				return this.#judge;
-		}
-	}
-
-	get totals() {
-		return {
-			agent: this.#agent.totals,
-			judge: this.#judge.totals,
-		} satisfies CostTotals;
-	}
-}
-
-/** One session without a cost leaves the cost of its kind unknown, so that no total understates it. */
-class Tally {
+export class Meter {
 	#inputTokens = 0;
 	#outputTokens = 0;
 	#cacheReadInputTokens = 0;
 	#cacheCreationInputTokens = 0;
 	/** Sums the costs without the rounding error that adding floats one by one collects. */
 	readonly #costUsd = new Adder();
+	/** One session without a cost leaves the cost unknown, so that no total understates it. */
 	#priced = true;
+
+	/**
+	 * Counts one session whose reports are running totals. Each report adds only what the session
+	 * spent since the one before it. `carried` is what the messages before it spent.
+	 */
+	start(carried?: Totals) {
+		let counted = carried;
+		return (totals: Totals) => {
+			this.add(ownTotals(totals, counted));
+			counted = totals;
+		};
+	}
 
 	add({ costUsd, usage }: Totals) {
 		for (const {

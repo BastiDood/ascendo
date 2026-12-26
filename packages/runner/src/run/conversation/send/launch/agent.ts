@@ -1,30 +1,42 @@
 import { redactValue } from '@ascendo/adapter/redact';
-import type {
-	AgentRun as HarnessRun,
-	ContinuedHistory,
-	HarnessSessions,
-} from '@ascendo/core/harness';
+import type { AgentOutcome, AgentRun as HarnessRun, ContinuedHistory } from '@ascendo/core/harness';
 import type { Except, Writable } from 'type-fest';
+import { z } from 'zod';
 
-import type { Ledger } from '#run/ledger.ts';
-import { ReportedAgent } from '#run/reported.ts';
+import type { StartedHarness } from '#run/usage.ts';
 import { bindServer, type OpenServer } from '#servers/index.ts';
-import { describeSession, type Corrections, type Totals } from '#session/index.ts';
+import {
+	describeSession,
+	ReportedDescription,
+	StoredExcerptId,
+	Totals,
+	type Corrections,
+} from '#session/index.ts';
 import { hashWorkspace } from '#snapshots/index.ts';
 
 import { diffHashes } from './changes.ts';
 
-/** What every session of the invocation shares. */
-export interface Sandbox {
-	/** The harness of the suite, started once for the invocation. */
-	readonly sessions: HarnessSessions;
-	/** The sessions of the judge harness, which are `sessions` when the harness judges its own runs. */
-	readonly judges: HarnessSessions;
-	readonly ledger: Ledger;
-}
+/** What the harness reports of an agent session besides the files that it left. */
+const ReportedAgent = z.strictObject({
+	main: z.string().exactOptional(),
+	invoked: z.array(
+		z.strictObject({
+			kind: z.enum(['skill', 'agent']),
+			threadId: z.string().exactOptional(),
+			plugin: z.string().exactOptional(),
+			name: z.string(),
+			excerpt: StoredExcerptId.exactOptional(),
+		}),
+	),
+	session: ReportedDescription,
+	totals: Totals.exactOptional(),
+	delegated: Totals.exactOptional(),
+	lostReasoning: z.boolean().exactOptional(),
+	unmapped: z.literal(true).exactOptional(),
+}) satisfies z.ZodType<Except<AgentOutcome, 'histories'>>;
 
 export interface AgentRun extends Except<HarnessRun, 'servers' | 'continues' | 'onTotals'> {
-	readonly sandbox: Sandbox;
+	readonly agent: StartedHarness;
 	readonly worlds: readonly OpenServer[];
 	readonly before: ReadonlyMap<string, string>;
 	readonly resume?: Resume;
@@ -39,7 +51,7 @@ export interface Resume {
 export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
 
 export async function runAgent({
-	sandbox: { sessions, ledger },
+	agent: { sessions, meter },
 	worlds,
 	before,
 	resume,
@@ -65,7 +77,7 @@ export async function runAgent({
 	const session: Writable<Except<HarnessRun, 'servers'>> = {
 		...run,
 		signal: AbortSignal.any([signal, serverFailure.signal]),
-		onTotals: ledger.meter('agent', carried),
+		onTotals: meter.start(carried),
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.history;
 
@@ -85,7 +97,7 @@ export async function runAgent({
 	if (typeof carried !== 'undefined') spent.carried = carried;
 	if (typeof outcome.delegated !== 'undefined') {
 		spent.delegated = outcome.delegated;
-		ledger.add('agent', outcome.delegated);
+		meter.add(outcome.delegated);
 	}
 
 	const { session: description } = outcome;
@@ -111,5 +123,3 @@ export async function runAgent({
 		),
 	};
 }
-
-export { prepareHome } from './workspace.ts';

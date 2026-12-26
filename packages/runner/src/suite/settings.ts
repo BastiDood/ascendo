@@ -1,4 +1,3 @@
-import { Memo } from '@ascendo/adapter/memo';
 import type { AdapterSettings } from '@ascendo/core';
 import type { Harness } from '@ascendo/core/harness';
 import type { HarnessSettings, Settings } from '@ascendo/reporter';
@@ -27,22 +26,10 @@ export function resolveSettings(
 	} satisfies Settings;
 }
 
-/** Both Conditions and every Attempt share the resolved settings of a message. */
-export class AgentSettings {
-	readonly #id;
-	readonly #bySection;
-
-	constructor(run: HarnessSettings) {
-		const { harness, runtime, settings } = run;
-		this.#id = harness;
-		this.#bySection = new Memo((section?: AdapterSettings) =>
-			typeof section === 'undefined'
-				? run
-				: { harness, runtime, settings: { ...settings, ...section } },
-		);
-	}
-
-	get(overrides: Overrides) {
-		return this.#bySection.get(overrides.get(this.#id));
-	}
+/** The settings of the sessions that answer a message with `overrides`. */
+export function settingsOf(run: HarnessSettings, overrides: Overrides) {
+	const section = overrides.get(run.harness);
+	return typeof section === 'undefined'
+		? run
+		: ({ ...run, settings: { ...run.settings, ...section } } satisfies HarnessSettings);
 }

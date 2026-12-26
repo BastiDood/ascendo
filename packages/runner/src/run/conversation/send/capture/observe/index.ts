@@ -17,6 +17,7 @@ import {
 	mentionsInCall,
 	mentionsOf,
 	normalizeText,
+	pathTrieOf,
 	programOf,
 	type CallNames,
 	type Markers,
@@ -24,10 +25,10 @@ import {
 	type PathTrie,
 	type Program,
 } from '#mentions/index.ts';
-import { isInert, type ResolvedScope } from '#plugins/index.ts';
+import { isInert, type ResolvedScope, type ScopedCopy } from '#plugins/index.ts';
 
 type ExcerptsByName = ReadonlyMap<string, readonly ExcerptId[]>;
-/** What observation looks up for one plugin under the scope of one harness. Discovery builds it once. */
+/** What observation looks up for one plugin under the scope of one harness. */
 export interface ExcerptIndex {
 	/** The excerpts that the scope lists by the path of their file. A surface file has none. */
 	readonly excerpts: ExcerptsByName;
@@ -47,6 +48,23 @@ export interface SessionPlugin {
 	readonly trie: PathTrie;
 	readonly scope: Pick<ResolvedScope, 'roots' | 'code'>;
 	readonly index: ExcerptIndex;
+}
+
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
+export interface ObservedCopy extends ScopedCopy {
+	readonly trie: PathTrie;
+	readonly index: ExcerptIndex;
+}
+
+/** The plugins of one harness by name with the lookups that all of its Sessions share. */
+export function observedCopies(plugins: ReadonlyMap<string, ScopedCopy>) {
+	return new Map(
+		plugins.entries().map(([name, copy]) => {
+			const trie = pathTrieOf(copy.files);
+			const index = excerptIndexOf(name, copy.scope);
+			return [name, { ...copy, trie, index } satisfies ObservedCopy];
+		}),
+	);
 }
 
 export type { CausedPessimization, UncausedPessimization } from '@ascendo/reporter';

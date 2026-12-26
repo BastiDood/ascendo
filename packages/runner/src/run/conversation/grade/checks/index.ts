@@ -3,15 +3,14 @@ import type { EvidenceSource, GradeContext, Trace } from '@ascendo/core';
 
 import type { Database } from '#database/index.ts';
 import { filesOf, readManifest, readTranscript } from '#evidence/index.ts';
-import {
-	EvidenceError,
-	type GradedSession,
-	type Loading,
-} from '#run/conversation/grade/session.ts';
+import { EvidenceError } from '#run/conversation/grade/errors.ts';
+import type { GradedSession } from '#run/conversation/grade/session.ts';
 import { createTrace } from '#run/conversation/grade/trace/index.ts';
 import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 
 import { SessionDatabases } from './databases.ts';
+
+type Loading = Promise<void> | undefined;
 
 /** Code Graders share their trace, Workspace views, and connections until the last check settles. */
 export class CheckEvidence implements GradeContext<Database['handle']>, AsyncDisposable {
@@ -22,11 +21,21 @@ export class CheckEvidence implements GradeContext<Database['handle']>, AsyncDis
 	readonly #reading: () => Promise<void>;
 	#trace?: Trace;
 
-	constructor({ runtime, restore, finals, evidence, start }: GradedSession) {
+	constructor({
+		runtime,
+		restore,
+		workspaces,
+		conversation: {
+			start,
+			messages: [root],
+		},
+		earlier,
+		evidence,
+	}: GradedSession) {
 		const { databases, manifest, transcript } = filesOf(evidence.directory);
 		this.runtime = runtime;
-		this.workspace = new SessionWorkspace(finals, start, evidence);
-		this.#databases = this.#resources.use(new SessionDatabases(databases, start.world));
+		this.workspace = new SessionWorkspace(workspaces, { start, earlier }, evidence);
+		this.#databases = this.#resources.use(new SessionDatabases(databases, root.case.world));
 		this.#reading = once(async () => {
 			const [index, steps] = await Promise.allSettled([
 				readManifest(manifest, restore),

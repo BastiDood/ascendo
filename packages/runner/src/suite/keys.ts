@@ -1,69 +1,11 @@
+import type { Condition } from '@ascendo/reporter';
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
 import { digestValue } from '#digest.ts';
-import { loadedPlugins, surfaceDigests, type SurfaceInputs } from '#plugins/index.ts';
-import type { Invocation } from '#run/invocation.ts';
-import type { DigestedServer } from '#servers/index.ts';
-import type { SourceDigest } from '#sources/index.ts';
-import type { StoredEntry, StoredEvidence } from '#store/index.ts';
-import type { ResumeData } from '#store/resume.ts';
+import { surfaceDigests, type SurfaceInputs } from '#plugins/index.ts';
 
-import type { Case, ServerStart } from './discover/index.ts';
-import type { PlannedConversation } from './plan.ts';
-import { startOf, type StartCopy, type StartOrigin } from './starts.ts';
-
-/** The World and the copied Workspace of the root Case. */
-export interface WorldStart extends StartCopy {
-	readonly world: readonly ServerStart<DigestedServer>[];
-}
-
-/** Where a message of an Attempt begins: the root Case and what each earlier message changed. */
-export class Start {
-	readonly root: WorldStart;
-	/** The Evidence of every earlier message. Absent when another machine has a part of it. */
-	readonly earlier: readonly StoredEvidence[] | undefined;
-
-	constructor(root: WorldStart, earlier: readonly StoredEvidence[] | undefined) {
-		this.root = root;
-		this.earlier = earlier;
-	}
-
-	/** The root Case supplies the faults to every message. */
-	get world() {
-		return this.root.world;
-	}
-
-	/** Where the message after `entry` begins. */
-	after(entry: Pick<StoredEntry, 'evidence'>) {
-		return new Start(this.root, withEvidence(this.earlier, entry));
-	}
-}
-
-/** Only complete Evidence can rebuild a Workspace. */
-export function withEvidence(
-	earlier: readonly StoredEvidence[] | undefined,
-	{ evidence }: Pick<StoredEntry, 'evidence'>,
-) {
-	if (typeof earlier === 'undefined' || typeof evidence === 'undefined') return;
-	return [...earlier, evidence];
-}
-
-/** The first message of a new Attempt. */
-export interface FirstMessage {
-	readonly kind: 'first';
-	readonly start: Start;
-}
-
-/** A message that continues a Session of this machine. */
-export interface NextMessage {
-	readonly kind: 'next';
-	readonly start: Start;
-	/** The Session that answered the message before. */
-	readonly entry: StoredEntry;
-	readonly resume: ResumeData;
-}
-
-export type OpenMessage = FirstMessage | NextMessage;
+import { conversationOf, type Case } from './discover/index.ts';
+import { settingsOf, type HarnessSettings } from './settings.ts';
 
 /**
  * A change of the stored evidence or of the Observation invalidates paid evidence. A Harness that
@@ -72,15 +14,22 @@ export type OpenMessage = FirstMessage | NextMessage;
 const CAPTURE_VERSION = 5;
 const OBSERVATION_VERSION = 1;
 
-/** One message of a conversation with the key of the chain of its Sessions. */
-export interface KeyedMessage {
+/** One message of a conversation with everything that a Session of it depends on. */
+export interface PlannedMessage {
 	readonly case: Case;
+	/** The key of the chain of its Sessions. */
 	readonly key: string;
+	readonly settings: HarnessSettings['settings'];
 }
 
-interface KeyInputs extends Pick<Invocation, 'agentSettings'> {
-	readonly plugins: ReadonlyMap<string, { readonly digests: SurfaceInputs }>;
-	readonly starts: ReadonlyMap<StartOrigin, SourceDigest>;
+interface KeyInputs {
+	readonly case: Case;
+	readonly condition: Condition;
+	readonly run: HarnessSettings;
+	/** Those that the sessions load in set order. */
+	readonly plugins: readonly { readonly digests: SurfaceInputs }[];
+	/** The digest of the start of the conversation. */
+	readonly start: string;
 }
 
 /**
@@ -95,43 +44,35 @@ interface KeyInputs extends Pick<Invocation, 'agentSettings'> {
  * key covers the one before it. An edit of a message thus changes its own key and those of the
  * messages after it.
  */
-export function keyMessages(
-	{ agentSettings, plugins, starts }: KeyInputs,
-	{
-		case: { id },
-		condition,
-		messages: [first, ...others],
-	}: Pick<PlannedConversation, 'case' | 'condition' | 'messages'>,
-) {
-	const { digest: start } = startOf(starts, first);
+export function keyMessages({ case: evalCase, condition, run, plugins, start }: KeyInputs) {
+	const [first, ...others] = conversationOf(evalCase);
+	const settings = settingsOf(run, first.overrides);
 	let key = digestValue({
 		capture: CAPTURE_VERSION,
 		observation: OBSERVATION_VERSION,
 		condition,
-		plugins: surfaceDigests(
-			loadedPlugins(plugins, condition, first.plugins).map(({ digests }) => digests),
-		)
+		plugins: surfaceDigests(plugins.map(({ digests }) => digests))
 			.map(({ link }) => link)
 			.toArray(),
 		servers: serverDigests(first.world, 'digest'),
 		start,
 		// Two Cases never share a Session. One bad reply could otherwise fail both of them.
-		case: id,
-		...inputOf(first),
+		case: evalCase.id,
+		run: settings,
+		prompt: first.prompt,
 	});
-	const keyed: Writable<NonEmptyTuple<KeyedMessage>> = [{ case: first, key }];
+	const messages: Writable<NonEmptyTuple<PlannedMessage>> = [
+		{ case: first, key, settings: settings.settings },
+	];
 	for (const message of others) {
-		key = digestValue({ before: key, ...inputOf(message) });
-		keyed.push({ case: message, key });
+		const settings = settingsOf(run, message.overrides);
+		key = digestValue({ before: key, run: settings, prompt: message.prompt });
+		messages.push({ case: message, key, settings: settings.settings });
 	}
-	return keyed;
-
-	function inputOf({ prompt, overrides }: Case) {
-		return { run: agentSettings.get(overrides), prompt };
-	}
+	return messages;
 }
 
 /** The ID and the digest of each server of `world` in the order of `world`. */
-export function serverDigests(world: Start['world'], field: 'digest' | 'full') {
+export function serverDigests(world: Case['world'], field: 'digest' | 'full') {
 	return world.map(({ server }) => [server.id, server[field]] as const);
 }

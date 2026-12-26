@@ -2,6 +2,7 @@ import {
 	commandOutcome,
 	type AnsweredMessage,
 	type FinishedRun,
+	type GraderOutcome,
 	type Trigger,
 	CONDITIONS,
 	disclosureWarnings,
@@ -15,7 +16,6 @@ import {
 import { assert, describe, expect, test } from 'vitest';
 
 import { pinSourceOf } from '#pin/source.ts';
-import { caseGrades, type GradeResult } from '#run/conversation/grade/index.ts';
 import { scoreRun } from '#score/index.ts';
 
 import { caseEnforcement, type EnforcedRun, type Limit } from './comparisons.ts';
@@ -281,23 +281,20 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		reused: true,
 		score: 0,
 		votes: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }],
-	} satisfies GradeResult;
+		weight: 1,
+		zeroOnFailure: false,
+	} satisfies GraderOutcome;
 	const passed = {
 		kind: 'check' as const,
 		id: 'amount.ts',
 		value: 1,
 		score: 1,
-		settings: { weight: 1, zeroOnFailure: false },
+		weight: 1,
+		zeroOnFailure: false,
 		reused: true,
 	};
-	const graders = caseGrades([
-		{ ...saved, settings: { weight: 0, zeroOnFailure: false } },
-		passed,
-	]);
-	const required = caseGrades([
-		{ ...saved, settings: { weight: 1, zeroOnFailure: true } },
-		passed,
-	]);
+	const graders = [{ ...saved, weight: 0 }, passed];
+	const required = [{ ...saved, zeroOnFailure: true }, passed];
 	expect(scoreRun(required)).toMatchObject({ score: 0, passed: false });
 	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
 	expect(

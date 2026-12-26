@@ -4,9 +4,8 @@ import { relative, resolve } from 'node:path';
 import { Memo } from '@ascendo/adapter/memo';
 import { toPosix } from '@ascendo/adapter/paths';
 
-import { digestEntries, digestSources, hashFile, workspaceHashes, type Entry } from '#digest.ts';
+import { digestSources, hashFile, type Entry } from '#digest.ts';
 import { ifExists, listLinkedFiles } from '#files/index.ts';
-import { forEachInPool } from '#pool/index.ts';
 
 import type { ModuleGraph } from './modules.ts';
 
@@ -49,24 +48,6 @@ export async function digestWithImports(
 		external,
 		entries,
 	} satisfies ListedSources;
-}
-
-export interface WorkspaceSnapshot {
-	readonly directory: string;
-	readonly hashes: ReadonlyMap<string, string>;
-}
-
-/** A copied start uses portable hashes for reuse and exact hashes for Workspace changes. */
-export async function digestWorkspace(root: string) {
-	const hashes = new Map<string, string>();
-	const entries: Entry[] = [];
-	await forEachInPool(await listLinkedFiles(root), async file => {
-		const path = toPosix(relative(root, file));
-		const { exact, portable } = workspaceHashes(await readFile(file));
-		hashes.set(path, exact);
-		entries.push({ path, hash: portable });
-	});
-	return { digest: digestEntries(entries), hashes };
 }
 
 interface SourceOptions {

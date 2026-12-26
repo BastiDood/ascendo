@@ -2,14 +2,14 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import { expect, test } from 'vitest';
+import { assert, expect, test } from 'vitest';
 
 import { ModuleGraph } from '#sources/modules.ts';
 
 import { caseOf } from './discover/cases/case.fixture.ts';
-import { copyStarts, digestStarts, startOf } from './starts.ts';
+import { digestStarts } from './starts.ts';
 
-test('a command that copies no Workspace finds the Sessions of one that did', async () => {
+test('the start covers the world and each file that a link of the Workspace reaches', async () => {
 	expect.assertions(4);
 
 	using fs = create();
@@ -26,23 +26,24 @@ test('a command that copies no Workspace finds the Sessions of one that did', as
 	await symlink(join('..', '..', 'shared'), join(workspace, 'shared'), 'dir');
 	const refund = Object.assign(caseOf({ directory }), { workspace });
 	const modules = new ModuleGraph(root);
-	const digest = await digestOf();
-	const copies = await copyStarts(modules, [refund], join(root, 'copies'));
-	const { digest: copied, workspace: copy } = startOf(copies, refund);
-	expect(copied).toBe(digest);
-	expect(copy?.hashes.keys().toArray()).toStrictEqual(['shared/terms.md']);
+	const { digest, workspace: source } = await start();
+	assert(typeof source !== 'undefined');
+	const { directory: origin, hashes } = source;
+	expect(origin).toBe(workspace);
+	expect(hashes.keys().toArray()).toStrictEqual(['shared/terms.md']);
 
 	await writeFile(join(shared, 'terms.md'), 'edited');
-	const edited = await digestOf();
+	const { digest: edited } = await start();
 	expect(edited).not.toBe(digest);
 
 	await writeFile(world, 'export default { docs: {} };');
-	const seeded = await digestOf();
+	const { digest: seeded } = await start();
 	expect(seeded).not.toBe(edited);
 
-	async function digestOf() {
-		const digests = await digestStarts(modules, [refund]);
-		const { digest } = startOf(digests, refund);
-		return digest;
+	async function start() {
+		const starts = await digestStarts(modules, [refund]);
+		const found = starts.get(refund);
+		assert(typeof found !== 'undefined');
+		return found;
 	}
 });

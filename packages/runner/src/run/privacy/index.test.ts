@@ -1,7 +1,7 @@
 import { locationsOf } from '@ascendo/adapter/locations';
 import { describe, expect, test } from 'vitest';
 
-import { restoring, Redaction } from './privacy.ts';
+import { restoring, Redaction } from './index.ts';
 
 const ANA = { user: 'Ana', hostname: 'ANAS-LAPTOP', computer: 'ANAS-LAPTOP' };
 

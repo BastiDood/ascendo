@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { caseOf, checkOf, judgeOf } from '#suite/discover/cases/case.fixture.ts';
 
-import { gradingOf, isBlocked } from './index.ts';
+import { gradingOf } from './index.ts';
 
 test('an earlier message runs only the Graders that can end the conversation', () => {
 	expect.assertions(4);
@@ -21,11 +21,4 @@ test('an earlier message runs only the Graders that can end the conversation', (
 	const { graders: own, judges: all } = gradingOf([ask], ask);
 	expect(own).toHaveLength(2);
 	expect(all).toHaveLength(2);
-});
-
-test('only a full score of every blocking Grader lets the next message follow', () => {
-	expect.assertions(3);
-	expect(isBlocked([1, 0.9])).toBe(true);
-	expect(isBlocked([1, 1])).toBe(false);
-	expect(isBlocked([])).toBe(false);
 });

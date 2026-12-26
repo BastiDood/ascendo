@@ -13,7 +13,8 @@ These subsystems document their own contract:
 - [Conversations](./src/run/conversation/ARCHITECTURE.md): how an Attempt sends the messages of a Case, when it is Blocked, and how a stored one resumes.
 - [Grading](./src/run/conversation/grade/ARCHITECTURE.md): the Code Graders, the Judges, their evidence, and their requirements.
 - [Concurrency](./src/lock/ARCHITECTURE.md): the locks and the order of operations.
-- [Inspection of the Store](./src/run/inspect/ARCHITECTURE.md): `asc list` and `asc clean`.
+- [Listing](./src/list/ARCHITECTURE.md): which Cases `asc list` finds.
+- [Cleaning](./src/clean/ARCHITECTURE.md): what `asc clean` deletes.
 - [Sync](./src/sync/ARCHITECTURE.md): the generated types and the Git setup of `.ascendo/`.
 
 ## Invocation Lifetime
@@ -182,11 +183,11 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 
 ## Run Lifecycle
 
-1. Discover the Suite. Copy the Plugin Source and each `+workspace/` that a selected Case starts from. Derive and check the Plugin Scope of every Plugin for every Harness.
+1. Discover the Suite. Copy the Plugin Source. Hash each `+workspace/` that a selected Case starts from. Derive and check the Plugin Scope of every Plugin for every Harness.
 2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
 3. Plan the jobs: one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
-4. For each Case and Condition, take the lock of its Conversation. Reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)). The next steps repeat for each message that an Attempt still lacks. After each reply, run the Blocking Graders before the next message.
-5. For each Attempt that runs a Session, create an empty home. Copy the start Workspace into the working directory. Reuse the content hashes of the start. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Resume Data.
+4. For each Case and Condition, take the lock of its Conversation. Reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)). If a Session or a grade is missing, copy the start Workspace (see [Start Workspaces](#start-workspaces)). The next steps repeat for each message that an Attempt still lacks. After each reply, run the Blocking Graders before the next message.
+5. For each Attempt that runs a Session, create an empty home. Copy the Workspace of the start into the working directory. Reuse its content hashes. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Resume Data.
 6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A later Session writes a log of its own. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
@@ -227,7 +228,7 @@ Runs must not depend on the machine they run on. They must not see each other. E
   - **Concurrent Invocations.** An Invocation holds a lock file in `+locks/` beside the directory while it runs. If a second Invocation of the project starts meanwhile, it uses a directory with a random name. The stored paths do not lead to that directory. The second Invocation therefore cannot resume a stored Attempt. It starts new ones at the first message.
   - **Shared computers.** Several users can share one temp directory on Linux and macOS. The user ID in the path gives each of them a separate directory. The Runner stops with an error if another user owns that directory or can write to it. That user could otherwise replace files that a Session reads.
   - **Location outside the project.** Some tools search the parent directories for project files. The Runner therefore rejects a temp directory at or below the project root. It resolves links and junctions before this check.
-- The temporary directory holds the Plugin Copy in `+plugins/` and the Workspace copies in `+workspaces/`. Each Harness also has a directory there that is named by its ID:
+- The temporary directory holds the Plugin Copy in `+plugins/` and the copies of the start Workspaces in `+workspaces/`. Each Harness also has a directory there that is named by its ID:
   - `+agents/` holds the homes of the agent Sessions.
   - `+judges/` holds the homes of the Votes.
   - `+finals/` holds the final Workspace of a Session for the checks that declare the whole Workspace. It stays only until those checks settle.
@@ -328,7 +329,7 @@ A score lies beside its Session. Its name is the digest of the Grader. The Sessi
 - The keys hash relative paths and contents. They contain no absolute path and no time. Source files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
 - The digests of each Fake Server, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere. An import counts directly or through other modules. Examples are a shared `_shared/dates.ts` and project code outside the Suite. Discovery records the resolved imports and the digests of the modules as it loads the Suite. The digests cover which module each import reached. A dependency first loaded during a call escapes that recording. The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. The User decides when an upgrade warrants fresh Sessions.
 - Selecting an adapter in `+config.ts` does not add the source of its functions or its dependency versions to a digest. An implementation change under the same identity and effective settings can reuse earlier Sessions. Use `--refresh all` for fresh Sessions in both Conditions or `--refresh baseline` or `--refresh plugin` for one Condition. A Code Grader that imports a local helper still covers that helper through its source digest.
-- Before any Session, the Runner copies each `+workspace/` that a selected Case starts from to `+workspaces/<index>/` of the temporary directory. It copies each one once per Invocation. The key covers the files of that copy. An edit during an Invocation thus changes neither a Session nor a key. A link is copied as what it points at. No Session thus reaches a file that its key does not cover. The copy keeps the permissions. A Session can thus write to its own copy of it.
+- The files of the start `+workspace/` count by path and content. A link counts as what it points at (see [Start Workspaces](#start-workspaces)).
 
 No key covers the version of a Harness or of Ascendo. For the Claude Harness, that is the Agent SDK version, which pins Claude Code. An upgrade thus reuses the Store:
 
@@ -417,6 +418,15 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 
 Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove. A Session that names a declared program observes the on-demand Excerpts of every file that the declaration reaches. A hook observes the same way in each Session that ran a hook of its event. What code reads whose runs the Harness does not report is Surface instead. Each of them records a Disclosure. That of a named program holds the call or the line of output (see [Attribution](./src/run/conversation/send/capture/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that a program reads but the declaration misses can cause Ascendo to reuse outdated evidence.
 
+### Start Workspaces
+
+The Runner hashes each start `+workspace/` when it computes the keys. It copies the directory only when the Store lacks something that needs it. A `lite` Invocation that finds everything in the Store thus copies nothing. A `full` one still copies it while a Second Wave could need more Attempts than the Store holds.
+
+- The first Conversation that needs the start requests the copy. Every other Conversation and every Harness shares it. The copy lies in `+workspaces/<index>/` of the temporary directory.
+- The Runner hashes the copy and compares it with the hashes from the start of the Invocation. A difference stops the Invocation with an error that names the Case. No Session thus runs under a key that does not cover its files.
+- An edit after the copy changes neither a Session nor a grade. An edit between the hash and the copy stops the Invocation. Authors should therefore leave a `+workspace/` alone until the first Session of the Case runs.
+- A link is copied as what it points at. No Session thus reaches a file that its key does not cover. The copy keeps the permissions. A Session can thus write to its own copy of it.
+
 ### Entries
 
 A stored Session is a directory with a random ID below its Chain Key:
@@ -474,7 +484,7 @@ An Invocation deletes the Attempts that `--refresh` replaces. It also deletes th
 
 ## Listing and Cleaning
 
-`asc list` finds the Pending Cases. `asc clean` deletes stored files. Both use the reuse rule without a Session. [Inspection of the Store](./src/run/inspect/ARCHITECTURE.md) describes both commands.
+`asc list` finds the Pending Cases. `asc clean` deletes stored files. Both compute the Chain Keys with the planning pass of `asc run`. They run no Session and start no Harness. [Listing](./src/list/ARCHITECTURE.md) and [Cleaning](./src/clean/ARCHITECTURE.md) describe the commands.
 
 ## Concurrency
 

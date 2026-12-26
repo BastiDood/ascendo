@@ -1,105 +1,78 @@
-import { constants, cp } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { relative } from 'node:path';
 
+import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Promisable } from 'type-fest';
 
-import { digestValue } from '#digest.ts';
+import { digestEntries, digestValue, workspaceHashes, type Entry } from '#digest.ts';
+import { listLinkedFiles } from '#files/index.ts';
+import { forEachInPool } from '#pool/index.ts';
 import {
-	digestWorkspace,
 	digestWithImports,
 	SourceFiles,
 	type ModuleGraph,
 	type SourceDigest,
-	type WorkspaceSnapshot,
 } from '#sources/index.ts';
 
 import { conversationOf, type Case } from './discover/index.ts';
 
-/** A root Case. Its `+world.ts` and its Workspace start each conversation. */
-export type StartOrigin = Pick<Case, 'directory' | 'workspace'>;
-
-/** What every session that starts at an origin loads. */
-export interface StartCopy extends SourceDigest {
-	/** The copy of `+workspace/`; absent without one. */
-	readonly workspace?: WorkspaceSnapshot;
+/** What a root Case starts every conversation from. */
+export interface Start extends SourceDigest {
+	/** The ID of the root Case. */
+	readonly id: string;
+	/** Its `+workspace/`. Absent without one. */
+	readonly workspace?: WorkspaceSource;
 	/** The digest of `+world.ts`, its imports, and the files of `+workspace/`, which the session keys cover. */
 	readonly digest: string;
 }
 
-/**
- * One copy of the `+workspace/` of every start of the cases, so that an edit during the invocation
- * changes no session and no key. A link is copied as what it points at, so that no session reaches
- * a file that the digest does not cover.
- */
-export async function copyStarts(modules: ModuleGraph, cases: Iterable<Case>, directory: string) {
-	return await loadStarts(modules, cases, async (source, index) => {
-		const target = join(directory, String(index));
-		await cp(source, target, {
-			recursive: true,
-			dereference: true,
-			mode: constants.COPYFILE_FICLONE,
-		});
-		return target;
-	});
+export interface WorkspaceSource {
+	readonly directory: string;
+	/** The exact hash of each file by its POSIX path when the keys were computed. */
+	readonly hashes: ReadonlyMap<string, string>;
 }
 
-/** The digests alone for a command that starts no session. */
+/** The start of the conversation of each case by its root Case. It reads the Suite and copies nothing. */
 export async function digestStarts(modules: ModuleGraph, cases: Iterable<Case>) {
-	// Such a command must not read the Workspace of the Suite as a copy.
-	const digests: ReadonlyMap<StartOrigin, SourceDigest> = await loadStarts(
-		modules,
-		cases,
-		source => source,
-	);
-	return digests;
-}
-
-/** `place` returns the directory to read the `+workspace/` of a start from. */
-async function loadStarts(
-	modules: ModuleGraph,
-	cases: Iterable<Case>,
-	place: (source: string, index: number) => Promisable<string>,
-) {
-	const origins = new Set<StartOrigin>();
+	const roots = new Set<Case>();
 	for (const evalCase of cases) {
 		const [root] = conversationOf(evalCase);
-		origins.add(root);
+		roots.add(root);
 	}
 
 	const sources = new SourceFiles();
 	return new Map(
-		await settleAll(
-			origins
-				.values()
-				.map(async (origin, index) => [origin, await loadStart(origin, index)] as const),
-		),
+		await settleAll(roots.values().map(async root => [root, await digestStart(root)] as const)),
 	);
 
-	async function loadStart(
-		{ directory, workspace: source }: StartOrigin,
-		index: number,
-	): Promise<StartCopy> {
+	async function digestStart({ id, directory, workspace }: Case): Promise<Start> {
 		const { digest: world, external } = await digestWithImports(modules, sources, directory, [
 			'+world.ts',
 		]);
 
-		if (typeof source === 'undefined') return { digest: digestValue({ world }), external };
+		if (typeof workspace === 'undefined') {
+			return { id, digest: digestValue({ world }), external };
+		}
 
-		const placed = await place(source, index);
-		const { digest: workspace, hashes } = await digestWorkspace(placed);
+		const { digest, hashes } = await digestWorkspace(workspace);
 		return {
-			digest: digestValue({ world, workspace }),
+			id,
+			digest: digestValue({ world, workspace: digest }),
 			external,
-			workspace: { directory: placed, hashes },
+			workspace: { directory: workspace, hashes },
 		};
 	}
 }
 
-export function startOf<Start>(starts: ReadonlyMap<StartOrigin, Start>, origin: StartOrigin) {
-	const start = starts.get(origin);
-	if (typeof start === 'undefined') {
-		throw new TypeError(`The start \`${origin.directory}\` is unknown.`);
-	}
-	return start;
+/** Portable hashes make the keys of clones agree. Exact hashes tell whether a copy holds the same bytes. */
+async function digestWorkspace(directory: string) {
+	const hashes = new Map<string, string>();
+	const entries: Entry[] = [];
+	await forEachInPool(await listLinkedFiles(directory), async file => {
+		const path = toPosix(relative(directory, file));
+		const { exact, portable } = workspaceHashes(await readFile(file));
+		hashes.set(path, exact);
+		entries.push({ path, hash: portable });
+	});
+	return { digest: digestEntries(entries), hashes };
 }

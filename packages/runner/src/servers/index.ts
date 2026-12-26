@@ -2,7 +2,7 @@ import type { SchemaModule } from '@ascendo/core/database';
 import type { ToolServer } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
-import type { Database, ServerDatabase } from '#database/index.ts';
+import type { Database, DatabaseDefinition, ServerDatabase } from '#database/index.ts';
 
 import {
 	ServedResources,
@@ -22,15 +22,11 @@ export { ResourcesModule } from './resources/index.ts';
 export { HandlerModule, ToolModule, listTools } from './tools/index.ts';
 export type { FaultedTool };
 
-export interface Server {
+export interface Server extends DatabaseDefinition {
 	readonly database: ServerDatabase;
 	/** The MCP server name, which a plugin that declares the server names too. */
 	readonly id: string;
 	readonly schema: SchemaModule;
-	/** The statements that create the tables of `+schema.ts`. Absent without that file. */
-	readonly ddl?: () => Promise<readonly string[]>;
-	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
-	readonly sql?: string;
 	readonly tools: readonly NamedTool[];
 	readonly resources?: ResourceCatalog;
 }

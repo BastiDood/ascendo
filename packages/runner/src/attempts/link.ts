@@ -1,8 +1,5 @@
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
-import type { StoredChain } from '#reuse/index.ts';
-import type { StoredEntry } from '#store/index.ts';
-
 /** A stored Session as the links between the messages of an Attempt read it. */
 export interface LinkedSession {
 	readonly id: string;
@@ -12,10 +9,6 @@ export interface LinkedSession {
 
 /** The Sessions of one Attempt in the order of its messages. A failure can end it early. */
 export type Attempt<Session> = NonEmptyTuple<Session>;
-export type StoredAttempt = Attempt<StoredEntry>;
-
-/** What one message of the conversation has in the Store. */
-export type MessageSessions = StoredChain<StoredEntry>;
 
 /**
  * The Attempts that the Sessions of each message form. Every Attempt begins with a Session of its own.

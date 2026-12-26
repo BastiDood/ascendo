@@ -1,19 +1,32 @@
 import { join } from 'node:path';
 
 import { artifactsDirectory } from '#artifacts.ts';
-import { pathTrieOf } from '#mentions/index.ts';
+import { codeDigests, graderSources, judgeDigests, type GraderDigests } from '#grading/index.ts';
 import {
 	copyPlugins,
 	loadPlugins,
 	scopeCopy,
 	type LoadedSource,
 	type Plugin,
+	type ScopedCopy,
 } from '#plugins/index.ts';
-import { excerptIndexOf } from '#run/conversation/send/capture/observe/index.ts';
-import type { ObservedCopy } from '#run/invocation.ts';
 import { ImportRecorder } from '#sources/index.ts';
 
-import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
+import {
+	discoverSuite,
+	type Case,
+	type ConfigExport,
+	type DiscoveredPlugin,
+} from './discover/index.ts';
+import { planConversations, type PlannedConversation } from './plan.ts';
+import { selectCases } from './select.ts';
+import { resolveSettings, type Settings } from './settings.ts';
+import { digestStarts } from './starts.ts';
+
+export { UnmatchedGlobError } from './select.ts';
+export type { PlannedConversation, PlannedMessage } from './plan.ts';
+export type { HarnessSettings, Settings } from './settings.ts';
+export type { Start, WorkspaceSource } from './starts.ts';
 
 /** Where an invocation finds the suite and the plugins. */
 export interface SuiteSource {
@@ -24,27 +37,64 @@ export interface SuiteSource {
 	readonly source: string;
 }
 
+/** The selected Cases for one Harness with everything that decides which Sessions they need. */
+export interface PreparedHarness {
+	readonly harness: ConfigExport['harness'][number];
+	readonly settings: Settings;
+	/** Every plugin of the plugin source with its scope for this harness by name. A session loads the plugins of its set. */
+	readonly plugins: ReadonlyMap<string, ScopedCopy>;
+	readonly graders: GraderDigests;
+	/** Those that this harness runs. */
+	readonly cases: readonly Case[];
+	readonly conversations: readonly PlannedConversation[];
+}
+
 /**
- * What `asc run` and `asc clean` compute before any session: the plugin source, the discovered
- * suite on the copies of its plugins in `directory`, and the digest of each fake server. Both thus
- * compute the same keys.
+ * What `asc run`, `asc list`, and `asc clean` compute before any session: the plugin source, the
+ * discovered suite on the copies of its plugins in `directory`, and the key of each message. All of
+ * them thus compute the same keys. It starts no Harness.
  */
-export async function prepareSuite({ root, suite, source }: SuiteSource, directory: string) {
+export async function prepareSuite(
+	{ root, suite, source }: SuiteSource,
+	globs: readonly string[],
+	directory: string,
+) {
 	const loaded = await loadPlugins({
 		source,
 		root,
 		reserved: [suite, artifactsDirectory(root)],
 	});
 	// No harness ID has a plus sign, so that no directory of a harness has this name.
-	const discovered = await discoverCopies(suite, loaded, join(directory, '+plugins'));
-	return { ...discovered, loaded };
+	const {
+		config,
+		cases: discovered,
+		modules,
+		plugins,
+	} = await discoverCopies(suite, loaded, join(directory, '+plugins'));
+	const cases = selectCases(discovered, globs);
+	const starts = await digestStarts(modules, cases);
+	const { concurrency, judge } = config;
+	const checks = codeDigests(graderSources(modules));
+
+	const harnesses = config.harness.map(harness => {
+		const settings = resolveSettings(harness, { concurrency, votes: judge.votes });
+		const { run } = settings;
+		const own = cases.filter(({ harness: set }) => set.has(harness.id));
+		const copies = scopedFor(plugins, harness.id);
+		return {
+			harness,
+			settings,
+			plugins: copies,
+			graders: { codeDigests: checks, judgeDigests: judgeDigests(settings.judge) },
+			cases: own,
+			conversations: planConversations({ run, plugins: copies, starts }, own),
+		} satisfies PreparedHarness;
+	});
+	return { config, cases, harnesses, sources: loaded.plugins };
 }
 
 /** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */
-export function harnessCopies(
-	copies: ReadonlyMap<string, ReadonlyMap<string, ObservedCopy>>,
-	harness: string,
-) {
+function scopedFor(copies: ReadonlyMap<string, ReadonlyMap<string, ScopedCopy>>, harness: string) {
 	return new Map(
 		copies.entries().map(([name, byHarness]) => {
 			const copy = byHarness.get(harness);
@@ -65,17 +115,7 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 	const copies = await copyPlugins(loaded, directory);
 	const { plugins: scoped, ...discovered } = await discoverWithImports(suite, copies);
 	const plugins = new Map(
-		scoped.values().map(({ plugin: copy, scopes }) => {
-			const { name, files } = copy;
-			const trie = pathTrieOf(files);
-			const byHarness = scopeCopy(copy, scopes)
-				.entries()
-				.map(([harness, scoped]) => {
-					const index = excerptIndexOf(name, scoped.scope);
-					return [harness, { ...scoped, trie, index } satisfies ObservedCopy] as const;
-				});
-			return [name, new Map(byHarness)] as const;
-		}),
+		scoped.values().map(({ plugin: copy, scopes }) => [copy.name, scopeCopy(copy, scopes)]),
 	);
 	return { ...discovered, plugins };
 }

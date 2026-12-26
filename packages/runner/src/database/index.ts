@@ -3,8 +3,6 @@ import { DatabaseSync, constants } from 'node:sqlite';
 import type { DatabaseProvider, Row, Seeder } from '@ascendo/core/database';
 import type { Promisable } from 'type-fest';
 
-import type { Server } from '#servers/index.ts';
-
 const {
 	SQLITE_DELETE,
 	SQLITE_DENY,
@@ -31,8 +29,16 @@ export interface DatabaseTemplate {
 	readonly ddl: string | undefined;
 }
 
+/** What creates the tables of one Fake Server. */
+export interface DatabaseDefinition {
+	/** The statements that create the tables of `+schema.ts`. Absent without that file. */
+	readonly ddl?: () => Promise<readonly string[]>;
+	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
+	readonly sql?: string;
+}
+
 /** Each Session deserializes a copy. The DDL runs once per Fake Server. */
-export async function createTemplate({ ddl, sql }: Pick<Server, 'ddl' | 'sql'>) {
+export async function createTemplate({ ddl, sql }: DatabaseDefinition) {
 	const statements = await ddl?.();
 
 	using database = new DatabaseSync(':memory:');

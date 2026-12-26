@@ -1,6 +1,7 @@
 import { isolate } from '#isolate/index.ts';
 import { exclusive } from '#lock/index.ts';
-import type { ListOptions } from '#run/inspect/index.ts';
+
+import type { ListOptions } from './index.ts';
 
 export type { ListOptions };
 

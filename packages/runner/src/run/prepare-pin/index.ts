@@ -3,31 +3,38 @@ import type { PlannedInputs } from '@ascendo/reporter';
 
 import { pinConflictOf } from '#pin/conflict.ts';
 import { readPin } from '#pin/history.ts';
-import type { Invocation } from '#run/invocation.ts';
-import type { Case } from '#suite/discover/index.ts';
+import type { PreparedHarness } from '#suite/index.ts';
 
 import { caseDefinition } from './definition.ts';
 import { SharedFiles } from './shared.ts';
 
-interface Sources {
-	readonly root: string;
-	readonly plugins: readonly LoadedPlugin[];
-}
-
 export type PreparePin = ReturnType<typeof preparePins>;
+export type PreparedPin = Awaited<ReturnType<ReturnType<typeof preparePins>>>;
 
 /** Every Harness of an Invocation compares its Cases with the files of the same Plugins. */
-export function preparePins({ root, plugins }: Sources) {
-	const sharedFiles = new SharedFiles(root, plugins);
+export function preparePins(root: string, sources: readonly LoadedPlugin[]) {
+	const sharedFiles = new SharedFiles(root, sources);
 
 	/** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
-	return async function preparePin(invocation: Invocation, cases: readonly Case[]) {
-		const { run } = invocation.settings;
+	return async function preparePin({
+		settings: { run },
+		plugins,
+		graders,
+		conversations,
+	}: PreparedHarness) {
+		// Both Conditions of a Case measure the same.
+		const measured = new Map(
+			conversations.values().map(({ case: evalCase, start }) => [evalCase, start]),
+		);
 		const [pinned, ...definitions] = await Promise.all([
-			readPin(invocation.root, run.harness),
-			...cases.values().map(async evalCase => {
+			readPin(root, run.harness),
+			...measured.entries().map(async ([evalCase, start]) => {
 				const { id, plugins } = evalCase;
-				const { digest, external } = await caseDefinition(invocation, evalCase);
+				const { digest, external } = await caseDefinition(
+					{ run, graders },
+					evalCase,
+					start,
+				);
 				const shared = await sharedFiles.of(external, plugins);
 				return [id, { digest, plugins, shared }] as const;
 			}),
@@ -35,7 +42,7 @@ export function preparePins({ root, plugins }: Sources) {
 
 		const inputs = {
 			plugins: Object.fromEntries(
-				invocation.plugins.values().map(({ name, digests }) => [
+				plugins.values().map(({ name, digests }) => [
 					name,
 					{
 						full: digests.full,

@@ -5,26 +5,31 @@ import { toPosix } from '@ascendo/adapter/paths';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError, type AdapterSettings } from '@ascendo/core';
-import type { Scheduling } from '@ascendo/core/harness';
+import type { JudgeOutcome, Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { filesOf, type EvidenceFiles, readManifest, transcriptLines } from '#evidence/index.ts';
 import { copyTree, ifExists } from '#files/index.ts';
-import type { Ballot, Judged, JudgeSession, Vote } from '#grading/index.ts';
-import { SYSTEM_PROMPT } from '#grading/judge.ts';
-import { renderSession } from '#grading/reference/index.ts';
-import { EvidenceError, type GradedSession } from '#run/conversation/grade/session.ts';
+import {
+	renderSession,
+	SYSTEM_PROMPT,
+	type Ballot,
+	type Judged,
+	type JudgeSession,
+	type Vote,
+} from '#grading/index.ts';
+import { EvidenceError } from '#run/conversation/grade/errors.ts';
+import type { GradedSession } from '#run/conversation/grade/session.ts';
 import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/conversation/homes.ts';
-import type { Sandbox } from '#run/conversation/send/launch/agent.ts';
-import { ReportedJudge } from '#run/reported.ts';
-import { castVotes } from '#run/schedule.ts';
-import { describeSession } from '#session/index.ts';
+import type { StartedHarness } from '#run/usage.ts';
+import { describeSession, ReportedDescription, Totals } from '#session/index.ts';
 import { openStoredDatabase } from '#snapshots/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
 import { judgeDatabases } from './databases/index.ts';
+import { castVotes } from './votes.ts';
 
 export class JudgeError extends AscendoError implements Vote {
 	override readonly name = 'JudgeError';
@@ -39,23 +44,37 @@ export class JudgeError extends AscendoError implements Vote {
 }
 
 interface JudgeSource {
-	readonly sandbox: Sandbox;
+	readonly judges: StartedHarness;
 	/** The directories that every Judge of the Session uses. */
 	readonly paths: SessionPaths;
 	readonly session: GradedSession;
 }
+
+const ReportedJudge = z.strictObject({
+	session: ReportedDescription,
+	totals: Totals.exactOptional(),
+	result: z.discriminatedUnion('type', [
+		z.strictObject({ type: z.literal('output'), value: z.unknown() }),
+		z.strictObject({ type: z.literal('failure'), reason: z.string() }),
+	]),
+}) satisfies z.ZodType<JudgeOutcome>;
 
 export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 
 /** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
 export async function prepareJudge(
 	resources: AsyncDisposableStack,
-	{ sandbox: { judges }, paths, session }: JudgeSource,
+	{ judges, paths, session }: JudgeSource,
 ) {
 	const { home, cwd, state, temp } = paths;
 	await emptySessionDirectories(resources, paths);
 
-	const { evidence, start } = session;
+	const {
+		evidence,
+		conversation: {
+			messages: [root],
+		},
+	} = session;
 	const files = filesOf(evidence.directory);
 
 	try {
@@ -64,14 +83,14 @@ export async function prepareJudge(
 		throw new EvidenceError('Could not stage Judge Evidence.', { cause: error });
 	}
 
-	const cast = await judges.prepareJudge({
+	const cast = await judges.sessions.prepareJudge({
 		resources,
 		home,
 		cwd,
 		state,
 		databases: judgeDatabases({
 			ddl: evidence.ddl,
-			world: start.world,
+			world: root.case.world,
 			open: openStoredDatabase.bind(null, files.databases),
 		}),
 		instructions: SYSTEM_PROMPT,
@@ -82,10 +101,14 @@ export async function prepareJudge(
 
 async function stageEvidence(
 	cwd: string,
-	{ restore, finals, evidence, start }: GradedSession,
+	{ restore, workspaces, conversation, earlier, evidence }: GradedSession,
 	{ blobs, manifest, transcript }: EvidenceFiles,
 ) {
-	const workspace = new SessionWorkspace(finals, start, evidence);
+	const workspace = new SessionWorkspace(
+		workspaces,
+		{ start: conversation.start, earlier },
+		evidence,
+	);
 	const index = await readManifest(manifest, restore);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
@@ -100,17 +123,17 @@ async function stageEvidence(
 }
 
 export interface JudgeContext {
-	readonly sandbox: Sandbox;
+	readonly judges: StartedHarness;
 	readonly signal: AbortSignal;
 	readonly prepare: () => Promise<PreparedJudge>;
-	readonly voteOrder: Scheduling['votes'];
+	readonly order: Scheduling['votes'];
 	readonly slot: <T>(remaining: number, task: () => Promise<T>) => Promise<T>;
 }
 
 export async function judge(context: JudgeContext, ballot: Ballot) {
 	const ballots = await castVotes(
 		ballot.votes,
-		context.voteOrder,
+		context.order,
 		async (vote, remaining) => await castInSlot(context, ballot, { vote, remaining }),
 	);
 
@@ -129,7 +152,7 @@ async function castInSlot(
 		remaining,
 		async () =>
 			await castVote({
-				sandbox: context.sandbox,
+				judges: context.judges,
 				signal: context.signal,
 				vote: { judge: id, vote },
 				rubric,
@@ -146,7 +169,7 @@ async function castVote({
 	settings,
 	prepared: { cast, cwd, temp: parent },
 	raw,
-	sandbox,
+	judges: { sessions, meter },
 	signal,
 }: BallotOptions) {
 	await using temp = await TemporaryDirectory.forVote(parent);
@@ -158,14 +181,10 @@ async function castVote({
 		raw,
 		signal,
 		// Every vote that ends with a result costs, also one whose verdict is invalid.
-		onTotals: sandbox.ledger.meter('judge'),
+		onTotals: meter.start(),
 	});
 
-	const { session, totals, result } = redactValue(
-		reported,
-		ReportedJudge,
-		sandbox.judges.credential,
-	);
+	const { session, totals, result } = redactValue(reported, ReportedJudge, sessions.credential);
 	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
 	let verdict: Verdict;
@@ -186,7 +205,7 @@ async function castVote({
 	};
 }
 
-interface BallotOptions extends Pick<JudgeContext, 'sandbox' | 'signal'> {
+interface BallotOptions extends Pick<JudgeContext, 'judges' | 'signal'> {
 	readonly vote: Vote;
 	readonly rubric: string;
 	readonly settings: AdapterSettings;

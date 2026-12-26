@@ -1,7 +1,5 @@
 import { addAbortListener } from 'node:events';
 
-import { settleAll } from '@ascendo/adapter/settle';
-import type { Scheduling } from '@ascendo/core/harness';
 import PQueue from 'p-queue';
 
 /** One priority queue for all ready Sessions of the Invocation. */
@@ -30,26 +28,17 @@ export class Scheduler {
 	}
 }
 
-export async function castVotes<T>(
-	count: number,
-	order: Scheduling['votes'],
-	cast: (vote: number, remaining: number) => Promise<T>,
-) {
-	const ballots: T[] = [];
-	if (voteSteps(count, order) === 2) ballots.push(await cast(1, 2));
+/** The shared queue with the stop of one harness. */
+export class Slots {
+	readonly signal: AbortSignal;
+	readonly #scheduler: Scheduler;
 
-	const start = ballots.length + 1;
-	const others = await settleAll(
-		Array.from(
-			{ length: count - ballots.length },
-			async (_, index) => await cast(start + index, 1),
-		),
-	);
-	return [...ballots, ...others];
-}
+	constructor(scheduler: Scheduler, signal: AbortSignal) {
+		this.#scheduler = scheduler;
+		this.signal = signal;
+	}
 
-/** The first Vote adds a dependency only when other Votes wait for it. */
-export function voteSteps(count: number, order: Scheduling['votes']) {
-	if (count === 1) return 1;
-	return order === 'first-then-parallel' ? 2 : 1;
+	async run<T>(priority: number, task: () => Promise<T>) {
+		return await this.#scheduler.run(priority, this.signal, task);
+	}
 }

@@ -6,6 +6,8 @@ import { expect, test } from 'vitest';
 
 import { cacheDirectory } from '#artifacts.ts';
 
+import { OpenChains } from './chains.ts';
+import { Directories } from './directories.ts';
 import { Store } from './index.ts';
 
 test('failed publication rolls back private parts and preserves the existing destination', async () => {
@@ -13,12 +15,12 @@ test('failed publication rolls back private parts and preserves the existing des
 	using fs = create();
 	const root = fs.mount();
 	const store = new Store(root, 'test');
-	const destination = join(cacheDirectory(root), 'test', 'chain', 'run');
-	await mkdir(destination, { recursive: true });
-	const existing = join(destination, 'existing');
-	await writeFile(existing, 'kept');
-
-	const publication = store.add({ chain: 'chain', id: 'run' }, async ({ resume }) => {
+	using chains = chainsIn(root, store, ['chain']);
+	let destination = '';
+	const publication = chains.add(0, async ({ id, resume }) => {
+		destination = join(cacheDirectory(root), 'test', 'chain', id);
+		await mkdir(destination, { recursive: true });
+		await writeFile(join(destination, 'existing'), 'kept');
 		await mkdir(resume);
 		return {
 			hasGitFile: true,
@@ -38,19 +40,26 @@ test('failed publication rolls back private parts and preserves the existing des
 
 	await expect(publication).rejects.toMatchObject({ code: 'ENOTEMPTY', syscall: 'rename' });
 	await expect(store.listOrphans()).resolves.toStrictEqual([destination]);
-	await expect(readFile(existing, 'utf8')).resolves.toBe('kept');
+	await expect(readFile(join(destination, 'existing'), 'utf8')).resolves.toBe('kept');
 });
 
 test('a cleanup of orphans keeps the records of Blocked Attempts', async () => {
 	expect.assertions(3);
 
 	using fs = create();
-	const store = new Store(fs.mount(), 'stub');
+	const root = fs.mount();
+	const store = new Store(root, 'test');
 	const record = { session: 'ask', state: { 'probe:*': 'digest' }, scores: ['grader'] };
 	// Two machines can record the same Attempt.
-	await store.addBlocked('chain', record);
-	await store.addBlocked('chain', record);
-	await expect(store.loadBlocked('chain')).resolves.toStrictEqual([record]);
+	using chains = chainsIn(root, store, ['first', 'last']);
+	await chains.block(record);
+	await chains.block(record);
+	await expect(store.readBlocked('last')).resolves.toStrictEqual([record]);
 	await expect(store.listOrphans()).resolves.toStrictEqual([]);
-	await expect(store.loadBlocked('other')).resolves.toStrictEqual([]);
+	await expect(store.readBlocked('first')).resolves.toStrictEqual([]);
 });
+
+/** The lock is a SQLite database. It cannot lie on a virtual volume. */
+function chainsIn(root: string, store: Store, keys: readonly string[]) {
+	return new OpenChains(store, new Directories(root, 'test'), keys, new DisposableStack());
+}

@@ -1,6 +1,7 @@
 import { exclusive } from '#lock/index.ts';
-import { listCases as inspect } from '#run/inspect/index.ts';
 
-export type { ListOptions } from '#run/inspect/index.ts';
+import { listCases as list } from './index.ts';
 
-export const listCases = exclusive(inspect);
+export type { ListOptions } from './index.ts';
+
+export const listCases = exclusive(list);
