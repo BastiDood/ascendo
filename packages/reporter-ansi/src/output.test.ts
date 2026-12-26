@@ -14,31 +14,12 @@ describe(waveLines, () => {
 				{ mode: 'full', sizing: SIZING, power: 0.8 },
 				{
 					waves: { runs: 10, reason: 'needs-cases' },
-					detectable: 0.232,
+					measured: { detectable: 0.232 },
 				},
 			),
 		).toStrictEqual([
 			'Estimated Detectable Effect 23.2% \u00B7 Target 10% at 80% power',
-			'10 runs per case \u00B7 Add cases with independent starts to reach the target.',
-		]);
-	});
-
-	test('distinguishes the Wave target from the detectable effect for shared starts', () => {
-		expect.assertions(1);
-
-		expect(
-			waveLines(
-				{ mode: 'full', sizing: { ...SIZING, maxRuns: 5 }, power: 0.8 },
-				{
-					waves: { runs: 5, reason: 'needs-cases' },
-					detectable: 0.06,
-					recordings: { cases: 240, roots: 120, largest: 2 },
-				},
-			),
-		).toStrictEqual([
-			'Estimated Detectable Effect 6%',
-			'Wave Target 10% at 80% power \u00B7 Planning also checks the spread across individual cases.',
-			'5 runs per case \u00B7 Add cases with independent starts to reach the target.',
+			'10 runs per case \u00B7 Add distinct cases to reach the target.',
 		]);
 	});
 
@@ -68,6 +49,20 @@ test('progress preserves a Run score alongside an unavailable grade and a Versio
 		case: 'check-invoice',
 		condition: 'plugin',
 		attempt: 2,
+		messages: [
+			{
+				case: 'check-invoice',
+				id: 'session',
+				checks: [],
+				triggers: [],
+				reused: true,
+				session: { errors: [] },
+				judgeSessions: [],
+				pessimized: [],
+				disclosed: [],
+				directory: 'attempt',
+			},
+		],
 		status: 'completed',
 		score: 0.5,
 		passed: false,
@@ -92,16 +87,9 @@ test('progress preserves a Run score alongside an unavailable grade and a Versio
 				rationale: 'The invoice was unavailable.',
 			},
 		],
-		triggers: [],
-		reused: true,
 		versions: { run: ['1.2.0'], judge: [] },
 		stale: true,
-		session: { errors: [] },
-		observed: { whole: [], excerpts: {} },
-		pessimized: [],
-		disclosed: [],
-		judgeSessions: [],
-		directory: 'attempt',
+		observed: {},
 	};
 	expect(
 		progressLine(run, { finished: 2, total: 3, harness: 'example' }, (_, text) => text),

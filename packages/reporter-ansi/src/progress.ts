@@ -1,5 +1,13 @@
 import { formatRate } from '@ascendo/format';
-import { conditionLabel, type FinishedRun, type Progress, type RunRecord } from '@ascendo/reporter';
+import {
+	conditionLabel,
+	isReused,
+	lastMessage,
+	unavailableChecks,
+	type FinishedRun,
+	type Progress,
+	type RunRecord,
+} from '@ascendo/reporter';
 
 import type { Paint } from './output.ts';
 
@@ -16,23 +24,22 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 			return paint('yellow', 'Interrupted');
 		case 'errored':
 			return withOrigin(run, paint('red', 'Errored'), paint);
+		case 'blocked': {
+			const { case: owner } = lastMessage(run);
+			return withOrigin(run, `${paint('red', 'Blocked')} after \`${owner}\``, paint);
+		}
 		case 'completed':
 			return withOrigin(run, scoredVerdict(run, paint), paint);
 	}
 }
 
 /** What the run reuses and whether it has a Version Mismatch. The text follows the verdict of the run. */
-function withOrigin(
-	{ reused, stale, graders }: Pick<FinishedRun, 'reused' | 'stale' | 'graders'>,
-	verdict: string,
-	paint: Paint,
-) {
-	const { length: unavailable } = graders.filter(
-		outcome => outcome.kind === 'check' && outcome.value === null,
-	);
+function withOrigin(run: FinishedRun, verdict: string, paint: Paint) {
+	const { stale, graders } = run;
+	const { length: unavailable } = unavailableChecks(run);
 	let result = verdict;
 	if (unavailable > 0) result += paint('dim', `, ${unavailable} Unavailable`);
-	if (reused) result += paint('dim', `, Reused ${reuseText(graders)}`);
+	if (isReused(run)) result += paint('dim', `, Reused ${reuseText(graders)}`);
 	if (stale) result += paint('yellow', ', Version Mismatch');
 	return result;
 }

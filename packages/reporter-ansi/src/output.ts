@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import {
 	formatChange,
 	formatCount,
@@ -20,9 +18,10 @@ import {
 	disclosureWarnings,
 	excerptLabel,
 	graderComparisons,
+	knownTotal,
 	passDrops,
+	lastMessage,
 	pluginReadings,
-	turnReadings,
 	roleTitle,
 	shortReportId,
 	partLabel,
@@ -32,14 +31,15 @@ import {
 	type Warning,
 	type ComparedCaseSummary,
 	type GraderComparison,
+	type AnsweredMessage,
 	type FinishedRun,
 	type PluginReading,
-	type TurnCheck,
 	type PinChange,
 	type PinComparison,
 	type Mode,
 	type Report,
 	type Reuse,
+	type RoleMeasurement,
 	type RoleVerdict,
 	type RunRecord,
 	type SettingChange,
@@ -47,9 +47,11 @@ import {
 	type Verdict,
 	type WaveStop,
 	triggerName,
+	unavailableChecks,
 } from '@ascendo/reporter';
 import { fsum, max } from 'd3-array';
 
+import { conversationLines } from './conversations.ts';
 import { alignedWidths, GAP, padCell, prepareTable, type Cell, type Paint } from './table.ts';
 
 export type { Paint };
@@ -92,7 +94,10 @@ export function reportLines(report: Report, paint: Paint) {
 		sections.push([
 			heading,
 			...issues.map(issue => {
-				if (!('grader' in issue)) return `  \`${issue.case}\`  No completed Plugin Run`;
+				if ('blocked' in issue) {
+					return `  \`${issue.case}\`  Blocked ${formatAttempts(issue.blocked)}`;
+				}
+				if (!('grader' in issue)) return `  \`${issue.case}\`  No Counted Plugin Run`;
 
 				const name = `  \`${issue.case}\`  \`${issue.grader}\``;
 
@@ -128,6 +133,9 @@ export function reportLines(report: Report, paint: Paint) {
 		sections.push([paint('bold', 'Pass Rate Drops'), ...lines]);
 	}
 
+	if (report.verdicts.length === 0) {
+		sections.push([paint('yellow', 'No Run finished. This report has no Verdict.')]);
+	}
 	sections.push(...roleSections(report, paint));
 
 	const graders = graderLines(report, paint);
@@ -139,27 +147,23 @@ export function reportLines(report: Report, paint: Paint) {
 	const requirements = requirementLines(report.cases, paint);
 	if (requirements.length > 0) sections.push(requirements);
 
-	const turns = turnLines(report, paint);
-	if (turns.length > 0) sections.push(turns);
-
+	const byCase = Map.groupBy(report.runs, ({ case: id }) => id);
 	const readings = readingLines(report, paint);
 	if (readings.length > 0) sections.push(readings);
 
-	const checks = checkLines(report, paint);
+	const conversations = conversationLines(report.cases, byCase, paint);
+	if (conversations.length > 0) sections.push(conversations);
+
+	const checks = checkLines(report.cases, byCase, paint);
 	if (checks.length > 0) sections.push(checks);
 
 	const reuse = reuseLines(report, paint);
 	if (reuse.length > 0) sections.push(reuse);
 
-	const pessimized = warnedLines(
-		'Pessimized Runs and Recordings',
-		report,
-		pessimizationLines,
-		paint,
-	);
+	const pessimized = warnedLines('Pessimized Runs', report, pessimizationLines, paint);
 	if (pessimized.length > 0) sections.push(pessimized);
 
-	const disclosed = warnedLines('Disclosed Runs and Recordings', report, disclosureLines, paint);
+	const disclosed = warnedLines('Disclosed Runs', report, disclosureLines, paint);
 	if (disclosed.length > 0) sections.push(disclosed);
 
 	if (typeof report.pin !== 'undefined') {
@@ -178,38 +182,19 @@ export function reportLines(report: Report, paint: Paint) {
 	return lines;
 }
 
-/** `judgeRoles` gives a verdict for each role that has a case. The verdicts go from the targets to the canaries. */
+/** The verdicts go from the targets to the canaries. */
 function roleSections(report: Report, paint: Paint) {
 	const { cases, verdicts, confidence } = report;
-	return Map.groupBy(cases, ({ role }) => role)
-		.entries()
-		.map(([role, entries]) => {
-			const verdict = verdicts.find(({ role: id }) => id === role);
-			return typeof verdict === 'undefined'
-				? incompleteRoleLines(role, paint, entries)
-				: comparedRoleLines(
-						verdict,
-						confidence,
-						paint,
-						waveLines(report, verdict),
-						entries,
-					);
-		})
-		.toArray();
-}
-
-function incompleteRoleLines(
-	role: ComparedCaseSummary['role'],
-	paint: Paint,
-	entries: Iterable<ComparedCaseSummary>,
-) {
-	const lines = [paint('yellow', `${roleTitle(role)} - Incomplete. No Verdict is available.`)];
-	for (const { id, baseline, plugin } of entries) {
-		lines.push(
-			`  \`${id}\`  Baseline ${rateText(baseline.summary.mean)}  Plugin ${rateText(plugin.summary.mean)}`,
-		);
-	}
-	return lines;
+	const byRole = Map.groupBy(cases, ({ role }) => role);
+	return verdicts.map(verdict =>
+		comparedRoleLines(
+			verdict,
+			confidence,
+			paint,
+			waveLines(report, verdict),
+			byRole.get(verdict.role) ?? [],
+		),
+	);
 }
 
 /** The baseline and plugin columns of both tables line up. */
@@ -231,10 +216,9 @@ function comparedRoleLines(
 			reference(baseline.summary.mean),
 			{ text: rateText(plugin.summary.mean) },
 			changeCell(difference),
-			{ text: flags.join(', ') },
+			{ text: flags.map(({ kind }) => kind).join(', ') },
 		]),
 	});
-	const { lower, upper } = verdict.interval ?? {};
 	const verdictTable = prepareTable({
 		header: [
 			'Verdict',
@@ -249,11 +233,7 @@ function comparedRoleLines(
 		rows: [
 			[
 				verdictCell(verdict.verdict),
-				reference(verdict.referenceMean),
-				{ text: rateText(verdict.subjectMean) },
-				{ text: deltaText(lower) },
-				changeCell(verdict.estimate),
-				{ text: deltaText(upper) },
+				...measuredCells(verdict),
 				{ text: excludedNote(verdict.excluded) },
 			],
 		],
@@ -261,32 +241,31 @@ function comparedRoleLines(
 	const widths = alignedWidths(3, [cases.widths, verdictTable.widths]);
 	return [
 		titleLine(roleTitle(verdict.role), paint, verdict),
-		...[...waves, ...recordingLines(verdict, '')].map(paint.bind(null, 'dim')),
+		...waves.map(paint.bind(null, 'dim')),
 		...cases.render(paint, widths),
 		'',
 		...verdictTable.render(paint, widths),
 	];
 }
 
+interface Precision extends Pick<SizedVerdict, 'waves'> {
+	readonly measured?: Pick<RoleMeasurement, 'detectable'>;
+}
+
 /** Keep machine-readable reasons in the report. Show one action for each stop in the terminal. */
 export function waveLines(
 	{ mode, sizing: { target }, power }: Pick<Report, 'mode' | 'sizing' | 'power'>,
-	{ waves, detectable, recordings }: Pick<SizedVerdict, 'waves' | 'detectable' | 'recordings'>,
+	{ waves, measured }: Precision,
 ) {
 	const lines: string[] = [];
 	const goal = `Target ${formatRate(target)} at ${formatRate(power)} power`;
-	const shared = typeof recordings !== 'undefined' && recordings.largest > 1;
-	if (typeof detectable !== 'undefined') {
-		const effect = `Estimated Detectable Effect ${formatRate(detectable)}`;
-		lines.push(shared ? effect : `${effect} · ${goal}`);
-	} else if (!shared && typeof waves !== 'undefined') {
+	if (typeof measured !== 'undefined') {
+		lines.push(`Estimated Detectable Effect ${formatRate(measured.detectable)} · ${goal}`);
+	} else if (typeof waves !== 'undefined') {
 		lines.push(goal);
 	}
 
 	if (typeof waves !== 'undefined') {
-		if (shared) {
-			lines.push(`Wave ${goal} · Planning also checks the spread across individual cases.`);
-		}
 		lines.push(`${formatCount(waves.runs)} runs per case · ${waveGuidance(mode, waves)}`);
 	}
 
@@ -306,7 +285,7 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 				? `Use \`asc run full\` for about ${formatCount(stop.needed)} runs per case.`
 				: `Raise \`maxRuns\` to about ${formatCount(stop.needed)}.`;
 		case 'needs-cases':
-			return 'Add cases with independent starts to reach the target.';
+			return 'Add distinct cases to reach the target.';
 	}
 }
 
@@ -314,21 +293,17 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 function graderLines({ cases, pin }: Report, paint: Paint) {
 	const rows: Cell[][] = [];
 	for (const entry of cases) {
-		for (const {
-			id,
-			baseline,
-			plugin,
-			passRateChange,
-			pinned,
-			effectChange,
-		} of graderComparisons(entry, pin)) {
+		for (const { id, baseline, plugin, change, pinned, effectChange } of graderComparisons(
+			entry,
+			pin,
+		)) {
 			if (typeof pinned !== 'undefined') {
 				rows.push([
 					{ text: `\`${entry.id}\`` },
 					{ text: `\`${id}\` (Pin)` },
 					{ text: graderPassCount(pinned.baseline), format: 'dim' },
 					{ text: graderPassCount(pinned.plugin), format: 'dim' },
-					changeCell(pinned.passRateChange, formatPassRateChange),
+					changeCell(pinned.change?.passRateChange, formatPassRateChange),
 					{ text: '' },
 				]);
 			}
@@ -338,7 +313,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 				{ text: `\`${id}\`` },
 				{ text: graderPassCount(baseline), format: 'dim' },
 				{ text: graderPassCount(plugin) },
-				changeCell(passRateChange, formatPassRateChange),
+				changeCell(change?.passRateChange, formatPassRateChange),
 				changeCell(effectChange?.passRateChange, formatPassRateChange),
 			]);
 		}
@@ -385,8 +360,6 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 		id,
 		enforcement: { comparisons },
 	} of cases) {
-		if (typeof comparisons === 'undefined') continue;
-
 		for (const comparison of comparisons) {
 			const { grader, policy, source, limit, decision } = comparison;
 
@@ -491,53 +464,6 @@ function requirementLines(cases: Report['cases'], paint: Paint) {
 	return [paint('bold', 'Grader Requirements'), ...table.render(paint)];
 }
 
-/** The Triggers and the Turn Assertions of each Turn that has any. A Turn has no score. */
-function turnLines({ turns, recordings, pin }: Report, paint: Paint) {
-	const byTurn = Map.groupBy(recordings, ({ turn }) => turn);
-	const lines: string[] = [];
-	for (const turn of turns) {
-		const readings = turnReadings(turn, pin);
-		const checked = byTurn.get(turn.id)?.filter(({ checks }) => checks.length > 0) ?? [];
-		if (readings.length + checked.length === 0) continue;
-
-		lines.push(`  ${paint('bold', `\`${turn.id}\``)} · Cases ${turn.cases.length}`);
-		for (const { source, runs, triggers } of readings) {
-			lines.push(`  ${source} · ${paint('dim', `Recordings ${runs}`)}`);
-			for (const trigger of triggers) lines.push(triggerLine(trigger, runs, paint));
-		}
-
-		for (const { condition, checks, blocked } of checked) {
-			lines.push(`  ${conditionLabel(condition)} Assertions`);
-			for (const check of checks) lines.push(...assertionLines(check, paint));
-
-			if (blocked.length > 0) {
-				const ids = blocked.map(id => `\`${id}\``).join(', ');
-				lines.push(paint('red', `    Skipped in ${conditionLabel(condition)}: ${ids}`));
-			}
-		}
-	}
-
-	if (lines.length > 0) lines.unshift(paint('bold', 'Turns'));
-	return lines;
-}
-
-function* assertionLines({ id, result, rationale = '', votes = [] }: TurnCheck, paint: Paint) {
-	yield `    ${assertionStatus(result, paint)}  \`${id}\`  ${rationale}`.trimEnd();
-	for (const { verdict, rationale } of votes) yield `      ${verdict}  ${rationale}`;
-}
-
-function assertionStatus(result: TurnCheck['result'], paint: Paint) {
-	switch (result) {
-		case 'PASS':
-			return paint('green', result);
-		case 'FAIL':
-		case 'ERROR':
-			return paint('red', result);
-		case 'UNAVAILABLE':
-			return paint('dim', UNAVAILABLE);
-	}
-}
-
 /** Group readings by Case so long names do not widen every row. */
 function readingLines({ cases, pin }: Report, paint: Paint) {
 	const lines: string[] = [];
@@ -577,8 +503,11 @@ function triggerLine(
  * baseline condition of a target is meant to fail. Only the baseline runs of a canary count. Runs
  * with the same outcome share an entry, such as `#1-3`.
  */
-function checkLines({ cases, runs }: Report, paint: Paint) {
-	const byCase = Map.groupBy(runs, ({ case: id }) => id);
+function checkLines(
+	cases: Report['cases'],
+	byCase: ReadonlyMap<string, Report['runs']>,
+	paint: Paint,
+) {
 	const entries: Entry[] = [];
 	for (const { id, role, triggers, enforcement } of cases) {
 		const caseRuns = byCase.get(id);
@@ -589,31 +518,36 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 		for (const condition of ['baseline', 'plugin'] as const) {
 			// Only the plugin condition can fire a trigger of the plugin.
 			const wanted = condition === 'plugin' ? expected : [];
-			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
+			// Runs with the same outcome share an entry.
+			const outcomes = new Map<
+				string,
+				{ score: Cell; details: string[]; attempts: number[] }
+			>();
 			for (const run of caseRuns) {
 				if (run.condition !== condition) continue;
 
-				const unavailable =
-					run.status !== 'interrupted' &&
-					run.graders.some(outcome => outcome.kind === 'check' && outcome.value === null);
-				if (role === 'target' && condition === 'baseline' && !unavailable) continue;
+				const { length: unavailable } = unavailableChecks(run);
+				if (role === 'target' && condition === 'baseline' && unavailable === 0) continue;
 
-				const blocked = condition === 'plugin' && flagged.has(run.attempt);
-				if (!unavailable && !blocked && isClean(run, wanted)) continue;
+				const missed = condition === 'plugin' && flagged.has(run.attempt);
+				if (unavailable === 0 && !missed && isClean(run, wanted)) continue;
 
-				const key = outcomeKey(run, wanted);
-				const { attempts } = outcomes.getOrInsertComputed(key, () => ({
-					run,
-					attempts: [],
-				}));
-				attempts.push(run.attempt);
+				const score = scoreCell(run);
+				const details = detailLines(run, wanted);
+				outcomes
+					.getOrInsertComputed([run.status, score.text, ...details].join('\n'), () => ({
+						score,
+						details,
+						attempts: [],
+					}))
+					.attempts.push(run.attempt);
 			}
 
-			for (const { run, attempts } of outcomes.values()) {
+			for (const { score, details, attempts } of outcomes.values()) {
 				entries.push({
 					label: `\`${id}\` ${condition} ${formatAttempts(attempts)}`,
-					score: scoreCell(run),
-					details: detailLines(run, wanted),
+					score,
+					details,
 				});
 			}
 		}
@@ -625,19 +559,15 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 function isClean(run: RunRecord, expected: readonly string[]) {
 	switch (run.status) {
 		case 'interrupted':
+		case 'blocked':
 		case 'errored':
 			return false;
 		case 'completed': {
-			const silent = silentOf(run.triggers, expected);
+			const { triggers } = lastMessage(run);
+			const silent = silentOf(triggers, expected);
 			return run.passed && silent.length === 0;
 		}
 	}
-}
-
-/** The runs with one outcome share a key; the first run of an outcome stands for the others. */
-function outcomeKey(run: RunRecord, expected: readonly string[]) {
-	const { text } = scoreCell(run);
-	return [run.status, text, ...detailLines(run, expected)].join('\n');
 }
 
 function scoreCell(run: RunRecord) {
@@ -646,6 +576,8 @@ function scoreCell(run: RunRecord) {
 			return { text: 'Interrupted', format: 'yellow' } satisfies Cell;
 		case 'errored':
 			return { text: 'Errored', format: 'red' } satisfies Cell;
+		case 'blocked':
+			return { text: 'Blocked', format: 'red' } satisfies Cell;
 		case 'completed':
 			return run.passed
 				? { text: formatRate(run.score) }
@@ -655,18 +587,23 @@ function scoreCell(run: RunRecord) {
 
 /** The failing graders with their rationales, the expected triggers that did not fire, and the session errors. */
 function detailLines(run: RunRecord, expected: readonly string[]) {
+	if (run.status === 'interrupted') return [];
+
+	const message = lastMessage(run);
 	switch (run.status) {
-		case 'interrupted':
-			return [];
+		case 'blocked':
+			return [`At \`${message.case}\``, ...failingGraderLines(message.checks)];
 		case 'errored':
 			return [
-				...run.session.errors.map(error => `Session Error: ${error}`),
+				...message.session.errors.map(
+					error => `Session Error at \`${message.case}\`: ${error}`,
+				),
 				...failingGraderLines(run.graders),
 			];
 		case 'completed':
 			return [
 				...failingGraderLines(run.graders),
-				...silentOf(run.triggers, expected).map(name => `\`${name}\`: Did Not Fire`),
+				...silentOf(message.triggers, expected).map(name => `\`${name}\`: Did Not Fire`),
 			];
 	}
 }
@@ -701,7 +638,7 @@ function reasonLines(outcome: FinishedRun['graders'][number]) {
 }
 
 /** The expected triggers that did not fire in a run. */
-function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]) {
+function silentOf(triggers: AnsweredMessage['triggers'], expected: readonly string[]) {
 	const fired = new Set(triggers.values().map(trigger => triggerName(trigger)));
 	return expected.filter(name => !fired.has(name));
 }
@@ -755,37 +692,30 @@ function reuseCell(reuse: Reuse | undefined) {
 			return { text: 'Unreadable', format: 'yellow' } satisfies Cell;
 		case 'unscored':
 			return { text: 'Unscored', format: 'yellow' } satisfies Cell;
+		case 'stranded':
+			return { text: 'Stranded', format: 'yellow' } satisfies Cell;
 		case 'errored':
 			return { text: 'Errored', format: 'yellow' } satisfies Cell;
 	}
 }
 
 /**
- * Each recording and each run with warnings of one kind: a plugin that its session observed whole, or
- * scripts whose reads it trusted. The warning lines of the session follow it. Each call and each line
+ * Each run with warnings of one kind: a plugin that a session observed whole, or
+ * scripts whose reads it trusted. The warning lines of the run follow it. Each call and each line
  * of an output that caused the warning follows on lines of its own. A call can be long. The runs of a
  * case and a condition with the same warnings share an entry, such as `#1-3`.
  */
 function warnedLines(
 	title: string,
-	{ runs, recordings }: Report,
-	linesOf: (session: WarnedSession, paint: Paint) => IteratorObject<string>,
+	{ runs }: Report,
+	linesOf: (messages: FinishedRun['messages'], paint: Paint) => IteratorObject<string>,
 	paint: Paint,
 ) {
-	const entries: Entry[] = [];
-	for (const recording of recordings) {
-		const details = linesOf(recording, paint).toArray();
-		if (details.length === 0) continue;
-
-		const { turn, condition } = recording;
-		entries.push({ label: `\`${turn}\` ${conditionLabel(condition)} Recording`, details });
-	}
-
 	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
 	for (const run of runs) {
 		if (run.status === 'interrupted') continue;
 
-		const details = linesOf(run, paint).toArray();
+		const details = linesOf(run.messages, paint).toArray();
 		if (details.length === 0) continue;
 
 		groups
@@ -797,12 +727,13 @@ function warnedLines(
 			.attempts.push(run.attempt);
 	}
 
-	for (const { run, details, attempts } of groups.values()) {
-		entries.push({
+	const entries = groups
+		.values()
+		.map(({ run, details, attempts }) => ({
 			label: `\`${run.case}\` ${conditionLabel(run.condition)} ${formatAttempts(attempts)}`,
 			details,
-		});
-	}
+		}))
+		.toArray();
 	return entryLines(title, paint, entries);
 }
 
@@ -824,35 +755,28 @@ export function formatAttempts(attempts: Iterable<number>) {
 function entryLines(title: string, paint: Paint, entries: readonly Entry[]) {
 	if (entries.length === 0) return [];
 
-	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;
-	const scoreWidth = max(entries, ({ score }) => score?.text.length ?? 0) ?? 0;
-	const column = scoreWidth === 0 ? 0 : scoreWidth + GAP.length;
-	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + column);
-
 	const lines = [paint('bold', title)];
-	for (const {
-		label,
-		score,
-		details: [first = '', ...rest],
-	} of entries) {
-		const cell =
-			typeof score === 'undefined' ? '' : `${padCell(score, scoreWidth, true, paint)}${GAP}`;
+	for (const { label, score, details } of entries) {
+		const cell = typeof score === 'undefined' ? '' : `${GAP}${padCell(score, 0, true, paint)}`;
 		lines.push(
-			`${INDENT}${label.padEnd(labelWidth)}${GAP}${cell}${first}`.trimEnd(),
-			...rest.map(detail => `${indent}${detail}`),
+			`${INDENT}${label}${cell}`,
+			...details.map(detail => `${INDENT}${INDENT}${detail}`),
 		);
 	}
 	return lines;
 }
 
-function* pessimizationLines({ pessimized }: WarnedSession, paint: Paint) {
+function* pessimizationLines(messages: FinishedRun['messages'], paint: Paint) {
+	// Several messages can cause one warning.
+	const pessimized = messages.flatMap(({ pessimized }) => pessimized);
 	for (const warning of pessimizationWarnings(pessimized)) {
 		yield paint('yellow', pessimizationText(warning));
 		yield* causeLines(warning, paint);
 	}
 }
 
-function* disclosureLines({ disclosed }: WarnedSession, paint: Paint) {
+function* disclosureLines(messages: FinishedRun['messages'], paint: Paint) {
+	const disclosed = messages.flatMap(({ disclosed }) => disclosed);
 	for (const warning of disclosureWarnings(disclosed)) {
 		yield paint('cyan', disclosureText(warning));
 		yield* causeLines(warning, paint);
@@ -924,23 +848,8 @@ function pinLines(
 		7,
 		comparisons.values().map(({ table }) => table.widths),
 	);
-	for (const { subject, reference, table } of comparisons) {
+	for (const { subject, table } of comparisons) {
 		lines.push('', paint('bold', roleTitle(subject.role)), ...table.render(paint, widths));
-
-		let label = 'Plugin · ';
-		if (typeof reference !== 'undefined') {
-			if (
-				reference.cases === subject.cases &&
-				isDeepStrictEqual(reference.recordings, subject.recordings)
-			) {
-				label = '';
-			} else {
-				lines.push(
-					...recordingLines(reference, 'Baseline · ').map(paint.bind(null, 'dim')),
-				);
-			}
-		}
-		lines.push(...recordingLines(subject, label).map(paint.bind(null, 'dim')));
 	}
 	return lines;
 }
@@ -1008,21 +917,33 @@ function settingText(value: SettingChange['from']) {
 	return `\`${text}\``;
 }
 
-function pinRow(
-	condition: string,
-	{ referenceMean, subjectMean, interval, estimate, verdict, detectable, excluded }: RoleVerdict,
-) {
-	const { lower, upper } = interval ?? {};
+function pinRow(condition: string, comparison: RoleVerdict) {
+	const { measured, verdict, excluded } = comparison;
 	return [
 		{ text: condition },
-		reference(referenceMean),
-		{ text: rateText(subjectMean) },
-		{ text: deltaText(lower) },
-		changeCell(estimate),
-		{ text: deltaText(upper) },
+		...measuredCells(comparison),
 		verdictCell(verdict),
-		{ text: rateText(detectable) },
+		{ text: rateText(measured?.detectable) },
 		{ text: excludedNote(excluded) },
+	];
+}
+
+/** The means of both sides and the interval around the estimate. The cells are blank when no Case counts. */
+function measuredCells({ measured }: Pick<RoleVerdict, 'measured'>): Cell[] {
+	if (typeof measured === 'undefined') return Array.from({ length: 5 }, () => ({ text: '' }));
+
+	const {
+		referenceMean,
+		subjectMean,
+		estimate,
+		interval: { lower, upper },
+	} = measured;
+	return [
+		reference(referenceMean),
+		{ text: formatRate(subjectMean) },
+		{ text: formatChange(lower) },
+		changeCell(estimate),
+		{ text: formatChange(upper) },
 	];
 }
 
@@ -1073,40 +994,16 @@ function excludedNote(excluded: readonly string[]) {
 	return excluded.length === 0 ? '' : `Excluded ${excluded.map(id => `\`${id}\``).join(', ')}`;
 }
 
-/** Only Cases that continue a Turn contribute to this count. */
-function recordingLines({ recordings, cases: total, test }: RoleVerdict, label: string) {
-	if (typeof recordings === 'undefined') return [];
-
-	const { roots, cases, largest } = recordings;
-	const lines = [`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`];
-	if (largest === 1) return lines;
-	lines.push(
-		`  Distinct Starts ${total - cases + roots}`,
-		`  Largest group: ${largest} of ${total} Cases share a common ancestor Turn.`,
-	);
-
-	if (largest === total) {
-		lines.push(
-			test === 'non-regression'
-				? '  One shared start. Independent starts must have matching cases in the pin.'
-				: '  One shared start. More runs reuse the same opening. Add independent starts.',
-		);
-	}
-
-	return lines;
-}
-
 /**
  * The tokens of each kind of session that spent any. Each harness that ran a kind gets one table. The
- * judge votes can run on another harness than the agents and the recordings. The tokens of two
+ * judge votes can run on another harness than the agents. The tokens of two
  * harnesses do not add up. Each harness therefore has its own total, when it has more than one row.
  * An unknown cost stays blank. The cost keeps four decimals because tokens are billed per million.
  */
-function usageLines({ cost: { agent, judge, recording }, settings }: Report, paint: Paint) {
+function usageLines({ cost: { agent, judge }, settings }: Report, paint: Paint) {
 	const kinds = [
 		{ label: 'Agents', harness: settings.run.harness, totals: agent },
 		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
-		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
 	].filter(({ totals }) => hasSpent(totals));
 
 	const facets = Map.groupBy(kinds, ({ harness }) => harness)
@@ -1174,14 +1071,9 @@ function totalOf(kinds: readonly KindTotals[]) {
 			({ cacheCreationInputTokens }) => cacheCreationInputTokens,
 		),
 	};
-	const costs = kinds.reduce<number[]>((known, { costUsd }) => {
-		if (typeof costUsd === 'number') known.push(costUsd);
-		return known;
-	}, []);
-	return costs.length === kinds.length ? { ...tokens, costUsd: fsum(costs) } : tokens;
+	const costUsd = knownTotal(kinds.values().map(({ costUsd }) => costUsd));
+	return typeof costUsd === 'undefined' ? tokens : { ...tokens, costUsd };
 }
-
-type WarnedSession = Pick<FinishedRun, 'pessimized' | 'disclosed'>;
 
 interface Listing {
 	readonly label: string;
@@ -1191,7 +1083,7 @@ interface Listing {
 /** A run or a group of runs with one outcome. It carries the lines that explain the outcome. */
 interface Entry {
 	readonly label: string;
-	/** Absent for a section without a score column. */
+	/** Absent for a section without scores. */
 	readonly score?: Cell;
 	readonly details: readonly string[];
 }
