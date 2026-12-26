@@ -50,7 +50,7 @@ interface RolloutFacts {
 
 interface FinishedSession {
 	readonly rollouts: readonly Rollout[];
-	/** The rollout of the recording that the session continued. */
+	/** The rollout that the session continued. */
 	readonly restored: Rollout | undefined;
 	/** Absent when the turn never started a thread. */
 	readonly main: string | undefined;
@@ -99,7 +99,7 @@ async function openRollout({ name, file }: Rollout, main: string | undefined, re
 	return { name, boundary, entries } satisfies RolloutLog;
 }
 
-/** Codex appends to the copy of the recorded file. Count its lines before the new turn. */
+/** Codex appends to the copy of the earlier rollout. Count its lines before the new turn. */
 export async function countInherited(
 	lines: AsyncGenerator<string>,
 	recorded: AsyncIterable<string>,

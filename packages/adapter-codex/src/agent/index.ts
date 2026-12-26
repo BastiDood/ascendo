@@ -7,7 +7,7 @@ import { serveTools } from '#servers.ts';
 import { codexFor, configureCodex, runTurn, threadOptions, type Sandbox } from '#session/index.ts';
 import type { CodexSettings } from '#settings.ts';
 
-import { recordingOf, writeHistory } from './history.ts';
+import { writeHistory } from './history.ts';
 import { installPlugins } from './plugins/index.ts';
 import { listRollouts } from './rollouts.ts';
 import { readThreads } from './threads/index.ts';
@@ -24,7 +24,6 @@ export async function runAgent(
 		plugins,
 		servers,
 		continues,
-		record,
 		raw,
 		signal,
 		onTotals,
@@ -34,11 +33,11 @@ export async function runAgent(
 	const mcpServers = await serveTools(resources, servers);
 	const { skills, config } = await installPlugins(state, plugins);
 	const roots = [state];
-	// The history names the skills below each recorded home. A session can run them there.
+	// The history names the skills below each earlier home. A session can run them there.
 	if (typeof continues !== 'undefined' && plugins.length > 0) {
-		const recorded = continues.places.map(({ state }) => state);
+		const earlier = continues.places.map(({ state }) => state);
 		const installs = await settleAll(
-			recorded.map(
+			earlier.map(
 				async codexHome =>
 					await sandbox.installs.getOrInsertComputed(
 						codexHome,
@@ -46,8 +45,8 @@ export async function runAgent(
 					),
 			),
 		);
-		roots.push(...recorded);
-		for (const { skills: recordedSkills } of installs) skills.push(...recordedSkills);
+		roots.push(...earlier);
+		for (const { skills: earlierSkills } of installs) skills.push(...earlierSkills);
 	}
 
 	const environment = await configureCodex(
@@ -90,15 +89,10 @@ export async function runAgent(
 	outcome.totals = turn.totals;
 	outcome.delegated = { usage: delegated };
 
-	// Only a completed turn leaves a rollout that a later turn can continue.
-	if (record && typeof main !== 'undefined') {
-		outcome.recording = recordingOf(main, rollouts);
-	}
-
 	return outcome;
 }
 
-/** A new thread or the recorded thread in a rollout of its own. It also returns that rollout. */
+/** A new thread or the resumed thread in a rollout of its own. It also returns that rollout. */
 async function threadFor(
 	codex: Codex,
 	options: ThreadOptions,

@@ -24,7 +24,6 @@ export async function runAgent(
 		plugins,
 		servers,
 		continues,
-		record,
 		raw,
 		signal,
 		onTotals,
@@ -38,7 +37,7 @@ export async function runAgent(
 		forwardSubagentText: true,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },
 	};
-	// Forked, so that the recorded session stays the same.
+	// The fork leaves the stored history as it is.
 	if (typeof continues !== 'undefined') {
 		await writeHistory(home, continues);
 		options.resume = continues.id;
@@ -93,10 +92,6 @@ export async function runAgent(
 	if (session.hidesName) outcome.unmapped = true;
 	if (typeof started === 'string') outcome.main = started;
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
-	if (record && typeof started !== 'undefined') {
-		const history = histories.find(({ id }) => id === started);
-		if (typeof history !== 'undefined') outcome.recording = history;
-	}
 	if (
 		typeof continues !== 'undefined' &&
 		lostReasoning(session.messages.values().filter(message => message.type === 'assistant'))

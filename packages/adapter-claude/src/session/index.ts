@@ -56,14 +56,14 @@ export interface Sandbox {
 	readonly credentials: Credentials;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
-	/** The spellings of a path on this machine, which a recording leaves out and restores. */
+	/** The spellings of a path on this machine, which a stored history leaves out and restores. */
 	readonly spell: Spell;
 	readonly machine: Machine;
 }
 
 /**
  * `CLAUDE_CODE_PROJECT_DIR_NAME` of every session. Each session has a config directory of its own
- * so that one name never collides and the session file of a recording sits at a known path.
+ * so that one name never collides and the file of a resumed session sits at a known path.
  */
 export const PROJECT = 'session';
 
@@ -264,7 +264,7 @@ export function configOf(home: string) {
 	return join(home, '.claude');
 }
 
-/** The recorded history stays the same. New facts thus come with the prompt. */
+/** The resumed history stays the same. New facts thus come with the prompt. */
 function contextHooks(input: SessionOptions): Options['hooks'] {
 	if (input.kind === 'judge' || typeof input.context === 'undefined') return {};
 

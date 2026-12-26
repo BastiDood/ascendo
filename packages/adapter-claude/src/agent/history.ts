@@ -29,7 +29,7 @@ export async function listHistories(home: string, session: string) {
 	return histories;
 }
 
-/** The session forks this copy so that the recording stays the same for every session. */
+/** The session forks this copy. The stored history thus stays the same. */
 export async function writeHistory(home: string, { id, file }: ResumableHistory) {
 	const copy = pathOf(home, id);
 	await mkdir(dirname(copy), { recursive: true });
@@ -37,7 +37,7 @@ export async function writeHistory(home: string, { id, file }: ResumableHistory)
 }
 
 /**
- * The recorded calls name files by absolute paths in the old workspaces. Claude reuses such a path
+ * The earlier calls name files by absolute paths in the old workspaces. Claude reuses such a path
  * unless it learns that the files moved.
  */
 export function movedWorkspace(cwd: string, places: readonly Pick<SessionPlace, 'cwd'>[]) {

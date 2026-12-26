@@ -78,6 +78,11 @@ export interface Score {
 export interface GraderSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
 	readonly zeroOnFailure?: boolean;
+	/**
+	 * End the conversation when this Grader scores below 1. Each Run of a later Case that sends this
+	 * message then scores 0 without its own message. It has no effect on the Runs of its own Case.
+	 */
+	readonly blockOnFailure?: boolean;
 	readonly enforcement?: GraderEnforcement;
 }
 
@@ -93,12 +98,6 @@ export interface Grader extends GraderSettings {
 	 */
 	readonly cache?: boolean;
 	readonly check: Assertion | Metric;
-}
-
-/** The default export of a Turn's TypeScript assertion. */
-export interface TurnAssertion {
-	readonly cache?: boolean;
-	readonly check: Assertion;
 }
 
 export type Evaluation<T> = T | Promise<T>;

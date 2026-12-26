@@ -8,7 +8,6 @@ export type {
 	MetricResult,
 	FailureRate,
 	ResolutionRate,
-	TurnAssertion,
 	WorkspaceView,
 	PassRate,
 	GraderSettings,

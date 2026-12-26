@@ -83,7 +83,7 @@ export class TurnRecord {
 
 /**
  * The tokens of the thread without a price. Because the thread reports its totals, a continued
- * session also counts what its recording spent, which the Runner subtracts.
+ * session also counts what the messages before it spent, which the Runner subtracts.
  */
 function totalsOf(model: string, usage: Usage) {
 	return { usage: { [model]: tokensOf(usage) } } satisfies Totals;

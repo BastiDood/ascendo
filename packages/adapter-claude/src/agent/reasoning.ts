@@ -8,7 +8,7 @@ export interface Reply {
 }
 
 /**
- * The first request of the main thread sends the recorded history. The API reports each thinking
+ * The first request of the main thread sends the resumed history. The API reports each thinking
  * block that it dropped from it, such as after a change of the account.
  */
 export function lostReasoning(replies: Iterable<Reply>) {

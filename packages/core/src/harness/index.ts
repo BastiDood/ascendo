@@ -56,14 +56,12 @@ export interface AgentRun<Settings extends AdapterSettings = AdapterSettings>
 	readonly prompt: string;
 	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
 	readonly plugins: readonly AgentPlugin[];
-	/** The recorded turn that this session continues. */
+	/** The history of the message before. */
 	readonly continues?: ContinuedHistory;
-	/** A recorded turn keeps its history, which the outcome returns as `recording`. */
-	readonly record: boolean;
 }
 
 /**
- * The history of a recorded turn as the harness wrote it. The Runner replaces only a printed
+ * The history of a session as the harness wrote it. The Runner replaces only a printed
  * credential before it stores the history. The model keeps its reasoning and the provider keeps its
  * prompt cache only while every byte and the ID stay the same.
  */
@@ -75,11 +73,11 @@ export interface ResumableHistory {
 
 /** The harness continues a copy below `home` so that the history stays the same for every session. */
 export interface ContinuedHistory extends ResumableHistory {
-	/** The directories of each session that recorded a part of the history, the latest first. */
+	/** The directories of each session that wrote a part of the history, the latest first. */
 	readonly places: readonly SessionPlace[];
 }
 
-/** A history keeps naming files in the directories of the session that recorded it. Both are gone. */
+/** A history keeps naming files in the directories of the session that wrote it. Both are gone. */
 export interface SessionPlace extends Pick<SessionHome, 'cwd'> {
 	readonly state: string;
 }
@@ -131,6 +129,7 @@ export interface History extends ResumableHistory {
 }
 
 export interface AgentOutcome {
+	/** The ID of the history that the next message continues; absent when the session never started. */
 	readonly main?: string;
 	readonly histories: readonly History[];
 	/**
@@ -139,12 +138,10 @@ export interface AgentOutcome {
 	 */
 	readonly invoked: readonly Invoked[];
 	readonly session: HarnessDescription;
-	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
+	/** What the session reported in total, including what a resumed history carried; absent without a result. */
 	readonly totals?: Totals;
 	/** What the subagents of this session spent. Present only when `totals` leaves them out. */
 	readonly delegated?: Totals;
-	/** The history of a recorded turn; absent when the session never started. */
-	readonly recording?: ResumableHistory;
 	/** The provider reported that it dropped reasoning of the history that this session continues. */
 	readonly lostReasoning?: boolean;
 	/** The session named a skill or an agent that the adapter could not map. It can be any of a loaded plugin. */
@@ -304,9 +301,9 @@ export interface Harness<
 	readonly runtime: Runtime;
 	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
-	/** The defaults for cases and turns. The keys, reports, and pins hold these settings. */
+	/** The defaults for Cases. The keys, reports, and pins hold these settings. */
 	readonly settings: Agent;
-	/** Checks the section of this harness in the front matter of a case or turn. */
+	/** Checks the section of this harness in the front matter of a Case. */
 	readonly overrides: StandardSchemaV1<unknown, OverridesOf<Agent>>;
 	/** Defaults and accepted overrides for votes when they differ from those of agent sessions. */
 	readonly voting?: Voting<Vote>;

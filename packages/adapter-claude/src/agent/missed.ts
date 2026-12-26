@@ -67,7 +67,7 @@ export async function readMissed({ session, histories, started, streamed }: Stor
 	const missed: (MissedMessage | MissedContext)[] = [];
 	for (const { id, file } of histories) {
 		const agent = agents.get(id);
-		// The stream holds the prompt of a session. Whatever comes before it belongs to a recording.
+		// The stream holds the prompt of a session. Whatever comes before it belongs to an earlier message.
 		if (typeof agent === 'undefined' && id !== session) continue;
 
 		// oxlint-disable-next-line no-await-in-loop -- one history at a time bounds the open files
@@ -145,7 +145,7 @@ export function* missedIn(
 	{ messages, streamed, facts }: KnownMessages,
 	agent?: StartedAgent,
 ) {
-	// A conversation before the prompt belongs to a recording.
+	// A conversation before the prompt belongs to an earlier message.
 	let began = typeof agent !== 'undefined';
 	const waiting: Writable<MissedMessage | MissedContext>[] = [];
 	for (const { uuid: id, sessionId = '', attachment, rendered } of entries) {

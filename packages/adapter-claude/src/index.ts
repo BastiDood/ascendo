@@ -40,7 +40,7 @@ const VOTE_DEFAULTS = Object.freeze({
 
 /**
  * Claude Code through the Claude Agent SDK with the fake servers in this process.
- * A Case or Turn overrides the defaults under the Harness ID. Votes have fixed built-in tools.
+ * A Case overrides the defaults under the Harness ID. Votes have fixed built-in tools.
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 	let configured: ClaudeOverrides;

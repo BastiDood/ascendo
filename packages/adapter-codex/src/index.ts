@@ -39,7 +39,7 @@ const VOTE_DEFAULTS = Object.freeze({
 } satisfies CodexVoteSettings);
 
 /**
- * Codex through the Codex SDK with the fake servers in this process. A case or turn overrides
+ * Codex through the Codex SDK with the fake servers in this process. A Case overrides
  * the defaults under the harness ID. Votes have fixed built-in tools. Codex reports tokens but no price.
  */
 export function codex({ id = 'codex', judge, ...given }: CodexOptions = {}) {
@@ -97,5 +97,4 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions = {}) {
 
 export { MissingCredentialsError } from './credentials.ts';
 export { PluginLoadError } from './plugin/manifests.ts';
-export { MissingRolloutError } from './agent/history.ts';
 export type { CodexSettings } from './settings.ts';

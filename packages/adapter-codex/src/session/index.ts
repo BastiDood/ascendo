@@ -34,7 +34,7 @@ export interface Sandbox {
 	/** The `SKILL.md` files of the user that every session disables, listed once from the host. */
 	readonly userSkills: () => Promise<readonly string[]>;
 	/**
-	 * The installs in the recorded Codex homes by their path. A history names the plugins there. The
+	 * The installs in the earlier Codex homes by their path. A history names the plugins there. The
 	 * sessions that continue it share each install.
 	 */
 	readonly installs: Map<string, Promise<Install>>;
@@ -153,7 +153,7 @@ export function isolation(
 }
 
 /**
- * Only agent Sessions and Recordings can write to the workspace and read the installed Plugins. Passing
+ * Only agent Sessions can write to the workspace and read the installed Plugins. Passing
  * `--sandbox` would replace this profile. `:tmpdir` is the `TMPDIR` of the process.
  */
 export function permissionProfile(

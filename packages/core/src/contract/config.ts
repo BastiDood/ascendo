@@ -24,17 +24,15 @@ export interface Config {
 	readonly harness: readonly HarnessConfig[];
 	/** The schema layer of the fake servers. Without one, `db` is a `DatabaseSync` and `+schema.ts` is an error. */
 	readonly database?: DatabaseProvider;
-	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
+	/** The most sessions that run at the same time: agent sessions and judge votes together. Defaults to 1. */
 	readonly concurrency?: number;
-	/** Validate all selected Recordings before running Cases. A failure stops every Harness. Defaults to false. */
-	readonly stopOnRecordingFailure?: boolean;
 	/**
 	 * The most runs of each case in each condition that `full` plans for a role. A first wave of 3 runs
 	 * sizes a second wave, so that the verdict detects an effect of 10 points with 80% power, up to this
 	 * limit. The First Wave sets the minimum of 3. Defaults to 5.
 	 */
 	readonly maxRuns?: number;
-	/** Defaults for root Cases and root Turns. Each selection defaults to all. */
+	/** Defaults for root Cases. Each selection defaults to all. */
 	readonly session?: {
 		/** Fake Server IDs. An empty list selects none. */
 		readonly servers?: readonly string[];
