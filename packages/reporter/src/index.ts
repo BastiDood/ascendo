@@ -26,15 +26,7 @@ export {
 	type GateInput,
 	type EnforcementIssue,
 } from './enforcement.ts';
-export {
-	PARTS,
-	partLabel,
-	pinConflictText,
-	shortReportId,
-	staleText,
-	triggerName,
-	type Part,
-} from './labels.ts';
+export { partLabel, pinConflictText, shortReportId, staleText, triggerName } from './labels.ts';
 export { difference, rate, type Difference, type PassCount } from './rates.ts';
 export { ROLES, roleLabel, roleTitle, type Role } from './role.ts';
 export {
@@ -51,6 +43,8 @@ export {
 	Pessimization,
 	PinConflict,
 	PinInputs,
+	PARTS,
+	type Part,
 	PinTally,
 	PlannedInputs,
 	PluginDetails,

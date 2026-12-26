@@ -1,6 +1,6 @@
 import { CONDITIONS, type Mode } from '@ascendo/reporter';
 
-import { FIRST_WAVE } from './wave.ts';
+import { FIRST_WAVE } from '#score/wave.ts';
 
 export const REFRESH_SCOPES = ['all', ...CONDITIONS] as const;
 export type { Mode };

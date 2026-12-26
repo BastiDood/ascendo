@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { ComparisonDecision } from './comparisons.ts';
 import { CONDITIONS } from './condition.ts';
-import { PARTS } from './labels.ts';
 import {
 	ComparedCaseSummary,
 	ComparedRoleSummary,
@@ -393,6 +392,10 @@ const SettingChange = z.strictObject({
 	from: Value.exactOptional(),
 	to: Value.exactOptional(),
 });
+
+export type Part = (typeof PARTS)[number];
+/** The two uses of a Harness in one Invocation. */
+export const PARTS = ['run', 'judge'] as const;
 
 export type PinChange = Readonly<z.infer<typeof PinChange>>;
 const PinChange = z.discriminatedUnion('input', [

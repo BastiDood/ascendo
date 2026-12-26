@@ -1,4 +1,4 @@
-import { isolate } from '#isolate.ts';
+import { isolate } from '#isolate/index.ts';
 
 import { bindRun } from './execute.ts';
 

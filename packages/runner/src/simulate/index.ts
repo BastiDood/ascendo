@@ -1,7 +1,5 @@
-import { isCounted } from '@ascendo/reporter';
+import { isCounted, CONDITIONS, type Condition, type Role } from '@ascendo/reporter';
 
-import { CONDITIONS, type Condition } from '#run/condition.ts';
-import type { Role } from '#run/role.ts';
 import {
 	hypothesisOf,
 	judgeRole,
@@ -13,8 +11,8 @@ import {
 	type RoleVerdict,
 	type SizedRun,
 	type Tally,
-} from '#run/score/index.ts';
-import { DEFAULT_MAX_RUNS } from '#run/wave.ts';
+} from '#score/index.ts';
+import { DEFAULT_MAX_RUNS } from '#score/wave.ts';
 
 import { runWaves } from './waves.ts';
 

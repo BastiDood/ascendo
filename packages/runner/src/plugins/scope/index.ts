@@ -1,0 +1,225 @@
+import { isUtf8 } from 'node:buffer';
+
+import { isInert, splitFrontMatter } from '@ascendo/adapter/plugin';
+import type { TriggerKind } from '@ascendo/core';
+import type {
+	ExcerptId,
+	ExcerptKey,
+	ExcerptPart,
+	PluginFiles,
+	PluginScope,
+	Root,
+} from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
+import type { UnknownRecord } from 'type-fest';
+
+import { digestEntries, digestOpen, digestValue, hashFile } from '#digest.ts';
+import type { ResolvedScope } from '#plugins/reads/index.ts';
+
+import { hashListed, withoutMetadata } from './metadata.ts';
+
+/** A plugin with its plugin scope for one harness. */
+export interface ScopedPlugin extends PluginFiles {
+	readonly scope: ResolvedScope;
+}
+
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const encoder = new TextEncoder();
+
+/** The plugin scope that a harness gives a plugin breaks the rules of the contract. Such a scope is a bug of the adapter. */
+export function checkScope(
+	harness: string,
+	{ name, files }: PluginFiles,
+	{ excerpts }: Pick<PluginScope, 'excerpts'>,
+) {
+	const claimed = new Map<string, Set<ExcerptPart>>();
+	// The `Skill` tool and the `Agent` tool look up their names apart. A skill and an agent can share one.
+	const named = new Set<`${TriggerKind}:${string}`>();
+	const invoked = new Set<ExcerptKey>();
+	for (const { path, part, activation } of excerpts) {
+		if (!files.has(path)) throw fail(`has an excerpt of ${path}, which is no listed file.`);
+		if (part !== 'file' && !isInert(path)) {
+			throw fail(`splits ${path}, which is no Markdown file.`);
+		}
+
+		const parts = claimed.getOrInsertComputed(path, () => new Set<ExcerptPart>());
+		const other = parts.values().find(kind => overlaps(kind, part));
+		if (typeof other !== 'undefined') {
+			throw fail(`gives the ${part} of ${path} an excerpt beside its ${other}.`);
+		}
+
+		parts.add(part);
+
+		if (typeof activation === 'undefined') continue;
+
+		const { kind, names } = activation;
+		invoked.add(`${part}:${path}`);
+		for (const own of names) {
+			const key = `${kind}:${own}` as const;
+			if (named.has(key)) throw fail(`gives two ${kind} excerpts the name ${own}.`);
+			named.add(key);
+		}
+	}
+
+	for (const { path, part, activation } of excerpts) {
+		const unknown = activation?.includes.find(key => !invoked.has(key));
+		if (typeof unknown !== 'undefined') {
+			throw fail(
+				`has the ${part} of ${path} include ${unknown}, which the harness never loads.`,
+			);
+		}
+	}
+
+	function fail(problem: string) {
+		return new Error(
+			`The plugin scope of the harness \`${harness}\` for plugin \`${name}\` ${problem}`,
+		);
+	}
+}
+
+/** A whole file overlaps each of its halves. */
+function overlaps(a: ExcerptPart, b: ExcerptPart) {
+	return a === b || a === 'file' || b === 'file';
+}
+
+/** The digests of a plugin under its plugin scope for one harness, which the keys and the stored observations cover. */
+export interface PluginDigests {
+	/** The files and the entry as the copy has them. */
+	readonly full: string;
+	/** The surface of the plugin alone before execution spreads over its set. */
+	readonly surface: string;
+	readonly scope: string;
+	/** The plugin is opaque. */
+	readonly opaque: boolean;
+	/** The digest of each excerpt that the scope lists by its ID. */
+	readonly excerpts: ReadonlyMap<ExcerptId, string>;
+}
+
+/**
+ * Every digest of a plugin under its scope. `full` is the `fullDigest` of its
+ * files, which no scope changes. A copy thus hashes them once for every harness.
+ */
+export function pluginDigests(plugin: ScopedPlugin, full: string) {
+	const { scope, entry } = plugin;
+	const excerpts = new Map<ExcerptId, string>();
+	const parts = Object.fromEntries(surfaceParts(plugin, excerpts));
+	const surface =
+		typeof entry === 'undefined'
+			? digestValue({ parts })
+			: digestOpen({ parts, entry: withoutMetadata(entry) });
+	return {
+		full,
+		surface,
+		scope: scopeDigest(scope),
+		opaque: scope.code === null,
+		excerpts,
+	} satisfies PluginDigests;
+}
+
+/** Digest Excerpts alongside the parts of each file that remain on the surface. */
+function* surfaceParts({ name, files, scope }: ScopedPlugin, excerpts: Map<ExcerptId, string>) {
+	const byPath = Map.groupBy(scope.excerpts, ({ path }) => path);
+	for (const [path, content] of files) {
+		const claimed = new Set<ExcerptPart>();
+		const listed = byPath.get(path);
+		if (typeof listed !== 'undefined') {
+			for (const { part, activation } of listed) {
+				excerpts.set(`${name}:${part}:${path}`, hashPart(path, content, part));
+				if (activation?.surface !== true) claimed.add(part);
+			}
+		}
+
+		const kinds = surfaceKinds(claimed);
+		if (kinds.length === 0) continue;
+
+		yield [
+			path,
+			Object.fromEntries(kinds.map(kind => [kind, hashPart(path, content, kind)])),
+		] as const;
+	}
+}
+
+/** What the listed excerpts leave of a file: all of it, the half of a Markdown file that they do not list, or nothing. */
+function surfaceKinds(claimed: ReadonlySet<ExcerptPart>) {
+	if (claimed.size === 0) return ['file'] as const;
+	return claimed.has('file')
+		? []
+		: (['front', 'body'] as const).filter(kind => !claimed.has(kind));
+}
+
+/**
+ * The digest of the files and the entry as the copy has them: the surface digest of a plugin whose
+ * set runs code and the digest of a plugin that a session observed whole.
+ */
+export function fullDigest({ files, entry }: PluginFiles) {
+	const entries = files
+		.entries()
+		.map(([path, content]) => ({ path, hash: hashListed(path, content) }));
+	return withEntry(digestEntries(entries), entry);
+}
+
+/** The digest of the files of a plugin, together with the entry that lists it. */
+function withEntry(files: string, entry: UnknownRecord | undefined) {
+	return typeof entry === 'undefined'
+		? files
+		: digestOpen({ files, entry: withoutMetadata(entry) });
+}
+
+const NO_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, ReadonlySet<string>>();
+
+/**
+ * The digest of the shape of a scope and of the declared reads of its plugin. An adapter that
+ * classifies the same files differently changes it. So does a declaration that reaches other files.
+ * No observation of the old shape is then reused. Sets are sorted so that their order does not
+ * matter. The full digest of an opaque plugin is in the chain key.
+ */
+export function scopeDigest({ excerpts, roots, code }: ResolvedScope) {
+	const { programs = [], events = NO_READS, closures = NO_READS } = code ?? {};
+	return digestValue({
+		excerpts: excerpts
+			.map(({ path, part, activation }) => ({
+				key: `${part}:${path}`,
+				activation:
+					typeof activation === 'undefined'
+						? null
+						: {
+								kind: activation.kind,
+								names: activation.names.toSorted(ascending),
+								includes: activation.includes.toSorted(ascending),
+								executes: activation.executes,
+								surface: activation.surface,
+							},
+			}))
+			.sort(({ key: a }, { key: b }) => ascending(a, b)),
+		opaque: code === null,
+		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
+		programs: programs.toSorted(ascending),
+		events: reachedBy(events),
+		reads: reachedBy(closures),
+	});
+}
+
+/** Each key with the files that it reaches in one order. */
+function reachedBy(reaches: ReadonlyMap<string, ReadonlySet<string>>) {
+	return reaches
+		.entries()
+		.map(([key, reached]) => ({
+			key,
+			reached: reached.values().toArray().sort(ascending),
+		}))
+		.toArray()
+		.sort(({ key: a }, { key: b }) => ascending(a, b));
+}
+
+function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root) {
+	const byMarker = ascending(a, b);
+	return byMarker === 0 ? ascending(c, d) : byMarker;
+}
+
+/** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */
+function hashPart(path: string, content: Uint8Array, kind: ExcerptPart) {
+	if (kind === 'file' || !isUtf8(content)) return hashListed(path, content);
+
+	const halves = splitFrontMatter(decoder.decode(content));
+	return hashFile(encoder.encode(halves[kind]));
+}

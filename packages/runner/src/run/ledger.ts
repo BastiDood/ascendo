@@ -1,7 +1,7 @@
 import type { CostTotals } from '@ascendo/reporter';
 import { Adder } from 'd3-array';
 
-import { ownTotals, type SessionKind, type TokenUsage, type Totals } from './session.ts';
+import { ownTotals, type SessionKind, type TokenUsage, type Totals } from '#session/index.ts';
 
 export type { KindTotals } from '@ascendo/reporter';
 export type { CostTotals };

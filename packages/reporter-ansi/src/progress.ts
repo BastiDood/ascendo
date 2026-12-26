@@ -9,7 +9,7 @@ import {
 	type RunRecord,
 } from '@ascendo/reporter';
 
-import type { Paint } from './output.ts';
+import type { Paint } from './output/index.ts';
 
 /** One line per finished run; the details wait for the report, where no other run interleaves. */
 export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {

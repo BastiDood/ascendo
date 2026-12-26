@@ -370,7 +370,7 @@ Ascendo excludes these by design. No change is planned.
 - Exposing the final Workspace to a Harness through a read-only `node:vfs` mount. The mount belongs to its Node process. Harness Sessions use a real directory.
 - The built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is. Claude Code loads its built-in plugins in every Session. Only a hard-coded list of their keys would turn them off.
 - A Markdown file of a Plugin that a Session runs as a script, as in `bash notes.md`. Every Markdown file is text.
-- A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/runner/src/run/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
+- A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/runner/src/run/conversation/send/capture/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
 
 ## Sources
 

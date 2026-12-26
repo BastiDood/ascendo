@@ -12,17 +12,17 @@ import {
 	localDirectory,
 	resumeDirectory,
 } from '#artifacts.ts';
-import { ifExists, listFiles, removeTree } from '#run/files.ts';
-import { codeDigests, graderSources, judgeDigests } from '#run/grade/index.ts';
-import { planConversations } from '#run/plan/index.ts';
-import { forEachInPool } from '#run/pool/index.ts';
-import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
-import { observationDigests } from '#run/reuse.ts';
-import { selectCases } from '#run/select.ts';
-import { AgentSettings, resolveSettings } from '#run/settings.ts';
-import { digestStarts } from '#run/starts.ts';
-import { Store } from '#run/store.ts';
-import { TemporaryDirectory } from '#run/temporary.ts';
+import { ifExists, listFiles, removeTree } from '#files/index.ts';
+import { codeDigests, graderSources, judgeDigests } from '#grading/index.ts';
+import { forEachInPool } from '#pool/index.ts';
+import { observationDigests } from '#reuse/index.ts';
+import { Store } from '#store/index.ts';
+import { harnessCopies, prepareSuite, type SuiteSource } from '#suite/index.ts';
+import { planConversations } from '#suite/plan.ts';
+import { selectCases } from '#suite/select.ts';
+import { AgentSettings, resolveSettings } from '#suite/settings.ts';
+import { digestStarts } from '#suite/starts.ts';
+import { TemporaryDirectory } from '#temporary.ts';
 
 import {
 	keptSessions,

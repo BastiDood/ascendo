@@ -18,7 +18,7 @@ This package executes Invocations and owns the Store, reports on disk, and Pins.
 ## Store
 
 - Write every entry of the Store into the staging directory of the Harness and move it to a path that does not exist yet. A reader must never see an interrupted write. A listing of a Chain must never see one either.
-- Move an entry of the Store only through the `move` of `#run/files.ts`. It retries through `graceful-fs`. Windows Defender holds new files open for a moment. A plain `rename` of their directory then fails with `EPERM`.
+- Move an entry of the Store only through the `move` of `#files/index.ts`. It retries through `graceful-fs`. Windows Defender holds new files open for a moment. A plain `rename` of their directory then fails with `EPERM`.
 - Never change a stored Session. Another machine can hold the same one. Add a file beside it instead.
 - Delete an entry only by moving it into the staging directory first. Windows refuses to move a directory that holds an open file.
 - Delete a Session of a Chain in use only through the operation that also records its Reach. Without the record, an edit would no longer rule out the Sessions from before it.

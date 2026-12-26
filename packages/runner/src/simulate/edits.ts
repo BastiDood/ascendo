@@ -1,5 +1,5 @@
-import { reusableSessions, type ReusableSession } from '#run/reuse.ts';
-import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
+import { reusableSessions, type ReusableSession } from '#reuse/index.ts';
+import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#score/wave.ts';
 
 import { runTrial, type Draw, type Outcome, type Random } from './index.ts';
 

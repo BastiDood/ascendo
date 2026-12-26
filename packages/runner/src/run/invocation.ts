@@ -1,23 +1,24 @@
+import type { Machine, PathMap } from '@ascendo/adapter/locations';
 import type { Memo } from '@ascendo/adapter/memo';
 import type { Runtime } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
+import type { Condition } from '@ascendo/reporter';
 
-import type { Sandbox } from './agent/index.ts';
-import type { Condition } from './condition.ts';
-import type { DatabaseTemplate } from './database.ts';
-import type { FinalWorkspaces } from './finals/index.ts';
-import type { CodeDigests, JudgeDigests } from './grade/index.ts';
-import type { MachineNames } from './leak.ts';
-import type { PathTrie } from './mention/index.ts';
-import type { ExcerptIndex } from './observe/index.ts';
-import type { Machine, PathMap } from './paths/index.ts';
-import type { ScopedCopy } from './plugin/index.ts';
+import type { DatabaseTemplate } from '#database/index.ts';
+import type { CodeDigests, JudgeDigests } from '#grading/index.ts';
+import type { PathTrie } from '#mentions/index.ts';
+import type { ScopedCopy } from '#plugins/index.ts';
+import type { Server } from '#servers/index.ts';
+import type { Store } from '#store/index.ts';
+import type { AgentSettings, Settings } from '#suite/settings.ts';
+import type { StartCopy, StartOrigin } from '#suite/starts.ts';
+import type { HarnessVersions } from '#versions/index.ts';
+
+import type { FinalWorkspaces } from './conversation/grade/workspaces/index.ts';
+import type { ExcerptIndex } from './conversation/send/capture/observe/index.ts';
+import type { Sandbox } from './conversation/send/launch/agent.ts';
+import type { MachineNames } from './privacy.ts';
 import type { Scheduler } from './schedule.ts';
-import type { Server } from './servers/index.ts';
-import type { AgentSettings, Settings } from './settings.ts';
-import type { HarnessVersions } from './stale.ts';
-import type { StartCopy, StartOrigin } from './starts.ts';
-import type { Store } from './store.ts';
 
 /** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
 export interface ObservedCopy extends ScopedCopy {

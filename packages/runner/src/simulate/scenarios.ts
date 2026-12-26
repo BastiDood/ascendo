@@ -1,5 +1,6 @@
-import type { Role } from '#run/role.ts';
-import { scoreRun } from '#run/score/index.ts';
+import type { Role } from '@ascendo/reporter';
+
+import { scoreRun } from '#score/index.ts';
 
 import { CONVERSATIONS } from './conversations.ts';
 import { selectedEdit, successiveEdits } from './edits.ts';

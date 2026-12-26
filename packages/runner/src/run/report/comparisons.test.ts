@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { caseOf, checkOf, judgeOf } from '#run/discover/case.fixture.ts';
-import { blockedGrades } from '#run/grade/index.ts';
+import { blockedGrades } from '#run/conversation/grade/index.ts';
+import { caseOf, checkOf, judgeOf } from '#suite/discover/cases/case.fixture.ts';
 
 import { caseEnforcement, decideComparison } from './comparisons.ts';
 

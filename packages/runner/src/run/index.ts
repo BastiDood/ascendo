@@ -4,37 +4,36 @@ import { basename, join } from 'node:path';
 import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { RateLimit } from '@ascendo/core/harness';
+import { CONDITIONS, ROLES, type Role } from '@ascendo/reporter';
 
-import { writeReport } from '#report.ts';
+import { createTemplate } from '#database/index.ts';
+import { codeDigests, graderSources, judgeDigests } from '#grading/index.ts';
+import { writeReport } from '#reports/file.ts';
+import { observationDigests } from '#reuse/index.ts';
+import { plannedRuns, sizedCasesOf, waveStopOf, type WaveStop } from '#score/index.ts';
+import { FIRST_WAVE } from '#score/wave.ts';
+import type { DigestedServer } from '#servers/index.ts';
+import { Store } from '#store/index.ts';
+import type { Case, ConfigExport } from '#suite/discover/index.ts';
+import { harnessCopies, prepareSuite } from '#suite/index.ts';
+import { planConversations } from '#suite/plan.ts';
+import { selectCases } from '#suite/select.ts';
+import { AgentSettings, resolveSettings } from '#suite/settings.ts';
+import { copyStarts } from '#suite/starts.ts';
+import { TemporaryDirectory } from '#temporary.ts';
 
-import { CONDITIONS } from './condition.ts';
 import type { EvaluationOptions, HarnessReport, RunOptions } from './contract.ts';
+import { FinalWorkspaces } from './conversation/grade/workspaces/index.ts';
 import { Conversation, type ProgressEvents, type WaveBudget } from './conversation/index.ts';
-import { createTemplate } from './database.ts';
-import type { Case, ConfigExport } from './discover/index.ts';
-import { FinalWorkspaces } from './finals/index.ts';
-import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
-import { machineNames, restoring } from './leak.ts';
 import { Ledger } from './ledger.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
-import { preparePins, type PreparePin } from './pin/prepare/index.ts';
-import { planConversations } from './plan/index.ts';
-import { harnessCopies, prepareSuite } from './prepare.ts';
+import { preparePins, type PreparePin } from './prepare-pin/index.ts';
+import { machineNames, restoring } from './privacy.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport } from './report/index.ts';
-import { observationDigests } from './reuse.ts';
-import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { plannedRuns, sizedCasesOf, waveStopOf, type WaveStop } from './score/index.ts';
-import { selectCases } from './select.ts';
-import type { DigestedServer } from './servers/index.ts';
-import { AgentSettings, resolveSettings } from './settings.ts';
-import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
-import { Store } from './store.ts';
-import { TemporaryDirectory } from './temporary.ts';
-import { FIRST_WAVE } from './wave.ts';
 
 /** What every harness of the invocation shares: the suite, the scheduler, and the stop for a failure. */
 interface SharedRun extends Pick<

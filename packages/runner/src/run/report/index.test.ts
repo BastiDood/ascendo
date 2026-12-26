@@ -14,9 +14,9 @@ import {
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
-import { caseGrades, type GradeResult } from '#run/grade/index.ts';
-import { pinSourceOf } from '#run/pin/manage/source.ts';
-import { scoreRun } from '#run/score/index.ts';
+import { pinSourceOf } from '#pin/source.ts';
+import { caseGrades, type GradeResult } from '#run/conversation/grade/index.ts';
+import { scoreRun } from '#score/index.ts';
 
 import { caseEnforcement, type EnforcedRun, type Limit } from './comparisons.ts';
 import { type ReportInput, buildReport } from './index.ts';

@@ -1,9 +1,9 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { Except, NonEmptyTuple, Promisable, UnknownRecord } from 'type-fest';
 
-import type { AdapterSettings } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
+import type { AdapterSettings } from '#contract/settings.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
 
 import type { SessionRecord, Thread } from './records.ts';

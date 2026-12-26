@@ -11,6 +11,9 @@
 	"bugs": {
 		"url": "https://github.com/BastiDood/ascendo/issues"
 	},
+	"imports": {
+		"#*": "./src/*"
+	},
 	"exports": {
 		".": "./src/index.ts",
 		"./package.json": "./package.json"

@@ -1,9 +1,9 @@
 import type { CommandOutcome, Mode, PinConflict, Progress, RunRecord } from '@ascendo/reporter';
 
-import type { HarnessReport } from '#report.ts';
+import type { HarnessReport } from '#reports/file.ts';
+import type { SuiteSource } from '#suite/index.ts';
 
 import type { REFRESH_SCOPES } from './mode.ts';
-import type { SuiteSource } from './prepare.ts';
 
 export type { HarnessReport };
 export type { Mode, Progress };

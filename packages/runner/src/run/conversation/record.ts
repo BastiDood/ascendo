@@ -4,16 +4,16 @@ import { toPosix } from '@ascendo/adapter/paths';
 import type { AnsweredMessage, InterruptedRun } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
-import { lastOf } from '#run/attempts/index.ts';
+import { lastOf } from '#attempts/index.ts';
+import { unionOf } from '#reuse/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { namedTriggers } from '#run/invoked.ts';
-import type { PlannedConversation } from '#run/plan/index.ts';
 import type { FinishedRun } from '#run/report/index.ts';
-import { unionOf } from '#run/reuse.ts';
-import { scoreRun } from '#run/score/index.ts';
-import { isStale, sortVersions, type RunVersions } from '#run/stale.ts';
+import { scoreRun } from '#score/index.ts';
+import type { PlannedConversation } from '#suite/plan.ts';
+import { isStale, sortVersions, type RunVersions } from '#versions/index.ts';
 
 import type { Answer, GradedAttempt } from './open/index.ts';
+import { namedTriggers } from './triggers.ts';
 
 type Subject = Pick<PlannedConversation, 'case' | 'condition'>;
 

@@ -2,7 +2,7 @@ import type { AgentOutcome, ExcerptId, JudgeOutcome } from '@ascendo/core/harnes
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
-import { SessionDescription, Totals } from './session.ts';
+import { SessionDescription, Totals } from '#session/index.ts';
 
 export const StoredExcerptId = z.templateLiteral([
 	z.string(),

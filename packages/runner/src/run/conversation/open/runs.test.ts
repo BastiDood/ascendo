@@ -1,9 +1,9 @@
 import type { Writable } from 'type-fest';
 import { expect, test } from 'vitest';
 
-import { StoredAttempts, type MessageSessions } from '#run/attempts/index.ts';
-import { ResumeData } from '#run/resume.ts';
-import type { StoredEntry } from '#run/store.ts';
+import { StoredAttempts, type MessageSessions } from '#attempts/index.ts';
+import type { StoredEntry } from '#store/index.ts';
+import { ResumeData } from '#store/resume.ts';
 
 import { ConversationRuns } from './runs.ts';
 

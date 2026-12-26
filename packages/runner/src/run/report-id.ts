@@ -4,5 +4,3 @@ import { randomBytes } from 'node:crypto';
 export function createReportId() {
 	return randomBytes(16).toString('hex');
 }
-
-export { shortReportId } from '@ascendo/reporter';

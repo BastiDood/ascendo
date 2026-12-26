@@ -6,20 +6,20 @@ import {
 	type ResumableAttempt,
 	type StoredAttempt,
 	type StoredAttempts,
-} from '#run/attempts/index.ts';
-import type { NextMessage, Start } from '#run/chain.ts';
+} from '#attempts/index.ts';
+import type { Message } from '#grading/index.ts';
+import { loadedPlugins } from '#plugins/index.ts';
+import { observationDigests, type Reuse } from '#reuse/index.ts';
+import { AttemptGrader } from '#run/conversation/follow.ts';
+import { MessageSender } from '#run/conversation/send/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { longestJudge, messagePriority, type PlannedConversation } from '#run/plan/index.ts';
-import { loadedPlugins } from '#run/plugin/index.ts';
-import type { ResumeData } from '#run/resume.ts';
-import { observationDigests, type Reuse } from '#run/reuse.ts';
-import type { Message } from '#run/scores.ts';
+import type { ResumeData } from '#store/resume.ts';
+import type { NextMessage, Start } from '#suite/keys.ts';
+import { longestJudge, messagePriority, type PlannedConversation } from '#suite/plan.ts';
 
-import { AttemptGrader } from './grade/index.ts';
 import { ConversationRuns, type ChosenAttempt } from './runs.ts';
-import { MessageSender } from './send/index.ts';
 
-export type { Answer, GradedAttempt } from './grade/index.ts';
+export type { Answer, GradedAttempt } from '#run/conversation/follow.ts';
 export type { ChosenAttempt };
 
 interface Opened {

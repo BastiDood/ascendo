@@ -2,7 +2,7 @@ import { join, posix, relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
 
-import { groupServerFiles } from '#suite/servers.ts';
+import { groupServerFiles } from '#inventory/servers.ts';
 
 import type { ServerModules } from './render.ts';
 import { toSpecifier, type SubpathImport } from './specifier.ts';

@@ -20,10 +20,7 @@ import {
 } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
-import { conversationOf, gradersOf, type Case, type CaseGraders } from '#run/discover/index.ts';
-import { compareWithPin, type Pin } from '#run/pin/compare/index.ts';
-import type { PlannedConversation } from '#run/plan/index.ts';
-import type { Reuse } from '#run/reuse.ts';
+import type { Reuse } from '#reuse/index.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -34,11 +31,14 @@ import {
 	type ComparedCase,
 	POWER,
 	TARGET,
-} from '#run/score/index.ts';
-import { staleRunsOf } from '#run/stale.ts';
-import { FIRST_WAVE } from '#run/wave.ts';
+} from '#score/index.ts';
+import { FIRST_WAVE } from '#score/wave.ts';
+import { conversationOf, gradersOf, type Case, type CaseGraders } from '#suite/discover/index.ts';
+import type { PlannedConversation } from '#suite/plan.ts';
+import { staleRunsOf } from '#versions/index.ts';
 
 import { caseEnforcement, type Limit } from './comparisons.ts';
+import { compareWithPin, type Pin } from './pin/index.ts';
 
 export type { FinishedRun, InterruptedRun } from '@ascendo/reporter';
 export type { Report, ReportedCase, RunRecord };

@@ -1,4 +1,3 @@
-export { AdapterSettings } from '#contract/config.ts';
 export type { Config, GroupConfig, PluginReads } from '#contract/config.ts';
 export { EvidenceSource } from '#contract/grade.ts';
 export type {
@@ -69,6 +68,7 @@ export {
 	type StaticResource,
 } from '#contract/resources.ts';
 export type { Database, Register, Servers } from '#contract/servers.ts';
+export { AdapterSettings } from '#contract/settings.ts';
 export type { Runtime, Runtimes } from '#contract/runtimes.ts';
 export type {
 	AudioBlock,

@@ -1,22 +1,16 @@
 import { Memo } from '@ascendo/adapter/memo';
 
-import {
-	lastOf,
-	reusableAttempts,
-	StoredAttempts,
-	type StoredAttempt,
-} from '#run/attempts/index.ts';
-import { keyMessages } from '#run/chain.ts';
-import type { SourceDigest } from '#run/digest/index.ts';
-import { tally } from '#run/grade/index.ts';
+import { lastOf, reusableAttempts, StoredAttempts, type StoredAttempt } from '#attempts/index.ts';
+import { isBlocked, prepareMessages, type Message, type ScorePlan, tally } from '#grading/index.ts';
+import type { StoredChain } from '#reuse/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import type { PlannedConversation } from '#run/plan/index.ts';
-import { readResume } from '#run/resume.ts';
-import type { StoredChain } from '#run/reuse.ts';
-import { isBlocked, prepareMessages, type Message, type ScorePlan } from '#run/scores.ts';
-import type { StartOrigin } from '#run/starts.ts';
-import type { StoredEntry } from '#run/store.ts';
-import { FIRST_WAVE } from '#run/wave.ts';
+import { FIRST_WAVE } from '#score/wave.ts';
+import type { SourceDigest } from '#sources/index.ts';
+import type { StoredEntry } from '#store/index.ts';
+import { readResume } from '#store/resume.ts';
+import { keyMessages } from '#suite/keys.ts';
+import type { PlannedConversation } from '#suite/plan.ts';
+import type { StartOrigin } from '#suite/starts.ts';
 
 /** A harness with the conversations that `asc run full` of the selected cases would open. */
 export interface Inspected extends Pick<

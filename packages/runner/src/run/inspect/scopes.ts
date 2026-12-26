@@ -1,4 +1,4 @@
-import type { SuiteSource } from '#run/prepare.ts';
+import type { SuiteSource } from '#suite/index.ts';
 
 export type Cleanup = (typeof CLEANUPS)[number];
 /** What `asc clean` can delete. The order goes from free to costly to get back. */

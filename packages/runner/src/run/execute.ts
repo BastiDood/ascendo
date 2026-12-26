@@ -3,6 +3,7 @@ import { addAbortListener } from 'node:events';
 import { commandOutcome } from '@ascendo/reporter';
 
 import { htmlDirectory } from '#artifacts.ts';
+import { shareCheckout } from '#lock/index.ts';
 
 import type {
 	EvaluationOptions,
@@ -11,7 +12,6 @@ import type {
 	RunOptions,
 	RunResult,
 } from './contract.ts';
-import { shareCheckout } from './lock/index.ts';
 
 /** Both policies hold the checkout through evaluation and presentation. */
 export function bindRun(

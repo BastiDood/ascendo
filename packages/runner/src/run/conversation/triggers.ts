@@ -1,0 +1,62 @@
+import type { Trigger } from '@ascendo/core';
+import type { ExcerptId, Invoked } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
+
+import { compareTriggers, triggerKey } from '#score/index.ts';
+import type { ExpectedTrigger } from '#suite/discover/index.ts';
+
+import type { SessionPlugin } from './send/capture/observe/index.ts';
+
+/** The excerpts of the plugins under test that fired, each once, sorted. */
+export function triggersOf(invoked: readonly Invoked[]) {
+	const fired = invoked.values().reduce((excerpts, { excerpt }) => {
+		if (typeof excerpt === 'string') excerpts.add(excerpt);
+		return excerpts;
+	}, new Set<ExcerptId>());
+	return fired.values().toArray().sort(ascending);
+}
+
+/**
+ * The triggers of a session of `harness` as the report shows them. Each one appears once. They come in
+ * the order of `compareTriggers`. Each expected trigger whose excerpt fired keeps the name that the
+ * prompt writes. Each other excerpt that fired shows by the first name that the plugin scope of
+ * `harness` gives it.
+ */
+export function namedTriggers(
+	harness: string,
+	plugins: ReadonlyMap<string, Pick<SessionPlugin, 'index'>>,
+	fired: Iterable<ExcerptId>,
+	expected: readonly ExpectedTrigger[],
+) {
+	const named = new Map<string, Trigger>();
+	for (const id of fired) {
+		const matches = expected.filter(({ excerpts }) => excerpts.get(harness) === id);
+		for (const { plugin, kind, name } of matches.length > 0
+			? matches
+			: [excerptTrigger(id, plugins)]) {
+			const trigger = { plugin, kind, name } satisfies Trigger;
+			named.set(triggerKey(trigger), trigger);
+		}
+	}
+	return named.values().toArray().sort(compareTriggers);
+}
+
+/**
+ * An excerpt by its first name in the scope of its plugin. An adapter reports an excerpt only for a
+ * name of the scope. The chain key covers the scope digest. A reused session thus fired only
+ * excerpts that the current scope names.
+ */
+function excerptTrigger(id: ExcerptId, plugins: ReadonlyMap<string, Pick<SessionPlugin, 'index'>>) {
+	const plugin = id.slice(0, id.indexOf(':'));
+	const copy = plugins.get(plugin);
+	const activation = copy?.index.activations.get(id);
+	if (typeof activation === 'undefined') {
+		throw new TypeError(`No plugin scope names the excerpt \`${id}\`.`);
+	}
+
+	const {
+		kind,
+		names: [name],
+	} = activation;
+	return { plugin, kind, name } satisfies Trigger;
+}

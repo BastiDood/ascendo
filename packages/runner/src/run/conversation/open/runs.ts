@@ -7,8 +7,8 @@ import {
 	type Selection,
 	type StoredAttempt,
 	type StoredAttempts,
-} from '#run/attempts/index.ts';
-import type { ResumeData } from '#run/resume.ts';
+} from '#attempts/index.ts';
+import type { ResumeData } from '#store/resume.ts';
 
 /** A stored Attempt that a Wave counts. It has its Resume Data when a message must follow. */
 export type ChosenAttempt =

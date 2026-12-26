@@ -36,6 +36,12 @@ export interface Machine {
 	readonly spell: Spell;
 }
 
+/**
+ * Replaces directories in a text. Every writer of the Store hides those of the session and of the user
+ * behind placeholders. Every reader puts those of its own user back.
+ */
+export type PathMap = (text: string) => string;
+
 const MACHINE = ['project', 'host'] as const;
 
 const PREFIX = '{{ascendo:';

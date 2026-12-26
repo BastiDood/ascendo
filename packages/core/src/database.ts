@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import { z } from 'zod';
 
-import type { AdapterSettings } from '#contract/config.ts';
+import type { AdapterSettings } from '#contract/settings.ts';
 
 export type Row = z.infer<typeof Row>;
 /** A row of a world keyed by the property names of its table, which only the adapter can check. */

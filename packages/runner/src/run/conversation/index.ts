@@ -1,15 +1,15 @@
 import { settleAll } from '@ascendo/adapter/settle';
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
-import { lastOf, StoredAttempts } from '#run/attempts/index.ts';
-import { keyMessages, Start, type KeyedMessage } from '#run/chain.ts';
+import { lastOf, StoredAttempts } from '#attempts/index.ts';
+import { prepareMessages } from '#grading/index.ts';
+import { lockChain } from '#lock/index.ts';
+import type { Reuse } from '#reuse/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { lockChain } from '#run/lock/index.ts';
-import type { PlannedConversation } from '#run/plan/index.ts';
 import type { FinishedRun } from '#run/report/index.ts';
-import type { Reuse } from '#run/reuse.ts';
-import { prepareMessages } from '#run/scores.ts';
-import { startOf } from '#run/starts.ts';
+import { keyMessages, Start, type KeyedMessage } from '#suite/keys.ts';
+import type { PlannedConversation } from '#suite/plan.ts';
+import { startOf } from '#suite/starts.ts';
 
 import { OpenConversation, type ChosenAttempt } from './open/index.ts';
 import { WaveProgress, type ProgressEvents, type WaveBudget } from './progress.ts';
