@@ -26,23 +26,12 @@ const TriggerCount = z.strictObject({
 
 export type TriggerReading = Readonly<z.infer<typeof TriggerReading>>;
 export const TriggerReading = z.strictObject({
+	/** The Completed Runs. No other Run received the message of the Case. */
+	runs: Count,
 	/** The kinds that the prompt declares. Triggers of any other kind are neither expected nor unexpected. */
 	checked: z.array(TriggerKind).readonly(),
 	expected: z.array(TriggerCount).readonly(),
 	unexpected: z.array(TriggerCount).readonly(),
-});
-
-export type TurnSummary = Readonly<z.infer<typeof TurnSummary>>;
-export const TurnSummary = z.strictObject({
-	/** The Turn as `<conversation>/<turn>`. */
-	id: z.string(),
-	/** The Turn before it. */
-	after: z.string().exactOptional(),
-	/** The selected Cases that continue it at any depth. */
-	cases: z.array(z.string()).readonly(),
-	/** The distinct Recordings of the Plugin Condition that these Cases reached. */
-	recordings: Count,
-	triggers: TriggerReading,
 });
 
 const Reliability = {
@@ -129,7 +118,6 @@ export const RoleVerdict = z.strictObject({
 	margin: z.number(),
 	role: z.enum(ROLES),
 	cases: Count,
-	recordings: z.strictObject({ cases: Count, roots: Count, largest: Count }).exactOptional(),
 	excluded: z.array(z.string()).readonly(),
 	subjectMean: Probability.exactOptional(),
 	referenceMean: Probability.exactOptional(),

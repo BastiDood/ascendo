@@ -1,10 +1,9 @@
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, NonEmptyTuple } from 'type-fest';
 import { z } from 'zod';
 
 import { ComparisonDecision } from './comparisons.ts';
 import { CONDITIONS } from './condition.ts';
 import { PARTS } from './labels.ts';
-import { ROLES } from './role.ts';
 import {
 	ComparedCaseSummary,
 	ComparedRoleSummary,
@@ -15,7 +14,6 @@ import {
 	Sizing,
 	Trigger,
 	TriggerReading,
-	TurnSummary,
 } from './summaries.ts';
 
 export type { Trigger } from './summaries.ts';
@@ -77,7 +75,7 @@ export type KindTotals = Readonly<z.infer<typeof KindTotals>>;
 const KindTotals = z.strictObject({ ...TokenUsage.shape, costUsd: z.number().exactOptional() });
 
 export type CostTotals = Readonly<z.infer<typeof CostTotals>>;
-const CostTotals = z.strictObject({ agent: KindTotals, judge: KindTotals, recording: KindTotals });
+const CostTotals = z.strictObject({ agent: KindTotals, judge: KindTotals });
 
 export type SessionDescription = z.infer<typeof SessionDescription>;
 export const SessionDescription = z.strictObject({
@@ -93,7 +91,7 @@ export const SessionDescription = z.strictObject({
 });
 
 export type ObservedDigests = z.infer<typeof ObservedDigests>;
-export const ObservedDigests = z.strictObject({ whole: Strings, excerpts: Digests.readonly() });
+export const ObservedDigests = Digests.readonly();
 
 export type Cause = Readonly<z.infer<typeof Cause>>;
 export const Cause = z.strictObject({ kind: z.enum(['call', 'output']), text: z.string() });
@@ -180,34 +178,22 @@ const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().
 export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
 const InterruptedRun = z.strictObject({ ...Run, status: z.literal('interrupted') });
 
-export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
-const FinishedRun = z.strictObject({
-	...Run,
-	/** The ID of the Recording that the Session continues. */
-	continues: z.string().exactOptional(),
-	status: z.enum(['completed', 'errored']),
-	score: z.number(),
-	graders: z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly(),
+const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();
+
+export type AnsweredMessage = Readonly<z.infer<typeof AnsweredMessage>>;
+/** The Session of a Run that answered the message of one Case. */
+const AnsweredMessage = z.strictObject({
+	/** The Case that owns the message. */
+	case: z.string(),
+	/** The ID of the Session. */
+	id: z.string(),
+	/** The grades of the Graders with `blockOnFailure`. Empty for the message of the Case itself. */
+	checks: Grades,
 	triggers: z.array(Trigger).readonly(),
+	/** This Invocation did not run the Session. */
 	reused: z.boolean(),
-	versions: RunVersions,
-	stale: z.boolean(),
-	passed: z.boolean(),
-	/** Absent when another machine ran the session and shared only its results. */
-	changes: z
-		.array(
-			z.strictObject({
-				path: z.string(),
-				status: z.enum(['created', 'modified', 'deleted']),
-			}),
-		)
-		.readonly()
-		.exactOptional(),
 	session: SessionDescription,
-	/** Covers the Session and every Recording before it. */
-	observed: ObservedDigests,
-	pessimized: z.array(Pessimization).readonly(),
-	disclosed: z.array(Disclosure).readonly(),
+	/** The Votes on this reply. */
 	judgeSessions: z
 		.array(
 			z.strictObject({
@@ -217,50 +203,60 @@ const FinishedRun = z.strictObject({
 			}),
 		)
 		.readonly(),
-	directory: z.string(),
-});
-
-export type ScoredRun = Pick<
-	FinishedRun,
-	'case' | 'condition' | 'status' | 'score' | 'graders' | 'triggers'
->;
-
-const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
-export type RunRecord = InterruptedRun | FinishedRun;
-
-export type TurnCheck = Readonly<z.infer<typeof TurnCheck>>;
-const TurnCheck = z.strictObject({
-	id: z.string(),
-	result: z.enum(['PASS', 'FAIL', 'ERROR', 'UNAVAILABLE']),
-	rationale: z.string().exactOptional(),
-	votes: z.array(VoteVerdict).readonly().exactOptional(),
-});
-
-export type ReportedRecording = Readonly<z.infer<typeof ReportedRecording>>;
-/** The recorded Session of a Turn that a selected Case reached. */
-const ReportedRecording = z.strictObject({
-	/** The ID of the recorded Session. */
-	id: z.string(),
-	turn: z.string(),
-	condition: z.enum(CONDITIONS),
-	/** The Recording of the Turn before it. */
-	continues: z.string().exactOptional(),
-	triggers: z.array(Trigger).readonly(),
-	/** Empty without Turn Assertions or when a stop ended their check. */
-	checks: z.array(TurnCheck).readonly(),
-	/** The Cases that a failed check keeps from continuing. */
-	blocked: Strings,
-	session: SessionDescription,
 	pessimized: z.array(Pessimization).readonly(),
 	disclosed: z.array(Disclosure).readonly(),
 	directory: z.string(),
 });
 
+export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
+const FinishedRun = z.strictObject({
+	...Run,
+	/**
+	 * A failed Grader of an earlier message blocks the Run. It then counts as 0. No summary counts a
+	 * Run whose last Session errored.
+	 */
+	status: z.enum(['completed', 'blocked', 'errored']),
+	/** From the root Case on. A Run that ended early has no message of its own Case. */
+	messages: z.tuple([AnsweredMessage], AnsweredMessage).readonly(),
+	score: z.number(),
+	graders: Grades,
+	versions: RunVersions,
+	stale: z.boolean(),
+	passed: z.boolean(),
+	/** Absent when another machine ran the last Session and shared only its results. */
+	changes: z
+		.array(
+			z.strictObject({
+				path: z.string(),
+				status: z.enum(['created', 'modified', 'deleted']),
+			}),
+		)
+		.readonly()
+		.exactOptional(),
+	/** Covers every Session of the Run. */
+	observed: ObservedDigests,
+});
+
+export interface ScoredRun extends Pick<
+	FinishedRun,
+	'case' | 'condition' | 'status' | 'score' | 'graders'
+> {
+	readonly messages: NonEmptyTuple<ScoredMessage>;
+}
+
+type ScoredMessage = Pick<AnsweredMessage, 'triggers'>;
+
+const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
+export type RunRecord = InterruptedRun | FinishedRun;
+
 export type Reuse = Readonly<z.infer<typeof Reuse>>;
 const Reuse = z.discriminatedUnion('type', [
-	/** `unscored` sessions lack the evidence that a new grader needs on this machine. */
+	/**
+	 * `unscored` sessions lack the evidence that a new grader needs on this machine. A `stranded`
+	 * Attempt waits for a message that only the machine of its Sessions can send.
+	 */
 	z.strictObject({
-		type: z.enum(['reused', 'new', 'forced', 'errored', 'unreadable', 'unscored']),
+		type: z.enum(['reused', 'new', 'forced', 'errored', 'unreadable', 'unscored', 'stranded']),
 	}),
 	z.strictObject({
 		type: z.literal('changed'),
@@ -322,14 +318,16 @@ const Enforcement = z.strictObject({
 	failed: FINDINGS,
 	unresolved: FINDINGS,
 	cleared: z.array(DECLARATION).readonly(),
+	/** The Plugin Attempts that a Grader of an earlier message ended. */
+	blocked: z.array(z.int()).readonly(),
 	comparisons: z.array(ComparisonDecision).readonly().exactOptional(),
 });
 
 export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;
 const ReportedCase = z.strictObject({
 	...ComparedCaseSummary.shape,
-	/** The Turn that the Case continues. */
-	after: z.string().exactOptional(),
+	/** The Cases whose messages each Run sends first from the root Case on. */
+	before: Strings,
 	enforcement: Enforcement,
 	/** Why each condition reused its stored sessions or ran them again. */
 	reuse: z.strictObject({ baseline: Reuse.exactOptional(), plugin: Reuse.exactOptional() }),
@@ -357,8 +355,6 @@ export const PlannedInputs = z.strictObject({
 			shared: Strings,
 		}),
 	),
-	/** The definition of each Turn that a selected Case continues at any depth. */
-	turns: Digests,
 });
 
 const PluginObservation = z.strictObject({
@@ -421,9 +417,6 @@ export const PluginDetails = z.strictObject({
 	triggers: TriggerReading,
 });
 
-/** What a Pin and its comparison hold of a Turn. */
-export const TurnDetails = TurnSummary.pick({ recordings: true, triggers: true });
-
 export const ConditionGraders = z
 	.array(
 		z
@@ -470,8 +463,6 @@ const PinComparison = z.strictObject({
 			})
 			.check(checkTally),
 	),
-	/** Each Turn whose definition matches the Pin. */
-	turns: z.record(z.string(), TurnDetails),
 	baseline: z.array(RoleVerdict).readonly(),
 	plugin: z.array(RoleVerdict).readonly(),
 });
@@ -483,14 +474,14 @@ export function checkTally({
 		issues.push({
 			code: 'custom',
 			path: ['total'],
-			message: 'Total score exceeds completed Runs.',
+			message: 'Total score exceeds counted Runs.',
 			input: value.total,
 		});
 	}
 }
 
 /** The current saved report format. */
-export const REPORT_VERSION = 9;
+export const REPORT_VERSION = 10;
 
 export type Mode = z.infer<typeof Mode>;
 const Mode = z.enum(['lite', 'full']);
@@ -510,11 +501,8 @@ export const ReportSchema = z
 		confidence: Probability,
 		power: Probability,
 		stopped: Stop.exactOptional(),
-		incompleteRoles: z.array(z.enum(ROLES)).readonly().exactOptional(),
-		recordings: z.array(ReportedRecording).check(uniqueIds('Recording')).readonly(),
 		runs: z.array(RunRecord).readonly(),
 		cost: CostTotals,
-		turns: z.array(TurnSummary).check(uniqueIds('Turn')).readonly(),
 		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),
 		roles: z.array(ComparedRoleSummary).readonly(),
 		verdicts: z.array(SizedVerdict).readonly(),
@@ -526,7 +514,7 @@ export const ReportSchema = z
 	.readonly();
 
 /** A lookup by ID must select the same entry regardless of file order. */
-export function uniqueIds(kind: 'Case' | 'Grader' | 'Recording' | 'Turn') {
+export function uniqueIds(kind: 'Case' | 'Grader') {
 	return ({ value, issues }: z.core.ParsePayload<readonly { id: string }[]>) => {
 		const seen = new Set<string>();
 		for (const [index, { id }] of value.entries()) {

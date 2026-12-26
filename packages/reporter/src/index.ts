@@ -13,7 +13,6 @@ export {
 	graderComparisons,
 	passDrops,
 	pluginReadings,
-	turnReadings,
 	type GraderComparison,
 	type PassDrop,
 	type PluginReading,
@@ -56,7 +55,6 @@ export {
 	PluginDetails,
 	REPORT_VERSION,
 	RunVersions,
-	TurnDetails,
 	VoteVerdict,
 	checkTally,
 	uniqueIds,
@@ -68,6 +66,7 @@ export {
 	type Enforcement,
 	type FailureRate,
 	type Finding,
+	type AnsweredMessage,
 	type FinishedRun,
 	type GraderOutcome,
 	type HarnessVersions,
@@ -80,7 +79,6 @@ export {
 	type PinComparison,
 	type Progress,
 	type ReportedCase,
-	type ReportedRecording,
 	type Reuse,
 	type ScriptDisclosure,
 	type RunRecord,
@@ -90,7 +88,6 @@ export {
 	type StaleRuns,
 	type Stop,
 	type Trigger,
-	type TurnCheck,
 	type UncausedPessimization,
 } from './schema.ts';
 export {
@@ -113,7 +110,6 @@ export {
 	type SuiteSummary,
 	type TriggerCount,
 	type TriggerReading,
-	type TurnSummary,
 	type Verdict,
 	type WaveStop,
 } from './summaries.ts';
@@ -127,3 +123,15 @@ export {
 	type PessimizationWarning,
 	type Warning,
 } from './warnings.ts';
+export {
+	isCounted,
+	isReused,
+	lastMessage,
+	MESSAGE_MARKS,
+	messageResult,
+	ownMessage,
+	sessionTotal,
+	unavailableChecks,
+	type MessageMark,
+	type MessageResult,
+} from './messages.ts';

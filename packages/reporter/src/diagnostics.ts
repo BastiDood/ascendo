@@ -13,10 +13,10 @@ import {
 } from './schema.ts';
 import type {
 	ComparedCaseSummary,
+	ConditionSummary,
 	MeasuredSummary,
 	TriggerCount,
 	TriggerReading,
-	TurnSummary,
 } from './summaries.ts';
 
 interface GraderSample extends PassCount {
@@ -60,7 +60,7 @@ interface ComparisonBuilder extends Writable<GraderComparison> {
 	readonly allowances: Allowance[];
 }
 
-/** Match Graders within one Case. Either Condition can lack completed Runs. */
+/** Match Graders within one Case. Either Condition can lack Counted Runs. */
 export function graderComparisons(
 	entry: Pick<ReportedCase, 'id' | 'baseline' | 'plugin' | 'enforcement'>,
 	pin?: Pick<PinComparison, 'graders'>,
@@ -163,7 +163,7 @@ export interface PassDrop {
 	readonly lostMajority: boolean;
 }
 
-/** Observed drops among completed Runs. Losing a passing majority takes priority over size. */
+/** Observed drops among Counted Runs. Losing a passing majority takes priority over size. */
 export function passDrops({
 	cases,
 	pin,
@@ -210,6 +210,7 @@ interface LabeledTrigger extends TriggerCount {
 
 export interface PluginReading {
 	readonly source: 'Pin' | 'Current';
+	/** The Completed Runs that could fire a Trigger. */
 	readonly runs: number;
 	readonly finished: number;
 	readonly errors: number;
@@ -235,23 +236,9 @@ export function pluginReadings(
 	return rows.some(({ errors, triggers }) => errors > 0 || triggers.length > 0) ? rows : [];
 }
 
-/** The Trigger counts of a Turn over its Plugin Recordings. A Recording never ends with an error. */
-export function turnReadings(
-	{ id, recordings, triggers }: Pick<TurnSummary, 'id' | 'recordings' | 'triggers'>,
-	pin?: Pick<PinComparison, 'turns'>,
-) {
-	const rows = [reading('Current', { runs: recordings, finished: recordings }, triggers)];
-	const pinned = pin?.turns[id];
-	if (typeof pinned !== 'undefined') {
-		const { recordings, triggers } = pinned;
-		rows.push(reading('Pin', { runs: recordings, finished: recordings }, triggers));
-	}
-	return rows.filter(({ triggers }) => triggers.length > 0);
-}
-
 function reading(
 	source: PluginReading['source'],
-	{ runs, finished }: Pick<PluginReading, 'runs' | 'finished'>,
+	{ runs, finished }: Pick<ConditionSummary, 'runs' | 'finished'>,
 	counts: TriggerReading,
 ) {
 	const triggers: PluginReading['triggers'][number][] = [];
@@ -264,5 +251,11 @@ function reading(
 			});
 		}
 	}
-	return { source, runs, finished, errors: finished - runs, triggers } satisfies PluginReading;
+	return {
+		source,
+		runs: counts.runs,
+		finished,
+		errors: finished - runs,
+		triggers,
+	} satisfies PluginReading;
 }

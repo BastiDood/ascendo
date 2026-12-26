@@ -8,7 +8,7 @@ interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 	readonly plugin: { readonly summary: { readonly runs: number } };
 }
 
-interface GateReport extends Pick<Report, 'stopped' | 'recordings' | 'pin' | 'pinConflict'> {
+interface GateReport extends Pick<Report, 'stopped' | 'pin' | 'pinConflict'> {
 	readonly cases: readonly Evidence[];
 }
 
@@ -64,18 +64,14 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 	const reasons = new Set<Reason>();
 	const details: Detail<T>[] = [];
 	for (const input of reports) {
-		const { stopped, recordings, pin, pinConflict, cases } = input.report;
+		const { stopped, pin, pinConflict, cases } = input.report;
 		if (typeof pinConflict !== 'undefined') reasons.add('conflict');
 		if (typeof stopped !== 'undefined') {
 			reasons.add(stopped.reason === 'interrupt' ? 'interrupt' : 'stopped');
 		}
 
 		const { failed, unresolved } = enforcementFindings(cases);
-		const invalid = recordings.reduce(
-			(count, { blocked }) => count + Number(blocked.length > 0),
-			0,
-		);
-		if (failed.length + invalid > 0) reasons.add('failed');
+		if (failed.length > 0) reasons.add('failed');
 		if (unresolved.length > 0) reasons.add('unresolved');
 
 		const regressions =
@@ -87,7 +83,7 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 		if (regressions.length > 0) reasons.add('regressed');
 		details.push({
 			input,
-			failed: failed.length + invalid,
+			failed: failed.length,
 			unresolved: unresolved.length,
 			regressions,
 		});
@@ -102,13 +98,23 @@ interface UnresolvedCase {
 	readonly case: string;
 }
 
-export type EnforcementIssue = LocatedFinding | LocatedComparison | UnresolvedCase;
+/** The next message made no sense in these Plugin Attempts. */
+interface BlockedCase extends UnresolvedCase {
+	readonly blocked: readonly number[];
+}
 
-/** Include Cases omitted from comparisons. No completed Plugin Run leaves the Case unresolved even without a Grader. */
+type FailedIssue = LocatedFinding | LocatedComparison | BlockedCase;
+
+export type EnforcementIssue = FailedIssue | UnresolvedCase;
+
+/** Include Cases omitted from comparisons. No Counted Plugin Run leaves the Case unresolved even without a requirement. */
 export function enforcementFindings(cases: Iterable<Evidence>) {
-	const failed: (LocatedFinding | LocatedComparison)[] = [];
+	const failed: FailedIssue[] = [];
 	const unresolved: EnforcementIssue[] = [];
 	for (const { id, enforcement, plugin } of cases) {
+		const { blocked } = enforcement;
+		if (blocked.length > 0) failed.push({ case: id, blocked });
+
 		for (const finding of enforcement.failed) failed.push({ case: id, ...finding });
 
 		for (const finding of enforcement.unresolved) unresolved.push({ case: id, ...finding });
