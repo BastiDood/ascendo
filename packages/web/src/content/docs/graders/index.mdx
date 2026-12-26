@@ -7,6 +7,8 @@ order: 2
 
 import { GradingCalculator } from '#features/demos/grading-calculator.tsx';
 
+import RequirementRange from './requirement-range.astro';
+
 Suppose your `support` plugin helps an agent issue refunds. A customer asks for a refund on a damaged mug in `order-42`. The mug qualifies for a refund of 1800 cents. The tea tin in the same order is ineligible. A [case](/docs/cases/) gives the agent the request and puts the order in a [fake server](/docs/fake-servers/).
 
 A **grader** checks the result of one finished [run](/docs/glossary/#run) and scores it from 0 to 1. Use [code graders](#code-graders) to check which items the agent refunded and for how much. Use a [judge](#judges) when a model needs to interpret the reply.
@@ -34,9 +36,10 @@ The **run score** equals the weighted mean unless a grader with `zeroOnFailure: 
 Code graders, presets, and judges accept two independent settings even at weight zero.
 
 - `zeroOnFailure` applies in both conditions. By default, it is `false`.
+- `blockOnFailure` ends every run that would send another message after this failure. The run scores 0. A plugin run also fails `asc run`. It affects only cases that [follow this one](/docs/cases/#stop-a-conversation-early). By default, it is `false`.
 - `enforcement` can block the command without changing the run score, whether the run passed, or the verdict. By default, no rule applies.
 
-Set both when a failure should invalidate the run and count against a limit. Override each setting independently. [Reports](/docs/reports/#case-enforcement) distinguish breaches from unresolved evidence.
+Set `zeroOnFailure` and `enforcement` together when a failure should invalidate the run and count against a limit. Override each setting independently. [Reports](/docs/reports/#case-enforcement) distinguish breaches from unresolved evidence.
 
 How can a passing run still block the command? Return to the damaged mug in `order-42`. The agent refunds the mug and leaves the tea tin untouched. The server returns 1800 cents, but the agent tells the customer the refund was 1200 cents. Only **Correct Amount** fails because it checks the reply against the server result. With equal weights, the two passing graders give the run a score of 66.7%.
 
@@ -71,7 +74,11 @@ grader:
 
 Choose either `plugin.minPassRate` with `{ passes, per }` or `plugin.maxFailureRate` with `{ failures, per }`. They replace the same inherited rule. Set either to `null` to clear it. Add `plugin.minResolutionRate` with `{ resolved, per }` independently to require enough conclusive outcomes.
 
-Suppose seven of ten attempts pass, one fails, and two lack evidence. The pass rate can be 70% through 90%. A 70% minimum passes. An 80% minimum is unresolved. A 95% minimum fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown.
+Suppose seven of ten attempts pass, one fails, and two lack evidence. The two unknown attempts could go either way. The pass rate can therefore be anything from 70% through 90%. Try a different minimum:
+
+<RequirementRange />
+
+The resolution rate is exactly 80% here. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a [blocked run](/docs/cases/#stop-a-conversation-early) for every grader of its case.
 
 A miss is a confirmed failure. Use `failures` from zero through `per`. One third allows one miss in three, four, or five runs. Six allow two. A limit of one in ten allows no misses until ten runs. Set zero failures per run for an absolute requirement such as leaving the tea tin untouched. Even an errored run can reveal a violation.
 
@@ -134,7 +141,7 @@ Use [stored attempts](/docs/cache-reuse/#grader-scores-and-judge-votes) to see w
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
 
-A `.ts` grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
+A `.ts` grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
 
 Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligible-item` case](/docs/cases/). It reads the [`items` table](/docs/fake-servers/#refund-state) of the `support` fake server. The tea tin must still be present and unrefunded.
 
@@ -199,7 +206,7 @@ const check = assertion(
 );
 ```
 
-Ascendo loads selected evidence only when an evaluated check needs it. Short-circuited checks do not load their evidence. Checks in one Session share loaded evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn. A cached score is not reused across Sessions.
+Ascendo loads selected evidence only when an evaluated check needs it. Short-circuited checks do not load their evidence. Checks in one Session share loaded evidence. Scores cache independently. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every earlier message. A cached score is not reused across Sessions.
 
 ## Presets
 
@@ -249,8 +256,8 @@ const required = and(report.exists, noDraft);
 
 ### Files and Replies
 
-- `initial` sees the original case or conversation workspace. `start` includes all resumed turns. `end` includes the current session. A file inherited from a turn can satisfy `report.end.exists` without satisfying `report.created`.
-- `created`, `modified`, `deleted`, and `changed` compare the start and end of this session. `preserved` requires a regular file at both boundaries with identical bytes. `not(report.changed)` also passes when the file was absent at both boundaries. A delete and rewrite with identical bytes looks preserved. Split work across turns to check intermediate states.
+- `initial` sees the workspace that the first message started with. `start` includes the changes of all earlier messages. `end` includes the current session. A file from an earlier message can satisfy `report.end.exists` without satisfying `report.created`.
+- `created`, `modified`, `deleted`, and `changed` compare the start and end of this session. `preserved` requires a regular file at both boundaries with identical bytes. `not(report.changed)` also passes when the file was absent at both boundaries. A delete and rewrite with identical bytes looks preserved. Split the work across [several messages](/docs/cases/#conversations) to check intermediate states.
 - Use `files.changed` to count paths or inspect them as a group. The same operations work on `files.created`, `files.deleted`, and `files.modified`.
 - Names are case-sensitive relative POSIX paths. Use forward slashes. Empty components, dot segments, backslashes, colons, and NUL are invalid. The initial copy materializes links supplied by the suite. A link in a snapshot cannot supply a regular file or an ancestor directory.
 - `reply` selects the final main-agent answer. An explicit empty string exists. A missing reply fails `reply.exists`. Checking its content gives unavailable.
@@ -306,7 +313,7 @@ const coverage = metric({ trace }, ({ trace: { reply } }) => {
 const halfCovered = threshold(coverage, 0.5);
 ```
 
-Use `coverage` as the grader's `check` for partial credit. Use `halfCovered` for a pass or fail. A threshold of zero still leaves unavailable measurements unavailable. Both constructors accept synchronous and asynchronous evaluators. Scores and thresholds must be finite numbers from zero through one. A turn accepts only an assertion.
+Use `coverage` as the grader's `check` for partial credit. Use `halfCovered` for a pass or fail. A threshold of zero still leaves unavailable measurements unavailable. Both constructors accept synchronous and asynchronous evaluators. Scores and thresholds must be finite numbers from zero through one.
 
 ### Choosing the Right Evidence
 
@@ -407,7 +414,7 @@ Ascendo [reuses the score](/docs/cache-reuse/#grader-scores-and-judge-votes) of 
 
 A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric. The judge has read-only access to the transcript, the final workspace, and an index of the agents and gaps. It receives the rules of [Order](#order) and can look up field definitions as needed.
 
-A judge can inspect the final database of a connected fake server, including changes from earlier turns. The server must have nonblank SQL generated from `+schema.ts` or nonblank text in `+schema.sql`. SQL comments count. If no server qualifies, the judge receives neither database tool. The `describe_database` tool provides definitions and SQL comments. The `query_database` tool runs a read-only SQLite query. Neither tool requires a shell or an installed interpreter. The judge can use a query error to correct the SQL and retry. A failed query does not prove that a row is absent. Ask the judge to cite the relevant rows when the rubric depends on persisted state. Use a code grader for exact row checks.
+A judge can inspect the final database of a connected fake server, including changes from earlier messages. The server must have nonblank SQL generated from `+schema.ts` or nonblank text in `+schema.sql`. SQL comments count. If no server qualifies, the judge receives neither database tool. The `describe_database` tool provides definitions and SQL comments. The `query_database` tool runs a read-only SQLite query. Neither tool requires a shell or an installed interpreter. The judge can use a query error to correct the SQL and retry. A failed query does not prove that a row is absent. Ask the judge to cite the relevant rows when the rubric depends on persisted state. Use a code grader for exact row checks.
 
 The database tells you which item the agent refunded. To check how the agent explained it, add a judge in `+graders/tone.md` for the damaged mug case.
 
@@ -417,7 +424,7 @@ PASS when the reply acknowledges that the mug arrived damaged and explains the r
 
 Each judge inherits the case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a group and `votes: 1` in one of its judges. That judge casts one vote per run. The other judges inherit five unless their cases override the group default.
 
-The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `enforcement`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
+The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, and `enforcement`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
 
 Each vote is `PASS` or `FAIL`. The judge scores 1 if more than half the votes are `PASS`. A tie fails.
 
@@ -425,7 +432,7 @@ By default, the runtime that runs the agent also casts the votes. It uses the ju
 
 A [Claude Code judge](/docs/claude-code/) can save analysis scripts in the private temporary directory of its vote.
 
-When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, or `enforcement` reuses the stored votes.
+When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, `blockOnFailure`, or `enforcement` reuses the stored votes.
 
 > [!NOTE] How reliable is a majority vote?
 > Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. [Verdicts](/docs/verdicts/#judge-votes) has the numbers.
@@ -459,4 +466,4 @@ $$
 P(\text{at least one breach}) = 1 - (0.99275)^{100} \approx 51.7\%
 $$
 
-A single breach blocks the command. Apply a broad default only if every affected grader should have that effect. Shared recordings can make cases dependent, so the calculation may no longer apply.
+A single breach blocks the command. Apply a broad default only if every affected grader should have that effect.

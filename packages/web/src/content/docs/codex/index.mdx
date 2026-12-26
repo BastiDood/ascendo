@@ -15,12 +15,12 @@ Only agents accept `allowedDomains`, `webSearchMode`, `shellTool`, `viewImage`, 
 
 Ascendo disables [hosted search](https://learn.chatgpt.com/docs/config-file/config-basic#web-search-mode) and shell network access by default. Enabling one does not enable the other. Judges run read-only with search disabled.
 
-To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this agent runtime, use the following front matter.
+To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this agent runtime, use the following front matter.
 
 ```yaml
 harness:
   codex:
-    # Block shell network access for this case or turn.
+    # Block shell network access for this case.
     allowedDomains: []
 ```
 

@@ -82,15 +82,16 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.
-					const mean = estimate();
-					const interval = { lower: lower(), upper: upper() };
+					const change = {
+						estimate: estimate(),
+						interval: { lower: lower(), upper: upper() },
+					};
 					const { fill } = VERDICT_TONE[verdict()];
 					return (
 						<IntervalPlot
 							domain={DOMAIN}
 							floor={floor()}
-							interval={interval}
-							estimate={mean}
+							change={change}
 							fill={fill}
 							confidence={0.95}
 						/>

@@ -110,7 +110,11 @@ export function GradingSpecimen() {
 													id={`${id}-${REFUND}`}
 													grader={REFUND}
 													score={attempt.refund.score}
-													reason={attempt.refund}
+													reason={
+														'rationale' in attempt.refund
+															? attempt.refund
+															: null
+													}
 												/>
 											</td>
 											<td class="pr-4">
@@ -118,7 +122,7 @@ export function GradingSpecimen() {
 													id={`${id}-${TONE}`}
 													grader={TONE}
 													score={tone}
-													reason={attempt}
+													reason={tone < 1 ? attempt : null}
 												/>
 											</td>
 											<td>
@@ -148,13 +152,14 @@ interface GraderScoreProps {
 	readonly id: string;
 	readonly grader: string;
 	readonly score: number;
-	/** The rationale or the votes that a score below 1 opens. */
+	/** The rationale or the votes behind a score below 1. Null for full credit. */
 	readonly reason:
-		| { readonly score: number; readonly rationale?: string }
-		| { readonly votes: readonly ('PASS' | 'FAIL')[] };
+		| { readonly rationale: string }
+		| { readonly votes: readonly ('PASS' | 'FAIL')[] }
+		| null;
 }
 
-/** A grader score with the dot of its color. A score below 1 opens its reason. */
+/** A grader score with the dot of its color. It opens its reason when it has one. */
 function GraderScore({ id, grader, score, reason }: GraderScoreProps) {
 	const mark = (
 		<span class="flex items-center gap-1.5">
@@ -163,27 +168,26 @@ function GraderScore({ id, grader, score, reason }: GraderScoreProps) {
 		</span>
 	);
 	return (
-		<Show
-			when={score < 1 && ('votes' in reason || typeof reason.rationale !== 'undefined')}
-			fallback={mark}
-		>
-			<Popover
-				id={`grader-${id}`}
-				label={`Open the rationale of ${grader}.`}
-				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
-				trigger={mark}
-			>
-				{'votes' in reason ? (
-					<Votes
-						votes={reason.votes.map(verdict => ({
-							verdict,
-							rationale: rationaleOf(verdict),
-						}))}
-					/>
-				) : (
-					<p class="max-w-lg whitespace-pre-line">{reason.rationale}</p>
-				)}
-			</Popover>
+		<Show when={reason} keyed fallback={mark}>
+			{reason => (
+				<Popover
+					id={`grader-${id}`}
+					label={`Open the rationale of ${grader}.`}
+					class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
+					trigger={mark}
+				>
+					{'votes' in reason ? (
+						<Votes
+							votes={reason.votes.map(verdict => ({
+								verdict,
+								rationale: rationaleOf(verdict),
+							}))}
+						/>
+					) : (
+						<p class="max-w-lg whitespace-pre-line">{reason.rationale}</p>
+					)}
+				</Popover>
+			)}
 		</Show>
 	);
 }

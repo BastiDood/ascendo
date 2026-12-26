@@ -1,0 +1,141 @@
+---
+import { cn } from 'tailwind-variants';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+/** Each Attempt is one line. It ends at a failed check. */
+const MARKS = {
+	sent: { label: 'Answered', icon: 'icon-[lucide--circle-check]', color: 'text-gain' },
+	reused: { label: 'Reused', icon: 'icon-[lucide--database]', color: 'text-info' },
+	failed: { label: 'Check Failed', icon: 'icon-[lucide--ban]', color: 'text-loss' },
+} as const;
+
+const TONES = { '100%': 'text-gain', '0%': 'text-loss', Blocked: 'text-loss' } as const;
+
+const SITUATIONS = [
+	{
+		value: 'passed',
+		label: 'First Evaluation',
+		ask: ['sent', 'sent', 'sent'],
+		yes: ['sent', 'sent', 'sent'],
+		scores: ['100%', '100%', '0%'],
+		description:
+			'Every attempt asks for the refund itself and gets its own reply. The graders of refund/yes score only the last reply. The third attempt refunded the wrong item.',
+	},
+	{
+		value: 'blocked',
+		label: 'Blocked Run',
+		ask: ['sent', 'failed', 'sent'],
+		yes: ['sent', null, 'sent'],
+		scores: ['100%', 'Blocked', '100%'],
+		description:
+			'In the second plugin attempt, the agent never asked to confirm the refund of order-42. Ascendo does not send "Yes". The run counts as 0% and fails the command.',
+	},
+	{
+		value: 'edited',
+		label: 'After an Edit',
+		ask: ['reused', 'reused', 'reused'],
+		yes: ['sent', 'sent', 'sent'],
+		scores: ['100%', '100%', '100%'],
+		description:
+			'You edited a file that the agent read only after "Yes". Each attempt continues from its stored first reply. Three sessions run instead of six.',
+	},
+] as const;
+---
+
+<DiagramTabs legend="Follow Three Attempts of refund/yes" class="grid-cols-1 @sm:grid-cols-3">
+	{SITUATIONS.map(({ value, label, ask, yes, scores, description }, index) => (
+		<DiagramTab
+			name="conversation-attempt"
+			value={value}
+			label={label}
+			checked={index === 0}
+			description={description}
+			class="row-start-4 @sm:row-start-2"
+		>
+			<div class="px-4 py-5">
+				<table class="mx-auto w-full max-w-lg table-fixed text-center">
+					<thead class="text-xs text-muted-foreground">
+						<tr>
+							<th
+								scope="col"
+								class="w-20 pb-3 @xs:w-28 text-left font-medium @md:w-36"
+							>
+								Attempt
+							</th>
+							{scores.map((_, attempt) => (
+								<th scope="col" class="pb-3 font-medium">
+									{attempt + 1}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{[
+							{ name: 'refund/ask', results: ask },
+							{ name: 'refund/yes', results: yes },
+						].map(({ name, results }, row) => (
+							<tr class="border-t align-top">
+								<th
+									scope="row"
+									class="pt-2 text-left text-xs leading-5 font-normal @xs:text-sm"
+								>
+									<code>{name}</code>
+								</th>
+								{results.map(result => (
+									<td>
+										{result !== null ? (
+											<span class="flex h-16 flex-col items-center">
+												<span
+													aria-hidden="true"
+													class={cn('h-2 shrink-0', {
+														'border-l border-muted-foreground/50':
+															row > 0,
+													})}
+												/>
+												<span
+													aria-hidden="true"
+													class={cn(
+														MARKS[result].icon,
+														MARKS[result].color,
+														'size-5 shrink-0',
+													)}
+												/>
+												<span class="sr-only">{MARKS[result].label}</span>
+												{result !== 'failed' ? (
+													<span
+														aria-hidden="true"
+														class="flex-1 border-l border-muted-foreground/50"
+													/>
+												) : null}
+											</span>
+										) : null}
+									</td>
+								))}
+							</tr>
+						))}
+						<tr class="border-t text-xs font-semibold @xs:text-sm">
+							<th scope="row" class="pt-2 text-left">
+								Run Score
+							</th>
+							{scores.map(score => (
+								<td class={cn('pt-2 tabular-nums', TONES[score])}>{score}</td>
+							))}
+						</tr>
+					</tbody>
+				</table>
+				<ul class="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					{Object.entries(MARKS)
+						.filter(([mark]) => [...ask, ...yes].some(result => result === mark))
+						.map(([, { label, icon, color }]) => (
+							<li class="flex items-center gap-1.5">
+								<span aria-hidden="true" class={cn(icon, color, 'size-3.5')} />
+								{label}
+							</li>
+						))}
+				</ul>
+			</div>
+		</DiagramTab>
+	))}
+</DiagramTabs>

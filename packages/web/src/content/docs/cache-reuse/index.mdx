@@ -17,7 +17,7 @@ Ascendo checks agent sessions, [grader](/docs/glossary/#grader) scores, and [jud
 
 ## Cache Structure
 
-Ascendo keeps a separate [store](/docs/glossary/#store) for each [agent runtime](/docs/glossary/#agent-runtime). Each [case](/docs/glossary/#case) and [turn](/docs/glossary/#conversation) has independent [chains](/docs/glossary/#chain) for the [baseline and plugin conditions](/docs/glossary/#baseline-runs).
+Ascendo keeps a separate [store](/docs/glossary/#store) for each [agent runtime](/docs/glossary/#agent-runtime). Each message of a [case](/docs/glossary/#case) has independent [chains](/docs/glossary/#chain) for the [baseline and plugin conditions](/docs/glossary/#baseline-runs).
 
 - `.ascendo/+cache/` holds the runs and scores that any machine can reuse. You can [share it with your team](#share-the-cache-with-your-team).
 - `.ascendo/+local/` holds the files that only your machine can use, such as reports and raw logs. Git always ignores it.
@@ -26,15 +26,23 @@ Ascendo keeps a separate [store](/docs/glossary/#store) for each [agent runtime]
 
 ## Invalidation by Edit
 
-Ascendo checks each condition independently. An edit to a [tool](/docs/glossary/#tool) description can affect the agent's choice of tools in any session where the description was visible, even if the agent never called that tool. An edit to a case prompt affects the case but leaves the [recording](/docs/glossary/#recording) of the preceding turn valid.
+Ascendo checks each condition independently. An edit to a [tool](/docs/glossary/#tool) description can affect the agent's choice of tools in any session where the description was visible, even if the agent never called that tool. An edit to the prompt of a case leaves the replies to the messages before it valid.
 
-Each tab shows the effect of a single edit on the same completed evaluation. The case resumes a recorded turn and runs three times without the plugin (**Baseline**) and three times with it (**With Plugin**). A code grader and a judge evaluate each reply.
+Each tab shows the effect of a single edit on the same completed evaluation. The case [follows another one](/docs/cases/#conversations). Each run sends two messages. It runs three times without the plugin (**Baseline**) and three times with it (**With Plugin**). A code grader and a judge evaluate the last reply.
 
 <InvalidationByEdit />
 
-### Recordings
+### Conversations
 
-Cases that continue the same [conversation](/docs/cases/#conversations) share one recording per turn and condition. A new recording changes the starting state of every continuation in that condition. Those cases then run again from the new recording.
+Ascendo stores the reply to every message. After an edit, each run of a case with `after` resumes at the first message that the edit affects:
+
+| Edit                                                  | Messages That Run Again                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| The world, the workspace, or an always-loaded file    | All                                                                      |
+| The prompt of a case                                  | That message and those after it                                          |
+| A skill or handler that the agent used at one message | That message and those after it                                          |
+| A grader that can end the conversation                | None. A run that now passes it goes on. A run that now fails ends there. |
+| A grader of the last message                          | None                                                                     |
 
 ### Agent Sessions
 
@@ -46,14 +54,14 @@ Why not rerun only the attempts that called an edited tool? That would bias the 
 
 Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
 
-Code graders select the evidence they read. Ascendo loads it only for checks that run. A short-circuited check does not load its evidence. Checks in one Session share loaded evidence. Code grader scores cache independently and can be reused for the same stored Session. Ascendo does not reuse a score across Sessions. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every prior Turn.
+Code graders select the evidence they read. Ascendo loads it only for checks that run. A short-circuited check does not load its evidence. Checks in one Session share loaded evidence. Code grader scores cache independently and can be reused for the same stored Session. Ascendo does not reuse a score across Sessions. A fresh Judge or access to the Workspace at `start` or `end` needs Evidence from every earlier message.
 
-Changing only the suite, group, or case defaults for `grader.zeroOnFailure` or `grader.enforcement` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A change to any grader's effective weight or `zeroOnFailure` removes the case from the [pin comparison](/docs/reports/#pins). Enforcement alone preserves the comparison. If a pin used a different set of inputs to compute its case digests, the affected cases appear under `changed`. Review a new full report before selecting it as a reference.
+Changing only the suite, group, or case defaults for `grader.zeroOnFailure`, `grader.blockOnFailure`, or `grader.enforcement` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A change to any grader's effective weight or `zeroOnFailure` removes the case from the [pin comparison](/docs/reports/#pins). A change to `blockOnFailure` removes every case that follows. Enforcement alone preserves the comparison. If a pin used a different set of inputs to compute its case digests, the affected cases appear under `changed`. Review a new full report before selecting it as a reference.
 
 Moving a vote count from a judge to the case preserves the comparison if every judge still casts the same number of votes. Source edits count separately. A code grader with `cache: false` can read every file in `+graders/`. In that case even an equivalent edit to judge front matter changes the case definition.
 
 - **Code graders** store a score. Ascendo automatically digests the grader source, its tracked local imports, and shared files in `+graders/`. Reuse also depends on the scoring contract and selected evidence. Only checks that select the trace depend on the normalization version. The current tool catalog of an unrelated fake server cannot invalidate a score. A grader with `cache: false` runs every time.
-- **Judges** store votes and rationales. The vote digest includes the rubric, vote count, judging runtime and ID, and effective judge settings after defaults and overrides. Changes to a judge's `weight`, `zeroOnFailure`, or `enforcement` apply to the stored votes.
+- **Judges** store votes and rationales. The vote digest includes the rubric, vote count, judging runtime and ID, and effective judge settings after defaults and overrides. Changes to a judge's `weight`, `zeroOnFailure`, `blockOnFailure`, or `enforcement` apply to the stored votes.
 
 Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glossary/#role) or expected [trigger](/docs/glossary/#trigger) leave stored sessions valid.
 
@@ -61,10 +69,10 @@ Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glos
 
 ### Chain Keys
 
-A **chain key** identifies the inputs common to a group of attempts or recordings. For a case, these include:
+A **chain key** identifies the inputs common to a group of attempts. These include:
 
 - The case ID, condition, prompt, agent runtime and its ID, and effective agent settings after defaults and overrides.
-- The initial [world](/docs/glossary/#world) and workspace or the recording the case resumes.
+- The initial [world](/docs/glossary/#world) and workspace. For a later message, everything that went into the messages before it.
 - The selected fake servers, ordered tool catalog, manifests, database schemas, effective database adapter ID and settings, [resources](/docs/glossary/#resource), and their transitive imports. A tool description can influence the agent even if it never calls the tool.
 - For the plugin condition, the selected plugins, their [always-loaded files](/docs/glossary/#always-loaded-files), and the rules for tracking their dependencies.
 
@@ -77,7 +85,7 @@ Ascendo records which on-demand plugin [excerpts](/docs/glossary/#excerpt) each 
 - **Plugin files.** An edit to an on-demand skill body affects every chain with an attempt that observed it. If Ascendo cannot determine which files a run read, it [assumes the whole plugin](/docs/glossary/#pessimized-run).
 - **Tool handlers.** Injected faults and rejected inputs skip the handler. A handler that returns a tool error still counts. Ascendo follows static imports through both levels of `_shared/`. Dependencies also imported by a manifest, schema, or resource count toward the chain key. See [Fake Servers](/docs/fake-servers/).
 
-An attempt stays reusable while everything in the reach is still the same as when the attempt ran. An edit to a single file in the reach therefore reruns every attempt from before the edit. This includes attempts that never read the file. Errored attempts count toward the reach because they may have read a file before they failed. The recording of a turn follows the same rule.
+An attempt stays reusable while everything in the reach is still the same as when the attempt ran. An edit to a single file in the reach therefore reruns every attempt from before the edit. This includes attempts that never read the file. Errored attempts count toward the reach because they may have read a file before they failed. Each message of a conversation follows this rule on its own.
 
 What happens if you undo a handler edit? Suppose three sessions used the original handler. After an edit, the next evaluation runs three new sessions. If you revert the edit, Ascendo can reuse the original three.
 
@@ -90,7 +98,7 @@ What happens if you undo a handler edit? Suppose three sessions used the origina
 
 `asc run full` can reuse attempts from `asc run lite` or an interrupted evaluation. Case selection globs do not affect the chain key.
 
-- A stopped evaluation continues where it left off. Missing and errored attempts run again.
+- A stopped evaluation continues where it left off. Missing attempts run. An errored attempt resumes at the message that failed.
 - Finished attempts stay reusable until you edit something in the [reach](#reach-and-observations) of their chain. [Verdicts](/docs/verdicts/#reused-runs) explains how much such reuse can hide.
 - A role never counts fewer runs than every one of its cases already has. An edit to a grader thus keeps the runs you paid for. Raising `maxRuns` can add runs without repeating the first [wave](/docs/glossary/#wave).
 
@@ -136,36 +144,38 @@ A teammate pulls and runs `asc run` as usual. Two people can add runs to the sam
 
 ### What Always Stays on Your Machine
 
-- **Resume data** of [recordings](/docs/glossary/#recording). See the next section.
+- **[Resume data](/docs/glossary/#resume-data).** See the next section.
 - **Transcripts of agents that created Git files.** Git would treat a `.gitignore` or a `.git` directory in the evidence as its own and commit only part of it. Your team still gets the results.
 - **Reports, HTML pages, and raw logs.** They name local paths and settings.
 
 ### Why Resume Data Stays Local
 
-A case that continues a [conversation](/docs/cases/#conversations) starts from a recording. The recorded history holds the reasoning of the model in an encrypted form. Anthropic and OpenAI drop that reasoning for another account.
+To send the next message, an agent runtime needs the history of the messages before it. That history holds the reasoning of the model in an encrypted form. [Anthropic](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#account-bound-thinking) and [OpenAI](https://developers.openai.com/api/docs/guides/reasoning#reasoning-item-removal-across-requests) drop that reasoning for another account.
 
-A teammate who continued your recording would therefore start from less than you did. Mixing attempts from different starting points would skew the comparison between the conditions. Ascendo avoids that:
+A teammate who continued your runs would therefore start from less than you did. That would skew the comparison between the conditions. Ascendo avoids that:
 
-- Your stored runs of the case stay reusable for your teammate.
-- If your teammate needs one new run of the case, Ascendo records the turn again on their machine. It then runs every attempt of that case from the new recording.
+- Your teammate reuses each run that finished the conversation as it is now. That includes blocked runs.
+- Ascendo ignores every other run and starts new ones at the first message. An edit of a later message therefore repeats the whole conversation on your teammate's machine.
+- If one of your runs ended with an error, your teammate repeats only that run.
 
 ## Investigate a Rerun
 
 The [report](/docs/reports/#reruns) lists the reason under `reuse` for each case and condition. A case that reuses attempts can still need more runs.
 
-| Reuse Reason | What Happened                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `reused`     | Ascendo found matching completed attempts.                                                            |
-| `new`        | Ascendo found no attempts for this chain. Check the prompt, starting state, and other chain inputs.   |
-| `changed`    | A plugin file or a handler in the reach changed. The report names its path.                           |
-| `errored`    | Every matching attempt ended with an error.                                                           |
-| `unreadable` | Ascendo could not read the stored attempts.                                                           |
-| `unscored`   | A stored attempt still matches but lacks a score. The grader needs a transcript from another machine. |
-| `forced`     | The command requested a refresh for this condition.                                                   |
+| Reuse Reason | What Happened                                                                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reused`     | Ascendo found matching completed attempts.                                                                                                                                                                           |
+| `new`        | Ascendo found no attempts for this chain. Check the prompt, starting state, and other chain inputs.                                                                                                                  |
+| `changed`    | A plugin file or a handler in the reach changed. The report names its path.                                                                                                                                          |
+| `errored`    | Every matching attempt ended with an error.                                                                                                                                                                          |
+| `unreadable` | Ascendo could not read the stored attempts.                                                                                                                                                                          |
+| `unscored`   | The stored attempts match but lack a score. The grader needs a transcript from another machine. New attempts start.                                                                                                  |
+| `stranded`   | No stored attempt finished the current messages. This machine cannot continue them. Another machine or account ran them, the agent runtime version changed, or a cleanup deleted what they need. New attempts start. |
+| `forced`     | The command requested a refresh for this condition.                                                                                                                                                                  |
 
 ## Refresh or clean?
 
-- `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. A new recording can affect cases outside your selection.
+- `asc run full --refresh plugin` replaces the plugin runs of the selected cases. Use `--refresh baseline` for the other side or `--refresh all` for both. Each run starts over at the first message. The runs of other cases stay.
 
 ### Free Disk Space
 
@@ -177,4 +187,4 @@ The [report](/docs/reports/#reruns) lists the reason under `reuse` for each case
 > None of these commands asks for confirmation. If you share the cache, your next commit also deletes the same runs or transcripts for your team. A teammate on another branch may still need them.
 
 > [!WARNING] Changes Outside the Store's Checks
-> A runtime upgrade can cause a version mismatch on reused runs. If you change harness or database adapter implementation in `+config.ts` or its external dependencies and keep its identity and resolved settings, Ascendo can reuse prior results. It also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` with the affected case globs when those changes matter. Use `--refresh baseline` or `--refresh plugin` to replace results for one condition.
+> A runtime upgrade can cause a version mismatch on reused runs. The new version cannot continue a stored conversation. An edit of a later message then starts the case over at the first one. If you change harness or database adapter implementation in `+config.ts` or its external dependencies and keep its identity and resolved settings, Ascendo can reuse prior results. It also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` with the affected case globs when those changes matter. Use `--refresh baseline` or `--refresh plugin` to replace results for one condition.

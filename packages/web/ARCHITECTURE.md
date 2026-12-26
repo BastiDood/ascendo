@@ -4,7 +4,7 @@ This package is the public site of Ascendo at `https://ascendo.run/`. Astro rend
 
 ## Routes
 
-- `/` is the landing page. A sample report shows the Verdict, Cases, and charts of the selected Role. A file tree and two prompts show how Cases branch from a Turn. A timeline walks through the quickstart.
+- `/` is the landing page. A sample report shows the Verdict, Cases, and charts of the selected Role. A file tree and two prompts show how a Case follows another one. A timeline walks through the quickstart.
 - `/docs/` compares the runs of a sample Case with and without the plugin. It lists every page by section.
 - `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder. Headings supply the page outline. Adjacent pages follow the order of the sidebar. The docs grid sits between the site header and the full-width footer. The Quickstart selects the install command and configuration together. Suite Design and Verdicts end with their derivations.
 - `/sitemap-index.xml` and `/robots.txt` let crawlers find every page.
@@ -43,9 +43,9 @@ The typography plugin of Tailwind styles the prose. Its colors read the tokens o
 
 The guides introduce their examples independently. Radio controls and CSS switch between related diagrams without a client script.
 
-- Cases compares independent starting states with shared and nested Turns. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
-- Verdicts shows how the paired and Newcombe intervals contribute to the final interval. Reports compares distributions of Cases across root Recordings and shows how each Condition compares with the Pin.
-- Cache Reuse shows how the Store groups evidence by agent runtime, Chain, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover earlier Attempts. Tabs show the committed files of each level of sharing and what a teammate pays. Other tabs show what each cleanup deletes.
+- Cases shows which messages each Attempt of a Conversation sends and where a Blocked Run ends. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
+- Verdicts shows how the paired and Newcombe intervals contribute to the final interval. Reports shows how each Condition compares with the Pin.
+- Cache Reuse shows how the Store groups evidence by agent runtime, Chain, and Attempt. It lets the reader choose an edit to compare Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover earlier Attempts. Tabs show the committed files of each level of sharing and what a teammate pays. Other tabs show what each cleanup deletes.
 
 ## Islands
 

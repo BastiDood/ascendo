@@ -15,15 +15,14 @@ interface Props {
 const { index, title, href, code } = Astro.props;
 ---
 
-<li class="group relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-8 last:pb-0">
-	<span
-		aria-hidden="true"
-		class="absolute top-8 bottom-0 left-4 w-px -translate-x-1/2 bg-border group-last:hidden"
-	></span>
-	<span class="relative z-10 flex size-8 items-center justify-center rounded-full border bg-background text-sm font-medium text-muted-foreground">
-		{index}
-	</span>
-	<div class="min-w-0 rounded-lg border bg-card p-5">
+<li class="group grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4">
+	<div class="flex flex-col items-center">
+		<span class="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background text-sm font-medium text-muted-foreground">
+			{index}
+		</span>
+		<span aria-hidden="true" class="flex-1 border-l group-last:hidden"></span>
+	</div>
+	<div class="mb-8 min-w-0 group-last:mb-0 rounded-lg border bg-card p-5">
 		<h3 class="font-semibold">
 			<a href={href} class="text-foreground hover:underline">
 				{title}

@@ -1,11 +1,12 @@
 ---
 title: Cases
-description: The files of a case, its front matter, its start state, its triggers, and conversations that it can continue.
+description: The files of a case, its front matter, its start state, its triggers, and how it can follow another case.
 section: Writing Suites
 order: 1
 ---
 
-import CaseStarts from './case-starts.astro';
+import ConversationAttempts from './conversation-attempts.astro';
+import ConversationTree from './conversation-tree.astro';
 
 Suppose your `support` plugin helps an agent handle refunds. A customer asks for a refund on a damaged mug in `order-42`. The order also contains a tea tin that should stay untouched. A **case** gives the agent that task and checks which item it refunded and for how much.
 
@@ -14,7 +15,7 @@ The prompt gives the agent the customer's message. The [world](#worlds) puts the
 ## Write a Case Step by Step
 
 1. **Set the task and role.** Create `evals/+cases/support/refund-eligible-item/+prompt.md` with the customer's request. Choose `target` before the first run. A case about a task the agent already handles would use `canary`. See [Suite Design](/docs/suite-design/) for choosing roles and graders.
-2. **Set up the order.** Give the case the `support` fake server. Create `evals/+servers/support/` if the suite lacks it. In `+world.ts`, seed `order-42` with a refundable mug worth 1800 cents and an ineligible tea tin. If the agent needs files, put them in `+workspace/`. Try a separate case with an injected tool error to check recovery. If the task needs earlier messages, start from a [recorded turn](#conversations).
+2. **Set up the order.** Give the case the `support` fake server. Create `evals/+servers/support/` if the suite lacks it. In `+world.ts`, seed `order-42` with a refundable mug worth 1800 cents and an ineligible tea tin. If the agent needs files, put them in `+workspace/`. Try a separate case with an injected tool error to check recovery. If the message answers an earlier reply of the agent, [follow another case](#conversations) instead.
 3. **Generate types and grade the result.** Run `asc sync`. Give each check its own file in `+graders/`. For example, check that the mug was refunded for 1800 cents and that the tea tin stayed untouched. See [Fake Servers](/docs/fake-servers/) for the database and [Graders](/docs/graders/) for the checks.
 4. **Run both conditions.** Run `asc run lite 'support/refund-eligible-item'`. Keep the quotes so the shell passes the case glob to Ascendo. A target should score low in baseline runs and high in plugin runs. A canary should score high in both. If the scores differ from those expectations, inspect the individual runs in the [report](/docs/reports/).
 
@@ -40,12 +41,12 @@ The block between `---` markers is the [front matter](#front-matter). The agent 
 
 Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path there is its ID, such as `support/refund-eligible-item`. The directories that contain cases are groups. A directory cannot be both a case and a group.
 
-| File          | Contents                                                                                                   |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `+prompt.md`  | The first user message. The agent does not see the front matter.                                           |
-| `+world.ts`   | The world. Optional.                                                                                       |
-| `+workspace/` | The workspace. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file.                |
-| `+graders/`   | The graders. Each `.ts` or `.md` file directly inside is one grader. Other files there are shared helpers. |
+| File          | Contents                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `+prompt.md`  | One user message. The agent does not see the front matter.                                                                                 |
+| `+world.ts`   | The world. Optional. A case with `after` cannot have one.                                                                                  |
+| `+workspace/` | The workspace. Optional. A case with `after` cannot have one. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file. |
+| `+graders/`   | At least one grader. Each `.ts` or `.md` file directly inside is one grader. Other files there are shared helpers.                         |
 
 > [!WARNING] Moving a Case Changes Its ID
 > Settle the ID before you [pin a report](/docs/reports/#pins). Moving a case changes its ID, so Ascendo runs it again. The report lists it under `changed` and leaves it out of the comparison with the pin.
@@ -63,23 +64,24 @@ import type { GroupConfig } from '@ascendo/core';
 export default { judge: { votes: 5 } } satisfies GroupConfig;
 ```
 
-Each omitted key inherits from the immediate parent. Top-level groups and cases inherit from the suite. Set a key in case front matter to override the inherited default. This also applies to cases that continue a turn. Use `zeroOnFailure: false` to disable zeroing. Under `grader.enforcement`, set an individual rule to `null` to clear it. The other rules still inherit.
+Each omitted key inherits from the immediate parent. Top-level groups and cases inherit from the suite. Set a key in case front matter to override the inherited default. This also applies to cases with `after`. Use `zeroOnFailure: false` to disable zeroing. Under `grader.enforcement`, set an individual rule to `null` to clear it. The other rules still inherit.
 
 ## Front Matter
 
 `+prompt.md` accepts only these keys:
 
-| Key                    | Value                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `role`                 | Required. `target` or `canary`.                                                                                    |
-| `judge.votes`          | Override the inherited number of votes per judge. Use a positive integer.                                          |
-| `grader.zeroOnFailure` | Override the inherited setting for zeroing the run score on failure.                                               |
-| `grader.enforcement`   | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.                               |
-| `triggers`             | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
-| `harness`              | A nonempty map of agent runtime IDs to settings. Omit `harness` to run the case on every configured agent runtime. |
-| `session.plugins`      | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
-| `session.servers`      | Replaces the `session.servers` list from `+config.ts`.                                                             |
-| `after`                | The turn to continue, written as `<conversation>/<turn>`.                                                          |
+| Key                     | Value                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `role`                  | Required. `target` or `canary`.                                                                                    |
+| `judge.votes`           | Override the inherited number of votes per judge. Use a positive integer.                                          |
+| `grader.zeroOnFailure`  | Override the inherited setting for zeroing the run score on failure.                                               |
+| `grader.blockOnFailure` | Override the inherited setting for [ending a conversation](#stop-a-conversation-early) on failure.                 |
+| `grader.enforcement`    | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.                               |
+| `triggers`              | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
+| `harness`               | A nonempty map of agent runtime IDs to settings. Omit `harness` to run the case on every configured agent runtime. |
+| `session.plugins`       | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
+| `session.servers`       | Replaces the `session.servers` list from `+config.ts`.                                                             |
+| `after`                 | The ID of the case whose reply this message answers. See [Conversations](#conversations).                          |
 
 Use the IDs from [`+config.ts`](/docs/configuration/). For example, `harness: { claude: {} }` selects only Claude Code and keeps its settings. Ascendo stops before running the case if it does not recognize an ID.
 
@@ -101,11 +103,11 @@ grader:
         per: 1
 ```
 
-A case with `after` starts where its turn left off. It uses the `session.plugins` and `session.servers` of the turn. It cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+A case with `after` starts where the reply before it left off. It uses the `session.plugins` and `session.servers` of the first case. It cannot set them itself. It also has no `+world.ts` or `+workspace/`.
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. A [turn](#conversations) accepts the same key.
+`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. With `after`, list only what the message of this case should fire. The skills of the earlier messages are already loaded.
 
 - `skills` with names: these skills should fire. The report marks any other skill as unexpected.
 - `skills: []`: no skill should fire.
@@ -140,7 +142,7 @@ What counts as a fired trigger depends on the agent runtime. See the trigger rul
 
 ## Servers
 
-- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only the cases and recordings that ran it.
+- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only the messages whose sessions ran it.
 - If `session.servers` does not list a server of your plugin, the run behaves as if the user never connected that server.
 - If `session.servers` does not list a fake server, that server sees no calls. `db` then has no database for it. A grader that expects zero calls to it passes.
 
@@ -151,84 +153,88 @@ What counts as a fired trigger depends on the agent runtime. See the trigger rul
 - A case has exactly one world. To test another start state, write another case.
 - Servers absent from the world start empty. The world cannot fill a view or a server outside the `session.servers` of the case.
 - If the world has rows, `+config.ts` needs a database adapter.
-- A fault turns a tool result into a tool error. With `attempt`, only that numbered call in each run fails. Without it, all of them do.
+- A fault turns a tool result into a tool error. With `attempt`, only that numbered call fails. Without it, all of them do. Ascendo counts the calls again at each message. In a [conversation](#conversations), the numbered call can thus fail once per message.
 - A fault cannot depend on the input of the call.
 
 ## Conversations
 
-The refund prompt above names both the order and the item. It can start directly from a world. Now suppose the customer says "Refund the damaged one" after the agent has looked up the order. The answer depends on what the agent found in the earlier exchange. Use a **conversation** when that history matters, including earlier replies or files written by the agent.
+The refund prompt above names both the order and the item. Now suppose the customer writes only "Please refund my order." The agent should look up the order and ask for a confirmation before it moves any money, such as "Refund `order-42`?" The customer then replies "Yes." To test that second message, let one case follow another one.
 
-Each user message in a conversation is a **turn**. In `+conversations/order-support/`, `find-order/+prompt.md` could ask the agent to look up `order-42`. A second turn, `review-items/+prompt.md`, could ask which items qualify for a refund. It uses `after: find-order`. The refund case can then use `after: order-support/review-items` to resume that turn.
+Set `after` to the ID of the case whose reply the message answers. Here `evals/+cases/refund/ask/+prompt.md` holds the first message:
 
-The files live in `+conversations/<conversation>/`:
+```md
+---
+role: target
+session:
+  servers: [support]
+---
 
-- `+world.ts` and `+workspace/`: the start state for every first turn.
-- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A turn can use a `harness` map for overrides without selecting which agent runtimes run the case. Set `triggers` to the skills and agents that this message should fire.
-- `<turn>/+graders/` (optional) holds code graders (`*.ts`) and judges (`*.md`) for this recording.
-
-#### Expect a Skill in an Earlier Message
-
-Suppose the `find-order` turn should load the `refund-policy` skill. The refund case resumes with the skill already loaded. Listing the skill on the case would report a miss. Declare it on the turn that should load it:
-
-```yaml
-triggers:
-  skills:
-    - plugin: support
-      name: refund-policy
+Please refund my order.
 ```
 
-No later turn or case inherits the declaration. The report counts each [recording](/docs/glossary/#recording) once under **Turns** even if ten cases continue it. A missed trigger never blocks a case or changes a score. To find out which turn loaded a skill, open the history beside the case ID in the HTML report. It shows every skill that fired. No declaration is needed. Editing `triggers` starts no new session.
+`evals/+cases/refund/yes/+prompt.md` answers it:
 
-> [!TIP]
-> One recording shows what happened once. To learn how often a message loads the skill, give that message its own case.
+```md
+---
+role: target
+after: refund/ask
+---
 
-> [!WARNING] Keep This out of Turn Assertions
-> The baseline runs without your plugin. It cannot load the skill. An assertion that requires the skill would fail there and skip every case after the turn.
+Yes.
+```
 
-#### Check a Prerequisite
+Several cases can follow the same one. A `refund/no` with `after: refund/ask` tests the other answer:
 
-Put a check on the turn that establishes a fact the next message depends on. For example, before branching into approval and refusal, check that the agent requested permission for `order-42` and left it unchanged. In each case, check what happened to that same order. For an ID chosen at runtime, use a value visible in the resulting workspace or database. Graders evaluate the current session.
+<ConversationTree />
 
-Every turn assertion must pass. A code grader must supply an assertion. Apply `threshold` to a metric first. An unavailable result blocks continuation. A judge needs a strict majority of passing votes. Use `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Ascendo rejects `weight`, `zeroOnFailure`, and `enforcement` on turn assertions. Omit `+graders/` when no prerequisite needs checking.
+- The first case holds the start state: `session`, `+world.ts`, and `+workspace/`. Injected errors of its world also apply to later messages.
+- A case can follow a case that has `after` itself. Chains can have any length. Ascendo rejects a cycle.
+- `harness` is not inherited. If the first case runs only on Claude Code, repeat `harness` on every case that follows it. Without it, the whole conversation also runs on Codex.
+- Every case needs a role and at least one grader. This includes `refund/ask`. Its own runs measure whether the agent asks the right question.
 
-A failed check or grader error blocks dependent branches in that condition. Inspect **Turns** for the reason and blocked cases. Independent branches can finish. An affected role has no verdict and the report cannot be pinned. Fix the setup or the assertion before running again. Editing a grader can reuse the recording. Avoid refreshing until a preferred answer appears.
+[Suite Design](/docs/suite-design/#when-a-test-needs-several-messages) helps you decide whether a test needs several messages at all.
 
-To continue a turn, set `after: <conversation>/<turn>` in the front matter of a case. The case starts where the turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the world of the conversation.
+### What Each Run Does
 
-### What a Continuing Case Measures
+Each run sends the whole conversation from the first message. No two cases share a reply. No two runs do either. One unlucky reply thus costs one run and not every run after it.
 
-Ascendo selects one [recording](/docs/glossary/#recording) of each turn per agent runtime and condition. A recording stores the session history, files, and databases the turn left behind. Every child turn and case that continues it gets a fresh copy of that starting point. The baseline continues the baseline history. The plugin condition continues its own history.
+The graders of `refund/yes` score only the reply to "Yes." In the first [wave](/docs/glossary/#wave), `refund/yes` has three runs per condition with two sessions each:
 
-Compare two cases that ask the agent to issue the refund or explain which item qualifies. In the first wave each case has three graded runs per condition. Recordings set up those runs. Adding a turn adds a recording per condition and leaves the number of graded runs the same.
+<ConversationAttempts />
 
-<CaseStarts />
+After an edit, each run resumes at the first message that the edit affects. [Cache Reuse](/docs/cache-reuse/#conversations) lists what each edit repeats.
 
-Editing a turn or its world can make Ascendo record it again. If the [recording changes](/docs/cache-reuse/#recordings), every case that continues from it gets a different starting point for that condition.
+### Stop a Conversation Early
 
-### Represent Dependent Cases
+"Yes" makes no sense if the agent never named an order. Set `blockOnFailure: true` on the grader of `refund/ask` that checks this:
 
-Use a common ancestor turn to tell Ascendo that cases can succeed or fail together. Ascendo follows every `after` link back to the first turn. A case after `order-support/find-order` and a case after `order-support/review-items` share a start even though the second case resumes a later turn. The same rule applies at every depth. Two separate first turns in one conversation count as two starts.
+```ts
+import type { Grader } from '@ascendo/core';
 
-If the cases have no natural opening exchange, you can add a short setup turn such as "Acknowledge this request and wait for the order details." Point each branch at that turn. This adds a real message and a recording in each condition. Check that it leaves the task intact. There is no separate setting to group cases for scoring.
+import { asksForConfirmation } from './_checks.ts';
 
-> [!WARNING] The First Message Is Part of the Test
-> Suppose you want to know whether the plugin fires on the first message of a new session. A setup turn turns that message into a follow-up. Keep the original prompt first. If those cases depend on one another, Ascendo cannot represent that dependence without changing the test. Inspect the individual results and use a separate analysis for the combined effect.
+export default { check: asksForConfirmation, blockOnFailure: true } satisfies Grader;
+```
 
-> [!TIP]
-> Compare the number of cases with the number of distinct starts in [Reports](/docs/reports/#root-recordings). Check the [assumptions](/docs/verdicts/#assumptions) before interpreting the verdict.
+If this grader scores below 1 in a run of `refund/yes`, Ascendo never sends "Yes." The run is **blocked** and scores 0. An unavailable check blocks too.
+
+- A blocked plugin run also fails `asc run` with exit code 3.
+- A blocked baseline run only scores 0. Your plugin is not loaded there. No edit could fix what blocks it.
+- Only graders with `blockOnFailure` run on the earlier replies. All other graders of `refund/ask` matter only for its own score.
+- The setting changes nothing in the runs of `refund/ask` itself.
+- An agent session that ends with an error does not block. The run is errored and does not count.
+
+> [!NOTE] Why a Blocked Run Counts as Zero
+> The customer did not get the refund. The score must show it. Leaving these runs out would compare only the conversations that went well.
+
+Use the setting sparingly. [Decide which graders block](/docs/suite-design/#decide-which-graders-block) shows when it helps.
 
 ### Verify the Premise
 
-Suppose a customer replies "Yes". Did they authorize a refund? If the agent asked only "Refund the order?", that may be enough. Failing to refund could be a missed opportunity. If the agent also asked "Cancel the subscription?", the answer is ambiguous. When each action needs separate consent, the agent should clarify before acting.
+Suppose a customer replies "Yes." Did they authorize a refund? If the agent asked only "Refund the order?", that may be enough. Failing to refund is then a missed opportunity. If the agent also asked "Cancel the subscription?", the answer is ambiguous. When each action needs separate consent, the agent should clarify before acting.
 
-If your case expects clarification, check that both questions were actually open. A passing score alone cannot tell you that. Other clues include references like "that one", a missing file, or several branches failing the same check.
+A passing score alone cannot tell you which question was open. Select the message count beside a case ID in the [HTML report](/docs/reports/#follow-a-conversation) to see how each attempt fared at each message. Ask your agent to read the replies behind it. For example:
 
-Ask your agent to verify the first recording and every replacement, including after a [refresh](/docs/cache-reuse/#refresh-or-clean). Give it the report ID and case ID. For example:
+> For each agent runtime, what did the agent ask before "Yes" in the baseline and plugin runs? Which actions were already complete? Which runs really tested ambiguity?
 
-> For each agent runtime, what did the agent ask before "Yes" in the baseline and plugin runs? Check the actual recording each side resumed. Which actions were already complete? Which branches really tested ambiguity?
-
-Running the earlier prompt separately can produce a different reply. A refresh can replace the original history even when the case still matches the pin. If your agent cannot verify the original recording, treat that branch as unverified. If the two sides asked different questions, their scores reflect different starting points as well as different responses.
-
-A passing disclosure check tells you little if the agent could never reach any client data. The run never exercised that check. An invalid ambiguity setup can still expose an unrelated unauthorized write. Preserve that evidence even if the run ended in error.
-
-Keep the original failures and scores. Note which branches cannot support the intended claim. Avoid repeating a recording to get the history you wanted. To measure how often the agent asks the right question, give that earlier message its own case and graders. To test a follow-up from a stable starting point, make the request explicit or supply the state in a world or workspace. Verify the new setup separately.
+If the premise failed in some runs, add a grader with `blockOnFailure` for it to the earlier case. The stored replies stay. Ascendo only grades them again. Avoid refreshing until a preferred answer appears.

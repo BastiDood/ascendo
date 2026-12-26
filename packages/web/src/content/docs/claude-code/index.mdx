@@ -15,12 +15,12 @@ You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for ei
 
 Only agents accept `tools` and `allowedDomains`. A judge can use `Read`, `Grep`, `Glob`, `Write`, `Edit`, and `Bash`. It can create and correct analysis scripts only in the private temporary directory of its vote.
 
-To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this agent runtime, use the following front matter.
+To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this agent runtime, use the following front matter.
 
 ```yaml
 harness:
   claude:
-    # Block shell network access for this case or turn.
+    # Block shell network access for this case.
     allowedDomains: []
 ```
 

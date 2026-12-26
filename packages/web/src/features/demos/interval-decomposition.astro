@@ -78,8 +78,10 @@ const EXAMPLES = [
 									<IntervalPlot
 										domain={DOMAIN}
 										floor={FLOOR}
-										interval={{ lower: -half, upper: half }}
-										estimate={0}
+										change={{
+											estimate: 0,
+											interval: { lower: -half, upper: half },
+										}}
 										fill={fill}
 										confidence={CONFIDENCE}
 									/>

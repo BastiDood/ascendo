@@ -58,7 +58,7 @@ In a manifest or a marketplace entry, Ascendo ignores formatting and these descr
 
 Repeated edits can overfit a skill to familiar cases. Its scores can rise while it gets worse on other inputs. Edit the general rule the skill should follow. Check it occasionally on a prompt or world you did not use to guide the edit. A quick manual check can be enough.
 
-If you need fresh plugin runs for selected cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their case globs. Refresh can replace the recordings of the turns those cases continue. Other cases that share a recording can then rerun later. [Cache Reuse](/docs/cache-reuse/#refresh-or-clean) explains the scope of a refresh.
+If you need fresh plugin runs for selected cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their case globs. No other case reruns. [Cache Reuse](/docs/cache-reuse/#refresh-or-clean) explains the scope of a refresh.
 
 ## Keep What a Run Read Visible
 

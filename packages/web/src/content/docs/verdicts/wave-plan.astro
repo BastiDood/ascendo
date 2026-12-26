@@ -1,0 +1,121 @@
+---
+import { cn } from 'tailwind-variants';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const PLANS = [
+	{
+		value: 'reached',
+		label: 'Precise Enough',
+		check: 'The interval is already narrow enough.',
+		second: 0,
+		reason: 'reached',
+		description:
+			'Three runs per side can already detect a change of 10 points. More runs would only cost money.',
+	},
+	{
+		value: 'second',
+		label: 'Worth More Runs',
+		check: 'Two more runs per side should be enough.',
+		second: 2,
+		reason: 'reached',
+		description:
+			'Ascendo plans the second wave once. It then gives its verdict on all five runs. It never adds a third wave.',
+	},
+	{
+		value: 'cases',
+		label: 'Too Few Cases',
+		check: 'The cases differ too much from each other.',
+		second: 2,
+		reason: 'needs-cases',
+		description:
+			'The second wave runs up to the limit but still falls short. More runs only repeat the same cases. Add different ones.',
+	},
+] as const;
+
+const SIDES = ['Baseline', 'Plugin'] as const;
+const RUN = 'flex size-6 items-center justify-center rounded-sm border font-mono text-xs';
+const ARROW = 'icon-[lucide--arrow-down] size-5 text-muted-foreground';
+---
+
+<DiagramTabs legend="See How Many Waves a Role Gets" class="grid-cols-1 @sm:grid-cols-3">
+	{PLANS.map(({ value, label, check, second, reason, description }, index) => (
+		<DiagramTab
+			name="wave-plan"
+			value={value}
+			label={label}
+			checked={index === 1}
+			description={description}
+			class="row-start-4 @sm:row-start-2"
+		>
+			<ol class="grid content-center justify-items-center gap-1 px-4 py-5 text-center">
+				<li class="grid justify-items-center gap-2">
+					<strong class="font-semibold">First Wave</strong>
+					<div class="grid gap-1.5">
+						{SIDES.map(side => (
+							<div class="grid grid-cols-[3.5rem_auto] @sm:grid-cols-[4.5rem_auto_4.5rem] items-center gap-2 text-xs">
+								<span class="text-right text-muted-foreground">{side}</span>
+								<span class="flex gap-1">
+									{[1, 2, 3].map(run => (
+										<span
+											class={cn(
+												RUN,
+												'border-series-1/50 bg-series-1/10 text-info',
+											)}
+										>
+											{run}
+										</span>
+									))}
+								</span>
+							</div>
+						))}
+					</div>
+				</li>
+				<li class="contents">
+					<span aria-hidden="true" class={ARROW} />
+					<p class="rounded-md border bg-muted/40 px-3 py-1.5 text-pretty">{check}</p>
+				</li>
+				{second > 0 ? (
+					<li class="grid justify-items-center gap-2">
+						<span aria-hidden="true" class={ARROW} />
+						<strong class="font-semibold">Second Wave</strong>
+						<div class="grid gap-1.5">
+							{SIDES.map(side => (
+								<div class="grid grid-cols-[3.5rem_auto] @sm:grid-cols-[4.5rem_auto_4.5rem] items-center gap-2 text-xs">
+									<span class="text-right text-muted-foreground">{side}</span>
+									<span class="flex gap-1">
+										{[1, 2, 3].map(run => (
+											<span class={cn(RUN, 'text-muted-foreground')}>
+												{run}
+											</span>
+										))}
+										{Array.from({ length: second }, (_, run) => (
+											<span
+												class={cn(
+													RUN,
+													'border-series-1/50 bg-series-1/10 text-info',
+												)}
+											>
+												{run + 4}
+											</span>
+										))}
+									</span>
+								</div>
+							))}
+						</div>
+					</li>
+				) : null}
+				<li class="contents">
+					<span aria-hidden="true" class={ARROW} />
+					<p class="font-semibold">
+						Verdict{' '}
+						<code class="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs font-normal">
+							{reason}
+						</code>
+					</p>
+				</li>
+			</ol>
+		</DiagramTab>
+	))}
+</DiagramTabs>

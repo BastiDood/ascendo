@@ -6,10 +6,10 @@ export default {
 	harness: [claude()],
 } satisfies Config;`;
 
-/** Both cases continue the same turn. Only the requested remedy changes. */
+/** Both cases answer the same reply. Only the requested remedy changes. */
 const AFTER_DAMAGE = `---
 role: target
-after: order/damaged
+after: refunds/damaged
 ---`;
 
 export const BRANCHES = [

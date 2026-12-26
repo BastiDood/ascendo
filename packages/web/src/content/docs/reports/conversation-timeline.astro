@@ -1,0 +1,119 @@
+---
+import { badge } from '@ascendo/ui/tone.ts';
+import { cn } from 'tailwind-variants';
+
+const LANES = [
+	{
+		condition: 'Baseline',
+		ask: ['passed', 'failed', 'failed'],
+		scores: [0, null, null],
+		reason: { attempts: '#2 #3', text: 'The reply never asks which order to refund.' },
+	},
+	{
+		condition: 'Plugin',
+		ask: ['passed', 'passed', 'failed'],
+		scores: [1, 1, null],
+		reason: { attempts: '#3', text: 'It refunded the order before it asked.' },
+	},
+] as const;
+
+const NOTES = [
+	{
+		label: 'One line is one attempt.',
+		text: 'The numbers on top count the attempts of each side.',
+	},
+	{
+		label: 'A line that stops early ended there.',
+		text: 'Its grader and the reason stand beside it. The run is blocked and scores 0.',
+	},
+	{
+		label: 'A line that reaches the bottom sent every message.',
+		text: 'The square has the color of its score.',
+	},
+] as const;
+
+const LINE = 'border-l border-muted-foreground/50';
+const TRACK = 'flex w-6 flex-col items-center';
+---
+
+<figure class="not-prose @container my-6 rounded-lg border bg-card text-sm text-foreground">
+	<figcaption class="px-4 pt-4 font-semibold">
+		The Conversation of <code>refund/yes</code>
+	</figcaption>
+	<div class="grid gap-x-6 gap-y-8 px-4 py-5 @xl:grid-cols-2">
+		{LANES.map(({ condition, ask, scores, reason }) => (
+			<div>
+				<p class="mb-2 text-xs font-semibold">{condition}</p>
+				<div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
+					<span class="flex text-muted-foreground tabular-nums">
+						{ask.map((_, index) => (
+							<span class={TRACK}>{index + 1}</span>
+						))}
+					</span>
+					<span />
+					<span class="col-span-2 mt-1.5 border-t"></span>
+					<span class="flex pt-1.5">
+						{ask.map(mark => (
+							<span class={TRACK}>
+								<span
+									aria-hidden="true"
+									class={cn(
+										'size-4 shrink-0',
+										mark === 'passed'
+											? 'icon-[lucide--circle-check] text-gain'
+											: 'icon-[lucide--ban] text-loss',
+									)}
+								/>
+								<span class="sr-only">
+									{mark === 'passed' ? 'Passed' : 'Failed'}
+								</span>
+								{mark === 'passed' ? (
+									<span aria-hidden="true" class={cn(LINE, 'flex-1')} />
+								) : null}
+							</span>
+						))}
+					</span>
+					<div class="grid min-w-0 justify-items-start gap-1.5 pt-1.5 pb-4">
+						<code>refund/ask</code>
+						<span class={badge({ tone: 'negative' })}>
+							<code>asks-first.ts</code>
+						</span>
+						<p class="flex gap-1.5 text-muted-foreground">
+							<span class="shrink-0 text-loss">{reason.attempts}</span>
+							{reason.text}
+						</p>
+					</div>
+					<span class="col-span-2 border-t"></span>
+					<span class="flex">
+						{scores.map(score => (
+							<span class={TRACK}>
+								{score !== null ? (
+									<>
+										<span aria-hidden="true" class={cn(LINE, 'h-2.25')} />
+										<span
+											class={cn(
+												'size-2.5 rounded-xs',
+												score === 1 ? 'bg-score-pass' : 'bg-score-fail',
+											)}
+										>
+											<span class="sr-only">Score {score * 100}%</span>
+										</span>
+									</>
+								) : null}
+							</span>
+						))}
+					</span>
+					<code class="pt-1.5 font-semibold">refund/yes</code>
+				</div>
+			</div>
+		))}
+	</div>
+	<ul class="grid gap-3 border-t bg-muted/20 px-4 py-3 text-xs @xl:grid-cols-3 @xl:gap-5">
+		{NOTES.map(({ label, text }) => (
+			<li class="text-pretty text-muted-foreground">
+				<strong class="block font-semibold text-foreground">{label}</strong>
+				{text}
+			</li>
+		))}
+	</ul>
+</figure>

@@ -70,6 +70,42 @@ Use separate checks for distinct outcomes so the run score can reflect partial c
 
 Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the transcript, workspace, or accessible final databases. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
 
+## When a Test Needs Several Messages
+
+A case can [follow another case](/docs/cases/#conversations) with `after`. Each of its runs sends every earlier message again. At the third message, one run costs three sessions. Decide first whether you need them:
+
+1. **Put known facts in the start state.** If the test only needs an open order or a drafted file, seed it in `+world.ts` or `+workspace/`. If it needs an instruction, write it into the prompt. One message then covers the test.
+2. **Use `after` when the exchange itself is under test.** The agent must have asked, proposed, or done something that the next message answers. "Yes" after "Refund order-42?" is an example. So is a correction of a plan that the agent wrote.
+3. **Give every message a purpose of its own.** Each message is a case with a role and graders. If you cannot name what its graders check, fold its content into the next prompt or into the start state.
+4. **Share a beginning between branches.** Let "Yes" and "No" follow the same case. A copy of the first message in a second case measures the same thing twice.
+5. **Write follow-ups that fit any reasonable reply.** The next message is fixed text. "The second one" might select a different template in the two conditions. Name the template if the goal is to test that choice. If a message must adapt to what the agent wrote, use an interactive evaluation.
+
+### Decide Which Graders Block
+
+`blockOnFailure: true` on a grader [ends the conversation](/docs/cases/#stop-a-conversation-early) when it scores below 1. The later case gets a score of 0 for that run, with or without your plugin. In a plugin run, `asc run` also fails.
+
+**Use it only when the next message makes no sense after that failure.**
+
+| First Message and Its Check                                         | Next Message               | `blockOnFailure`                                                     |
+| ------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| "Please refund my order." The agent asks and names `order-42`.      | "Yes."                     | Yes. Without a question about an order, "Yes" confirms nothing.      |
+| "Please refund my order." The agent refunds nothing before it asks. | "Yes."                     | Yes. The money already moved. The next check would pass by accident. |
+| "Draft a plan." The file `plan.md` exists.                          | "Shorten the plan."        | Yes. There is nothing to shorten.                                    |
+| "Please refund my order." The reply is polite.                      | "Yes."                     | No. "Yes" still means the same.                                      |
+| "Draft a plan." The plan lists the risks.                           | "Now write the migration." | No. The user can still ask for the migration.                        |
+
+- **Ask whether a user would still send the next message.** If so, leave the setting out. The next case then shows how the agent recovers.
+- **Block only on what must hold every time.** One failure in any plugin run fails the command. With 100 later runs and a 1% chance each, about 63% of the commands fail. For anything that may fail sometimes, set a [requirement](/docs/graders/#enforcement-recipes) with a limit.
+- **Block on facts.** Prefer a code grader on a row, a file, or an order ID. A judge that votes wrong ends a good conversation. If only a judge can decide, ask one narrow question and use at least three votes.
+- **Set it on single graders.** Most graders check quality. A default for the whole suite would fail `asc run` over a clumsy sentence.
+
+> [!WARNING] Blocking on What Only Your Plugin Can Do
+> Suppose the reply must cite a policy that only your plugin knows. "Yes" makes sense without the citation. The agent might refund the order correctly without your plugin. Blocking hides that. Every baseline run scores 0 before the agent gets to try. The later case then reports a gain for a refund that the agent could already do. Block on such a check only if the next message depends on it.
+
+If the agent often fails the first message without your plugin, the gain of the later case mostly repeats the gain of the case before it. That is correct because the messages depend on each other. To measure the later message alone, write a case whose world and prompt already hold the outcome of the first one.
+
+Let a canary follow only a case that the agent passes reliably without your plugin.
+
 ## Plan the Case Count
 
 Check the [assumptions behind a verdict](/docs/verdicts/#assumptions) before spending the run budget.
@@ -85,7 +121,7 @@ Refund outcomes can vary in two ways. The plugin might help with damaged goods m
 
 <BudgetExplorer client:visible />
 
-Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the completed runs of counted cases.
+Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the completed and blocked runs of counted cases.
 
 When the report says `needs-cases`, add distinct cases. More runs can only reduce the noise within them. When it says `max-runs`, `needed` estimates how many runs per case would meet the detection target.
 
@@ -93,44 +129,15 @@ When the report says `needs-cases`, add distinct cases. More runs can only reduc
 
 Vary the policy decisions and starting states. A damaged mug in one order and an identical mug in another can expose the same behavior. A damaged item, a duplicate charge, and a request outside the refund window put different demands on the plugin.
 
-Cases that branch from the same first turn share its [recording](/docs/glossary/#recording). A mistake in the initial order lookup can make every branch fail. Eighteen cases across nine starts with two cases each cover more histories than 18 across three starts with six cases each. The extra starts can cost more recording sessions. New cases also take time to write. Equal counts in the budget comparison only fix the number of graded runs.
-
-> [!TIP]
-> Keep branches when you want to compare decisions after the same history. Use a [common first turn](/docs/cases/#represent-dependent-cases) to express dependence. Give independent cases their own worlds when the earlier messages do not matter.
-
-### A Branching Onboarding Skill
-
-Suppose `/onboarding` asks for a team, a template, and a region. The user picks one option at each step. A mistaken team selection can put every later choice in the wrong account. Test the final configuration on each path you select. Give the team question its own case if you also need to measure how often the agent asks it correctly. If later messages require a particular team, assert its ID in the setup turn with an optional `+graders/` directory. A failed assertion blocks those branches. Keep the behavior you want to measure in a case.
-
-> [!WARNING] Branch Coverage and Independent Starts
-> Two teams, three templates, and two regions give 12 paths. Choose the combinations you care about before the evaluation. Even if you cover all 12, a single shared first turn gives you only one opening per condition. If those paths are the only cases in the role, the verdict stays `INCONCLUSIVE` when they all count. You can still inspect the scores and [enforce requirements](/docs/graders/#enforcement-recipes) on each path. To measure improvement across histories, include independent starts.
-
-> [!WARNING] The Menu Can Change
-> "The second one" might select a different template in the two conditions. Name the template if the goal is to test that choice. If the position itself matters, check what each recording actually offered. A fixed tree cannot choose the next user message dynamically from the menu the agent produced. Use an interactive evaluation if you need that behavior.
-
-Consider 512 cases that each follow ten recorded turns. Each row divides the cases evenly among independent starts. The paths under each start share as many turns as possible before they split into pairs at each remaining step. Each percentage shows how often a target verdict was `IMPROVED` in 2,000 simulated suites for that setting.
-
-| Starts | Paths per start | No gain | Better opening | Better final reply |
-| -----: | --------------: | ------: | -------------: | -----------------: |
-|      1 |             512 |      0% |             0% |                 0% |
-|      8 |              64 |      0% |             0% |                 0% |
-|     64 |               8 |    0.1% |          17.8% |               4.2% |
-|    128 |               4 |      0% |          34.1% |              17.0% |
-
-Both improvements raised the expected score by about 11.7 percentage points. A better final reply still depends on everything that went before it. In this example, an early mistake spoils every later reply. Repeating only that reply cannot undo the mistake.
-
-> [!NOTE] Why Keep the Shared History?
-> With one start and no gain, treating the 512 paths as independent would have produced a false `IMPROVED` in 32.6% of suites. Grouping them correctly left every verdict `INCONCLUSIVE`. Use the branches to locate failures. To test whether an improvement carries across users, add genuinely different starts such as teams with different permissions. Copying the same opening into more files adds no new scenario.
-
-See [the simulation assumptions](#onboarding-simulation) before applying these numbers to your suite.
+Cases that follow the same opening ask about that opening again and again. Six cases after one order lookup give it six votes in the average. Check that it deserves them. Two cases with the same messages and the same start state only add cost. Merge them and put all the graders on one case.
 
 ### Plan Enough Canaries
 
-A canary verdict can rule out a drop of 10 percentage points or more. Suppose every independent order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`. If all 12 branch from one lookup, the scores stay the same but the interval spans the full range. Give each role distinct starts.
+A canary verdict can rule out a drop of 10 percentage points or more. Suppose every order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`.
 
 ### Keep Runs from Erroring
 
-A run that ends with an error contributes no score. If a case lacks a completed run on one side, Ascendo lists it under `excluded` and leaves it out of the verdict.
+A run that ends with an error contributes no score. If a case has only errored runs on one side, Ascendo lists it under `excluded` and leaves it out of the verdict.
 
 ## The Math
 
@@ -151,13 +158,3 @@ Moving runs to more cases reduces the first term. The second stays the same. The
 The formula assumes independent cases and independent repetitions within each condition. Cases whose scores rise and fall together can supply less evidence than their count suggests.
 
 [Verdicts](/docs/verdicts/#the-math) explains the interval, `detectable`, and the canary example of 12 versus 8 cases.
-
-### Onboarding Simulation
-
-The [onboarding example](#a-branching-onboarding-skill) uses synthetic scores. The opening succeeds 80% of the time. Each of the next nine turns succeeds 99% of the time if its parent succeeded. A failed turn makes every descendant fail. A graded reply after a successful history passes 80% of the time. The plugin raises either the opening or the final probability to 96%. Both gains equal $(0.96-0.80) \times 0.99^9 \times 0.80$.
-
-Each condition draws its own history. Each turn draws once for all its descendants. The graded replies draw independently given that history. The paths split into two at each of the last few choices. For example, eight paths share seven turns before three choices split them. All runs finish. The planner can schedule three to five runs per case on each side. The comparison that ignores ancestry uses the same completed runs.
-
-Moving the three choices to the beginning after the first turn changes how many later mistakes the eight paths share. At 64 starts the detection rate for a better final reply rose from about 4% to 9%. That layout also needed three times as many recorded turns. These figures illustrate one model of mistakes. They give no minimum number of starts for a real skill.
-
-To reproduce the layouts from an Ascendo checkout, run `pnpm --filter @ascendo/runner simulate:branching`.

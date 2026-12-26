@@ -1,5 +1,5 @@
 ---
-import { cn, tv } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
 import DiagramTab from '#features/docs/diagram-tab.astro';
 import DiagramTabs from '#features/docs/diagram-tabs.astro';
@@ -31,24 +31,21 @@ const result = tv({
 	},
 });
 
-const RERUN_ICON =
-	'icon-[lucide--rotate-cw] absolute inset-y-0 left-1 my-auto size-3 @max-[18rem]:hidden @md:left-2';
-
 const EDITS = [
 	{
 		label: 'Tool Description',
 		rerun: 'catalog',
-		why: 'The tool description contributes to the chain keys of both the turn and the case in each condition.',
+		why: 'The tool description is visible at every message. Each run starts over at the first one.',
 	},
 	{
-		label: 'Case Prompt',
+		label: 'Last Prompt',
 		rerun: 'case',
-		why: 'The new prompt changes both case chains. Each condition reuses its existing turn recording.',
+		why: 'The new prompt affects only the second message. Each run continues from its stored first reply.',
 	},
 	{
 		label: 'Used Handler',
 		rerun: 'plugin',
-		why: 'Only one run with the plugin executed this handler. Ascendo repeats all three runs in that condition. The baseline and both recordings remain valid.',
+		why: 'Only one run with the plugin executed this handler. It did so at the second message. Ascendo repeats that message in all three runs of the condition. The baseline and every first reply remain valid.',
 	},
 	{
 		label: 'Code Grader',
@@ -80,43 +77,44 @@ const EDITS = [
 		>
 			<div class="grid grid-cols-2 gap-3 p-3 text-center @xl:gap-6 @xl:p-5">
 				{CONDITIONS.map(({ label: condition, plugin }) => {
-					const record = rerun === 'catalog';
-					const run = record || rerun === 'case' || (plugin && rerun === 'plugin');
-					const sessions = result({ fresh: run });
+					const first = rerun === 'catalog';
+					const run = first || rerun === 'case' || (plugin && rerun === 'plugin');
 
 					return (
 						<div class="min-w-0">
 							<strong class="block font-semibold">{condition}</strong>
 							<div class="mt-2 grid justify-items-center">
-								<div
-									class={result({ fresh: record }).card({
-										class: 'w-full py-1.5',
-									})}
-								>
-									<span class="relative block">
-										{record && (
-											<span aria-hidden="true" class={RERUN_ICON}></span>
-										)}
-										{record ? 'Record Turn' : 'Reuse Recording'}
-									</span>
-								</div>
-								<span
-									aria-hidden="true"
-									class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
-								></span>
-								<div class={sessions.card({ class: 'w-full p-2' })}>
-									<div class="flex gap-1" aria-hidden="true">
-										{Array.from({ length: 3 }, (_, attempt) => (
-											<span class={sessions.attempt()}>
-												<span class={sessions.icon()}></span>
-												{attempt + 1}
-											</span>
-										))}
-									</div>
-									<p class="mt-1.5 font-medium">
-										{run ? 'Run' : 'Reuse'} 3 Sessions
-									</p>
-								</div>
+								{[
+									{ message: 'First Message', fresh: first },
+									{ message: 'Second Message', fresh: run },
+								].map(({ message, fresh }, index) => {
+									const sessions = result({ fresh });
+
+									return (
+										<>
+											{index > 0 ? (
+												<span
+													aria-hidden="true"
+													class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
+												></span>
+											) : null}
+											<div class={sessions.card({ class: 'w-full p-2' })}>
+												<p class="text-xs">{message}</p>
+												<div class="mt-1.5 flex gap-1" aria-hidden="true">
+													{Array.from({ length: 3 }, (_, attempt) => (
+														<span class={sessions.attempt()}>
+															<span class={sessions.icon()}></span>
+															{attempt + 1}
+														</span>
+													))}
+												</div>
+												<p class="mt-1.5 font-medium">
+													{fresh ? 'Run' : 'Reuse'} 3 Sessions
+												</p>
+											</div>
+										</>
+									);
+								})}
 								<div aria-hidden="true" class="h-2 border-l border-ring"></div>
 								<div
 									aria-hidden="true"
@@ -137,19 +135,19 @@ const EDITS = [
 									].map(({ name, action, fresh }) => (
 										<div
 											class={result({ fresh }).card({
-												class: 'relative py-1.5',
+												class: 'grid grid-cols-[1fr_auto_1fr] items-center px-1 py-1.5 @xl:px-2',
 											})}
 										>
-											<span class="block">
-												{fresh && (
-													<span
-														aria-hidden="true"
-														class={cn(RERUN_ICON, '@max-xl:hidden')}
-													></span>
-												)}
+											{fresh ? (
+												<span
+													aria-hidden="true"
+													class="icon-[lucide--rotate-cw] row-span-2 size-3 @max-xl:hidden"
+												></span>
+											) : null}
+											<span class="col-start-2">
 												{fresh ? action : 'Reuse'}
 											</span>
-											<span class="block font-medium">{name}</span>
+											<span class="col-start-2 font-medium">{name}</span>
 										</div>
 									))}
 								</div>

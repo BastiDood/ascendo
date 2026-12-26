@@ -1,0 +1,121 @@
+---
+import { formatRate } from '@ascendo/format';
+import { badge } from '@ascendo/ui/tone.ts';
+import { cn } from 'tailwind-variants';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const ATTEMPTS = [
+	...Array.from({ length: 7 }, () => 'passed' as const),
+	'unknown',
+	'unknown',
+	'failed',
+] as const;
+
+const FILLS = {
+	passed: 'bg-score-pass',
+	unknown:
+		'border border-muted-foreground/60 bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_1.5px,transparent_1.5px_5px)]',
+	failed: 'bg-score-fail',
+} as const;
+
+const KEY = [
+	{ outcome: 'passed', label: '7 Passed' },
+	{ outcome: 'unknown', label: '2 Lack Evidence' },
+	{ outcome: 'failed', label: '1 Failed' },
+] as const;
+
+/** The bar has 20 columns of 5% each. The marker of a limit spans the two columns around it. */
+const LIMITS = [
+	{
+		minimum: 0.7,
+		column: 'col-[14/span_2]',
+		decision: 'Passed',
+		tone: 'positive',
+		description:
+			'Seven passes already reach the minimum. The two attempts without evidence cannot change that.',
+	},
+	{
+		minimum: 0.8,
+		column: 'col-[16/span_2]',
+		decision: 'Unresolved',
+		tone: 'caution',
+		description:
+			'The answer depends on the two attempts without evidence. If one of them passed, the rule holds. Fix the missing evidence and run again.',
+	},
+	{
+		minimum: 0.95,
+		column: 'col-[19/span_2]',
+		decision: 'Failed',
+		tone: 'negative',
+		description:
+			'Even if both attempts without evidence had passed, the rate would stop at 90%.',
+	},
+] as const;
+---
+
+<DiagramTabs legend="Compare Ten Attempts with a Minimum Pass Rate" class="grid-cols-3">
+	{LIMITS.map(({ minimum, column, decision, tone, description }, index) => (
+		<DiagramTab
+			name="requirement-range"
+			value={String(minimum)}
+			label={`Minimum ${formatRate(minimum)}`}
+			checked={index === 1}
+			description={description}
+			class="row-start-2"
+		>
+			<div class="px-4 pt-5 pb-4 @md:px-8">
+				<div class="flex items-center justify-between gap-3">
+					<span class="font-medium">Possible Pass Rate: 70% to 90%</span>
+					<strong class={badge({ tone })}>{decision}</strong>
+				</div>
+				<div
+					aria-hidden="true"
+					class="mt-4 grid grid-cols-20 grid-rows-[auto_0.5rem_2rem_0.5rem]"
+				>
+					<span class="col-[1/-1] row-start-3 grid grid-cols-10">
+						{ATTEMPTS.map(outcome => (
+							<span class="grid px-px">
+								<span class={cn('rounded-xs', FILLS[outcome])} />
+							</span>
+						))}
+					</span>
+					<span
+						class={cn(
+							'row-start-1 justify-self-center pb-0.5 text-xs font-semibold tabular-nums',
+							column,
+						)}
+					>
+						{formatRate(minimum)}
+					</span>
+					<span
+						class={cn(
+							'row-[2/span_3] w-0.5 justify-self-center rounded-full bg-foreground',
+							column,
+						)}
+					/>
+				</div>
+				<div
+					aria-hidden="true"
+					class="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums"
+				>
+					<span>0%</span>
+					<span>50%</span>
+					<span>100%</span>
+				</div>
+				<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					{KEY.map(({ outcome, label }) => (
+						<li class="flex items-center gap-1.5">
+							<span
+								aria-hidden="true"
+								class={cn('size-3 rounded-xs', FILLS[outcome])}
+							/>
+							{label}
+						</li>
+					))}
+				</ul>
+			</div>
+		</DiagramTab>
+	))}
+</DiagramTabs>

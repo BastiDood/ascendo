@@ -142,8 +142,7 @@ function RoleResults({
 						<IntervalPlot
 							domain={DOMAIN}
 							floor={floor}
-							interval={interval}
-							estimate={estimate}
+							change={{ estimate, interval }}
 							fill={fill}
 							confidence={0.95}
 						/>

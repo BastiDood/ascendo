@@ -110,16 +110,13 @@ const branch = tv({
 					<code class="font-mono text-[0.9em] text-foreground">vec0</code> tables for
 					vector search.
 				</p>
-				<h3 class="mt-7 text-lg font-semibold tracking-tight">
-					Fork a Multi-Turn Conversation
-				</h3>
+				<h3 class="mt-7 text-lg font-semibold tracking-tight">Test Follow-Up Messages</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Test different follow-up prompts without repeating the conversation from
-					scratch. Set <code class="font-mono text-[0.9em] text-foreground">after</code>{' '}
-					in each case to <a href="/docs/cases/#conversations">resume the same turn</a>.
-					Suppose the customer already reported a damaged item in order 1042. Both
-					branches start with the same files and database state. Only the requested remedy
-					changes.
+					Set <code class="font-mono text-[0.9em] text-foreground">after</code> to let a
+					case <a href="/docs/cases/#conversations">answer the reply of another case</a>.
+					Suppose the customer reported a damaged item in order 1042. Two cases then ask
+					for different remedies. After an edit, each run resumes at the first message
+					that the edit affects.
 				</p>
 				<div class="group/branch mt-5 overflow-hidden rounded-lg border bg-card text-sm">
 					<fieldset class="flex border-b">
@@ -166,13 +163,14 @@ const branch = tv({
 								<Entry name="+handler.ts" />
 							</Entry>
 						</Entry>
-						<Entry name="+conversations/order/" href="/docs/cases/#conversations">
-							<Entry name="+world.ts" />
-							<Entry name="damaged/">
-								<Entry name="+prompt.md" />
-							</Entry>
-						</Entry>
 						<Entry name="+cases/refunds/">
+							<Entry name="damaged/" href="/docs/cases/#conversations">
+								<Entry name="+prompt.md" />
+								<Entry name="+world.ts" />
+								<Entry name="+graders/">
+									<Entry name="finds-order.ts" />
+								</Entry>
+							</Entry>
 							<Entry name="partial-order/">
 								<Entry name="+prompt.md" href="/docs/cases/#front-matter" />
 								<Entry name="+graders/" href="/docs/graders/">

@@ -9,7 +9,7 @@ export function PartialCredit() {
 	const [credit, setCredit] = createSignal(0.75);
 
 	return (
-		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm sm:p-4">
+		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm @sm:p-4">
 			<RangeField
 				label="Score on Plugin Runs 2 and 3"
 				min={0}
@@ -73,7 +73,7 @@ export function EffectSincePin() {
 	const [plugin, setPlugin] = createSignal(9);
 
 	return (
-		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm sm:p-4">
+		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm @sm:p-4">
 			<div class="grid gap-4 @lg:grid-cols-2">
 				<RangeField
 					label="Baseline Passes"

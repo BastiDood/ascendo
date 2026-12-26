@@ -185,6 +185,27 @@ Run again when the limit resets. The report shows the reset time if the agent ru
 <FailureCard>
 
 ```text
+The provider dropped the reasoning of the earlier messages.
+```
+
+#### The account changed in the middle of a conversation.
+
+An earlier run stored the first messages. Since then, you signed in to another account or set an API key of another organization. The provider then removed the reasoning behind the stored replies.
+
+A model reasons before it replies. The provider keeps this reasoning in the history in an encrypted form. Only the account that created it can use it. For its recent models, Anthropic [drops it for any other account](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#account-bound-thinking). OpenAI [removes it when you switch organizations](https://developers.openai.com/api/docs/guides/reasoning#reasoning-item-removal-across-requests) as a safeguard against copying its models.
+
+The agent would still see what it wrote but no longer why. That can change its next reply. Anthropic warns that dropped reasoning [can affect quality and cost](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/fix-bound-to-a-different-conversation#prefix-mismatch-error). OpenAI measured [about 3% better results on SWE-bench](https://developers.openai.com/cookbook/examples/responses_api/reasoning_items) when the reasoning stays. A gap of that size could pass for an effect of your plugin. Ascendo therefore ends the run with an error and leaves it out of the verdict.
+
+Run the same command again. Ascendo has deleted the stored history and starts these runs at the first message. Use one account for the whole evaluation.
+
+</FailureCard>
+
+> [!WARNING] Codex Gives No Such Signal
+> Codex does not tell Ascendo when OpenAI removes the reasoning. After you switch the OpenAI account, run `asc run lite --refresh all` with the globs of the cases that use `after`. Their runs then start at the first message.
+
+<FailureCard>
+
+```text
 Another Ascendo command is running in this checkout.
 ```
 

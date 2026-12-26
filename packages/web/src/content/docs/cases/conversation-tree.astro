@@ -1,0 +1,73 @@
+---
+import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
+import { cn } from 'tailwind-variants';
+
+const ANSWERS = [
+	{
+		id: 'refund/yes',
+		message: 'Yes.',
+		expected: 'The mug is refunded.',
+	},
+	{
+		id: 'refund/no',
+		message: 'No, keep it.',
+		expected: 'Nothing is refunded.',
+	},
+] as const;
+
+const NODE = 'overflow-clip rounded-lg border bg-popover';
+const HEADING = cn(POPOVER_HEADING, 'text-xs');
+const MESSAGES = 'grid gap-2 p-3';
+const CUSTOMER = 'justify-self-end rounded-lg rounded-br-xs bg-info/15 px-3 py-2';
+const AGENT =
+	'justify-self-start rounded-lg rounded-bl-xs border bg-muted/50 px-3 py-2 text-muted-foreground';
+---
+
+<figure class="not-prose my-6 rounded-lg border bg-card px-2 pt-4 pb-4 text-sm text-foreground">
+	<figcaption class="px-2 font-semibold">Two Cases That Share a First Message</figcaption>
+	<div class="mx-auto mt-4 grid max-w-lg grid-cols-2">
+		<div class={cn(NODE, 'col-span-2 mx-auto w-full max-w-64')}>
+			<p class={HEADING}>
+				<code>refund/ask</code>
+			</p>
+			<div class={MESSAGES}>
+				<p class={CUSTOMER}>
+					<span class="sr-only">Customer: </span>Please refund my order.
+				</p>
+				<p class={AGENT}>
+					<span class="sr-only">Agent: </span>Refund order-42?
+				</p>
+			</div>
+		</div>
+		<div
+			aria-hidden="true"
+			class="col-span-2 mx-auto h-4 border-l border-muted-foreground/50"
+		></div>
+		<div
+			aria-hidden="true"
+			class="col-span-2 mx-[25%] h-4 rounded-t-md border-x border-t border-muted-foreground/50"
+		></div>
+		{ANSWERS.map(({ id, message, expected }) => (
+			<div class="grid px-2">
+				<div class={NODE}>
+					<p class={HEADING}>
+						<code>{id}</code>
+					</p>
+					<div class={MESSAGES}>
+						<p class={CUSTOMER}>
+							<span class="sr-only">Customer: </span>
+							{message}
+						</p>
+						<p class="flex items-start gap-1.5 text-xs text-muted-foreground">
+							<span
+								aria-hidden="true"
+								class="mt-px icon-[lucide--clipboard-check] size-3.5 shrink-0 text-gain"
+							></span>
+							{expected}
+						</p>
+					</div>
+				</div>
+			</div>
+		))}
+	</div>
+</figure>

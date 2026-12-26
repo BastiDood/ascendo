@@ -5,10 +5,11 @@ section: Reading Results
 order: 2
 ---
 
+import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
+
+import ConversationTimeline from './conversation-timeline.astro';
 import { EffectSincePin, PartialCredit } from './grader-comparisons.tsx';
 import PinComparison from './pin-comparison.astro';
-import RootRecordings from './root-recordings.astro';
-import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 
 A change to a skill can improve the average score while breaking a workflow that used to pass. Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role) to see whether the plugin helped on targets and preserved existing behavior on canaries. Then compare individual [cases](/docs/glossary/#case) to find which workflows changed.
 
@@ -28,7 +29,7 @@ Look above the verdicts for **Grader Requirements Failed** and **Unresolved Evid
 
 In the case row, select the failed requirement or unresolved evidence pill under **Diagnostics**. If neither applies, select the checklist. **Grader Requirements** groups rules that share the same plugin attempts. Select an icon beside the grader name to see the outcome and the numbered attempts that contributed to it. **Unavailable** identifies checks that lacked evidence. **Incomplete** covers the other attempts that could not establish a pass or a failure.
 
-For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. If the worst possible rate meets the limit, the requirement passes. Otherwise the decision is unresolved. A gray mark with a horizontal line identifies an unavailable check. Read its explanation to see which evidence is missing. A case with no completed plugin run also blocks the command even without a limit.
+For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. If the worst possible rate meets the limit, the requirement passes. Otherwise the decision is unresolved. A gray mark with a horizontal line identifies an unavailable check. Read its explanation to see which evidence is missing. A case with only errored plugin runs also blocks the command even without a limit.
 
 In **Grader Comparisons**, read the comparison from left to right. The badge beside the two values shows the change in percentage points. **Observed Change** must be at least **Required Change**. For example, allowing a drop of 10 points sets the minimum to **-10%**. A change of **-5%** passes. A change of **-20%** fails.
 
@@ -44,43 +45,23 @@ If a required current run did not complete, inspect the error and run again. Pin
 
 ### Check What the Report Covers
 
-Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. Look for **Excluded** in the verdict table to see which cases fell short.
+Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed or [blocked](/docs/glossary/#blocked-run) run in each condition to count toward the verdict. Look for **Excluded** in the verdict table to see which cases fell short.
 
-If an interruption, rate limit, or error stopped the evaluation, only completed runs count. The next `asc run` reuses completed runs and schedules the rest.
+If an interruption, rate limit, or error stopped the evaluation, only the runs that finished count. The next `asc run` reuses them and schedules the rest.
 
 ### Read the Verdict of Each Role
 
-Ascendo weights all cases in a verdict equally. When you compare an edit with a [pin](/docs/glossary/#pin), only matching cases with completed runs on both sides contribute to that comparison.
+Ascendo weights all cases in a verdict equally. When you compare an edit with a [pin](/docs/glossary/#pin), only matching cases with counted runs on both sides contribute to that comparison.
 
 For canaries, `SUSTAINED` means the entire confidence interval lies above the allowed loss of 10 percentage points. If the interval includes that threshold, the verdict is `INCONCLUSIVE`. A full evaluation can narrow the interval. Use [`detectable`](/docs/verdicts/#detectable) to estimate how large a change the evaluation can distinguish.
-
-### Root Recordings
-
-Suppose a support agent looks up an order in the first turn of a [conversation](/docs/cases/#conversations). Several cases continue that conversation to test refunds, replacements, and cancellations. If the agent selects the wrong order, every case that resumes the same [recording](/docs/glossary/#recording) inherits that mistake.
-
-**Cases that share a starting point can succeed or fail together.** Ascendo counts all of them in the mean score. The [confidence interval](/docs/verdicts/#shared-recordings) accounts for their common starting point.
-
-When cases in a verdict share a first turn, the header of the role under **Cases** shows a **Starts** count instead of the number of cases. For example, `30/34` means that 34 cases have 30 distinct starts. The count turns amber when no number of runs can make the verdict precise enough. Add cases with independent starts. The terminal shows these figures under **Root Recordings** whenever a case continues a turn.
-
-- **Root Recordings** counts distinct first turns per condition. Branches that share a first turn count once, even if they resume different turns later in the conversation.
-- **Distinct Starts** counts each first turn once and each standalone case once. For example, six cases that branch from one lookup and six standalone cases give seven starts.
-- **Largest Group** shows the largest number of counted cases with a common ancestor turn. Cases that start from their own world share no recording.
-
-Both suites below have 18 cases and nine root recordings per condition. Each block represents a case. Each bracket groups the cases that share a first turn. Switch tabs to see how many cases depend on the lookup at root A.
-
-<RootRecordings />
-
-A single lookup affects more than half the cases in the concentrated suite. Even a large gain can leave the verdict `INCONCLUSIVE` if most of the evidence comes from one lookup. If two or more cases count and all branch from one lookup, the report shows the full range from -100% to +100%. For a [pin comparison](#pins), extra starts help only if their cases also match the pin.
-
-More runs help estimate how reliably the agent handles the orders in your suite. To test whether the skill works across different orders, [vary the starting points](/docs/suite-design/#count-distinct-scenarios). For example, include a partially shipped order and an order with several similar items. Separate recordings of the same lookup can still leave both situations untested.
 
 ### Read Why the Waves Stopped
 
 A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use the terminal's recommendation to decide [what to try next](/docs/verdicts/#run-planning).
 
-- Compare **Estimated Detectable Effect** with the smallest change you care about. When cases share a start, the [wave planner](/docs/verdicts/#run-planning) also checks how much the individual cases disagree. Its estimate can exceed the target even when the verdict interval is narrow.
+- Compare **Estimated Detectable Effect** with the smallest change you care about.
 - If you reached the run limit in `lite`, try `asc run full`. If a full evaluation reaches the limit, consider raising `maxRuns` to the suggested count.
-- If the report calls for more cases, [add independent starts](/docs/suite-design/#count-distinct-scenarios). More branches under the same opening reuse its recording.
+- If the report calls for more cases, [add distinct scenarios](/docs/suite-design/#count-distinct-scenarios).
 
 ### Read the Flag
 
@@ -88,11 +69,11 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a failed grader requirement or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. Hover over it to see the baseline mean score. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. Cases without findings appear after warnings. A saturated target appears last only if it has no other findings. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Red fractions show errored runs over finished runs. An unlabeled fraction refers to the current plugin. Select a failed requirement, unresolved evidence, pass rate, or trigger pill to inspect its evidence. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
+Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a failed grader requirement or errored runs in the current report. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. Hover over it to see the baseline mean score. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. Cases without findings appear after warnings. A saturated target appears last only if it has no other findings. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Red fractions show errored runs over finished runs. An unlabeled fraction refers to the current plugin. Select a failed requirement, unresolved evidence, pass rate, or trigger pill to inspect its evidence. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
 
-A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
+A pass rate is the share of completed and blocked runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
-Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Under **Graders**, **Pass Rate** shows confirmed passes over completed runs. If a check was unavailable, select the gray mark beside the fractions to see the possible range for each sample and the change in confirmed pass rates. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means no plugin runs completed.
+Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Under **Graders**, **Pass Rate** shows confirmed passes over completed and blocked runs. If a check was unavailable, select the gray mark beside the fractions to see the possible range for each sample and the change in confirmed pass rates. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means that only errored plugin runs exist.
 
 Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Read each row from left to right. The badge shows the [change](/docs/glossary/#change) in percentage points. In **This Run**, **Plugin Effect** compares baseline to plugin. The **Changes Since Pin** view compares pinned to current values. It appears only for graders with both conditions in both reports. Hover over a lone gray value to identify its source.
 
@@ -100,11 +81,17 @@ The terminal lists pass counts and signed changes under **Grader Pass Rates**. S
 
 Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
-When a case continues a conversation, the **Turns** section lists every turn before it. Its trigger counts work the same way. They cover recordings instead of runs. A turn has no score. Look here before you conclude that a skill never fired. The same row shows the [assertions](/docs/cases/#check-a-prerequisite) of the turn and the cases that continue it.
-
-Under **Cases**, select the small track beside a case ID to follow its history. The upper line is the baseline and the lower line is the plugin. Each mark is a turn. A dot is a turn without checks. A cross marks a failed check. After a cross, the line turns amber. That condition skipped every later turn and the case. The legend names every mark.
-
 A change alone leaves the verdict and exit code unchanged. A configured grader requirement can block the command.
+
+### Follow a Conversation
+
+A case that [follows another one](/docs/cases/#conversations) has a small timeline beside its ID. A red dot means that a grader blocked at least one run at that message. Select the timeline to see every attempt:
+
+<ConversationTimeline />
+
+A check mark means that the reply passed every grader with `blockOnFailure`. A dot means that the message has no such grader.
+
+A blocked plugin run also fails `asc run` with exit code 3. You can still pin its report. Fix the message that blocked before you read anything into the later one. The terminal counts the attempts that went on after each message under **Attempts That Went On**. It gives the reasons under **Runs to Check**. There, blocked baseline runs of a target appear only in the count. Open the HTML report for their reasons. Trigger counts of a case cover only its own message. To see how often an earlier message fired a skill, open the case that owns it.
 
 ### How can the mean rise while the pass rate falls?
 
@@ -124,7 +111,7 @@ In the sample report, the customer asked for a partial refund on order 1042. Two
 
 <GradingSpecimen />
 
-If a grader with `zeroOnFailure` scores below 1, the run scores zero. Check the rationale or votes against what the agent actually did. Pass rate warnings can miss individual violations. For a continuation that depends on earlier behavior, [verify the premise](/docs/cases/#verify-the-premise) even when the run passed.
+If a grader with `zeroOnFailure` scores below 1, the run scores zero. Check the rationale or votes against what the agent actually did. Pass rate warnings can miss individual violations. For a case whose message depends on an earlier reply, [verify the premise](/docs/cases/#verify-the-premise) even when the run passed.
 
 ### Find Out Why Runs Ran Again
 
@@ -140,7 +127,7 @@ Exit code 3 indicates a [failed grader requirement](#case-enforcement). For exit
 
 1. Establish your first pin on the accepted version before editing it. Run `asc run full` without globs. Review coverage and the current comparison for each agent runtime before [saving the reference](#promote-an-accepted-report). Historical comparisons start after that first pin.
 2. Iterate with `asc run lite` or `asc run full`. Use globs to focus on affected cases. Both commands reuse stored runs. Picking the best score across several edits can favor a lucky sample. A cached full evaluation can reuse that sample.
-3. Fix the failures and settle on one candidate. Preserve the evidence for earlier findings. Hold the plugin, suite, and settings fixed. Run `asc run full --refresh all` without globs. This replaces the stored runs and their recordings on both sides. The pin stays intact. [Verify the new histories](/docs/cases/#verify-the-premise). Further edits need fresh confirmation.
+3. Fix the failures and settle on one candidate. Preserve the evidence for earlier findings. Hold the plugin, suite, and settings fixed. Run `asc run full --refresh all` without globs. This replaces the stored runs on both sides. The pin stays intact. Further edits need fresh confirmation.
 
 ### Comparisons
 
@@ -170,15 +157,15 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 > [!NOTE] False Alarms
 > At the regression threshold, the nominal one-sided false alarm rate is 2.5% for a 95% interval. A short evaluation can still miss smaller changes.
 
-| Exit Code | Meaning                                                                 | What to Do                                                      |
-| --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                      |
-| `3`       | A grader requirement failed.                                            | Check the rule and the observed grades.                         |
-| `2`       | The plugin runs of a role `REGRESSED` against the pin.                  | Read the cases with the largest drop. Revert or fix the plugin. |
-| `4`       | Unresolved evidence.                                                    | Check incomplete runs and missing references.                   |
-| `5`       | A pin conflict remains.                                                 | Separate case edits from plugin edits.                          |
-| `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                  |
-| `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.             |
+| Exit Code | Meaning                                                                 | What to Do                                                                        |
+| --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                                        |
+| `3`       | A grader requirement failed or a plugin run was blocked.                | Check the rule and the observed grades. Fix a blocked run at its earlier message. |
+| `2`       | The plugin runs of a role `REGRESSED` against the pin.                  | Read the cases with the largest drop. Revert or fix the plugin.                   |
+| `4`       | Unresolved evidence.                                                    | Check incomplete runs and missing references.                                     |
+| `5`       | A pin conflict remains.                                                 | Separate case edits from plugin edits.                                            |
+| `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                                    |
+| `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.                               |
 
 A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Review every failure before updating the pin.
 
@@ -188,7 +175,7 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 ### Promote an Accepted Report
 
-Ascendo never pins automatically. Choose a completed `asc run full` that covered the whole suite without case filters. A `lite` evaluation or one that stopped early cannot become a pin.
+Ascendo never pins automatically. Choose a completed `asc run full` that covered the whole suite without case filters. A `lite` evaluation, one that stopped early, or one with errored runs cannot become a pin. After an error, run `asc run full` again. It repeats only what failed. Passed, failed, and blocked runs are all fine.
 
 Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it names a single ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
 
@@ -235,8 +222,8 @@ For each case and condition, the report explains whether Ascendo reused stored a
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
 - For a pessimized run, check the warning for the plugin and any tool call or output that obscured what the agent read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - If the warning mentions a file that is not Markdown, look for a script or data file in the prompt, call, or output. One undeclared file can make an unrelated edit repeat the case. If those reruns are expensive, check whether you can [declare what the program reads](/docs/configuration/#declared-reads).
-- Under **Disclosed Runs and Recordings**, check the program and the text that named it. If the warning names only the plugin, check its hooks and other code that can run on its own. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
-- A version mismatch means a session, continued turn, or vote used a different runtime version. The warning allows reuse and leaves the exit code unchanged. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
+- Under **Disclosed Runs**, check the program and the text that named it. If the warning names only the plugin, check its hooks and other code that can run on its own. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
+- A version mismatch means a session or vote used a different runtime version. The warning allows reuse and leaves the exit code unchanged. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
 
 > [!WARNING] Edits That Ascendo Misses
 > Ascendo misses some edits: files read by your suite without an import, packages in `node_modules`, and changes to only the execute permission of a plugin file. Use `asc run full --refresh all` with the affected case globs after such an edit.

@@ -139,13 +139,13 @@ When you adapt this handler to your own server, preserve the contract the agent 
    - Given the same input, call number, and starting database state, return the same result and make the same database changes.
    - Define tables, indexes, and triggers in `+schema.ts` or `+schema.sql` before the first call. Handlers may query and change rows, use transactions, and use savepoints. SQLite rejects schema changes, database attachments, and all `PRAGMA` statements except `data_version` during calls.
    - Store all state shared across calls in `db`. Select the adapter with `database` in `+config.ts` or omit it to use raw SQLite.
-   - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent sessions share modules. A recording restores the database but cannot restore a global variable.
+   - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent sessions share modules. The next message of a conversation restores the database but cannot restore a global variable.
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a run to fail or reuse stale results.
 6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
    - Editing `+handler.ts` or a private dependency reruns [every attempt](/docs/cache-reuse/#how-ascendo-finds-a-match) of a case in each condition where any attempt ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
-   - A change to the tool catalog, a manifest, the database schema, or a resource affects both conditions of every case or turn that receives the fake server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
-   - A turn checks the handlers used in its recording. A case that continues it starts from the selected recording. A pin compares the full fake server.
+   - A change to the tool catalog, a manifest, the database schema, or a resource affects both conditions of every case that receives the fake server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
+   - Each message of a conversation checks the handlers that its own sessions ran. A pin compares the full fake server.
    - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.
 
 > [!TIP]
@@ -161,7 +161,7 @@ Add `+resources.ts` to advertise resources from a fake server. Default-export an
 
 A reader returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing resource. It can provide `mimeType` and `_meta`. If the result of a template omits `mimeType`, Ascendo uses the advertised MIME type.
 
-Read `db` to generate content from the current session. Ascendo opens a read-only snapshot when the callback first accesses `db`. It reflects tool writes and the database restored from any recording that the session continues. Keep readers and their imports stateless. The same arguments and database snapshot must produce the same content.
+Read `db` to generate content from the current session. Ascendo opens a read-only snapshot when the callback first accesses `db`. It reflects tool writes and those of the earlier messages. Keep readers and their imports stateless. The same arguments and database snapshot must produce the same content.
 
 The `support` server can serve a refund policy from `policy.md` and expose an order's items from the current database. This example reads the same `items` table as the refund handler.
 

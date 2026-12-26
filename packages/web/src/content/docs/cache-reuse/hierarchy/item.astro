@@ -8,14 +8,20 @@ interface Props {
 const { title, description, href } = Astro.props;
 ---
 
-<li class="relative pt-3.5 pl-5 before:absolute before:top-0 before:left-0 before:h-6 before:w-3.5 before:rounded-bl-sm before:border-b before:border-l before:border-ring not-last:after:absolute not-last:after:inset-y-0 not-last:after:left-0 not-last:after:border-l not-last:after:border-ring">
-	{href ? (
-		<a class="font-semibold" href={href}>
-			{title}
-		</a>
-	) : (
-		<strong class="font-semibold">{title}</strong>
-	)}
-	<span class="block text-muted-foreground">{description}</span>
-	<slot />
+<li class="grid grid-cols-[1.25rem_minmax(0,1fr)]">
+	<span aria-hidden="true" class="grid">
+		<span class="col-start-1 row-start-1 h-6 w-3.5 rounded-bl-sm border-b border-l border-ring"></span>
+		<span class="col-start-1 row-start-1 border-l border-ring [li:last-child>*>&]:hidden"></span>
+	</span>
+	<div class="pt-3.5">
+		{href ? (
+			<a class="font-semibold" href={href}>
+				{title}
+			</a>
+		) : (
+			<strong class="font-semibold">{title}</strong>
+		)}
+		<span class="block text-muted-foreground">{description}</span>
+		<slot />
+	</div>
 </li>
