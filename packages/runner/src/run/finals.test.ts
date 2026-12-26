@@ -172,7 +172,7 @@ function turnStart(recorded: StoredEntry, origin: Start) {
 }
 
 function entry(id: string, evidence: string, changes: WorkspaceChange[]) {
-	const observed = { whole: [], excerpts: {} };
+	const observed = {};
 	return {
 		id,
 		chain: 'chain',

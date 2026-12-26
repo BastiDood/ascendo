@@ -37,7 +37,7 @@ describe(observationsOf, () => {
 				run('both', { 'p:body:skills/a/SKILL.md': 'a1' }),
 				run('both', { 'p:body:skills/b/SKILL.md': 'b0', 'q:*': 'q1' }),
 				run('alone', { 'p:body:skills/a/SKILL.md': 'a1' }),
-				{ case: 'alone', condition: 'baseline', observed: { whole: [], excerpts: {} } },
+				{ case: 'alone', condition: 'baseline', observed: {} },
 			],
 		);
 
@@ -72,5 +72,5 @@ describe(observationsOf, () => {
 });
 
 function run(id: string, excerpts: Record<string, string>) {
-	return { case: id, condition: 'plugin', observed: { whole: [], excerpts } } as const;
+	return { case: id, condition: 'plugin', observed: excerpts } as const;
 }

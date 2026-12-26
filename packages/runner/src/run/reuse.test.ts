@@ -157,8 +157,8 @@ describe(digestObserved, () => {
 				[],
 			),
 		).toStrictEqual({
-			whole: ['other'],
-			excerpts: { 'other:*': 'full2', [SKILL]: 't1' },
+			'other:*': 'full2',
+			[SKILL]: 't1',
 		} satisfies ObservedDigests);
 	});
 });
@@ -194,6 +194,6 @@ function session(
 		startedAt,
 		completed: true,
 		state,
-		observed: { whole: [], excerpts },
+		observed: excerpts,
 	} satisfies ReusableSession;
 }

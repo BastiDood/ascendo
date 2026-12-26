@@ -36,7 +36,7 @@ export function observationsOf(
 		if (condition === 'baseline') continue;
 
 		const union = unions.getOrInsertComputed(id, () => new Map<string, string>());
-		for (const [excerpt, digest] of Object.entries(observed.excerpts)) {
+		for (const [excerpt, digest] of Object.entries(observed)) {
 			union.set(excerpt, digest);
 		}
 	}

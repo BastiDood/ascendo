@@ -104,7 +104,7 @@ export function compareStarts({ id: a, startedAt: x }: Started, { id: b, started
 export function reachOf({ sessions, reached, broken }: StoredChain) {
 	const reach = new Set(reached);
 	for (const { observed, state } of sessions) {
-		for (const id of Object.keys(broken.length > 0 ? state : observed.excerpts)) reach.add(id);
+		for (const id of Object.keys(broken.length > 0 ? state : observed)) reach.add(id);
 	}
 	return reach;
 }
@@ -154,16 +154,12 @@ export function digestObserved(
 	handlers: readonly string[],
 ) {
 	// Sorted so that the same observations store the same record.
-	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];
-	return {
-		whole: whole.values().toArray().sort(ascending),
-		excerpts: Object.fromEntries(
-			ids
-				.sort(ascending)
-				.values()
-				.map(id => [id, digestOf(digests, id)]),
-		),
-	} satisfies ObservedDigests;
+	return Object.fromEntries(
+		[...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers]
+			.sort(ascending)
+			.values()
+			.map(id => [id, digestOf(digests, id)]),
+	) satisfies ObservedDigests;
 }
 
 /** The ID that stands for a plugin that a session observed whole. */
@@ -179,17 +175,9 @@ function digestOf(digests: ReadonlyMap<string, string>, id: string) {
 	return digest;
 }
 
-/** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
+/** The union of the observations of one plugin set, such as those of the Sessions of one Attempt. */
 export function unionOf(observations: readonly ObservedDigests[]) {
-	return {
-		whole: new Set(observations.values().flatMap(({ whole }) => whole))
-			.values()
-			.toArray()
-			.sort(ascending),
-		excerpts: Object.fromEntries(
-			observations
-				.flatMap(({ excerpts }) => Object.entries(excerpts))
-				.sort(([a], [b]) => ascending(a, b)),
-		),
-	} satisfies ObservedDigests;
+	return Object.fromEntries(
+		observations.flatMap(observed => Object.entries(observed)),
+	) satisfies ObservedDigests;
 }

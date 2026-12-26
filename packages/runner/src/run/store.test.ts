@@ -29,7 +29,7 @@ test('failed publication rolls back private parts and preserves the existing des
 				session: { errors: [] },
 				triggers: [],
 				state: {},
-				observed: { whole: [], excerpts: {} },
+				observed: {},
 				pessimized: [],
 				disclosed: [],
 			},
