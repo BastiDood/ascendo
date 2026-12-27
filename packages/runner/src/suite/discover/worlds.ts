@@ -117,9 +117,11 @@ function resolveServer<Server extends WorldServer>(
 	database?: Pick<DatabaseProvider, 'seederOf'>,
 ) {
 	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
-	const { rows = {}, faults = {} } = world ?? {};
+	const { rows = {}, faults: listed = {} } = world ?? {};
+	// A tool can have the name of an inherited property, such as `constructor`.
+	const faults = new Map(Object.entries(listed));
 	const names = new Set(server.tools.values().map(({ name }) => name));
-	for (const tool of Object.keys(faults)) {
+	for (const tool of faults.keys()) {
 		if (!names.has(tool)) {
 			throw new WorldReferenceError({
 				owner,
@@ -155,10 +157,10 @@ function resolveServer<Server extends WorldServer>(
 
 /** A tool that the world names no faults for answers every call. */
 function faultTools<Tool extends WorldTool>(
-	faults: NonNullable<ServerWorld['faults']>,
+	faults: ReadonlyMap<string, NonNullable<ServerWorld['faults']>[string]>,
 	tools: readonly Tool[],
 ) {
 	return tools.map(
-		tool => ({ tool, faults: faults[tool.name] ?? [] }) satisfies FaultedTool<Tool>,
+		tool => ({ tool, faults: faults.get(tool.name) ?? [] }) satisfies FaultedTool<Tool>,
 	);
 }

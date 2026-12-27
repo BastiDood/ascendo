@@ -45,6 +45,14 @@ describe(resolveWorld, () => {
 		expect(mailStart.inserts).toStrictEqual([]);
 	});
 
+	test('gives no faults to a tool that is named like an inherited property', () => {
+		expect.assertions(1);
+
+		const server = { id: 'build', schema: {}, tools: [{ name: 'constructor' }] };
+		const [start] = resolveWorld('Case a', {}, { suite: [server], set: [server] }, database);
+		expect(start?.tools).toStrictEqual([{ tool: { name: 'constructor' }, faults: [] }]);
+	});
+
 	test('starts only the servers of the set', () => {
 		expect.assertions(1);
 

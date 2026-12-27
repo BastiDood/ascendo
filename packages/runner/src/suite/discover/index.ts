@@ -122,8 +122,9 @@ export async function discoverSuite<Plugin extends DiscoveredPlugin>(
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
-	const { dangerouslyDeclaredReads } = config;
-	const unknown = Object.keys(dangerouslyDeclaredReads).find(name => !known.has(name));
+	// A plugin can have the name of an inherited property, such as `constructor`.
+	const declaredReads = new Map(Object.entries(config.dangerouslyDeclaredReads));
+	const unknown = declaredReads.keys().find(name => !known.has(name));
 	if (typeof unknown !== 'undefined') {
 		throw new UnknownPluginError('`dangerouslyDeclaredReads` of `+config.ts`', unknown);
 	}
@@ -131,7 +132,7 @@ export async function discoverSuite<Plugin extends DiscoveredPlugin>(
 	const resolved = plugins.map(plugin => {
 		const { name, contents } = plugin;
 		const own = scopesOf(contents, harnesses);
-		const scopes = resolveScopes(contents, own, dangerouslyDeclaredReads[name]);
+		const scopes = resolveScopes(contents, own, declaredReads.get(name));
 		return { plugin, scopes };
 	});
 
