@@ -305,9 +305,14 @@ export function scopeOf({
 		.values()
 		.flatMap(({ value }) => Object.entries(value))
 		.filter(([key]) => key !== SOURCE)
-		.flatMap(([, value]) => stringsIn(value))
-		.filter(value => value === ROOT || value.startsWith(RELATIVE))
-		.map(value => normalizePath(value).toLowerCase())
+		.flatMap(([key, value]) =>
+			stringsIn(value)
+				.filter(text => text === ROOT || text.startsWith(RELATIVE))
+				.map(text => normalizePath(text))
+				// Each of these files stays on demand as it does without the key.
+				.filter(path => !repeatsScan(layout, paths, { key, path })),
+		)
+		.map(path => path.toLowerCase())
 		.toArray();
 	const loaded = [...LOADED_PATHS, ...declared];
 	if (layout.rooted) loaded.push(SKILL_FILE.toLowerCase());
@@ -388,6 +393,46 @@ function isReplaced(manifests: Iterable<UnknownRecord>, path: string) {
 			return source === directory || (directoryOf(source) === directory && source === target);
 		});
 	});
+}
+
+/** A path that a manifest or the marketplace entry gives under a key. */
+interface NamedPath {
+	readonly key: string;
+	readonly path: string;
+}
+
+/**
+ * Whether a declared path only names what Claude Code loads without the key: a default directory itself
+ * or one component right in it.
+ */
+function repeatsScan(layout: Layout, paths: readonly string[], { key, path }: NamedPath) {
+	switch (key) {
+		case SKILLS:
+			return path === SKILLS || loadsWholeSkill(layout, paths, path);
+		case COMMANDS:
+			return (
+				path === COMMANDS ||
+				(directoryOf(path) === COMMANDS &&
+					(paths.includes(path) || loadsWholeSkill(layout, paths, path)))
+			);
+		case AGENTS:
+			return path === AGENTS || (directoryOf(path) === AGENTS && paths.includes(path));
+		default:
+			return false;
+	}
+}
+
+/** Whether the scan loads the directory as one skill. A `SKILL.md` below it that the scan skips could load through the key. */
+function loadsWholeSkill({ loaded, origins }: Layout, paths: readonly string[], directory: string) {
+	return (
+		loaded.has(directory) &&
+		paths.every(
+			path =>
+				posix.basename(path).toLowerCase() !== SKILL_FILE.toLowerCase() ||
+				!isAtOrBelow(directory, path) ||
+				origins.has(path),
+		)
+	);
 }
 
 /** Where Claude Code loads skills from. Throws for a source that Claude Code reads otherwise than written. */

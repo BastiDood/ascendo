@@ -728,6 +728,47 @@ describe(scopeOf, () => {
 		});
 	});
 
+	test.for([['./skills/'], [['./skills/a', './skills/b']]] as const)(
+		'the files of a skill stay on demand when `skills` only repeats the scan: %o',
+		([skills]) => {
+			expect.assertions(1);
+			const { excerpts } = scopeOf(
+				pluginOf({
+					manifests: { [MANIFEST]: { skills } },
+					documents: { 'skills/a/SKILL.md': DESCRIBED, 'skills/b/SKILL.md': DESCRIBED },
+					others: ['skills/a/run.sh'],
+				}),
+			);
+			expect(partsOf(excerpts)).toHaveProperty(['skills/a/run.sh'], 'file');
+		},
+	);
+
+	test.for([
+		[{ commands: './commands/' }, 'commands/a.md', { 'commands/a.md': 'body' }],
+		[{ commands: ['./commands/a.md'] }, 'commands/a.md', { 'commands/a.md': 'body' }],
+		[{ agents: ['./agents/b.md'] }, 'agents/b.md', { 'agents/b.md': 'body' }],
+		// Claude Code gives the command another name. It stays surface.
+		[{ commands: './commands/git' }, 'commands/git/push.md', {}],
+	] as const)('%o keeps `%s` as %o', ([keys, path, parts]) => {
+		expect.assertions(1);
+		const { excerpts } = scopeOf(
+			pluginOf({ manifests: { [MANIFEST]: keys }, documents: { [path]: DESCRIBED } }),
+		);
+		expect(partsOf(excerpts)).toStrictEqual(parts);
+	});
+
+	test('a skill that `skills` names stays surface when a nested one could load with it', () => {
+		expect.assertions(1);
+		const { excerpts } = scopeOf(
+			pluginOf({
+				manifests: { [MANIFEST]: { skills: './skills/a' } },
+				documents: { 'skills/a/SKILL.md': DESCRIBED, 'skills/a/x/SKILL.md': DESCRIBED },
+				others: ['skills/a/run.sh'],
+			}),
+		);
+		expect(partsOf(excerpts)).toStrictEqual({ 'skills/a/SKILL.md': 'surface body' });
+	});
+
 	test('keeps the whole plugin surface when `skills` names the root', () => {
 		expect.assertions(1);
 

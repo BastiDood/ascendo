@@ -57,7 +57,7 @@ A Plugin passes through the Plugin Scope in four steps:
    - `.lsp.json` and a `lspServers` key of a manifest or the marketplace entry, which start language servers
    - a `settings` key of a manifest or the marketplace entry, which can load the body of an agent into every Session
 
-   The files right in `bin/` are the programs that a shell runs by name. A hook that calls an MCP Tool, asks a model, or calls a URL reads no file of a Plugin. The Session reports the tool calls of a hook that starts an agent. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills`, `commands`, or `agents` by path keeps those files Surface. Their names resolve to a Trigger only where they match those of the default directory. A `commands` or an `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
+   The files right in `bin/` are the programs that a shell runs by name. A hook that calls an MCP Tool, asks a model, or calls a URL reads no file of a Plugin. The Session reports the tool calls of a hook that starts an agent. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills`, `commands`, or `agents` by path keeps those files Surface. A path that only repeats the scan of the default directory changes nothing. This is the directory itself, a command or an agent right in it, or one skill in it without another `SKILL.md` below. Its files stay on demand. Their names resolve to a Trigger only where they match those of the default directory. A `commands` or an `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
 
 2. **Excerpts.** Each file becomes what Claude Code loads it as. The body of each skill, command, and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. A command is a skill. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
 3. **Front matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
@@ -65,7 +65,7 @@ A Plugin passes through the Plugin Scope in four steps:
 
 The fourth step also decides what loads in every Session:
 
-- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command by its body when it has neither a `description` nor a `when_to_use`. It loads one with `paths` on its own.
+- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command by its body when it has neither a `description` nor a `when_to_use`. It loads one with `paths` on its own. No record tells which Session it entered. The other files of that skill stay on demand.
 - The agent that `agent` in the plugin settings names is in every Session. Its body is Surface. Every other agent keeps its body on demand.
 - The Plugin Scope still lists each of these bodies as a Surface Excerpt with its names. A name that invokes it thus still resolves to a Trigger. The surface digest covers the body.
 - Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. The whole file is Surface.
@@ -79,7 +79,7 @@ Claude Code reads these files on its own into every Session. Each of them is Sur
 - the front matter of every skill, command, and agent
 - the bodies that the fourth step makes Surface
 - everything at or below `.claude-plugin/`, `plugin.json`, `settings.json`, `.mcp.json`, `.lsp.json`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
-- every file at or below a `./` path that a manifest or the marketplace entry names outside `source`
+- every file at or below a `./` path that a manifest or the marketplace entry names outside `source` unless it only repeats the scan of a default directory
 - the `SKILL.md` at the plugin root when the Plugin has no `skills/`
 
 A live probe of the Claude Code that the Agent SDK bundles shows what a skill body loads:
