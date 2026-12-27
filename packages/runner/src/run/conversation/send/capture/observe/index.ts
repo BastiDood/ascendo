@@ -317,6 +317,8 @@ function markedLines(normalized: string, markers: Iterable<string>) {
 /** What a session observed so far. */
 class Tally {
 	readonly #excerpts = new Set<ExcerptId>();
+	/** The excerpts that the harness loaded. A mention observes an excerpt without its includes. */
+	readonly #loaded = new Set<ExcerptId>();
 	readonly #names: readonly string[];
 	readonly #indexes: ReadonlyMap<string, ExcerptIndex>;
 	readonly #whole = new Set<string>();
@@ -434,7 +436,7 @@ class Tally {
 	load(excerpt: ExcerptId) {
 		const pending = [excerpt];
 		for (let id = pending.pop(); typeof id !== 'undefined'; id = pending.pop()) {
-			if (this.#excerpts.has(id)) continue;
+			if (this.#loaded.has(id)) continue;
 
 			const plugin = id.slice(0, id.indexOf(':'));
 			const activation = this.#indexes.get(plugin)?.activations.get(id);
@@ -442,6 +444,7 @@ class Tally {
 				throw new TypeError(`The session loaded \`${id}\`. No loaded plugin invokes it.`);
 			}
 
+			this.#loaded.add(id);
 			this.#excerpts.add(id);
 			pending.push(...activation.includes.map(key => `${plugin}:${key}` as const));
 			if (activation.executes) {

@@ -229,6 +229,23 @@ describe(SessionObserver, () => {
 		});
 	});
 
+	test('loads an excerpt that the session mentioned before', () => {
+		expect.assertions(2);
+
+		expect(
+			loaded(
+				'tracker:body:agents/reviewer.md',
+				request('cat /run/+plugins/tracker/agents/reviewer.md'),
+			),
+		).toMatchObject({ excerpts: ['tracker:body:agents/reviewer.md', TRIAGE] });
+		expect(
+			loaded(
+				'tracker:body:skills/run/SKILL.md',
+				request('cat /run/+plugins/tracker/skills/run/SKILL.md'),
+			),
+		).toMatchObject({ whole: BOTH, reasons: ['executes'] });
+	});
+
 	test('observes every loaded plugin whole after a name that the adapter could not map', () => {
 		expect.assertions(1);
 
@@ -736,10 +753,10 @@ function observe(events: Iterable<SessionRecord>, plugins?: readonly SessionPlug
 	return summaryOf(finishedOf(events, plugins));
 }
 
-/** What a session observes whose harness loaded the excerpt. */
-function loaded(excerpt: ExcerptId) {
+/** What a session observes whose harness loaded the excerpt after `events`. */
+function loaded(excerpt: ExcerptId, ...events: readonly SessionRecord[]) {
 	const invoked = [{ kind: 'skill', name: 'any', excerpt } as const];
-	return summaryOf(observerOf([]).finish({ invoked, gaps: [] }));
+	return summaryOf(observerOf(events).finish({ invoked, gaps: [] }));
 }
 
 function summaryOf({ whole, excerpts, pessimized }: Observed) {

@@ -12,7 +12,7 @@ import { settingsOf, type HarnessSettings } from './settings.ts';
  * learns to normalize more does not. Older sessions then lack what it learned.
  */
 const CAPTURE_VERSION = 5;
-const OBSERVATION_VERSION = 1;
+const OBSERVATION_VERSION = 2;
 
 /** One message of a conversation with everything that a Session of it depends on. */
 export interface PlannedMessage {
