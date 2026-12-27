@@ -3,7 +3,7 @@ import { addAbortListener } from 'node:events';
 import PQueue from 'p-queue';
 
 /** One priority queue for all ready Sessions of the Invocation. */
-export class Scheduler {
+export class SlotQueue {
 	readonly #queue: PQueue;
 
 	constructor(concurrency: number) {
@@ -31,14 +31,14 @@ export class Scheduler {
 /** The shared queue with the stop of one harness. */
 export class Slots {
 	readonly signal: AbortSignal;
-	readonly #scheduler: Scheduler;
+	readonly #queue: SlotQueue;
 
-	constructor(scheduler: Scheduler, signal: AbortSignal) {
-		this.#scheduler = scheduler;
+	constructor(queue: SlotQueue, signal: AbortSignal) {
+		this.#queue = queue;
 		this.signal = signal;
 	}
 
 	async run<T>(priority: number, task: () => Promise<T>) {
-		return await this.#scheduler.run(priority, this.signal, task);
+		return await this.#queue.run(priority, this.signal, task);
 	}
 }

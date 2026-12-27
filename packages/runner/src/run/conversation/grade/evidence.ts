@@ -1,7 +1,7 @@
 import type { PathMap } from '@ascendo/adapter/locations';
 import type { Runtime } from '@ascendo/core';
 
-import type { Slots } from '#run/schedule.ts';
+import type { Slots } from '#run/slots.ts';
 
 import { CheckEvidence } from './checks/index.ts';
 import type { GradedSession } from './session.ts';

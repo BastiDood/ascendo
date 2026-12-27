@@ -14,7 +14,7 @@ import { MessageSender, observedCopies } from './conversation/send/index.ts';
 import type { StartStates } from './conversation/starts.ts';
 import type { PreparedPin, PreparePin } from './prepare-pin/index.ts';
 import { machineNames, Privacy } from './privacy/index.ts';
-import { Slots, type Scheduler } from './schedule.ts';
+import { Slots, type SlotQueue } from './slots.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Meter, type StartedHarness } from './usage.ts';
 import { runRoles } from './waves.ts';
@@ -25,9 +25,9 @@ export interface SharedParts extends Pick<EvaluationOptions, 'root' | 'env'> {
 	readonly directory: string;
 	readonly starts: StartStates;
 	/** Bounds the Sessions and Votes. */
-	readonly scheduler: Scheduler;
+	readonly sessions: SlotQueue;
 	/** Bounds the Code Graders. */
-	readonly checks: Scheduler;
+	readonly checks: SlotQueue;
 	/** The conditions whose selected chains replace their stored sessions. */
 	readonly refreshed: ReadonlySet<Condition>;
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
@@ -62,7 +62,16 @@ export class HarnessRun {
 
 	/** Starts one harness and reads its pin, so that its runs only wait for slots. */
 	static async start(shared: SharedParts, prepared: PreparedHarness) {
-		const { root, env, directory, starts, scheduler, checks, refreshed, maxRuns } = shared;
+		const {
+			root,
+			env,
+			directory,
+			starts,
+			sessions: queue,
+			checks,
+			refreshed,
+			maxRuns,
+		} = shared;
 		const { harness, plugins: scoped } = prepared;
 		const judge = harness.judge ?? harness;
 		const version = harness.version();
@@ -99,7 +108,7 @@ export class HarnessRun {
 		);
 
 		const homes = join(directory, harness.id);
-		const slots = new Slots(scheduler, signal);
+		const slots = new Slots(queue, signal);
 		const plugins = observedCopies(scoped);
 		const scheduling = {
 			runs: harness.scheduling?.runs ?? 'first-then-parallel',

@@ -1,27 +1,27 @@
 import { expect, test } from 'vitest';
 
-import { Scheduler } from './schedule.ts';
+import { SlotQueue } from './slots.ts';
 
 test('a stop rejects queued Sessions immediately but keeps the running slot until settlement', async () => {
 	expect.assertions(3);
-	const scheduler = new Scheduler(1);
+	const queue = new SlotQueue(1);
 	const stop = new AbortController();
 	const { signal } = new AbortController();
 	const gate: PromiseWithResolvers<void> = Promise.withResolvers();
 	const started: string[] = [];
-	const running = scheduler.run(1, stop.signal, async () => {
+	const running = queue.run(1, stop.signal, async () => {
 		started.push('running');
 		await gate.promise;
 	});
-	const waiting = scheduler.run(4, stop.signal, async () => {
+	const waiting = queue.run(4, stop.signal, async () => {
 		started.push('cancelled');
 		await gate.promise;
 	});
-	const low = scheduler.run(1, signal, async () => {
+	const low = queue.run(1, signal, async () => {
 		started.push('low');
 		await gate.promise;
 	});
-	const high = scheduler.run(3, signal, async () => {
+	const high = queue.run(3, signal, async () => {
 		started.push('high');
 		await gate.promise;
 	});

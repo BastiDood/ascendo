@@ -15,7 +15,7 @@ import { maxRunsOf } from './mode.ts';
 import { preparePins } from './prepare-pin/index.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport } from './report/index.ts';
-import { Scheduler } from './schedule.ts';
+import { SlotQueue } from './slots.ts';
 
 export type EvaluationResult = Awaited<ReturnType<typeof evaluate>>;
 
@@ -41,8 +41,8 @@ export async function evaluate(
 		env,
 		directory,
 		starts: new StartStates(join(directory, '+workspaces')),
-		scheduler: new Scheduler(config.concurrency),
-		checks: new Scheduler(availableParallelism()),
+		sessions: new SlotQueue(config.concurrency),
+		checks: new SlotQueue(availableParallelism()),
 		refreshed: new Set(
 			CONDITIONS.filter(condition => refresh === 'all' || refresh === condition),
 		),

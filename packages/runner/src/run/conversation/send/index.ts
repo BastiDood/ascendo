@@ -3,7 +3,7 @@ import type { Writable } from 'type-fest';
 import { loadedPlugins } from '#plugins/index.ts';
 import type { StartStates } from '#run/conversation/starts.ts';
 import type { Privacy } from '#run/privacy/index.ts';
-import type { Slots } from '#run/schedule.ts';
+import type { Slots } from '#run/slots.ts';
 import type { StartedHarness } from '#run/usage.ts';
 import type { OpenChains, ResumeData, Store, StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';

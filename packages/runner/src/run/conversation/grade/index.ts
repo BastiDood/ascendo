@@ -16,7 +16,7 @@ import {
 } from '#grading/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from '#run/conversation/homes.ts';
 import type { Privacy, Redaction } from '#run/privacy/index.ts';
-import type { Slots } from '#run/schedule.ts';
+import type { Slots } from '#run/slots.ts';
 import type { StartedHarness } from '#run/usage.ts';
 import { WITHHELD, type LocalReply, type OpenChains, type StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
