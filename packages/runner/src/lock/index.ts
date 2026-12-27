@@ -16,8 +16,9 @@ const LOCK = '+lock';
 /**
  * The wait after a refusal in milliseconds. On Windows, SQLite retries a refused request twice
  * with a sleep of one timer tick in between. Each refusal thus blocks the event loop for about 31 ms.
- * A wait of a second keeps that near 3% for each waiting lock. A lock is held for a Wave.
- * Noticing its release a second late is thus cheap.
+ * A wait of a second keeps that near 3% for the lock of the checkout. The lock of a chain is refused
+ * within a millisecond. Hundreds of them can wait. A lock is held for minutes. Noticing its release a
+ * second late is thus cheap.
  */
 const POLL = 1000;
 
@@ -30,7 +31,8 @@ export class CheckoutBusyError extends AscendoError {
 	}
 }
 
-type LockMode = 'shared' | 'exclusive';
+/** Nobody shares the lock of a chain. `sole` only excludes others of its kind, which SQLite refuses without a retry. */
+type LockMode = 'shared' | 'exclusive' | 'sole';
 
 /**
  * The lock of the checkout that `asc run` holds shared from before its first read of the store
@@ -71,7 +73,7 @@ export async function ownCheckout(root: string) {
  */
 export async function lockChain(file: string, signal: AbortSignal) {
 	await mkdir(dirname(file), { recursive: true });
-	return await waitForLock(file, 'exclusive', signal);
+	return await waitForLock(file, 'sole', signal);
 }
 
 /**
@@ -102,11 +104,17 @@ export function tryLock(file: string, mode: LockMode) {
 
 	try {
 		client.exec('PRAGMA journal_mode = MEMORY');
-		if (mode === 'exclusive') {
-			client.exec('BEGIN EXCLUSIVE');
-		} else {
-			client.exec('BEGIN');
-			client.prepare('SELECT count(*) FROM sqlite_schema').get();
+		switch (mode) {
+			case 'exclusive':
+				client.exec('BEGIN EXCLUSIVE');
+				break;
+			case 'sole':
+				client.exec('BEGIN IMMEDIATE');
+				break;
+			case 'shared':
+				client.exec('BEGIN');
+				client.prepare('SELECT count(*) FROM sqlite_schema').get();
+				break;
 		}
 	} catch (error) {
 		if (Error.isError(error) && 'errcode' in error && error.errcode === SQLITE_BUSY) return;
