@@ -14,9 +14,10 @@ export interface Interval {
 	readonly upper: number;
 }
 
-/** An estimated change with its confidence interval. */
+/** A change with its confidence interval. */
 export interface EstimatedChange {
-	readonly estimate: number;
+	/** Absent when nothing measured one side. */
+	readonly estimate?: number;
 	readonly interval: Interval;
 }
 
@@ -97,6 +98,8 @@ export function IntervalPlot({ domain, floor, change, fill, confidence }: Interv
 				</Show>
 				<Show when={change} keyed>
 					{({ estimate }) => {
+						if (typeof estimate === 'undefined') return null;
+
 						const x = position(estimate);
 						const label = formatChange(estimate);
 						return (
