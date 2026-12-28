@@ -257,6 +257,7 @@ const GraderFields = {
 	weight: z.number().min(0).default(1),
 };
 
+type JudgeFields = z.infer<typeof JudgeFields>;
 export const JudgeFields = z.strictObject({
 	...GraderFields,
 	votes: COUNT.exactOptional(),
@@ -295,9 +296,7 @@ interface ResolvedGrading {
 }
 
 export interface JudgeFrontMatter
-	extends
-		Required<Except<z.infer<typeof JudgeFields>, 'harness' | keyof GraderSettings>>,
-		ResolvedGrading {}
+	extends Required<Except<JudgeFields, 'harness' | keyof GraderSettings>>, ResolvedGrading {}
 
 export function inheritGrading(
 	{ grader: defaults, judge: { votes } }: GradingDefaults,
@@ -312,7 +311,7 @@ export function inheritGrading(
 
 export function inheritJudge(
 	{ grader, judge }: GradingDefaults,
-	fields: z.infer<typeof JudgeFields>,
+	fields: JudgeFields,
 	file: string,
 ) {
 	const votes = fields.votes ?? judge.votes;
@@ -507,14 +506,14 @@ const CHECK = z.discriminatedUnion('kind', [ASSERTION, METRIC]) satisfies z.ZodT
 	Grader['check']
 >;
 
+type ParsedGrader = z.infer<typeof GraderExport>;
 const GraderExport = z.strictObject({
 	...GraderFields,
 	cache: z.boolean().default(true),
 	check: CHECK,
 }) satisfies z.ZodType<Grader>;
 
-export interface GraderExport
-	extends Except<z.infer<typeof GraderExport>, keyof GraderSettings>, ResolvedGrading {}
+export interface GraderExport extends Except<ParsedGrader, keyof GraderSettings>, ResolvedGrading {}
 
 export const ConfigModule = z.object({ default: ConfigExport });
 export const GroupConfigModule = z.object({ default: GroupConfigExport });

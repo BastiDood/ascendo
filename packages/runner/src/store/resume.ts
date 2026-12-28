@@ -28,6 +28,7 @@ const Context = z.strictObject({
 	version: z.string(),
 });
 
+type ResumeMetaInput = z.input<typeof Meta>;
 type ResumeMeta = Readonly<z.infer<typeof Meta>>;
 const Meta = z.strictObject({
 	...Context.shape,
@@ -108,7 +109,7 @@ export async function writeResume(
 			id,
 			places,
 			carried: { ...carried, usage: Object.fromEntries(carried.usage) },
-		} satisfies z.input<typeof Meta>),
+		} satisfies ResumeMetaInput),
 		// One file on disk. It stays when `asc clean` deletes the raw logs.
 		link(file, join(directory, HISTORY)),
 		copyTree(workspace, join(directory, WORKSPACE)),

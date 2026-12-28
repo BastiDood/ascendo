@@ -9,22 +9,24 @@ import { Template } from './template.ts';
 /** Discovery prepares only data shared by all Sessions. */
 export interface ResourceCatalog extends Pick<ResourceServer, 'resources' | 'templates'> {
 	readonly bodies: ReadonlyMap<string, ReadResourceContent>;
-	readonly routes: readonly z.infer<typeof Template>[];
+	readonly routes: readonly Template[];
 	readonly fallback: Reader | undefined;
 }
 
+type Declarations = z.infer<typeof Declarations>;
 const Declarations = z.strictObject({
 	resources: z.record(z.url(), Static).default({}),
 	templates: z.array(Template).default([]),
 	read: Reader.exactOptional(),
 });
 
+export type ResourcesModule = z.infer<typeof ResourcesModule>;
 export const ResourcesModule: z.ZodType<{ default: ResourceCatalog }> = z.object({
 	default: Declarations.transform<ResourceCatalog>(prepareResources),
 });
 
 function prepareResources(
-	{ resources, templates, read }: z.infer<typeof Declarations>,
+	{ resources, templates, read }: Declarations,
 	{ issues }: z.RefinementCtx,
 ) {
 	const advertised = new Set<string>();

@@ -17,6 +17,7 @@ export const ClaudeMcpFile = z.union([
 		.transform(entries => Object.keys(entries)),
 ]);
 
+type ManifestServers = z.infer<typeof ManifestServers>;
 /**
  * `mcpServers` of a Claude manifest: servers in addition to those of `.mcp.json`. An entry is the
  * servers inline, or the path of a configuration file or of an MCPB bundle.
@@ -87,10 +88,7 @@ export class UnsupportedMcpError extends AscendoError {
  * configuration files that it points to. An MCPB bundle or a URL names its servers only inside
  * the bundle. It thus cannot be faked.
  */
-export function manifestServersOf(
-	plugin: string,
-	declared: z.infer<typeof ManifestServers> | null | undefined,
-) {
+export function manifestServersOf(plugin: string, declared: ManifestServers | null | undefined) {
 	const names: string[] = [];
 	const files: string[] = [];
 

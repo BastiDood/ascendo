@@ -69,12 +69,14 @@ class ReservedResourceQueryError extends AscendoError {
 	}
 }
 
+type Options = z.infer<typeof Options>;
 const Options = z.strictObject({
 	...Metadata.shape,
 	baseUri: z.string().transform(parseBaseUri),
 	template: z.string(),
 	read: TemplateReader,
 });
+export type Template = z.infer<typeof Template>;
 export const Template = Options.transform(compileTemplate);
 
 function parseBaseUri(baseUri: string) {
@@ -99,12 +101,7 @@ function parseBaseUri(baseUri: string) {
 	}
 }
 
-function compileTemplate({
-	baseUri: { protocol, host },
-	template,
-	read,
-	...metadata
-}: z.infer<typeof Options>) {
+function compileTemplate({ baseUri: { protocol, host }, template, read, ...metadata }: Options) {
 	const separator = template.indexOf('&');
 	const path = separator === -1 ? template : template.slice(0, separator);
 	const url = URL.parse(`${protocol}//${host}${path}`);

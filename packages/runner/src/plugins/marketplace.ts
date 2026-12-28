@@ -5,12 +5,14 @@ import { PluginSourceError } from '@ascendo/adapter/plugin';
 import type { MarketplaceEntry } from '@ascendo/core/harness';
 import { z } from 'zod';
 
+type Entry = z.infer<typeof Entry>;
 /** The fields of an entry that place the plugin; its manifest fields stay unparsed here. */
 const Entry = z.looseObject({
 	name: z.string().min(1),
 	source: z.union([z.string(), z.looseObject({})]),
 }) satisfies z.ZodType<MarketplaceEntry>;
 
+type Marketplace = z.infer<typeof Marketplace>;
 /** The fields of `marketplace.json` that a run reads; the rest stays unparsed. */
 export const Marketplace = z.looseObject({
 	name: z.string().min(1),
@@ -21,8 +23,8 @@ export const Marketplace = z.looseObject({
 /** The directory of a plugin of the marketplace at `root`. An offline run cannot fetch a remote source. */
 export function directoryOfEntry(
 	root: string,
-	{ metadata }: Pick<z.infer<typeof Marketplace>, 'metadata'>,
-	{ name, source }: z.infer<typeof Entry>,
+	{ metadata }: Pick<Marketplace, 'metadata'>,
+	{ name, source }: Entry,
 ) {
 	if (typeof source !== 'string') {
 		throw new PluginSourceError(

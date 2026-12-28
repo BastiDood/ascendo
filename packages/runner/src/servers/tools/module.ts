@@ -61,8 +61,10 @@ const { shape: ToolMetadata } = z.strictObject({
 	z.ZodType
 >) satisfies z.ZodType<ToolMetadataContract>;
 
+type Manifest = z.infer<typeof Manifest>;
 const Manifest = z.strictObject({ ...ToolMetadata, input: Schema, output: Schema.exactOptional() });
 
+type Handler = z.infer<typeof Handler>;
 const Handler = z.function({
 	input: [z.custom<HandlerContext>()],
 	output: z.unknown().transform(parseToolResult),
@@ -70,8 +72,8 @@ const Handler = z.function({
 
 export const HandlerModule = z.object({ default: Handler });
 
-export interface ToolExport extends z.infer<typeof Manifest> {
-	readonly handler: z.infer<typeof HandlerModule>['default'];
+export interface ToolExport extends Manifest {
+	readonly handler: Handler;
 }
 
 export const ToolModule = z.object({

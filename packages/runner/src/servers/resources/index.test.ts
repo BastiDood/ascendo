@@ -1,6 +1,5 @@
 import { resourceTemplate, type ResourceData, type Resources, formatError } from '@ascendo/core';
 import { describe, expect, expectTypeOf, test } from 'vitest';
-import type { z } from 'zod';
 
 import {
 	ResourcesModule,
@@ -257,7 +256,7 @@ function open(resources: Resources) {
 }
 
 function prepare(resources: Resources) {
-	let parsed: z.infer<typeof ResourcesModule>;
+	let parsed: ResourcesModule;
 	try {
 		parsed = ResourcesModule.parse({ default: resources });
 	} catch (error) {
