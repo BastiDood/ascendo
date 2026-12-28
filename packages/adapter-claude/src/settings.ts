@@ -3,6 +3,8 @@ import { AscendoError } from '@ascendo/core';
 import type { SetRequired, Writable } from 'type-fest';
 import { z } from 'zod';
 
+import { canonicalToolName } from './inputs.ts';
+
 const Count = z.int().min(1);
 
 const Thinking = z.discriminatedUnion('type', [
@@ -80,14 +82,8 @@ export function checkTools(
 	}
 }
 
-/** Claude Code can report `Agent` as `Task` in `system:init`. Keep the original names for errors. */
+/** Compare canonical names but keep the original names for errors. */
 function hasTool(names: readonly string[], name: string) {
-	if (names.includes(name)) return true;
-	switch (name) {
-		case 'Agent':
-			return names.includes('Task');
-		case 'Task':
-			return names.includes('Agent');
-	}
-	return false;
+	const canonical = canonicalToolName(name);
+	return names.some(candidate => canonicalToolName(candidate) === canonical);
 }

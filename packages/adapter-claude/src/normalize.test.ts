@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { decode, type ClaudeEntry, type Fact } from './entries.ts';
 import { claudeActivity } from './normalize.ts';
 
-test('keeps nested activity in stream order across an Agent resume', async () => {
+test('normalizes `Task` to `Agent` without changing nested activity across a resume', async () => {
 	expect.assertions(5);
 
 	const root = { type: 'assistant', parent_tool_use_id: null };
@@ -27,7 +27,7 @@ test('keeps nested activity in stream order across an Agent resume', async () =>
 					{
 						type: 'tool_use',
 						id: 'launch',
-						name: 'Agent',
+						name: 'Task',
 						input: { subagent_type: 'extract', prompt: 'Read the provider file.' },
 					},
 				],
@@ -107,6 +107,7 @@ test('keeps nested activity in stream order across an Agent resume', async () =>
 	const [launch] = records;
 	expect(launch).toMatchObject({
 		kind: 'request',
+		name: 'Agent',
 		input: { prompt: 'Read the provider file.' },
 	});
 
@@ -224,6 +225,7 @@ test('keeps the names of loaded tools and points to the image that a read return
 					tool_use_id: 'read',
 					content: [
 						{ type: 'text', text: 'Page 1' },
+						{ type: 'tool_reference', tool_name: 'Task' },
 						{ type: 'tool_reference', tool_name: 'mcp__data__query' },
 						image,
 					],
@@ -244,6 +246,7 @@ test('keeps the names of loaded tools and points to the image that a read return
 			kind: 'completion',
 			output: [
 				{ type: 'text', text: 'Page 1' },
+				{ type: 'structured', value: { tool: 'Agent' } },
 				{ type: 'structured', value: { tool: 'mcp__data__query' } },
 				{ type: 'blob', path, name: 'chart.png', mediaType: 'image/png', bytes: 5 },
 			],

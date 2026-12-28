@@ -12,16 +12,15 @@ export function readPathOf(tool: string, input: unknown) {
 	return inputField(ReadPath, input);
 }
 
-/** Task is an alias for Agent. A resume can omit the agent name. */
+/** A resume can omit the agent name. */
 export function nameCallByTool(tool: string, input: unknown) {
-	switch (tool) {
+	switch (canonicalToolName(tool)) {
 		case 'Skill': {
 			const name = inputField(SkillName, input);
 			if (typeof name === 'string') return { kind: 'skill', name } satisfies Invoked;
 			break;
 		}
-		case 'Agent':
-		case 'Task': {
+		case 'Agent': {
 			const name = inputField(AgentName, input);
 			if (typeof name === 'string') return { kind: 'agent', name } satisfies Invoked;
 			break;
@@ -29,6 +28,11 @@ export function nameCallByTool(tool: string, input: unknown) {
 		default:
 			break;
 	}
+}
+
+/** Claude Code still lists `Task` in `system:init`. Older calls also use that name. */
+export function canonicalToolName(name: string) {
+	return name === 'Task' ? 'Agent' : name;
 }
 
 /** An unrecognized input still belongs to the request. Only the derived field is absent. */

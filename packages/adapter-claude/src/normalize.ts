@@ -25,7 +25,7 @@ import type {
 import type { Writable } from 'type-fest';
 
 import { decode, decodeFact, type ClaudeEntry, type Fact } from './entries.ts';
-import { nameCallByTool, readPathOf } from './inputs.ts';
+import { canonicalToolName, nameCallByTool, readPathOf } from './inputs.ts';
 import { recordAgent, threadOf } from './threads.ts';
 
 interface TaskKind {
@@ -193,7 +193,7 @@ function* messageRecords(
 					...source,
 					kind: 'request',
 					format: 'json',
-					name: part.name,
+					name: canonicalToolName(part.name),
 					toolUseId: part.id,
 					input: part.input,
 					...began,
@@ -318,7 +318,7 @@ function resultPart(
 		case 'text':
 			return { type: 'text', text: part.text };
 		case 'tool_reference':
-			return { type: 'structured', value: { tool: part.tool_name } };
+			return { type: 'structured', value: { tool: canonicalToolName(part.tool_name) } };
 		case 'resource_link':
 			return { type: 'structured', value: part };
 		case 'image':
