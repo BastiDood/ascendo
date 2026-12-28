@@ -50,7 +50,7 @@ A banner below the header limits what the report shows. Its color gives the seve
 
 Each dot compares the Plugin Condition to the Baseline Condition. Up means a higher Mean Score. Right means higher cost, more tokens, longer duration, or more turns per Attempt. Each Role offers the measures that at least one Case reports in both Conditions alongside Mean Score. The first available measure opens by default in the order Cost, Tokens, Duration, and Turns. A single measure needs no selector.
 
-Each measure averages the totals of completed and Blocked Runs. A total covers every message of the Run. Tokens include input, cache reads, cache writes, and output across all models of the agent Sessions. A missing value in any message leaves the Run out of that measure. The chart rounds mean cost to cents and mean duration to milliseconds before subtraction.
+Each measure averages the totals of completed and Blocked Runs. A total covers every message of the Run. Tokens include input, cache reads, cache writes, and output across all models of the agent Sessions. The card of a dot shows the change in each token category per Attempt. A missing value in any message leaves the Run out of that measure. The chart rounds mean cost to cents and mean duration to milliseconds before subtraction.
 
 ## Timestamps
 
