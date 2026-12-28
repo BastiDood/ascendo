@@ -43,6 +43,8 @@ const harness = claude({
 
 `tools` replaces the entire selection. Use `default` to restore the usual tools or `{ except: [...] }` to exclude specific ones. Ascendo accepts only built-in names and stops the run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
 
+Use `Agent` to select or exclude the subagent tool and in [tool graders](/docs/graders/#presets) such as `tool({ claude: 'Agent' })`. Claude Code [lists this tool as `Task` at startup](https://code.claude.com/docs/en/agent-sdk/subagents#detect-subagent-invocation). Ascendo shows calls and tool references as `Agent` in the transcript.
+
 See [Claude Code tools](https://code.claude.com/docs/en/tools-reference) and [tool access](https://code.claude.com/docs/en/agent-sdk/custom-tools#control-tool-access).
 
 ## Credentials
@@ -74,6 +76,11 @@ Ascendo also treats the following skill and agent bodies as always loaded.
 Every other file loads on demand. An edit of one repeats each case that read it.
 
 ## Hooks and Sandbox Limits
+
+Agent sessions and judge votes use the `PATH` of the process that starts `asc run` or `asc mcp`. If a command works in your terminal but fails through MCP, check the environment of your MCP host. Each session has its own home and temporary directories.
+
+- On Linux and WSL2, the sandbox needs `bwrap` and `socat`. Run `command -v bwrap` and `command -v socat` in the same environment as Ascendo. If either prints no path, check that `bubblewrap` and `socat` are installed and their directories are on `PATH`.
+- On native Windows, if Claude Code cannot find Git Bash, set [`CLAUDE_CODE_GIT_BASH_PATH`](https://code.claude.com/docs/en/setup) to the full path of Git for Windows' `bash.exe` before starting Ascendo.
 
 > [!WARNING] Plugin MCP Tools Keep User-Server Names
 > In Ascendo, the `refund` tool of the `orders` fake server is `mcp__orders__refund`. A hook that expects only `mcp__plugin_support_orders__refund` will miss it. See [Match MCP Tools in Hooks](/docs/plugin-layouts/#match-mcp-tools-in-hooks).

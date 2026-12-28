@@ -268,8 +268,8 @@ Each agent runtime reads its credential from the environment that `asc` runs in:
 
 ## Environment
 
-| Check         | Requirement                                                                                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js       | Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`.                                |
-| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                                                              |
-| Agent Runtime | Check the requirements for [Claude Code](/docs/claude-code/#hooks-and-sandbox-limits) or [Codex](/docs/codex/#shell-environment-and-instructions). Claude Code has specific sandbox requirements on native Windows. |
+| Check         | Requirement                                                                                                                                                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js       | Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`.                                                          |
+| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                                                                                        |
+| Agent Runtime | If Claude Code cannot find `bwrap`, `socat`, or Git Bash, check the [shell and sandbox requirements](/docs/claude-code/#hooks-and-sandbox-limits). For Codex, check the [shell environment](/docs/codex/#shell-environment-and-instructions). |
