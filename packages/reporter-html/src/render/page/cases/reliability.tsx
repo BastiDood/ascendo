@@ -59,6 +59,24 @@ export function reliabilityOf({ roles }: Pick<Report, 'roles'>, role: Role) {
 }
 
 /**
+ * The conditions that a chart leaves out although some of their runs finished. An error or a stop then
+ * left a case with fewer than two results. Canaries that skip their baseline have no such runs.
+ */
+export function hiddenConditions({ roles, runs, cases }: Pick<Report, 'roles' | 'runs' | 'cases'>) {
+	const roleOf = new Map(cases.map(({ id, role }) => [id, role]));
+	return CONDITIONS.filter(condition =>
+		roles.some(({ role, ...summary }) => {
+			const isDrawn = CONDITIONS.some(other => summary[other].passAtK.length >= 2);
+			return (
+				isDrawn &&
+				summary[condition].passAtK.length < 2 &&
+				runs.some(run => run.condition === condition && roleOf.get(run.case) === role)
+			);
+		}),
+	);
+}
+
+/**
  * The axis of k. Up to a depth of 11, every k from 1 to the depth gets a tick because k only takes
  * whole values. A deeper axis widens to about five round steps, such as 0 to 30 by 5.
  */

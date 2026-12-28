@@ -7,6 +7,7 @@ import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
+import { hiddenConditions } from './cases/reliability.tsx';
 import { DateTime } from './date-time.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
@@ -70,7 +71,7 @@ function Header({ report }: ReportProps) {
 				<SummaryStrip report={report} />
 			</div>
 			<Show when={stopped} keyed>
-				{stop => <StopNotice stop={stop} />}
+				{stop => <StopNotice stop={stop} report={report} />}
 			</Show>
 			<Show when={missingVerdictText(report)} keyed>
 				{text => (
@@ -81,6 +82,7 @@ function Header({ report }: ReportProps) {
 						title={text}
 					>
 						<Prose text={text} />
+						<ChartCaveat report={report} />
 					</Notice>
 				)}
 			</Show>
@@ -119,10 +121,13 @@ function Settings({ report: { settings, startedAt, versions, mode, inputs } }: R
 }
 
 /** Why the invocation stopped. A usage limit names when it resets in the time of the reader. */
-function StopNotice({ stop }: { stop: NonNullable<Report['stopped']> }) {
+function StopNotice({ stop, report }: StopNoticeProps) {
 	const shared = { icon: 'icon-[lucide--octagon-pause]', label: 'Stopped Early' } as const;
 	const rest = (
-		<Prose text="This report covers only the runs that finished. Run the same command again without `--refresh` to finish the rest." />
+		<>
+			<Prose text="This report covers only the runs that finished. Run the same command again without `--refresh` to finish the rest." />
+			<ChartCaveat report={report} />
+		</>
 	);
 
 	switch (stop.reason) {
@@ -168,6 +173,15 @@ function Notice({ tone, icon, label, title, children }: NoticeProps) {
 			</div>
 		</div>
 	);
+}
+
+/** Why a chart lacks a line that the User expects. */
+function ChartCaveat({ report }: ReportProps) {
+	const [condition, ...others] = hiddenConditions(report);
+	if (typeof condition === 'undefined') return null;
+
+	const names = others.length > 0 ? 'both conditions' : `the ${condition} runs`;
+	return <> Until then, the pass charts leave out {names}.</>;
 }
 
 function Verdicts({ report }: ReportProps) {
@@ -231,6 +245,10 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 			{detached}
 		</>
 	);
+}
+
+interface StopNoticeProps extends ReportProps {
+	readonly stop: NonNullable<Report['stopped']>;
 }
 
 const notice = tv({
