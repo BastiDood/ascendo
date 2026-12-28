@@ -3,7 +3,7 @@ import type { Except, JsonValue } from 'type-fest';
 
 import type { Annotations, Icon, ResponseContent } from './mcp.ts';
 import type { Database } from './servers.ts';
-import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
+import type { ContentTag, CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
 
 interface ContentBase {
 	readonly [CONTENT_TAG]: true;
@@ -37,6 +37,8 @@ export interface ResourceBlock extends ContentBase {
 	readonly type: 'resource';
 	readonly resource: BlobResource;
 }
+
+export type LinkInput = Except<LinkBlock, ContentTag | 'type'>;
 
 export interface LinkBlock extends ContentBase {
 	readonly type: 'resource_link';
@@ -104,7 +106,7 @@ export interface ToolContext<Input, Value> {
 	readonly structured: (value: Value) => Structured;
 	/** Content block chosen by the file extension of a resolved file URL. */
 	readonly file: (specifier: string) => FileBlock;
-	readonly link: (link: Except<LinkBlock, typeof CONTENT_TAG | 'type'>) => LinkBlock;
+	readonly link: (link: LinkInput) => LinkBlock;
 }
 
 /** The MCP `ToolAnnotations`; Claude Code reads the hints for concurrency, retries, and permissions. */

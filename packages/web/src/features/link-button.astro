@@ -2,6 +2,7 @@
 import { tv, type VariantProps } from 'tailwind-variants';
 
 /** A filled button for the main action. A muted button with a visible edge for the others. */
+type ButtonVariants = Required<VariantProps<typeof button>>;
 const button = tv({
 	base: 'inline-flex items-center rounded-md px-3 py-2 text-sm font-medium motion-safe:transition-colors hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info',
 	variants: {
@@ -13,7 +14,7 @@ const button = tv({
 	},
 });
 
-interface Props extends Required<VariantProps<typeof button>> {
+interface Props extends ButtonVariants {
 	href: string;
 }
 

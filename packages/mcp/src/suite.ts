@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import type { CleanOptions } from '@ascendo/runner/clean/inlined';
-import type { SHARES } from '@ascendo/runner/sync';
+import type { Shares } from '@ascendo/runner/sync';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
@@ -101,7 +101,7 @@ export function registerSuite(server: McpServer, root: string) {
 			inputSchema: z.strictObject({
 				suite: paths.suite,
 				share: z
-					.enum(['pins', 'results', 'transcripts'] satisfies typeof SHARES)
+					.enum(['pins', 'results', 'transcripts'] satisfies Shares)
 					.default('transcripts')
 					.describe(
 						'Which files of `.ascendo/` to commit. `pins` keeps only the Pins. `results` adds what reuse and Verdicts need without any quoted text. `transcripts` adds the evidence of each Session. Pass the value of `--share` in the `prepare` script of the project.',

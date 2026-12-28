@@ -2,6 +2,8 @@ import type { PathMap } from '@ascendo/adapter/locations';
 import type { CallRecord, CallResult, OutputPart, Period } from '@ascendo/core';
 import type {
 	Content,
+	ContentRecord,
+	LinkContent,
 	ResponseContent,
 	SessionRecord,
 	Thread,
@@ -18,7 +20,7 @@ export function scrubRecord(record: SessionRecord, scrub: PathMap) {
 		case 'system':
 			return { ...record, label: scrub(record.label), text: scrub(record.text) };
 		case 'content': {
-			const message: Writable<typeof record> = {
+			const message: Writable<ContentRecord> = {
 				...record,
 				content: scrubPart(record.content, scrub),
 			};
@@ -158,7 +160,7 @@ function scrubBlock(block: ResponseContent, scrub: PathMap) {
 			};
 		}
 		case 'resource_link': {
-			const link: Writable<typeof block> = {
+			const link: Writable<LinkContent> = {
 				type: block.type,
 				name: scrub(block.name),
 				uri: scrub(block.uri),

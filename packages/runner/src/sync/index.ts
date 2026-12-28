@@ -57,5 +57,5 @@ async function readImports(manifest: string) {
 	return parseImports(value);
 }
 
-export { SHARES } from '#artifacts.ts';
+export { SHARES, type Shares } from '#artifacts.ts';
 export type { Share };

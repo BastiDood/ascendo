@@ -12,7 +12,13 @@ import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { For } from 'solid-js';
 import { tv } from 'tailwind-variants';
 
-import { CASES, RELIABILITY, VERDICTS, type Verdict } from '#features/sample-suite.ts';
+import {
+	CASES,
+	RELIABILITY,
+	VERDICTS,
+	type SampleCondition,
+	type Verdict,
+} from '#features/sample-suite.ts';
 import { TabButton } from '#features/tab-button.tsx';
 
 const DOMAIN = { extent: 0.75 };
@@ -270,12 +276,7 @@ const CATEGORIES = [
 	{ key: 'output', label: 'Output' },
 ] as const;
 
-function conditionOf({
-	scores,
-	tokens,
-	duration,
-	turns,
-}: (typeof CASES)[number]['baseline' | 'plugin']) {
+function conditionOf({ scores, tokens, duration, turns }: SampleCondition) {
 	const { length: passes } = scores.filter(score => score === 1);
 	// Illustrative dollars per million tokens for the sample Suite only.
 	const dollars =

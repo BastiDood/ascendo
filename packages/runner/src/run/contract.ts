@@ -13,6 +13,7 @@ import type { SuiteSource } from '#suite/index.ts';
 export type { HarnessReport };
 export type { Mode, Progress };
 
+export type RefreshScopes = typeof REFRESH_SCOPES;
 /** What `--refresh` can replace. */
 export const REFRESH_SCOPES = ['all', ...CONDITIONS] as const;
 
@@ -23,7 +24,7 @@ interface RunInput extends SuiteSource {
 	/** The host environment supplied to each Harness at startup. */
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** Replaces selected chains in all conditions or in the named condition. */
-	readonly refresh?: (typeof REFRESH_SCOPES)[number];
+	readonly refresh?: RefreshScopes[number];
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
 }

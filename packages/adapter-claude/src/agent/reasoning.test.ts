@@ -14,7 +14,7 @@ test('only the first request of the main thread shows whether the history lost i
 	expect(lostReasoning([])).toBe(false);
 });
 
-function reply(parent: string | null, transformations: typeof DROPPED | null) {
+function reply(parent: string | null, transformations: Reply['message']['input_transformations']) {
 	return {
 		parent_tool_use_id: parent,
 		message: { input_transformations: transformations },

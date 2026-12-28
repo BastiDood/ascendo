@@ -593,6 +593,7 @@ describe('fake Servers', () => {
 		b: { search: [{ ...call, toolUseId: 'two', dispatch: 2, returned: 3 }] },
 		a: { search: [{ ...call, toolUseId: 'one', dispatch: 1, returned: 4 }] },
 	};
+	type Received = typeof first;
 	const { received: first } = tool({ server: 'a', name: 'search' });
 	const { received: second } = tool({ server: 'b', name: 'search' });
 
@@ -635,12 +636,16 @@ describe('fake Servers', () => {
 
 	test('separates causal and Fake Server order occurrences', () => {
 		expect.assertions(0);
-		type StepOf<Order extends (...steps: never[]) => void> = Parameters<Order>[0];
-		expectTypeOf(read()).toExtend<StepOf<typeof inOrder>>();
-		expectTypeOf(read()).not.toExtend<StepOf<typeof inDispatchOrder>>();
-		expectTypeOf(first).not.toExtend<StepOf<typeof inOrder>>();
-		expectTypeOf(first).toExtend<StepOf<typeof inReturnOrder>>();
-		expectTypeOf(READ.times(1)).not.toExtend<StepOf<typeof inOrder>>();
+		type Accepts<Step> = (first: Step, second: Step) => void;
+		type Requested = typeof requested;
+		const requested = read();
+		type Count = typeof count;
+		const count = READ.times(1);
+		expectTypeOf(inOrder).toBeCallableWith(requested, requested);
+		expectTypeOf(inDispatchOrder).not.toExtend<Accepts<Requested>>();
+		expectTypeOf(inOrder).not.toExtend<Accepts<Received>>();
+		expectTypeOf(inReturnOrder).toBeCallableWith(first, second);
+		expectTypeOf(inOrder).not.toExtend<Accepts<Count>>();
 		expectTypeOf(tool('Read')).not.toHaveProperty('received');
 		expectTypeOf(first).not.toHaveProperty('within');
 	});

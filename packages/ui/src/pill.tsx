@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { tv } from 'tailwind-variants';
 
+type PillTone = keyof typeof pillStyle.variants.tone;
 const pillStyle = tv({
 	slots: {
 		pill: 'inline-flex items-stretch overflow-hidden border whitespace-nowrap',
@@ -29,7 +30,7 @@ interface PillProps {
 	/** Can hide the kind where a heading already names it. */
 	readonly kindClass?: string;
 	readonly kind: JSX.Element;
-	readonly tone: keyof typeof pillStyle.variants.tone;
+	readonly tone: PillTone;
 	/** A sentence that explains the badge on hover. */
 	readonly title?: string;
 	readonly children: JSX.Element;

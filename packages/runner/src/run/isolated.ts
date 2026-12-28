@@ -7,6 +7,7 @@ export type {
 	InvocationEvent,
 	Mode,
 	Progress,
+	RefreshScopes,
 	RunOptions,
 	RunResult,
 } from './contract.ts';

@@ -3,7 +3,7 @@ import { dirname, join, parse } from 'node:path';
 
 import type { Report } from '@ascendo/reporter';
 
-import type * as renderer from './render/index.ts';
+import type { AssetBase } from './render/index.ts';
 
 /** The directory of the script and the stylesheet that the pages of every harness share. */
 const ASSETS = '+assets';
@@ -15,9 +15,14 @@ export interface WrittenReport {
 	readonly report: Report;
 }
 
+interface Renderer {
+	readonly assets: Readonly<Record<string, string>>;
+	readonly renderDocument: (report: Report, assetBase: AssetBase) => string;
+}
+
 export async function writeReports(
 	directory: string,
-	{ assets, renderDocument }: Pick<typeof renderer, 'assets' | 'renderDocument'>,
+	{ assets, renderDocument }: Renderer,
 	reports: readonly WrittenReport[],
 ) {
 	const destination = join(directory, ASSETS);

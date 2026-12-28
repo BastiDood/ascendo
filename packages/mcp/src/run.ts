@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { env } from 'node:process';
 
 import { AscendoError, formatError } from '@ascendo/core';
-import type { REFRESH_SCOPES, RunOptions, RunResult } from '@ascendo/runner/run/isolated';
+import type { RefreshScopes, RunOptions, RunResult } from '@ascendo/runner/run/isolated';
 import { McpServer, type UriTemplate } from '@modelcontextprotocol/server';
 import {
 	InMemoryTaskStore,
@@ -25,7 +25,7 @@ const RunInput = z
 				'Run at most 3 Attempts of each Case with `lite` or up to `maxRuns` with `full`. Both stop at the first Verdict of each Role.',
 			),
 		refresh: z
-			.enum(['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES)
+			.enum(['all', 'baseline', 'plugin'] satisfies RefreshScopes)
 			.exactOptional()
 			.describe(
 				'Replace stored evidence for the named Condition or both with `all`. Omit to reuse unchanged evidence.',

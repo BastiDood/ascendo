@@ -1,5 +1,6 @@
 import { parse as parseQuery, type ParsedUrlQuery } from 'node:querystring';
 
+import type { SearchOutput } from '@1gr14/route0';
 import { type ReadResourceContent, type ResourceData, AscendoError } from '@ascendo/core';
 import type { ResourceServer } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
@@ -108,7 +109,7 @@ function resolveReader(
 		query ??= parseQuery(url.search.slice(1), '&', '=', { maxKeys: 0 });
 		if (!Object.keys(query).every(key => Object.hasOwn(route.searchParams, key))) continue;
 
-		let search: typeof route.Infer.SearchOutput;
+		let search: SearchOutput;
 		try {
 			search = route.searchSchema.parse(query);
 		} catch {

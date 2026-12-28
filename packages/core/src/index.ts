@@ -82,6 +82,7 @@ export type {
 	FileBlock,
 	ImageBlock,
 	InputSchema,
+	LinkInput,
 	LinkBlock,
 	RecordedCall,
 	ResourceBlock,

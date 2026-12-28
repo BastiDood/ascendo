@@ -44,6 +44,7 @@ export interface Machine {
  */
 export type PathMap = (text: string) => string;
 
+type MachineName = (typeof MACHINE)[number];
 const MACHINE = ['project', 'host'] as const;
 
 const PREFIX = '{{ascendo:';
@@ -156,7 +157,7 @@ interface MachineForm {
 }
 
 /** An earlier form wins when two forms coincide, such as every form of a POSIX path. */
-function* machineForms(name: (typeof MACHINE)[number], { spell, [name]: path }: Machine) {
+function* machineForms(name: MachineName, { spell, [name]: path }: Machine) {
 	const json = escapeJson(path);
 	const native = `${PREFIX}${name}}}`;
 	yield { placeholder: native, search: json, json } satisfies MachineForm;

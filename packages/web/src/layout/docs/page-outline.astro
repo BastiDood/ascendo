@@ -2,6 +2,7 @@
 import type { MarkdownHeading } from 'astro';
 import { tv, type VariantProps } from 'tailwind-variants';
 
+type OutlineVariants = Required<VariantProps<typeof outline>>;
 const outline = tv({
 	slots: { list: '', link: '' },
 	variants: {
@@ -15,7 +16,7 @@ const outline = tv({
 	},
 });
 
-interface Props extends Required<VariantProps<typeof outline>> {
+interface Props extends OutlineVariants {
 	readonly headings: readonly MarkdownHeading[];
 }
 

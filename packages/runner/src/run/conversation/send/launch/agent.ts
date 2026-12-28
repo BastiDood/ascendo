@@ -92,7 +92,7 @@ export async function runAgent({
 	const outcome = {
 		...redactValue(details, ReportedAgent, credential),
 		histories,
-	} satisfies typeof reported;
+	} satisfies AgentOutcome;
 
 	const spent: Writable<Corrections> = {};
 	if (typeof carried !== 'undefined') spent.carried = carried;

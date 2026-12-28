@@ -1,9 +1,13 @@
 import type { EvidenceSource, GradeContext } from '#contract/grade.ts';
 import type { Database, ServerName } from '#contract/servers.ts';
 
+type TraceSelector = typeof trace;
 export const trace = { kind: 'trace' } as const;
+type RuntimeSelector = typeof runtime;
 export const runtime = { kind: 'runtime' } as const;
+type WorkspaceSelector = typeof workspace;
 export const workspace = { kind: 'workspace' } as const;
+type DatabasesSelector = typeof databases;
 export const databases = { kind: 'databases' } as const;
 
 interface DatabaseSelector {
@@ -16,10 +20,10 @@ export function database<S extends ServerName>(server: S) {
 }
 
 type Selector =
-	| typeof trace
-	| typeof runtime
-	| typeof workspace
-	| typeof databases
+	| TraceSelector
+	| RuntimeSelector
+	| WorkspaceSelector
+	| DatabasesSelector
 	| DatabaseSelector;
 
 export type Selection = Readonly<Record<string, Selector>>;

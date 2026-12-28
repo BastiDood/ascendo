@@ -56,7 +56,7 @@ export type MetricSample = ReturnType<typeof scoreSample>;
 export const scoreSample = sampleWith(formatRate);
 export const changeSample = sampleWith(formatChange);
 
-function sampleWith(format: typeof formatRate) {
+function sampleWith(format: (value: number) => string) {
 	return (value?: number) =>
 		typeof value === 'undefined' ? null : { value, text: format(value) };
 }

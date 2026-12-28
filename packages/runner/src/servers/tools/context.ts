@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import type { FileBlock, LinkBlock, Structured, ToolError } from '@ascendo/core';
+import type { FileBlock, LinkBlock, LinkInput, Structured, ToolError } from '@ascendo/core';
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '@ascendo/core/harness';
-import type { Except, JsonValue } from 'type-fest';
+import type { JsonValue } from 'type-fest';
 
 export function error(message: string) {
 	return { [ERROR_TAG]: message } satisfies ToolError;
@@ -12,7 +12,7 @@ export function structured(value: JsonValue) {
 	return { [STRUCTURED_TAG]: value } satisfies Structured;
 }
 
-export function link(block: Except<LinkBlock, typeof CONTENT_TAG | 'type'>) {
+export function link(block: LinkInput) {
 	return { ...block, [CONTENT_TAG]: true, type: 'resource_link' } satisfies LinkBlock;
 }
 

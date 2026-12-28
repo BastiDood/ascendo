@@ -17,6 +17,7 @@ const GRADERS = {
 	),
 	judgeDigests: judgeDigests({ harness: 'stub', runtime: 'stub', settings: {} }),
 };
+type Score = typeof PASSED;
 const PASSED = { value: true, score: 1 };
 const FAILED = { value: false, score: 0 };
 
@@ -45,7 +46,7 @@ describe(StoredConversation, () => {
 	});
 });
 
-type Scores = Readonly<Record<string, typeof PASSED | typeof FAILED>>;
+type Scores = Readonly<Record<string, Score>>;
 
 /** The Case `yes` follows `ask`. `scores` holds the one score of each reply by the ID of its Session. */
 async function listed(first: StoredRecord[], second: StoredRecord[], scores: Scores) {

@@ -49,6 +49,7 @@ export const DISCONTINUED_ITEM = {
 	},
 } as const;
 
+export type SampleCondition = (typeof CASES)[number]['baseline' | 'plugin'];
 /**
  * A sample suite for a customer-support plugin: 8 targets and 12 canaries with 5 runs per case. Each case
  * holds the score of each run and illustrative means per attempt in each condition.

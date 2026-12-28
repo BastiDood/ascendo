@@ -4,16 +4,15 @@ import { Worker } from 'node:worker_threads';
 
 import { AscendoError } from '@ascendo/core';
 
-import type { clean } from '#clean/index.ts';
-import type { CleanResult } from '#clean/scopes.ts';
-import type { listCases } from '#list/index.ts';
-import type { InvocationEvent, RunOptions } from '#run/contract.ts';
-import type { evaluate, EvaluationResult } from '#run/index.ts';
+import type { CleanOptions, CleanResult } from '#clean/scopes.ts';
+import type { ListOptions } from '#list/index.ts';
+import type { EvaluationOptions, InvocationEvent, RunOptions } from '#run/contract.ts';
+import type { EvaluationResult } from '#run/index.ts';
 
-interface Operations {
-	run: typeof evaluate;
-	list: typeof listCases;
-	clean: typeof clean;
+interface OperationInputs {
+	run: EvaluationOptions;
+	list: ListOptions;
+	clean: CleanOptions;
 }
 
 interface OperationResults {
@@ -22,17 +21,17 @@ interface OperationResults {
 	clean: CleanResult;
 }
 
-interface Invocation<K extends keyof Operations> {
+interface Invocation<K extends keyof OperationInputs> {
 	readonly operation: K;
-	readonly input: Parameters<Operations[K]>[0];
+	readonly input: OperationInputs[K];
 }
-export type Request = { [K in keyof Operations]: Invocation<K> }[keyof Operations];
+export type Request = { [K in keyof OperationInputs]: Invocation<K> }[keyof OperationInputs];
 
 interface EventMessage {
 	type: 'event';
 	event: InvocationEvent;
 }
-interface ResultMessage<K extends keyof Operations> {
+interface ResultMessage<K extends keyof OperationInputs> {
 	type: 'result';
 	result: OperationResults[K];
 }
@@ -40,7 +39,7 @@ interface FailureMessage {
 	type: 'failure';
 	message: string;
 }
-export type ResponseFor<K extends keyof Operations> =
+export type ResponseFor<K extends keyof OperationInputs> =
 	| EventMessage
 	| ResultMessage<K>
 	| FailureMessage;

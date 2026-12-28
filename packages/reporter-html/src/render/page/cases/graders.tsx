@@ -68,6 +68,7 @@ const GRADER_ROW = cn(
 const HEADING =
 	'col-span-4 pl-2 text-center @max-xl/detail:col-auto @max-xl/detail:p-0 @xl/detail:pl-5';
 
+type Comparison = (typeof COMPARISONS)[number];
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
 const CURRENT = ['This Run'] as const;
 const VIEWS = [...CURRENT, 'Changes Since Pin'] as const;
@@ -256,7 +257,7 @@ function HistoricalCells({
 }: {
 	id: string;
 	grader: GraderComparison;
-	comparison: (typeof COMPARISONS)[number];
+	comparison: Comparison;
 }) {
 	const { pinned, sincePin, effectChange } = grader;
 
@@ -467,14 +468,14 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 
 interface SampleCellsProps {
 	readonly id: string;
-	readonly comparison?: (typeof COMPARISONS)[number];
+	readonly comparison?: Comparison;
 	readonly from: NonNullable<GraderComparison['pinned']>['baseline'];
 	readonly to: GraderComparison['plugin'];
 	readonly change: GraderChange | undefined;
 }
 
 interface MetricProps extends ComparisonProps {
-	readonly format?: typeof formatChange;
+	readonly format?: (delta: number) => string;
 	readonly delta?: number | undefined;
 	readonly track?: boolean;
 }

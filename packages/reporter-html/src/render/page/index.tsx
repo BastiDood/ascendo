@@ -251,6 +251,7 @@ interface StopNoticeProps extends ReportProps {
 	readonly stop: NonNullable<Report['stopped']>;
 }
 
+type NoticeTone = keyof typeof notice.variants.tone;
 const notice = tv({
 	base: 'border-t [&_code]:whitespace-nowrap',
 	variants: {
@@ -266,7 +267,7 @@ const notice = tv({
 });
 
 interface NoticeProps {
-	readonly tone: keyof typeof notice.variants.tone;
+	readonly tone: NoticeTone;
 	/** The icon class, such as `icon-[lucide--timer]`, written out so that Tailwind finds it. */
 	readonly icon: string;
 	/** What the icon stands for. */

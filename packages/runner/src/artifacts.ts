@@ -8,6 +8,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+export type Shares = typeof SHARES;
 export type Share = (typeof SHARES)[number];
 /**
  * What a team commits. `results` holds what the reuse rule and the verdicts need. It quotes no agent, no

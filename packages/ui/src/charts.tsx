@@ -86,7 +86,7 @@ export function Change({
 	class: classes,
 }: {
 	delta: number;
-	format?: typeof formatChange;
+	format?: (delta: number) => string;
 	class?: string;
 }) {
 	return (
@@ -94,6 +94,7 @@ export function Change({
 	);
 }
 
+type DeltaStyle = typeof deltaStyle.text;
 const deltaStyle = tv({
 	slots: {
 		badge: 'ms-1.25 justify-self-stretch justify-center rounded-md px-1 [corner-shape:squircle]',
@@ -117,7 +118,7 @@ export const changeBadge = byChange(deltaStyle.badge);
 /** The color of the text of a change by whether it is better as `changeBadge` takes it. */
 export const changeText = byChange(deltaStyle.text);
 
-function byChange(style: typeof deltaStyle.text) {
+function byChange(style: DeltaStyle) {
 	const neutral = style({ direction: 'neutral' });
 	const gain = style({ direction: 'gain' });
 	const loss = style({ direction: 'loss' });

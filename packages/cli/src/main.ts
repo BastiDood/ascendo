@@ -4,8 +4,8 @@ import process, { cwd, stdout } from 'node:process';
 import { styleText } from 'node:util';
 
 import type { Cleanup } from '@ascendo/runner/clean/inlined';
-import type { Mode, REFRESH_SCOPES } from '@ascendo/runner/run/inlined';
-import type { Share, SHARES } from '@ascendo/runner/sync';
+import type { Mode, RefreshScopes } from '@ascendo/runner/run/inlined';
+import type { Share, Shares } from '@ascendo/runner/sync';
 import { Command, Option } from 'commander';
 
 import { CONSEQUENCES } from './clean/consequences.ts';
@@ -13,7 +13,7 @@ import { importHtmlReporter } from './html.ts';
 import { paint, paintError } from './style.ts';
 
 /** Each level includes the ones before it. */
-const SHARED = ['pins', 'results', 'transcripts'] as const satisfies typeof SHARES;
+const SHARED = ['pins', 'results', 'transcripts'] as const satisfies Shares;
 
 const SUITE = new Option(
 	'--suite <directory>',
@@ -122,7 +122,7 @@ asc.command('run')
 
 function modeCommand(mode: Mode, description: string) {
 	// Check the choices against the Runner without loading evaluation for help.
-	const scopes = ['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES;
+	const scopes = ['all', 'baseline', 'plugin'] satisfies RefreshScopes;
 	return new Command(mode)
 		.addOption(SUITE)
 		.addOption(MARKETPLACE)

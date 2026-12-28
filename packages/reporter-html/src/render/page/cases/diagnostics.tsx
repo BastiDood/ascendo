@@ -90,6 +90,7 @@ const SATURATED_FINDING = {
 	label: 'Saturated Target',
 	icon: 'icon-[lucide--gauge] text-muted-foreground',
 } as const;
+type DiagnosticSeverity = (typeof DIAGNOSTIC_KEY)[number]['severity'];
 export const DIAGNOSTIC_KEY = [
 	FAILED_FINDING,
 	BLOCKED_FINDING,
@@ -114,7 +115,7 @@ export const DIAGNOSTIC = tv({
 })();
 
 export interface Finding {
-	readonly severity: (typeof DIAGNOSTIC_KEY)[number]['severity'];
+	readonly severity: DiagnosticSeverity;
 	readonly label: string;
 	readonly icon: string;
 	readonly count?: string | number;
