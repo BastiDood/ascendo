@@ -1,4 +1,4 @@
-import { CONDITIONS, type Condition, type Role } from '@ascendo/reporter';
+import type { Condition, Role } from '@ascendo/reporter';
 import { min } from 'd3-array';
 
 import {
@@ -93,14 +93,4 @@ function firstCompared(role: Role, members: readonly JudgedCase[]) {
 				}) ?? NEVER
 			);
 	}
-}
-
-/** Whether `next` asks for a Run that `last` did not. */
-export function asksForMore(next: Demand, last: Demand) {
-	return CONDITIONS.some(condition =>
-		next[condition].entries().some(([id, count]) => {
-			const known = last[condition].get(id) ?? 0;
-			return count > known;
-		}),
-	);
 }

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { ReadRun } from '#score/index.ts';
 
-import { asksForMore, demandOf, type Demand, type ScheduledCase } from './demand.ts';
+import { demandOf, type Demand, type ScheduledCase } from './demand.ts';
 
 const LIMIT = 5;
 
@@ -82,14 +82,6 @@ describe(demandOf, () => {
 		const demand = demandOf([canary('a')], runsOf('a', [], [1, 1]), LIMIT, last);
 		expect(countsOf(demand)).toStrictEqual({ baseline: { a: 2 }, plugin: { a: 3 } });
 	});
-});
-
-test('only a higher count asks for more', () => {
-	expect.assertions(2);
-	const last = { baseline: new Map([['a', 2]]), plugin: new Map([['a', 2]]) };
-	const fewer = { baseline: new Map<string, number>(), plugin: new Map([['a', 2]]) };
-	expect(asksForMore(fewer, last)).toBe(false);
-	expect(asksForMore({ ...fewer, plugin: new Map([['b', 1]]) }, last)).toBe(true);
 });
 
 /** The demand after `runs`. The last one asked for exactly these Runs. */

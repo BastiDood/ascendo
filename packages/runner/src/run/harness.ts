@@ -53,8 +53,19 @@ export class HarnessRun {
 	readonly #shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
 	/** Aborts with the first reason that stops this harness. */
 	readonly #signal: AbortSignal;
+	/** Aborts when a Session errored. No other Attempt starts then. */
+	readonly #opening: AbortSignal;
 
-	private constructor({ prepared, conversations, pin, agent, judges, shared, signal }: Started) {
+	private constructor({
+		prepared,
+		conversations,
+		pin,
+		agent,
+		judges,
+		shared,
+		signal,
+		opening,
+	}: Started) {
 		this.prepared = prepared;
 		this.conversations = conversations;
 		this.pin = pin;
@@ -62,6 +73,7 @@ export class HarnessRun {
 		this.#judges = judges;
 		this.#shared = shared;
 		this.#signal = signal;
+		this.#opening = opening;
 	}
 
 	/** Starts one harness and reads its pin, so that its runs only wait for slots. */
@@ -160,6 +172,7 @@ export class HarnessRun {
 			judges,
 			shared,
 			signal,
+			opening: opening.signal,
 		});
 	}
 
@@ -191,19 +204,15 @@ export class HarnessRun {
 		return await schedule({
 			cases: scheduledCases(cases),
 			limit: maxRuns,
-			bring: async demand => {
-				const records = await settleAll(
-					this.conversations.map(
-						async conversation =>
-							await conversation.run({
-								...progress,
-								runs: demand[conversation.planned.condition],
-								fail,
-							}),
-					),
-				);
-				return records.flat();
-			},
+			conversations: this.conversations.map(conversation => {
+				const { condition, messages } = conversation.planned;
+				return {
+					condition,
+					cases: messages.map(({ case: { id } }) => id),
+					run: async runs => await conversation.run({ ...progress, runs, fail }),
+				};
+			}),
+			signal: AbortSignal.any([signal, this.#opening]),
 		});
 
 		/** An error that follows a stop is only its consequence. */
@@ -218,4 +227,5 @@ interface Started extends Pick<HarnessRun, 'prepared' | 'conversations' | 'pin'>
 	readonly judges: StartedHarness;
 	readonly shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
 	readonly signal: AbortSignal;
+	readonly opening: AbortSignal;
 }

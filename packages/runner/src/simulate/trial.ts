@@ -1,6 +1,6 @@
 import { CONDITIONS, type Condition, type Role } from '@ascendo/reporter';
 
-import { schedule, type ScheduledCase } from '#schedule/index.ts';
+import { schedule, type AttemptDemand, type ScheduledCase } from '#schedule/index.ts';
 import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
 import {
 	judgedCases,
@@ -44,8 +44,6 @@ export async function runTrial<Subject>({
 	pinOf,
 	draw,
 }: Trial<Subject>) {
-	const runs: ReadRun[] = [];
-	const drawn = { baseline: new Map<string, number>(), plugin: new Map<string, number>() };
 	let paid = 0;
 	let triggers: number | undefined;
 	const scheduled = cases.map((subject, index): ScheduledCase => ({
@@ -54,13 +52,16 @@ export async function runTrial<Subject>({
 		role,
 		needsBaseline: false,
 	}));
-	await schedule<ReadRun>({
+	const runs = await schedule<ReadRun>({
 		cases: scheduled,
 		limit,
-		async bring(demand) {
-			for (const condition of CONDITIONS) {
-				const known = drawn[condition];
-				for (const [id, count] of demand[condition]) {
+		conversations: CONDITIONS.map(condition => {
+			const known = new Map<string, number>();
+			const drawn: ReadRun[] = [];
+			return { condition, cases: scheduled.map(({ id }) => id), run };
+
+			async function run(demand: AttemptDemand) {
+				for (const [id, count] of demand) {
 					const subject = cases[Number(id)];
 					if (typeof subject === 'undefined') throw new TypeError(`No Case \`${id}\`.`);
 
@@ -74,7 +75,7 @@ export async function runTrial<Subject>({
 						}
 
 						const run = { case: id, condition, attempt };
-						runs.push(
+						drawn.push(
 							score === null
 								? { ...run, status: 'blocked' }
 								: { ...run, status: 'completed', score },
@@ -82,9 +83,9 @@ export async function runTrial<Subject>({
 					}
 					known.set(id, count);
 				}
+				return await Promise.resolve(drawn);
 			}
-			return await Promise.resolve(runs);
-		},
+		}),
 	});
 
 	const members = judgedCases(scheduled, runs);
