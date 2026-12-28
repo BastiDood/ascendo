@@ -63,19 +63,31 @@ export function checkTools(
 	available: readonly string[],
 ) {
 	if (Array.isArray(tools)) {
-		const missing = tools.find(name => !available.includes(name));
+		const missing = tools.find(name => !hasTool(available, name));
 		if (typeof missing !== 'undefined') {
 			throw new AscendoError(`Claude Code did not expose the requested tool \`${missing}\`.`);
 		}
 
-		const extra = available.find(name => !name.startsWith('mcp__') && !tools.includes(name));
+		const extra = available.find(name => !name.startsWith('mcp__') && !hasTool(tools, name));
 		if (typeof extra !== 'undefined') {
 			throw new AscendoError(`Claude Code exposed the unlisted tool \`${extra}\`.`);
 		}
 	}
 
-	const unexpected = disallowedTools?.find(name => available.includes(name));
+	const unexpected = disallowedTools?.find(name => hasTool(available, name));
 	if (typeof unexpected !== 'undefined') {
 		throw new AscendoError(`Claude Code exposed the excluded tool \`${unexpected}\`.`);
 	}
+}
+
+/** Claude Code can report `Agent` as `Task` in `system:init`. Keep the original names for errors. */
+function hasTool(names: readonly string[], name: string) {
+	if (names.includes(name)) return true;
+	switch (name) {
+		case 'Agent':
+			return names.includes('Task');
+		case 'Task':
+			return names.includes('Agent');
+	}
+	return false;
 }

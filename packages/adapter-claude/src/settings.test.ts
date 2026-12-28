@@ -82,4 +82,20 @@ describe(claude, () => {
 		expect(() => checkTools({ tools: [] }, available)).toThrow('Read');
 		expect(() => checkTools({ disallowedTools: ['Read'] }, available)).toThrow('Read');
 	});
+
+	test('matches `Task` and `Agent` without changing the names in diagnostics', () => {
+		expect.assertions(5);
+		const available = ['Task', 'mcp__docs__get'];
+		expect(() => checkTools({ tools: ['Agent'] }, available)).not.toThrow();
+		expect(() => checkTools({ disallowedTools: ['Agent'] }, available)).toThrow(
+			'excluded tool `Agent`',
+		);
+		expect(() => checkTools({ tools: [] }, available)).toThrow('unlisted tool `Task`');
+		expect(() => checkTools({ tools: ['Agent'] }, ['TaskOutput'])).toThrow(
+			'requested tool `Agent`',
+		);
+		expect(() => checkTools({ tools: ['Agent'] }, [...available, 'Read'])).toThrow(
+			'unlisted tool `Read`',
+		);
+	});
 });
