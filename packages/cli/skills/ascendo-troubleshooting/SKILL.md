@@ -52,4 +52,4 @@ Each Agent Runtime reads its credential from the environment `asc` runs in:
 
 - Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`.
 - Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.
-- The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists its own requirements (e.g., sandboxing on Windows).
+- Check the requirements in the Agent Runtime reference of `Skill(ascendo-glossary)`. If Claude Code cannot find `bwrap`, `socat`, or Git Bash, follow "Shell Environment" in that reference. An MCP host can have a different `PATH` from your terminal.

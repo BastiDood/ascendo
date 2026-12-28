@@ -12,11 +12,20 @@ For both roles, you can set `model`, `effort`, `thinking`, `maxTurns`, and `maxB
 
 `tools` replaces the entire selection. List [built-in tool names](https://code.claude.com/docs/en/tools-reference.md), use `default` to restore the usual tools, or use `{ except: [...] }` to exclude specific ones. Ascendo stops the Run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
 
+Use `Agent` in `tools`, exclusions, and tool Graders such as `tool({ claude: 'Agent' })`. Claude Code [lists the same tool as `Task` in `system:init`](https://code.claude.com/docs/en/agent-sdk/subagents#detect-subagent-invocation). Ascendo records calls and tool references as `Agent` in the transcript. Keep the original name when quoting a raw log or diagnostic.
+
 A Session that reaches `maxTurns` is errored. Its report has no Verdict.
 
 See [shell network access](./config.md#shell-network-access) for `allowedDomains`. Claude Code can still block a connection in `auto` mode.
 
 **Web Tools can still send data.** `WebFetch` and `WebSearch` run outside the shell sandbox. To exclude them, use `tools: { except: ['WebFetch', 'WebSearch'] }`. Plugin hooks also run outside the sandbox. Sandboxed commands default to offline access. On native Windows, the shell runs without a sandbox when you omit `allowedDomains` or set it to `null`. Any list (including `[]`) stops the run. Use WSL2 to enforce a list.
+
+## Shell Environment
+
+Check executable discovery in the environment that starts `asc run` or `asc mcp`. Agent Sessions and Votes inherit `PATH` and use private home and temporary directories. Unix also passes through `SHELL` when set. Native Windows passes through `SystemRoot`, `ComSpec`, `PATHEXT`, and `CLAUDE_CODE_GIT_BASH_PATH`.
+
+- On Linux or WSL2, run `command -v bwrap` and `command -v socat` in that environment. The sandbox needs both. If either is missing, check the installation of `bubblewrap` and `socat` and the launcher's `PATH`.
+- On native Windows, if Claude Code cannot find Git Bash, set `CLAUDE_CODE_GIT_BASH_PATH` to the absolute path of Git for Windows' `bash.exe` before starting Ascendo.
 
 ## Triggers
 
