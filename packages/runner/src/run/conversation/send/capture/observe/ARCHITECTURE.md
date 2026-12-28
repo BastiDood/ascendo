@@ -6,7 +6,7 @@ A Session observes an on-demand Excerpt when its context can hold the Excerpt. I
 
 Observation reads the records of a Session as the Harness reports them. No adapter prepares anything else for it:
 
-- **Calls.** The input of each tool request and of each operation is a call. Each value of the input and each key is a text of its own. The prompt is a call too. A Harness can attach the files that a prompt names.
+- **Calls.** The input of each tool request and of each operation is a call. Each value of the input and each key is a text of its own. The prompt is a call too. A Harness can attach the files that a prompt names. A request that only runs other calls is no call itself. The adapter marks it when each of those calls has a record of its own, such as a script of Codex.
 - **Outputs.** Each text and each structured value of a tool output is an output. So is a message of a subagent or of a background task. Any tool can print paths.
 - **Other messages.** Every other text observes nothing. The Harness puts the directory of a skill into the text of that skill.
 - **Skills and agents.** The Harness resolves the name of each invoked skill or agent to its Excerpt, `<plugin>:<part>:<path>`. It also tells when it could not map a name.
@@ -18,6 +18,7 @@ A Session is opaque when its records can hide a path:
 - a tool output holds a block that the Harness does not know
 - the Harness cut an output
 - the history of a thread or its boundary is missing
+- a call ran that no record holds, such as a command that never ended
 
 The records hold placeholders for the directories and the names of the machine. Observation puts the names back first. It then puts the path below `+plugins/` in the place of the placeholder of each Plugin.
 
@@ -54,9 +55,19 @@ Each value of a call, each marker, each path, and each file path pass through on
 For each occurrence of a marker:
 
 - When a `..` follows the start of the marker anywhere in the value or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root. Three dots or more are an ellipsis, such as the spread of JavaScript. They climb nowhere.
-- When the path of a Plugin follows the marker only without its trailing separator, each Plugin whose path starts with that text is Whole (`unexplained`). The text after it can only extend the name of the directory, such as `tracker*` or `tracker-v2`. A search tool at the Root of a Plugin, such as `Glob` of Claude Code, names its Root this way.
-- When no path of a Plugin follows the marker, even without its separator, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, and the root of the marketplace.
-- Otherwise, each Plugin whose path follows the marker is a candidate. A token has an empty path. Every Plugin is then a candidate. From the end of the Root, the walk follows a trie of the normalized paths of the listed files of the candidate along the text. It collects the first file that it reaches and every file whose path extends that file. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.
+- Otherwise, the text is followed along the paths of the listed files of each Plugin until it leaves them. The path of the Plugin below the marker is part of each path.
+- When the text passed a file, it names that file and every file whose path extends it. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.
+- When it passed no file, it can reach the files below the place where it left. The Plugin is Whole (`unexplained`). That covers a directory, a glob, a variable, a quote within a path, and a path that an output cut short. `tracker*` can thus reach `tracker` and `tracker-v2`.
+- When it leaves at an ASCII letter, a digit, `_`, or `-`, it can **stray** from the Plugin. It then observes nothing of this one. It strays when it spells the whole path of another Plugin below the marker. A Plugin at the root of its marketplace is the exception. Its files can include those of the other one. It also strays when it goes on as a plain path to a name that no file has. An agent guessed that path.
+
+A plain path holds only ASCII letters, digits, `_`, `-`, `.`, and `/` up to its end. A glob, a variable, a regular expression, or a short name of Windows such as `refere~1` can still match a file. So can some plain paths. Unless the text names another Plugin, these do not stray:
+
+- a path into `node_modules`. The Plugin Copy links the packages without listing them.
+- a name that differs only in its extension. Some runtimes load `run.ts` for `run.js`.
+- a name after a backslash that can start with an escape such as `\n` or that is a class of a regular expression such as `\w`
+- any path after a token of the environment. `CLAUDE_SKILL_DIR` stands for the directory of a skill.
+
+A `cd` into a directory of a Plugin, a working directory inside it, and a relative path from there make the Plugin Whole. What a `cd` does is never worked out. A directory and a glob before a file name make it Whole too. A shell can leave the directory that the text names. A brace expansion turns `references/{.,.}./shared.md` into a path with a `..`.
 
 ## Programs by Name
 
@@ -64,18 +75,13 @@ A shell can run some files of a Plugin by their bare names (see the Plugin Scope
 
 ## Attribution
 
-For each candidate:
+For each file that a text names:
 
 - An inert file observes its on-demand Excerpts: the whole file, or the body of a file that a name invokes. An inert file of the Surface observes nothing.
 - A file that is not inert and that `dangerouslyDeclaredReads` declares observes the on-demand Excerpts of every file in its closure. The Session records a Disclosure: the Plugin, the declared files that the mention names, and the call or the line of output as its cause. When a loaded Plugin is opaque, the Chain Key holds the full digest of every loaded Plugin. A declaration then narrows nothing. The declared file is `file` like any other.
 - Any other file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts. A mention that names declared and undeclared files together is `file`.
-- When nothing is collected, the candidate is Whole (`unexplained`). The text then names its Root, a directory, a glob before a file name, or a variable.
 
 The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no other Observation and no Disclosure. Its full digest covers every file. Its reuse trusts no declaration.
-
-A `cd` into a Plugin, a working directory inside it, and a relative path from there therefore make the Plugin Whole. What a `cd` does is never worked out.
-
-A directory and a glob before a file name also make the Plugin Whole. A shell can leave the directory that the text names. A brace expansion turns `references/{.,.}./shared.md` into a path with a `..`.
 
 ## Named Files
 
@@ -95,7 +101,7 @@ A call can reach a Plugin without any Root in its text or its output. String mat
 - A `cd` into an ancestor of a Root followed by a relative path below it.
 - A path in the 8.3 short form of Windows, such as `_PLUGI~1` for `+plugins`.
 - A program that runs without its name in a call, such as one that a build script of the workspace starts.
-- An encoded or assembled command, such as `-EncodedCommand` or `$(echo /run/+plu)gins/...`.
+- An encoded or assembled command, such as `-EncodedCommand`, `$(echo /run/+plu)gins/...`, `xargs -I NAME cat .../NAME/SKILL.md`, or `ls $(dirname <guessed path>)`.
 
 Running a Markdown file of a Plugin as a script, as in `bash notes.md`, is out of scope by design. No fix is planned. Every Markdown file is text.
 
