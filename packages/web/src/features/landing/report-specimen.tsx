@@ -179,8 +179,8 @@ function RoleResults({
 												<Shift from={baseline.score} to={plugin.score} />
 												<p class="mt-2 text-muted-foreground">
 													Mean cost per attempt went from{' '}
-													{formatDollars(baseline.cost)} to{' '}
-													{formatDollars(plugin.cost)}.
+													{formatDollars(baseline.value)} to{' '}
+													{formatDollars(plugin.value)}.
 												</p>
 												<p>
 													Passes went from {baseline.passes} to{' '}
@@ -201,8 +201,8 @@ function RoleResults({
 											<Change delta={plugin.score - baseline.score} />
 										</td>
 										<td class="hidden text-right @2xl/report:table-cell">
-											<span class={changeText(baseline.cost - plugin.cost)}>
-												{formatDollarChange(plugin.cost - baseline.cost)}
+											<span class={changeText(baseline.value - plugin.value)}>
+												{formatDollarChange(plugin.value - baseline.value)}
 											</span>
 										</td>
 									</tr>
@@ -233,7 +233,7 @@ function RoleResults({
 				</p>
 				<div class="grid grid-cols-1 gap-5 @3xl/report:grid-cols-2 @3xl/report:@max-5xl/report:[&>figure:last-child]:col-span-2 @5xl/report:grid-cols-3">
 					<RoleReliability curves={RELIABILITY[role]} x={K} />
-					<ShiftPlot shifts={shifts} />
+					<ShiftPlot measure="Cost" shifts={shifts} />
 				</div>
 				<p class="mt-2 text-center text-xs text-balance text-muted-foreground">
 					{reliabilityNote}
@@ -247,7 +247,7 @@ function conditionOf({ scores, cost }: { scores: readonly number[]; cost: number
 	const { length: passes } = scores.filter(score => score === 1);
 	return {
 		scores,
-		cost,
+		value: cost,
 		score: scores.reduce((sum, score) => sum + score, 0) / scores.length,
 		passes,
 	};
