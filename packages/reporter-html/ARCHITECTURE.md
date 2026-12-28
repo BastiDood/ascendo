@@ -12,6 +12,8 @@ Time elements retain UTC when scripts are unavailable. A browser with Temporal c
 
 Severity determines the order of Cases within a Role. Case ID breaks ties. Errors, failed requirements, and Blocked Plugin Runs take precedence over uncertain outcomes and descriptive warnings. A Saturated Target alone sorts below an unflagged Case. Missing data, Unavailable Evidence, and a measured zero require distinct marks even without color.
 
+Each Role sizes and scrolls its own table. A Canary with many Graders cannot take space from Targets. Columns fit their headings and values. The Case column keeps each Case ID beside its Conversation preview. The Baseline to Plugin meter takes the spare width down to a common minimum so every row within a Role uses the same scale. Run and Grader marks wrap inside their previews. When columns cannot fit, the table or its popover scrolls horizontally. Narrow views that stack fields can wrap long identifiers.
+
 A summary must lead back to the Attempts that support it. A narrow view can switch Conditions without losing individual grades, Votes, or reasons. A Conversation timeline ends at the blocking reply. An interruption supplies no reliable position. A maximum Drop is displayed as a negative minimum Change so the observed and required values have the same direction. Only Graders with both Conditions in both reports support a comparison of Plugin Effects.
 
 ## Changes by Case
