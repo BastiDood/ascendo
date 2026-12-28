@@ -18,7 +18,7 @@ import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, UnavailableMark } from '@ascendo/ui/score.tsx';
-import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
+import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
@@ -51,7 +51,7 @@ import {
 import { passSample, scoreSample } from './metrics.ts';
 import { AllPassPreview, reliabilityOf, type RoleCurves } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
-import { shiftsOf } from './shift.ts';
+import { shiftsOf, type ShiftViews } from './shift.ts';
 import { TriggerPills } from './triggers.tsx';
 
 const LEGEND = 'legend-cases';
@@ -198,7 +198,11 @@ export function CaseList({ report }: { report: Report }) {
 								<Show
 									when={typeof reliability !== 'undefined' || shifts.length > 0}
 								>
-									<RolePanel reliability={reliability} shifts={shifts} />
+									<RolePanel
+										role={role}
+										reliability={reliability}
+										shifts={shifts}
+									/>
 								</Show>
 								<ColumnHeader columns={columns} />
 								<For each={ordered}>
@@ -224,7 +228,8 @@ export function CaseList({ report }: { report: Report }) {
 }
 
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
-function RolePanel({ reliability, shifts }: RolePanelProps) {
+function RolePanel({ role, reliability, shifts }: RolePanelProps) {
+	const initial = shifts[0]?.measure;
 	return (
 		<div class="col-span-full overflow-clip border-b">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
@@ -244,7 +249,39 @@ function RolePanel({ reliability, shifts }: RolePanelProps) {
 						{({ curves, k }) => <RoleReliability curves={curves} x={k} />}
 					</Show>
 					<Show when={shifts.length > 0}>
-						<ShiftPlot shifts={shifts} />
+						<div class="group/shift">
+							<Show when={shifts.length > 1}>
+								<fieldset
+									aria-label="Compare Mean Score by"
+									class="mx-auto mb-1 flex w-fit gap-0.5 rounded-md bg-muted p-0.5"
+								>
+									<For each={shifts}>
+										{view => (
+											<label class="relative cursor-pointer rounded-sm px-2 py-1 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+												<input
+													type="radio"
+													name={`shift-${role}`}
+													value={view.measure}
+													checked={view.measure === initial}
+													class="absolute inset-0 size-full cursor-pointer opacity-0"
+												/>
+												{view.measure}
+											</label>
+										)}
+									</For>
+								</fieldset>
+							</Show>
+							<For each={shifts}>
+								{view => (
+									<div
+										data-measure={view.measure}
+										class="group-has-[input[value=Cost]:checked]/shift:[&:not([data-measure=Cost])]:hidden group-has-[input[value=Tokens]:checked]/shift:[&:not([data-measure=Tokens])]:hidden group-has-[input[value=Duration]:checked]/shift:[&:not([data-measure=Duration])]:hidden group-has-[input[value=Turns]:checked]/shift:[&:not([data-measure=Turns])]:hidden"
+									>
+										<ShiftPlot {...view} />
+									</div>
+								)}
+							</For>
+						</div>
 					</Show>
 				</div>
 			</div>
@@ -592,7 +629,8 @@ interface CaseLineProps {
 interface RolePanelProps {
 	/** Absent when no condition has two attempts in every case. */
 	readonly reliability: RoleCurves | undefined;
-	readonly shifts: readonly CaseShift[];
+	readonly role: string;
+	readonly shifts: ShiftViews;
 }
 
 /** The score scale and the key to the symbols in the Case rows. */

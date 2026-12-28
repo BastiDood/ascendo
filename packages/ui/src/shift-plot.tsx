@@ -1,51 +1,146 @@
-import { formatChange, formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
+import {
+	formatCompact,
+	formatCount,
+	formatChange,
+	formatDollarChange,
+	formatDollars,
+	formatRate,
+} from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
 
 import { axisOf } from './axis.ts';
 import { changeText } from './charts.tsx';
 import { Panel } from './plot.tsx';
 
-/** How far each axis reaches past the largest change on it. */
-const HEADROOM = 1.15;
+/** Leave space for the dot at each horizontal edge and the quadrant labels above and below. */
+const HORIZONTAL_HEADROOM = 1.15;
+const VERTICAL_HEADROOM = 1.5;
 
-/**
- * One dot per case of a role: right costs more with the plugin; up scores higher. The corners
- * name what each quadrant means.
- */
-export function ShiftPlot({ shifts }: { shifts: readonly CaseShift[] }) {
+const signed = new Intl.NumberFormat('en-US', {
+	signDisplay: 'exceptZero',
+	maximumFractionDigits: 3,
+});
+
+type Measure = 'Cost' | 'Tokens' | 'Duration' | 'Turns';
+
+interface CostShift {
+	readonly id: string;
+	readonly baseline: { readonly score: number; readonly cost: number };
+	readonly plugin: { readonly score: number; readonly cost: number };
+}
+
+type ShiftPlotProps =
+	| { shifts: readonly CaseShift[]; measure: Measure }
+	| { shifts: readonly CostShift[]; measure?: never };
+
+/** One dot per Case. Right means more per Attempt. Up means a higher Mean Score. */
+export function ShiftPlot(props: ShiftPlotProps) {
+	const measure = props.measure ?? 'Cost';
+	const shifts =
+		typeof props.measure === 'undefined'
+			? props.shifts.map(({ id, baseline, plugin }) => ({
+					id,
+					baseline: { score: baseline.score, value: baseline.cost },
+					plugin: { score: plugin.score, value: plugin.cost },
+				}))
+			: props.shifts;
+	const scale = scaleOf(measure);
+	const { minimum, change, less, more } = scale;
 	const changes = shifts.map(shift => ({
 		shift,
 		score: shift.plugin.score - shift.baseline.score,
-		cost: shift.plugin.cost - shift.baseline.cost,
+		value: shift.plugin.value - shift.baseline.value,
 	}));
-	// No change sits in the middle. The axes reach at least two cents and ten points, so that
-	// their ticks fall on whole cents. The headroom keeps the largest change off the frame.
-	const cost = Math.max(0.02, ...changes.map(({ cost }) => Math.abs(cost) * HEADROOM));
-	const score = Math.max(0.1, ...changes.map(({ score }) => Math.abs(score) * HEADROOM));
-	const x = axisOf({ min: -cost, max: cost, count: 4, format: formatDollarChange });
+	const extent = Math.max(
+		minimum,
+		...changes.map(({ value }) => Math.abs(value) * HORIZONTAL_HEADROOM),
+	);
+	const score = Math.max(0.1, ...changes.map(({ score }) => Math.abs(score) * VERTICAL_HEADROOM));
+	const x = axisOf({
+		min: -extent,
+		max: extent,
+		count: 4,
+		format: measure === 'Tokens' ? tokenTick : change,
+	});
 	const y = axisOf({ min: -score, max: score, count: 4, format: formatChange });
 	return (
 		<Panel
-			title="Score and Cost by Case"
-			label="Each case by how much the plugin changed its mean score and its mean cost of an attempt."
+			title={`Score and ${measure} by Case`}
+			label={`Change in mean score and mean ${measure.toLowerCase()} per attempt from baseline to plugin for each case.`}
 			x={x}
 			y={y}
-			xLabel="Change in Cost of an Attempt"
+			xLabel={`Change in Mean ${measure} per Attempt`}
 			yLabel="Change in Mean Score"
 			zero
-			marks={Corners}
-			points={changes.map(({ shift, score, cost }) => ({
-				x: cost,
+			marks={() => <Corners less={less} more={more} />}
+			points={changes.map(({ shift, score, value }) => ({
+				x: value,
 				y: score,
-				label: `${shift.id}: ${formatChange(score)} score, ${formatDollarChange(cost)} an attempt.`,
-				card: <ShiftCard shift={shift} />,
+				label: `${shift.id}: ${formatChange(score)} score, ${measure.toLowerCase()} ${change(value)} per attempt.`,
+				card: <ShiftCard shift={shift} measure={measure} scale={scale} />,
 			}))}
 		/>
 	);
 }
 
+type Scale = ReturnType<typeof scaleOf>;
+
+function scaleOf(measure: Measure) {
+	switch (measure) {
+		case 'Cost':
+			return {
+				minimum: 0.02,
+				format: formatDollars,
+				change: formatDollarChange,
+				less: 'Cheaper',
+				more: 'Pricier',
+			};
+		case 'Duration':
+			return {
+				minimum: 0.002,
+				format: (value: number) => `${formatCount(value)}s`,
+				change: (value: number) => `${signed.format(value)}s`,
+				less: 'Faster',
+				more: 'Slower',
+			};
+		case 'Tokens':
+		case 'Turns':
+			return {
+				minimum: measure === 'Tokens' ? 2 : 0.02,
+				format: formatCount,
+				change: (value: number) => signed.format(value),
+				less: `Fewer ${measure}`,
+				more: `More ${measure}`,
+			};
+	}
+}
+
+function tokenTick(value: number) {
+	const text = formatCompact(value);
+	return value > 0 ? `+${text}` : text;
+}
+
+function Corners({ less, more }: { less: string; more: string }) {
+	return (
+		<span class="grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5">
+			<span class="bg-gain/15 text-gain">Better &amp; {less}</span>
+			<span class="bg-gain/5 text-right">Better &amp; {more}</span>
+			<span class="flex items-end bg-loss/5">Worse &amp; {less}</span>
+			<span class="flex items-end justify-end bg-loss/15 text-loss">Worse &amp; {more}</span>
+		</span>
+	);
+}
+
 /** A case in its card: both means of each condition and how the plugin changed them. */
-function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
+function ShiftCard({
+	shift: { id, baseline, plugin },
+	measure,
+	scale: { format, change },
+}: {
+	shift: CaseShift;
+	scale: Scale;
+	measure: Measure;
+}) {
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
@@ -61,12 +156,12 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
 					}
 				/>
 				<CardRow
-					term="Cost of an Attempt"
-					from={formatDollars(baseline.cost)}
-					to={formatDollars(plugin.cost)}
+					term={`Mean ${measure}`}
+					from={format(baseline.value)}
+					to={format(plugin.value)}
 					change={
-						<span class={changeText(baseline.cost - plugin.cost)}>
-							{formatDollarChange(plugin.cost - baseline.cost)}
+						<span class={changeText(baseline.value - plugin.value)}>
+							{change(plugin.value - baseline.value)}
 						</span>
 					}
 				/>
@@ -97,24 +192,7 @@ function CardRow({
 	);
 }
 
-/**
- * What each quadrant of the plot of the cases means in its corner of a two-by-two grid. Both axes
- * center no change. The cells of the grid are therefore the quadrants. The score decides the hue and
- * the cost its strength: green where the plugin scores higher, strongest when it also costs less;
- * red where it scores lower, strongest when it also costs more.
- */
-function Corners() {
-	return (
-		<span class="grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5">
-			<span class="bg-gain/15 text-gain">Better &amp; Cheaper</span>
-			<span class="bg-gain/5 text-right">Better &amp; Pricier</span>
-			<span class="flex items-end bg-loss/5">Worse &amp; Cheaper</span>
-			<span class="flex items-end justify-end bg-loss/15 text-loss">Worse &amp; Pricier</span>
-		</span>
-	);
-}
-
-/** A case by the mean score and the mean cost of an attempt of each condition. */
+/** A case by the mean score and the selected mean per Attempt of each condition. */
 export interface CaseShift {
 	readonly id: string;
 	readonly baseline: ConditionMeans;
@@ -123,6 +201,5 @@ export interface CaseShift {
 
 interface ConditionMeans {
 	readonly score: number;
-	/** In whole cents, so that the change of equal costs is exactly nothing. */
-	readonly cost: number;
+	readonly value: number;
 }
