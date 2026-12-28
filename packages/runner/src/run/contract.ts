@@ -20,7 +20,7 @@ interface RunInput extends SuiteSource {
 	readonly mode: Mode;
 	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
 	readonly globs: readonly string[];
-	/** The environment of the host. The harness takes its credentials and nothing else from it. */
+	/** The host environment supplied to each Harness at startup. */
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** Replaces selected chains in all conditions or in the named condition. */
 	readonly refresh?: (typeof REFRESH_SCOPES)[number];

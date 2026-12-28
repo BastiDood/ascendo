@@ -12,7 +12,7 @@ import type { JudgeDatabase, ToolServer } from './tools.ts';
 
 /** What every session of one invocation shares. */
 export interface HarnessHost {
-	/** The environment of the host. The harness takes its credentials from it and nothing else. */
+	/** The host environment supplied to the Harness at startup. */
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;

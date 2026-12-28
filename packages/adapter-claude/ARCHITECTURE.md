@@ -14,7 +14,7 @@ An agent Session gets the `tools` of the Case whose message it answers in place 
 
 - Omission on the Harness or an explicit `default` leaves the Claude Code defaults in place.
 - A list selects exactly those built-ins. An empty list removes them all. `{ except: [WebSearch, WebFetch] }` removes the named tools from the defaults.
-- Only canonical built-in names from the Agent SDK catalog are accepted. Discovery rejects MCP names, wildcards, and permission rules. The Harness checks the selection against the tools in the initialization message. A mismatch fails the Invocation.
+- Only canonical built-in names from the Agent SDK catalog are accepted. Discovery rejects MCP names, wildcards, and permission rules. The Harness checks the selection against the tools in the initialization message. Claude Code [lists `Agent` as `Task`](https://code.claude.com/docs/en/agent-sdk/subagents#detect-subagent-invocation). Both names match for selections and exclusions. The Transcript uses `Agent` for calls and tool references. Raw logs and diagnostics retain the original names. A mismatch fails the Invocation.
 
 A built-in selection grants no permissions. The shell allowlist cannot restrict `WebSearch` or `WebFetch`.
 
@@ -53,7 +53,9 @@ Skills and agents have separate namespaces. A full `<plugin>:<name>` can include
 
 ## Isolation
 
-`ANTHROPIC_API_KEY` takes precedence over `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Missing credentials fail before a Session. No other host variable passes through. Subprocess scrubbing keeps credentials out of shell commands and hooks. Private profiles, disabled project settings and memory, and disabled feature flags and refusal fallback keep host state and alternative models out of the comparison.
+`ANTHROPIC_API_KEY` takes precedence over `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Missing credentials fail before a Session. Subprocess scrubbing keeps credentials out of shell commands and hooks. Private profiles, disabled project settings and memory, and disabled feature flags and refusal fallback keep host state and alternative models out of the comparison.
+
+The SDK replaces the environment of the process. Agent Sessions and Votes inherit `PATH` for executable discovery. Linux needs it to locate `bwrap` and `socat`. Unix also inherits `SHELL` when set. Native Windows inherits `SystemRoot`, `ComSpec`, `PATHEXT`, and `CLAUDE_CODE_GIT_BASH_PATH` for shell discovery. No other host variables pass through.
 
 Agent Sessions use `auto`. A safety check that cannot decide produces an Errored Run. An outage must not lower a score. A rejected rate-limit event stops the Harness whose Runs the Session serves. Votes use `dontAsk` and fixed tools. Each Vote needs a separate in-process Evidence server because a server accepts one active transport.
 
