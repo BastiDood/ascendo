@@ -481,6 +481,8 @@ The Runner replaces directories before the Harness normalizes the log and histor
 - **Names.** Placeholders replace the user name and the host name as whole words in any letter case. The host name also counts without its domain.
 - **Credentials.** `{{ascendo:credential}}` replaces the API key or the token that the Harness signs in with. This covers what the Harness reports, the record of each tool call, and what a Judge reports. The Harness replaces it in the raw log. A Tool handler still receives the arguments that the agent sent.
 
+A text can itself spell the start of a placeholder. The Runner then writes `{{ascendo::` in place of `{{ascendo:`. It does so in the same pass that hides the directories. No reader thus takes such a text for a placeholder of Ascendo. A reader gets the original text back.
+
 A reader gets the directories and the names of its own user back in the same spelling and the same letter case. An unusual letter case comes back as the name itself. Code Graders, Judges, and reports thus read real paths. The directories of the Session keep their placeholders for every reader. They no longer exist. Nothing brings the credential back.
 
 The history in the Resume Data keeps every directory and name. A change would cost the reasoning. Only the credential is replaced there.
