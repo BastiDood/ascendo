@@ -101,7 +101,7 @@ export function TriggerPanel({ id, results, runs, placement }: TriggerPanelProps
 	return (
 		<Show when={results.length > 0}>
 			<PopoverPanel id={id} placement={placement}>
-				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
+				<div class="grid grid-cols-[minmax(max-content,1fr)_max-content] items-center gap-x-4 gap-y-2">
 					<For each={results}>
 						{({ name, fired, unexpected }) => {
 							let state: TriggerBadgeProps['state'];
@@ -116,7 +116,7 @@ export function TriggerPanel({ id, results, runs, placement }: TriggerPanelProps
 
 							return (
 								<>
-									<code class="text-xs wrap-anywhere">{name}</code>
+									<code class="text-xs whitespace-nowrap">{name}</code>
 									<span class="justify-self-end">
 										<TriggerBadge state={state}>
 											{label}
