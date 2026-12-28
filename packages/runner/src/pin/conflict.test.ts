@@ -16,14 +16,14 @@ const P = {
 	surface: 'ps1',
 	scope: 'pm1',
 	opaque: false,
-	excerpts: { [SKILL_A]: 'a1', [SKILL_B]: 'b1' },
+	dependencies: { [SKILL_A]: 'a1', [SKILL_B]: 'b1' },
 };
-const Q = { full: 'q1', surface: 'qs1', scope: 'qm1', opaque: false, excerpts: {} };
+const Q = { full: 'q1', surface: 'qs1', scope: 'qm1', opaque: false, dependencies: {} };
 
 /** The pinned runs of case `a` loaded `p` and observed only skill A. */
 const OBSERVED_A = {
 	baseline: {},
-	plugin: { p: { surface: 'ps1', scope: 'pm1', excerpts: { [SKILL_A]: 'a1' } } },
+	plugin: { p: { surface: 'ps1', scope: 'pm1', dependencies: { [SKILL_A]: 'a1' } } },
 } satisfies CaseObservations;
 
 describe(conflictOf, () => {
@@ -38,7 +38,7 @@ describe(conflictOf, () => {
 
 		const conflict = conflictOf(pinOf({ a: OBSERVED_A }), {
 			plugins: {
-				p: { ...P, full: 'p2', excerpts: { [SKILL_A]: 'a1', [SKILL_B]: 'b2' } },
+				p: { ...P, full: 'p2', dependencies: { [SKILL_A]: 'a1', [SKILL_B]: 'b2' } },
 				q: Q,
 			},
 			definitions: { a: { digest: 'a2', plugins: ['p'], shared: [] } },
@@ -47,12 +47,12 @@ describe(conflictOf, () => {
 		expect(conflict).toBeUndefined();
 	});
 
-	test('names the changed cases whose pinned runs observed an edited excerpt', () => {
+	test('names the changed cases whose pinned runs observed an edited skill', () => {
 		expect.assertions(1);
 
 		const conflict = conflictOf(pinOf({ a: OBSERVED_A, b: OBSERVED_A, c: OBSERVED_A }), {
 			plugins: {
-				p: { ...P, full: 'p2', excerpts: { [SKILL_A]: 'a2', [SKILL_B]: 'b1' } },
+				p: { ...P, full: 'p2', dependencies: { [SKILL_A]: 'a2', [SKILL_B]: 'b1' } },
 				q: Q,
 			},
 			definitions: {
@@ -108,8 +108,8 @@ describe(conflictOf, () => {
 			const pinned = {
 				baseline: {},
 				plugin: {
-					p: { surface: 'ps1', scope: 'pm1', excerpts: observed },
-					q: { surface: 'qs1', scope: 'qm1', excerpts: {} },
+					p: { surface: 'ps1', scope: 'pm1', dependencies: observed },
+					q: { surface: 'qs1', scope: 'qm1', dependencies: {} },
 				},
 			} satisfies CaseObservations;
 			const conflict = conflictOf(pinOf({ a: pinned }), {
@@ -123,7 +123,7 @@ describe(conflictOf, () => {
 		},
 	);
 
-	test('names a changed continuing case whose earlier message observed an edited excerpt', () => {
+	test('names a changed continuing case whose earlier message observed an edited skill', () => {
 		expect.assertions(1);
 
 		// The earlier message invoked skill A. Case C invoked nothing in its own session.
@@ -133,7 +133,9 @@ describe(conflictOf, () => {
 			[{ case: 'c', condition: 'plugin', observed: unionOf([{}, earlier]) }],
 		);
 		const conflict = conflictOf(pinOf(observed), {
-			plugins: { p: { ...P, full: 'p2', excerpts: { [SKILL_A]: 'a2', [SKILL_B]: 'b1' } } },
+			plugins: {
+				p: { ...P, full: 'p2', dependencies: { [SKILL_A]: 'a2', [SKILL_B]: 'b1' } },
+			},
 			definitions: { c: { digest: 'c2', plugins: ['p'], shared: [] } },
 		});
 
@@ -149,7 +151,7 @@ describe(conflictOf, () => {
 			plugins: {
 				p: P,
 				q: Q,
-				added: { full: 'x', surface: 'xs', scope: 'xm', opaque: true, excerpts: {} },
+				added: { full: 'x', surface: 'xs', scope: 'xm', opaque: true, dependencies: {} },
 			},
 			definitions: {
 				created: { digest: 'n1', plugins: ['p'], shared: [] },

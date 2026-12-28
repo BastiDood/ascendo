@@ -9,7 +9,18 @@ import {
 } from './schema.ts';
 
 export function triggerName({ plugin, kind, name }: Trigger) {
-	return `${kind === 'skill' ? 'Skill' : 'Agent'}(${plugin}:${name})`;
+	return `${triggerKind(kind)}(${plugin}:${name})`;
+}
+
+function triggerKind(kind: Trigger['kind']) {
+	switch (kind) {
+		case 'skill':
+			return 'Skill';
+		case 'agent':
+			return 'Agent';
+		case 'file':
+			return 'File';
+	}
 }
 
 /** The sentence of a warning about affected runs as every reporter shows it. */

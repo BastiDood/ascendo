@@ -260,7 +260,7 @@ const Reuse = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({
 		type: z.literal('changed'),
-		excerpts: z.tuple([z.string()], z.string()).readonly(),
+		dependencies: z.tuple([z.string()], z.string()).readonly(),
 	}),
 ]);
 
@@ -345,7 +345,8 @@ export const PlannedInputs = z.strictObject({
 			surface: z.string(),
 			scope: z.string(),
 			opaque: z.boolean(),
-			excerpts: Digests,
+			/** The digest of each on-demand file and each skill or agent body by its ID. */
+			dependencies: Digests,
 		}),
 	),
 	run: HarnessSettings,
@@ -362,7 +363,7 @@ export const PlannedInputs = z.strictObject({
 const PluginObservation = z.strictObject({
 	surface: z.string(),
 	scope: z.string(),
-	excerpts: Digests,
+	dependencies: Digests,
 });
 export type CaseObservations = z.infer<typeof CaseObservations>;
 export const CaseObservations = z.record(

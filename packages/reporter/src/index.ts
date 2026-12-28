@@ -114,9 +114,9 @@ export {
 	type Verdict,
 } from './summaries.ts';
 export {
+	dependencyLabel,
 	disclosureText,
 	disclosureWarnings,
-	excerptLabel,
 	pessimizationText,
 	pessimizationWarnings,
 	type DisclosureWarning,

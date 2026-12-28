@@ -398,7 +398,7 @@ export { InvalidOverridesError } from './parse/index.ts';
 
 export type { ServerStart } from './worlds.ts';
 
-export type { DeclaredTriggers, ExpectedTrigger } from './cases/triggers.ts';
+export { triggersFor, type DeclaredTriggers, type HarnessTrigger } from './cases/triggers.ts';
 
 interface CaseDefaults {
 	readonly harnesses: readonly HarnessSection[];

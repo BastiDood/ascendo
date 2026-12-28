@@ -34,7 +34,7 @@ interface FinishedSession extends Launch {
 /** Writes everything that a later reader needs of a Session before its home goes away. */
 export async function capture(
 	{ evidence, resume: resumeDirectory, logs }: StagedSession,
-	{ sessions: { normalize, credential } }: StartedHarness,
+	{ sessions: { normalize, credential } }: Pick<StartedHarness, 'sessions'>,
 	privacy: Privacy,
 	finished: FinishedSession,
 ): Promise<FilledSession> {
@@ -108,7 +108,7 @@ function describe(
 		startedAt,
 		version,
 		session: { ...session, errors: session.errors.map(() => WITHHELD) },
-		triggers: triggersOf(outcome.invoked),
+		triggers: triggersOf(outcome.invoked, observed.named),
 		// The chain key covers every plugin and server outside the session.
 		state: Object.fromEntries(digests),
 		observed: digestObserved(observed, digests, handlers),

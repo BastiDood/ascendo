@@ -1,7 +1,7 @@
 import { linesOf } from '@ascendo/adapter/lines';
 import { restoringPlugins, type PathMap } from '@ascendo/adapter/locations';
 import type { EvidenceGap } from '@ascendo/core';
-import type { ExcerptId, Activation, AgentOutcome, SessionRecord } from '@ascendo/core/harness';
+import type { AgentOutcome, ExcerptId, SessionRecord } from '@ascendo/core/harness';
 import type {
 	Cause,
 	Disclosure,
@@ -25,100 +25,58 @@ import {
 	type PathTrie,
 	type Program,
 } from '#mentions/index.ts';
-import { isInert, type ResolvedScope, type ScopedCopy } from '#plugins/index.ts';
+import {
+	isInert,
+	locationOf,
+	readsOf,
+	type Dependencies,
+	type ResolvedScope,
+	type ScopedCopy,
+} from '#plugins/index.ts';
 
-type ExcerptsByName = ReadonlyMap<string, readonly ExcerptId[]>;
-/** What observation looks up for one plugin under the scope of one harness. */
-export interface ExcerptIndex {
-	/** The excerpts that the scope lists by the path of their file. A surface file has none. */
-	readonly excerpts: ExcerptsByName;
-	/** The excerpts that the harness loads without a path with how it loads them. */
-	readonly activations: ReadonlyMap<ExcerptId, Activation>;
-	/** The excerpts of every file that running each declared program can read. */
-	readonly programs: ExcerptsByName;
-	/** The excerpts of every file that the hooks of each event can read. */
-	readonly events: ExcerptsByName;
-}
-
-/** A plugin that a session loaded. Its scope and its index are those of the harness of the session. */
+/** A plugin that a session loaded. Its scope and its dependencies are those of the harness of the session. */
 export interface SessionPlugin {
 	readonly name: string;
 	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
 	readonly copy: string;
 	readonly trie: PathTrie;
 	readonly scope: Pick<ResolvedScope, 'roots' | 'code'>;
-	readonly index: ExcerptIndex;
+	readonly dependencies: Dependencies;
 }
 
-/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie. */
 export interface ObservedCopy extends ScopedCopy {
 	readonly trie: PathTrie;
-	readonly index: ExcerptIndex;
 }
 
-/** The plugins of one harness by name with the lookups that all of its Sessions share. */
+/** The plugins of one harness by name with the tries that all of its Sessions share. */
 export function observedCopies(plugins: ReadonlyMap<string, ScopedCopy>) {
 	return new Map(
-		plugins.entries().map(([name, copy]) => {
-			const trie = pathTrieOf(copy.files);
-			const index = excerptIndexOf(name, copy.scope);
-			return [name, { ...copy, trie, index } satisfies ObservedCopy];
-		}),
+		plugins
+			.entries()
+			.map(([name, copy]) => [
+				name,
+				{ ...copy, trie: pathTrieOf(copy.files) } satisfies ObservedCopy,
+			]),
 	);
 }
 
 export type { CausedPessimization, UncausedPessimization } from '@ascendo/reporter';
 export type { Cause, Disclosure, Pessimization, PessimizationReason };
 
+type Names = ReadonlySet<string>;
+type ExcerptIds = ReadonlySet<ExcerptId>;
+
 /** What a session observed of its plugins. */
 export interface Observed {
 	/** The plugins that the session observed whole. */
-	readonly whole: ReadonlySet<string>;
-	readonly excerpts: ReadonlySet<ExcerptId>;
+	readonly whole: Names;
+	/** The IDs of the on-demand excerpts that it could have read. */
+	readonly dependencies: ExcerptIds;
+	/** The on-demand files that a call names and that no name invokes. A path proves no read. */
+	readonly named: ExcerptIds;
 	readonly pessimized: readonly Pessimization[];
 	readonly disclosed: readonly Disclosure[];
-}
-
-/** The lookups of observation for one plugin under one scope. */
-export function excerptIndexOf(
-	plugin: string,
-	{ excerpts, code }: Pick<ResolvedScope, 'excerpts' | 'code'>,
-) {
-	const byPath = new Map<string, ExcerptId[]>();
-	const activations = new Map<ExcerptId, Activation>();
-	for (const { path, part, activation } of excerpts) {
-		const id = `${plugin}:${part}:${path}` as const;
-
-		if (typeof activation !== 'undefined') {
-			activations.set(id, activation);
-			// The chain key covers a surface excerpt. A mention of it observes nothing.
-			if (activation.surface) continue;
-		}
-		byPath.getOrInsertComputed(path, () => []).push(id);
-	}
-
-	const { closures, events } = code ?? {};
-	return {
-		excerpts: byPath,
-		activations,
-		programs: excerptsOf(closures),
-		events: excerptsOf(events),
-	} satisfies ExcerptIndex;
-
-	/** The code of an opaque plugin reaches nothing that a session could observe apart. */
-	function excerptsOf(reaches?: ReadonlyMap<string, ReadonlySet<string>>) {
-		return new Map(
-			reaches?.entries().map(([key, reached]) => [
-				key,
-				// A surface file has no excerpt to observe.
-				reached.values().reduce<ExcerptId[]>((excerpts, path) => {
-					const ids = byPath.get(path);
-					if (typeof ids !== 'undefined') excerpts.push(...ids);
-					return excerpts;
-				}, []),
-			]),
-		);
-	}
 }
 
 /** What the Harness tells of the session besides its records. */
@@ -127,9 +85,9 @@ interface FinishedSession extends Pick<AgentOutcome, 'invoked' | 'unmapped'> {
 }
 
 /**
- * Finds the excerpts and the whole plugins that a session observed. Those are the excerpts that its
- * harness loaded and the files that its records spell after a root of a plugin. Whatever the session
- * reached in a way that names no excerpt makes a plugin whole. A declared script observes what it reads
+ * Finds the dependencies and the whole plugins that a session observed. Those are the ones that its
+ * harness loaded and those of the files that its records spell after a root of a plugin. Whatever the
+ * session reached in a way that names no file makes a plugin whole. A declared script observes what it reads
  * with a disclosure.
  */
 export class SessionObserver {
@@ -200,7 +158,7 @@ export class SessionObserver {
 				const { content, prompt, sender } = record;
 				if (content.type !== 'text') return;
 				// A harness can attach the files that a prompt names.
-				if (prompt === true) this.#addCall(content.text, this.#prompts);
+				if (prompt === true) this.#addPrompt(content.text);
 				else if (typeof sender === 'string') this.#addOutput(content.text);
 				break;
 			}
@@ -223,10 +181,21 @@ export class SessionObserver {
 		return this.#tally.observed();
 	}
 
-	/** Each value of the input is one text. */
-	#addCall(input: unknown, names = this.#calls) {
-		for (const { mention, text } of mentionsInCall(textsIn(input), names, this.#restore)) {
+	#addPrompt(prompt: string) {
+		for (const { mention, text } of mentionsInCall([prompt], this.#prompts, this.#restore)) {
 			this.#tally.attribute(mention, { kind: 'call', text });
+		}
+	}
+
+	/** Each value of the input is one text. */
+	#addCall(input: unknown) {
+		for (const { mention, text } of mentionsInCall(
+			textsIn(input),
+			this.#calls,
+			this.#restore,
+		)) {
+			this.#tally.attribute(mention, { kind: 'call', text });
+			this.#tally.name(mention);
 		}
 	}
 
@@ -316,11 +285,11 @@ function markedLines(normalized: string, markers: Iterable<string>) {
 
 /** What a session observed so far. */
 class Tally {
-	readonly #excerpts = new Set<ExcerptId>();
-	/** The excerpts that the harness loaded. A mention observes an excerpt without its includes. */
-	readonly #loaded = new Set<ExcerptId>();
+	readonly #observed = new Set<ExcerptId>();
+	/** The files that the calls name. */
+	readonly #named = new Set<ExcerptId>();
 	readonly #names: readonly string[];
-	readonly #indexes: ReadonlyMap<string, ExcerptIndex>;
+	readonly #dependencies: ReadonlyMap<string, Dependencies>;
 	readonly #whole = new Set<string>();
 	readonly #pessimized: Pessimization[] = [];
 	readonly #disclosed: Disclosure[] = [];
@@ -338,7 +307,9 @@ class Tally {
 
 	constructor(plugins: readonly SessionPlugin[]) {
 		this.#names = plugins.map(({ name }) => name);
-		this.#indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
+		this.#dependencies = new Map(
+			plugins.values().map(({ name, dependencies }) => [name, dependencies]),
+		);
 		this.#opaque = plugins.some(({ scope: { code } }) => code === null);
 		if (this.#opaque) return;
 		for (const { name, scope } of plugins) {
@@ -349,25 +320,27 @@ class Tally {
 	/** The hooks of the event ran. A chain key with full digests covers whatever they read. */
 	hook(event: string) {
 		if (this.#opaque) return;
-		for (const [plugin, { events }] of this.#indexes) {
+		for (const [plugin, { events }] of this.#dependencies) {
 			const reached = events.get(event);
 			if (typeof reached === 'undefined') continue;
 			this.#hooked.add(plugin);
-			for (const id of reached) this.#excerpts.add(id);
+			for (const id of reached) this.#observed.add(id);
 		}
 	}
 
 	/**
-	 * The full digest of a whole plugin covers each of its excerpts. Its reuse trusts no declaration.
-	 * Its excerpts and its disclosures are left out.
+	 * The full digest of a whole plugin covers each of its files. Its reuse trusts no declaration. Its
+	 * dependencies and its disclosures are left out.
 	 */
 	observed() {
 		return {
 			whole: this.#whole,
-			excerpts: new Set(
-				this.#excerpts
-					.values()
-					.filter(id => !this.#whole.has(id.slice(0, id.indexOf(':')))),
+			named: this.#named,
+			dependencies: new Set(
+				this.#observed.values().filter(id => {
+					const { plugin } = locationOf(id);
+					return !this.#whole.has(plugin);
+				}),
 			),
 			pessimized: this.#pessimized,
 			disclosed: [
@@ -378,7 +351,7 @@ class Tally {
 	}
 
 	/**
-	 * An inert file observes its excerpts. A surface file observes nothing. A script that
+	 * An inert file observes its on-demand excerpts. A surface file observes nothing. A script that
 	 * `dangerouslyDeclaredReads` declares observes what it reads with a disclosure. Any other script can read any
 	 * plugin. An unnamed mention names a directory, a glob, or a variable, whose reads observation
 	 * cannot tell.
@@ -393,30 +366,18 @@ class Tally {
 				return;
 			case 'named': {
 				const { plugin, files } = mention;
-				const index = this.#indexes.get(plugin);
-				if (typeof index === 'undefined') {
-					throw new TypeError(
-						`The session mentioned the plugin \`${plugin}\`. The session did not load it.`,
-					);
-				}
-
+				const dependencies = this.#dependenciesOf(plugin);
 				const declared: string[] = [];
 				let undeclared = false;
 				for (const file of files) {
-					if (isInert(file)) {
-						const ids = index.excerpts.get(file);
-						if (typeof ids === 'undefined') continue;
-						for (const id of ids) this.#excerpts.add(id);
-						continue;
-					}
-
-					const reached = index.programs.get(file);
-					if (this.#opaque || typeof reached === 'undefined') {
+					const reached = readsOf(file, dependencies);
+					const runs = !isInert(file);
+					if (typeof reached === 'undefined' || (runs && this.#opaque)) {
 						undeclared = true;
 						continue;
 					}
-					declared.push(file);
-					for (const id of reached) this.#excerpts.add(id);
+					if (runs) declared.push(file);
+					for (const id of reached) this.#observed.add(id);
 				}
 
 				if (undeclared) {
@@ -424,40 +385,62 @@ class Tally {
 				} else if (declared.length > 0) {
 					this.#disclose({ plugin, reason: 'script', files: declared, cause });
 				}
+				break;
+			}
+			// The `..` in the same text already made every plugin whole.
+			case 'spelled':
+		}
+	}
+
+	/** Keeps the files that a call spells. A name invokes the others. */
+	name(mention: Mention) {
+		switch (mention.type) {
+			case 'unexplained':
+			case 'unnamed':
+				return;
+			case 'named':
+			case 'spelled': {
+				const { plugin, spelled } = mention;
+				const { files } = this.#dependenciesOf(plugin);
+				for (const path of spelled) {
+					const id = files.get(path);
+					if (typeof id !== 'undefined') this.#named.add(id);
+				}
 			}
 		}
+	}
+
+	#dependenciesOf(plugin: string) {
+		const dependencies = this.#dependencies.get(plugin);
+		if (typeof dependencies !== 'undefined') return dependencies;
+		throw new TypeError(
+			`The session mentioned the plugin \`${plugin}\`. The session did not load it.`,
+		);
 	}
 
 	/**
-	 * Observes an excerpt that the harness loaded and every excerpt that it includes. An agent preloads
-	 * skills this way. An excerpt that runs code makes every loaded plugin whole. A
-	 * process can read the files of every plugin.
+	 * Observes an excerpt that the harness loaded with everything that it includes. An agent preloads
+	 * skills this way. An excerpt that runs code makes every loaded plugin whole. A process can read the
+	 * files of every plugin.
 	 */
 	load(excerpt: ExcerptId) {
-		const pending = [excerpt];
-		for (let id = pending.pop(); typeof id !== 'undefined'; id = pending.pop()) {
-			if (this.#loaded.has(id)) continue;
-
-			const plugin = id.slice(0, id.indexOf(':'));
-			const activation = this.#indexes.get(plugin)?.activations.get(id);
-			if (typeof activation === 'undefined') {
-				throw new TypeError(`The session loaded \`${id}\`. No loaded plugin invokes it.`);
-			}
-
-			this.#loaded.add(id);
-			this.#excerpts.add(id);
-			pending.push(...activation.includes.map(key => `${plugin}:${key}` as const));
-			if (activation.executes) {
-				this.pessimizeAll(name => ({ plugin: name, reason: 'executes' }));
-			}
+		const { plugin } = locationOf(excerpt);
+		const loaded = this.#dependencies.get(plugin)?.byExcerpt.get(excerpt);
+		if (typeof loaded === 'undefined') {
+			throw new TypeError(`The session loaded \`${excerpt}\`. No loaded plugin invokes it.`);
 		}
+
+		for (const id of loaded.dependencies) this.#observed.add(id);
+
+		if (loaded.executes) this.pessimizeAll(name => ({ plugin: name, reason: 'executes' }));
 	}
 
-	/** Nothing that the session named counts when another part of it stays unknown. */
+	/** No single dependency counts when another part of the session stays unknown. A named file stays named. */
 	opaque() {
 		return {
 			whole: new Set(this.#names),
-			excerpts: new Set<ExcerptId>(),
+			named: this.#named,
+			dependencies: new Set<ExcerptId>(),
 			pessimized: this.#names.map(plugin => ({ plugin, reason: 'opaque' as const })),
 			disclosed: [],
 		} satisfies Observed;

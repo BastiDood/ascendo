@@ -6,14 +6,15 @@ import {
 	observationDigests,
 	rerunOf,
 	reusableSessions,
+	withDeclared,
 	type ObservedDigests,
 	type ReusableSession,
 } from './index.ts';
 
 const SKILL = 'probe:body:skills/triage/SKILL.md';
-const LABELS = 'probe:file:skills/triage/labels.md';
+const LABELS = 'probe:body:skills/labels/SKILL.md';
 
-/** The current digests of both files. */
+/** The current digests of both skills. */
 const DIGESTS = new Map([
 	[SKILL, 't1'],
 	[LABELS, 'l1'],
@@ -21,15 +22,40 @@ const DIGESTS = new Map([
 const NOW = { [SKILL]: 't1', [LABELS]: 'l1' };
 const OLD_LABELS = { [SKILL]: 't1', [LABELS]: 'l0' };
 
+describe(withDeclared, () => {
+	const declared = {
+		dependencies: new Set<string>(),
+		files: [{ plugin: 'probe', pattern: 'shared/**' }],
+	};
+	const OLD_NOTES = 'probe:file:shared/old.md';
+
+	test('a file that a pattern matches and that the plugin lost rules out the sessions before', () => {
+		expect.assertions(2);
+		expect(reusableWith({ ...NOW, [OLD_NOTES]: 'o1' })).toHaveLength(0);
+		// A file outside the pattern says nothing.
+		expect(reusableWith({ ...NOW, 'probe:file:notes/old.md': 'o1' })).toHaveLength(1);
+	});
+
+	test('a pattern alone rules out no session', () => {
+		expect.assertions(1);
+		expect(reusableWith(NOW)).toHaveLength(1);
+	});
+
+	function reusableWith(state: ReusableSession['state']) {
+		const chain = chainOf([session('a1', state, [SKILL])]);
+		return reusableSessions(withDeclared(chain, declared, DIGESTS), DIGESTS);
+	}
+});
+
 describe(reusableSessions, () => {
-	test('reuses sessions of another plugin state when no session ever read the edited file', () => {
+	test('reuses sessions of another plugin state when no session ever used the edited skill', () => {
 		expect.assertions(1);
 
 		const sessions = wave('a', OLD_LABELS, SKILL);
 		expect(idsOf(sessions)).toStrictEqual(['a1', 'a2', 'a3']);
 	});
 
-	test('one read of the edited file rules out every session before the edit, also those that skipped it', () => {
+	test('one use of the edited skill rules out every session before the edit, also those that skipped it', () => {
 		expect.assertions(2);
 
 		const skipped = wave('a', OLD_LABELS, SKILL);
@@ -76,7 +102,7 @@ describe(reusableSessions, () => {
 });
 
 describe(rerunOf, () => {
-	test('names the changed files of the closest session, the latest on a tie', () => {
+	test('names the changed dependencies of the closest session, the latest on a tie', () => {
 		expect.assertions(1);
 
 		const both = session('a', { [SKILL]: 't0', [LABELS]: 'l0' }, [SKILL, LABELS], '2026-01-01');
@@ -85,7 +111,7 @@ describe(rerunOf, () => {
 
 		expect(rerunOf(chainOf([both, labels, skill]), DIGESTS)).toStrictEqual({
 			type: 'changed',
-			excerpts: [LABELS],
+			dependencies: [LABELS],
 		});
 	});
 
@@ -116,18 +142,18 @@ test('a handler edit rules out sessions only when one of them ran the handler', 
 });
 
 describe(digestObserved, () => {
-	test('records each excerpt with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
+	test('records each dependency with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
 		expect.assertions(1);
 
 		const digests = observationDigests(
 			[
 				{
 					name: 'probe',
-					digests: { full: 'full1', excerpts: new Map([[SKILL, 't1']] as const) },
+					digests: { full: 'full1', dependencies: new Map([[SKILL, 't1']]) },
 				},
 				{
 					name: 'other',
-					digests: { full: 'full2', excerpts: new Map<ExcerptId, string>() },
+					digests: { full: 'full2', dependencies: new Map<ExcerptId, string>() },
 				},
 			],
 			[],
@@ -135,7 +161,7 @@ describe(digestObserved, () => {
 
 		expect(
 			digestObserved(
-				{ whole: new Set(['other']), excerpts: new Set([SKILL] as const) },
+				{ whole: new Set(['other']), dependencies: new Set([SKILL]) },
 				digests,
 				[],
 			),
@@ -171,12 +197,12 @@ function session(
 	reads: readonly string[],
 	startedAt = `2026-01-01T${id}`,
 ) {
-	const excerpts = Object.fromEntries(reads.map(path => [path, state[path] ?? '']));
+	const observed = Object.fromEntries(reads.map(path => [path, state[path] ?? '']));
 	return {
 		id,
 		startedAt,
 		completed: true,
 		state,
-		observed: excerpts,
+		observed,
 	} satisfies ReusableSession;
 }

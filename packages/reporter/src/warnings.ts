@@ -70,19 +70,11 @@ function reasonText(plugin: string, reason: PessimizationReason) {
 	}
 }
 
-/**
- * An excerpt as a report shows it: `<plugin>:<path>`. The part of a split file follows in parentheses.
- * `<plugin>:*` stands for the whole plugin. It stays as it is.
- */
-export function excerptLabel(id: string) {
-	const plugin = id.slice(0, id.indexOf(':'));
-	const key = id.slice(plugin.length + 1);
-	const end = key.indexOf(':');
-	if (end === -1) return id;
-
-	const part = key.slice(0, end);
-	const path = key.slice(end + 1);
-	return part === 'file' ? `${plugin}:${path}` : `${plugin}:${path} (${part})`;
+/** A dependency as a report shows it: `<plugin>:<path>`. `<plugin>:*` stands for the whole plugin. It stays as it is. */
+export function dependencyLabel(id: string) {
+	const kind = id.indexOf(':');
+	const path = id.indexOf(':', kind + 1);
+	return path === -1 ? id : `${id.slice(0, kind)}:${id.slice(path + 1)}`;
 }
 
 /** Why a session trusts `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */

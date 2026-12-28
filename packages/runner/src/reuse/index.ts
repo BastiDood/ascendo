@@ -1,7 +1,7 @@
 import { ObservedDigests, type Reuse } from '@ascendo/reporter';
 import { ascending, least } from 'd3-array';
 
-import type { PluginDigests } from '#plugins/index.ts';
+import { filesAmong, type FilePattern, type PluginDigests } from '#plugins/index.ts';
 import type { Observed } from '#run/conversation/send/capture/observe/index.ts';
 
 export {
@@ -35,6 +35,37 @@ export interface StoredChain<Session extends ReusableSession = ReusableSession> 
 
 /** The current digest of each dependency (see `observationDigests`). */
 export type CurrentDigests = ReadonlyMap<string, string>;
+
+/** What `triggers` of a Case declares. */
+export interface DeclaredUse {
+	/** Everything that the current plugins have of it. */
+	readonly dependencies: ReadonlySet<string>;
+	/** The patterns of its files. A plugin that lost such a file no longer has a dependency for it. */
+	readonly files: readonly FilePattern[];
+}
+
+/**
+ * A Case uses what its `triggers` declare even if none of its sessions did yet. That includes a file that
+ * the state of a session or one of `others` lists and that the plugin no longer has. `others` are the
+ * states of the attempts that never got the message.
+ */
+export function withDeclared<Session extends ReusableSession>(
+	{ sessions, reached, broken }: StoredChain<Session>,
+	{ dependencies, files }: DeclaredUse,
+	digests: CurrentDigests,
+	others: readonly ReusableSession['state'][] = [],
+) {
+	const declared = reached.union(dependencies);
+	if (files.length > 0) {
+		const gone = new Set<string>();
+		for (const state of [...sessions.map(({ state }) => state), ...others]) {
+			for (const id of Object.keys(state)) if (!digests.has(id)) gone.add(id);
+		}
+
+		for (const pattern of files) for (const id of filesAmong(gone, pattern)) declared.add(id);
+	}
+	return { sessions, reached: declared, broken } satisfies StoredChain<Session>;
+}
 
 /**
  * The completed sessions that stand for the current plugins in no order. An edit of a
@@ -81,7 +112,7 @@ export function rerunOf(
 	const [first, ...rest] = closest.changed.sort(ascending);
 	return typeof first === 'undefined'
 		? { type: 'errored' }
-		: { type: 'changed', excerpts: [first, ...rest] };
+		: { type: 'changed', dependencies: [first, ...rest] };
 }
 
 interface Started {
@@ -135,7 +166,7 @@ function changedIn(
 /** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */
 interface DigestedPlugin {
 	readonly name: string;
-	readonly digests: Pick<PluginDigests, 'full' | 'excerpts'>;
+	readonly digests: Pick<PluginDigests, 'full' | 'dependencies'>;
 }
 
 /** Both Conditions can execute handlers. Only the Plugin Condition observes Plugins. */
@@ -146,7 +177,7 @@ export function observationDigests(
 	const digests = new Map<string, string>();
 	for (const { name, digests: own } of plugins) {
 		digests.set(wholeOf(name), own.full);
-		for (const [id, digest] of own.excerpts) digests.set(id, digest);
+		for (const [id, digest] of own.dependencies) digests.set(id, digest);
 	}
 
 	for (const { handlers } of servers) {
@@ -157,13 +188,13 @@ export function observationDigests(
 
 /** The dependencies that a session reached with their digests. */
 export function digestObserved(
-	{ whole, excerpts }: Pick<Observed, 'whole' | 'excerpts'>,
+	{ whole, dependencies }: Pick<Observed, 'whole' | 'dependencies'>,
 	digests: ReadonlyMap<string, string>,
 	handlers: readonly string[],
 ) {
 	// Sorted so that the same observations store the same record.
 	return Object.fromEntries(
-		[...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers]
+		[...whole.values().map(plugin => wholeOf(plugin)), ...dependencies, ...handlers]
 			.sort(ascending)
 			.values()
 			.map(id => [id, digestOf(digests, id)]),
@@ -171,7 +202,7 @@ export function digestObserved(
 }
 
 /** The ID that stands for a plugin that a session observed whole. */
-function wholeOf(plugin: string) {
+export function wholeOf(plugin: string) {
 	return `${plugin}:*`;
 }
 

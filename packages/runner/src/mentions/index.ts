@@ -62,11 +62,21 @@ interface Unnamed {
 interface Named {
 	readonly type: 'named';
 	readonly plugin: string;
+	/** Every file whose path starts with the first one that the text spells. A glob can follow its name. */
 	readonly files: NonEmptyTuple<string>;
+	/** The files at the longest path that the text spells. Empty for a program that it gives by its bare name. */
+	readonly spelled: readonly string[];
+}
+
+/** The files that a text spells although a `..` after them makes every plugin whole. */
+interface Spelled {
+	readonly type: 'spelled';
+	readonly plugin: string;
+	readonly spelled: readonly string[];
 }
 
 /** What one occurrence of a marker names. */
-export type Mention = Unexplained | Unnamed | Named;
+export type Mention = Unexplained | Unnamed | Named | Spelled;
 
 const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 
@@ -155,7 +165,7 @@ export function* mentionsInCall(
 		}
 
 		if (marked) rooted ??= text;
-		else climbs ||= hasClimb(text);
+		else climbs ||= lastClimb(text) !== -1;
 
 		if (programs.length === 0) continue;
 
@@ -163,7 +173,7 @@ export function* mentionsInCall(
 		for (const { plugin, path, stem } of programs) {
 			if (!normalized.includes(stem)) continue;
 
-			const mention = { type: 'named', plugin, files: [path] } satisfies Named;
+			const mention = { type: 'named', plugin, files: [path], spelled: [] } satisfies Named;
 			yield { mention, text } satisfies CallMention;
 		}
 	}
@@ -185,33 +195,33 @@ export function* mentionsOf(text: string, markers: Markers) {
 	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
 }
 
-/** Whether the text holds a `..` that is no part of an ellipsis. */
-function hasClimb(text: string) {
-	for (let at = text.indexOf('..'); at !== -1; at = text.indexOf('..', at + 1)) {
-		if (text.charAt(at - 1) !== '.' && text.charAt(at + 2) !== '.') return true;
-	}
-	return false;
-}
-
 /** Each occurrence of each marker in the normalized text and what follows it. */
 function* mentionsIn(text: string, markers: Markers) {
 	// A `..` at or after an occurrence can climb out of its root.
-	const climb = text.lastIndexOf('..');
+	const climb = lastClimb(text);
 	for (const [marker, followers] of markers) {
 		for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
+			const end = at + marker.length;
+			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
+
 			if (climb >= at) {
 				yield UNEXPLAINED;
+				for (const candidate of candidates) {
+					const walked = walkFiles(candidate, text, end + candidate.path.length);
+					if (typeof walked === 'undefined') continue;
+
+					const { plugin } = candidate;
+					yield { type: 'spelled', plugin, spelled: walked.spelled } satisfies Spelled;
+				}
 				continue;
 			}
 
-			const end = at + marker.length;
-			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
 			for (const candidate of candidates) {
-				const files = walkFiles(candidate, text, end + candidate.path.length);
+				const walked = walkFiles(candidate, text, end + candidate.path.length);
 				const { plugin } = candidate;
-				yield typeof files === 'undefined'
+				yield typeof walked === 'undefined'
 					? ({ type: 'unnamed', plugin } satisfies Unnamed)
-					: ({ type: 'named', plugin, files } satisfies Named);
+					: ({ type: 'named', plugin, ...walked } satisfies Named);
 			}
 
 			if (candidates.length > 0) continue;
@@ -223,6 +233,46 @@ function* mentionsIn(text: string, markers: Markers) {
 			}
 		}
 	}
+}
+
+/**
+ * The files whose path the text spells from `start` and every file whose path extends one of them
+ * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
+ * extends the first one. The files below the first one are therefore all of them. Absent when the
+ * text spells no file.
+ */
+function walkFiles({ slash, trie }: Pick<Follower, 'slash' | 'trie'>, text: string, start: number) {
+	if (slash && text.charAt(start) !== '/') return;
+
+	let walked: Pick<Named, 'files' | 'spelled'> | undefined;
+	let node: PathTrie | undefined = trie;
+	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
+		const { files: spelled, children }: PathTrie = node;
+		const [first] = spelled;
+		if (typeof first !== 'undefined') {
+			const files = walked?.files ?? ([first, ...filesBelow(node).drop(1)] as const);
+			walked = { files, spelled };
+		}
+		node = children.get(text.charAt(index));
+	}
+	return walked;
+}
+
+/** Each file with the other files whose normalized path starts with its own. A glob after its name reads them. */
+export function* extensionsIn(node: PathTrie): Generator<readonly [string, readonly string[]]> {
+	const { files, children } = node;
+	if (files.length > 0) {
+		const below = filesBelow(node).toArray();
+		if (below.length > 1) {
+			for (const file of files) yield [file, below.filter(other => other !== file)];
+		}
+	}
+	for (const child of children.values()) yield* extensionsIn(child);
+}
+
+function* filesBelow({ files, children }: PathTrie): Generator<string> {
+	yield* files;
+	for (const child of children.values()) yield* filesBelow(child);
 }
 
 /**
@@ -243,27 +293,13 @@ function extendedBy(text: string, start: number, followers: readonly Follower[])
 }
 
 /**
- * The files whose path the text spells from `start` and every file whose path extends one of them
- * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
- * extends the first one. The files below the first one are therefore all of them. Absent when the
- * text spells no file.
+ * The place of the last `..` in the text or -1. Three dots or more are an ellipsis, such as the spread of
+ * JavaScript. No file system climbs through them.
  */
-function walkFiles(
-	{ slash, trie }: Follower,
-	text: string,
-	start: number,
-): Named['files'] | undefined {
-	if (slash && text.charAt(start) !== '/') return;
-
-	let node: PathTrie | undefined = trie;
-	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
-		const [first] = node.files;
-		if (typeof first !== 'undefined') return [first, ...filesBelow(node).drop(1)];
-		node = node.children.get(text.charAt(index));
+function lastClimb(text: string) {
+	for (let at = text.lastIndexOf('..'); at !== -1; at = text.lastIndexOf('..', at - 1)) {
+		if (text.charAt(at - 1) !== '.' && text.charAt(at + 2) !== '.') return at;
+		if (at === 0) break;
 	}
-}
-
-function* filesBelow({ files, children }: PathTrie): Generator<string> {
-	yield* files;
-	for (const child of children.values()) yield* filesBelow(child);
+	return -1;
 }

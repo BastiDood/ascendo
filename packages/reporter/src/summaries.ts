@@ -7,7 +7,7 @@ export const Probability = z.number().min(0).max(1);
 export type Interval = Readonly<z.infer<typeof Interval>>;
 export const Interval = z.strictObject({ lower: z.number(), upper: z.number() });
 
-const TriggerKind = z.enum(['skill', 'agent']);
+const TriggerKind = z.enum(['skill', 'agent', 'file']);
 
 export type Trigger = Readonly<z.infer<typeof Trigger>>;
 export const Trigger = z.strictObject({

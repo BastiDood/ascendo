@@ -24,7 +24,7 @@ interface ObservingRun {
 
 /**
  * What the runs of each case observed in each condition. Every plugin of the set of the condition
- * counts with its digests in the set, even when no run observed an excerpt of it.
+ * counts with its digests in the set, even when no run observed a dependency of it.
  */
 export function observationsOf(
 	{ definitions, plugins: digests }: Pick<PlannedInputs, 'definitions' | 'plugins'>,
@@ -36,8 +36,8 @@ export function observationsOf(
 		if (condition === 'baseline') continue;
 
 		const union = unions.getOrInsertComputed(id, () => new Map<string, string>());
-		for (const [excerpt, digest] of Object.entries(observed)) {
-			union.set(excerpt, digest);
+		for (const [dependency, digest] of Object.entries(observed)) {
+			union.set(dependency, digest);
 		}
 	}
 
@@ -61,15 +61,17 @@ function observationOf(
 		chainOf(digests, set).map(({ plugin, link }) => {
 			const { name } = plugin;
 			const whole = `${name}:*`;
-			const excerpts =
+			const dependencies =
 				typeof union === 'undefined'
 					? []
 					: union
 							.entries()
-							.filter(([id]) => id === whole || Object.hasOwn(plugin.excerpts, id))
+							.filter(
+								([id]) => id === whole || Object.hasOwn(plugin.dependencies, id),
+							)
 							.toArray()
 							.sort(([a], [b]) => ascending(a, b));
-			return [name, { ...link, excerpts: Object.fromEntries(excerpts) }];
+			return [name, { ...link, dependencies: Object.fromEntries(dependencies) }];
 		}),
 	);
 }

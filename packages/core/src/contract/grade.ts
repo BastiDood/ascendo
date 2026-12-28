@@ -9,13 +9,14 @@ import type { Trace } from './trace.ts';
 export type { FailureRate, PassRate, ResolutionRate } from './enforcement.ts';
 export type { GraderEnforcement };
 
-/** Whether a trigger is a skill or an agent. A command is a skill. */
-export type TriggerKind = 'skill' | 'agent';
+/** Whether a trigger is a skill, an agent, or a file. */
+export type TriggerKind = 'skill' | 'agent' | 'file';
 
-/** A skill or an agent of a plugin under test, which `triggers` in `+prompt.md` lists under `skills` or `agents`. */
+/** A skill, an agent, or a file of a plugin under test, which `triggers` in `+prompt.md` lists under `skills`, `agents`, or `files`. */
 export interface Trigger {
 	readonly plugin: string;
 	readonly kind: TriggerKind;
+	/** The path of a file below the root of its plugin or the pattern that `triggers` gives. */
 	readonly name: string;
 }
 

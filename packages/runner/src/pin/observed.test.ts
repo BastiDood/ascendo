@@ -9,14 +9,14 @@ const SOURCE = {
 			surface: 'ps1',
 			scope: 'pm1',
 			opaque: false,
-			excerpts: { 'p:body:skills/a/SKILL.md': 'a1', 'p:body:skills/b/SKILL.md': 'b1' },
+			dependencies: { 'p:body:skills/a/SKILL.md': 'a1', 'p:body:skills/b/SKILL.md': 'b1' },
 		},
 		q: {
 			full: 'q1',
 			surface: 'qs1',
 			scope: 'qm1',
 			opaque: true,
-			excerpts: { 'q:body:skills/c/SKILL.md': 'c1' },
+			dependencies: { 'q:body:skills/c/SKILL.md': 'c1' },
 		},
 	},
 };
@@ -49,12 +49,12 @@ describe(observationsOf, () => {
 					p: {
 						surface: 'p1',
 						scope: 'pm1',
-						excerpts: {
+						dependencies: {
 							'p:body:skills/a/SKILL.md': 'a1',
 							'p:body:skills/b/SKILL.md': 'b0',
 						},
 					},
-					q: { surface: 'q1', scope: 'qm1', excerpts: { 'q:*': 'q1' } },
+					q: { surface: 'q1', scope: 'qm1', dependencies: { 'q:*': 'q1' } },
 				},
 			},
 			alone: {
@@ -63,7 +63,7 @@ describe(observationsOf, () => {
 					p: {
 						surface: 'ps1',
 						scope: 'pm1',
-						excerpts: { 'p:body:skills/a/SKILL.md': 'a1' },
+						dependencies: { 'p:body:skills/a/SKILL.md': 'a1' },
 					},
 				},
 			},
@@ -71,6 +71,6 @@ describe(observationsOf, () => {
 	});
 });
 
-function run(id: string, excerpts: Record<string, string>) {
-	return { case: id, condition: 'plugin', observed: excerpts } as const;
+function run(id: string, dependencies: Record<string, string>) {
+	return { case: id, condition: 'plugin', observed: dependencies } as const;
 }

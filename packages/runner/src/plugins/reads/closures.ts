@@ -1,6 +1,7 @@
 import { isInert } from '@ascendo/adapter/plugin';
 import type { PluginReads } from '@ascendo/core';
-import ignore from 'ignore';
+
+import { matchesOf } from '#plugins/patterns.ts';
 
 import { DeclaredReadsError } from './error.ts';
 
@@ -32,7 +33,7 @@ export function closuresOf(
 				);
 			}
 			if (!isInert(program) || holders.has(program)) {
-				return [program, patterns.flatMap(pattern => matchesOf(pattern))] as const;
+				return [program, patterns.flatMap(pattern => matchedBy(pattern))] as const;
 			}
 			throw new DeclaredReadsError(
 				plugin,
@@ -54,10 +55,8 @@ export function closuresOf(
 	}
 
 	/** Every listed file that the pattern matches. A pattern that matches no file is a mistake. */
-	function matchesOf(pattern: string) {
-		// Git folds the case of a path on some systems only. Clones would thus disagree.
-		const matcher = ignore({ ignoreCase: false }).add(pattern);
-		const matched = paths.filter(path => matcher.ignores(path));
+	function matchedBy(pattern: string) {
+		const matched = matchesOf(pattern, paths).toArray();
 		if (matched.length > 0) return matched;
 		throw new DeclaredReadsError(plugin, `The pattern \`${pattern}\` matches no file.`);
 	}

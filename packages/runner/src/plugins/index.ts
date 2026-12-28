@@ -24,7 +24,13 @@ import { listPluginFiles, type Project } from './list/index.ts';
 import type { LoadedSource } from './loaded.ts';
 import { directoryOfEntry, Marketplace } from './marketplace.ts';
 import type { ResolvedScope } from './reads/index.ts';
-import { fullDigest, pluginDigests, type PluginDigests } from './scope/index.ts';
+import {
+	dependenciesOf,
+	hashFiles,
+	pluginDigests,
+	type Dependencies,
+	type PluginDigests,
+} from './scope/index.ts';
 
 export { copyPlugins } from './copy/index.ts';
 export type { PluginCopy };
@@ -32,8 +38,10 @@ export { isInert, parseFrontMatter, splitFrontMatter } from '@ascendo/adapter/pl
 export { PluginSourceError };
 export type { LoadedSource };
 export { loadedPlugins, surfaceDigests, type SurfaceInputs } from './set.ts';
-export { checkScope } from './scope/index.ts';
-export type { PluginDigests };
+export { checkScope, filesAmong, filesOf, locationOf, readsOf } from './scope/index.ts';
+export type { FilePattern } from './scope/index.ts';
+export type { Dependencies, PluginDigests };
+export { matchesOf } from './patterns.ts';
 export { DeclaredReadsError, resolveScopes } from './reads/index.ts';
 export type { ResolvedScope };
 
@@ -48,6 +56,7 @@ const SERVER_FILES = [
 /** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */
 export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
 	readonly scope: ResolvedScope;
+	readonly dependencies: Dependencies;
 	readonly digests: PluginDigests;
 }
 
@@ -59,11 +68,15 @@ export function scopeCopy(
 	{ contents, ...copy }: PluginCopy,
 	scopes: ReadonlyMap<string, ResolvedScope>,
 ) {
-	const full = fullDigest(contents);
+	const hashed = hashFiles(contents);
 	return new Map(
 		scopes.entries().map(([harness, scope]) => {
-			const digests = pluginDigests({ ...contents, scope }, full);
-			return [harness, { ...copy, scope, digests } satisfies ScopedCopy] as const;
+			const dependencies = dependenciesOf(copy.name, scope);
+			const digests = pluginDigests(copy.name, hashed, scope, dependencies);
+			return [
+				harness,
+				{ ...copy, scope, dependencies, digests } satisfies ScopedCopy,
+			] as const;
 		}),
 	);
 }
@@ -317,7 +330,7 @@ async function readListed<Output>(plugin: LoadedPlugin, file: string, schema: z.
 	});
 }
 
-function isListed({ root, files }: LoadedPlugin, path: string) {
+function isListed({ root, files }: Pick<LoadedPlugin, 'root' | 'files'>, path: string) {
 	return files.includes(toPosix(relative(root, path)));
 }
 

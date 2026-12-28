@@ -155,7 +155,7 @@ export interface AgentOutcome {
  */
 export interface Invoked extends SkillRun {
 	readonly threadId?: string;
-	readonly kind: TriggerKind;
+	readonly kind: InvocableKind;
 	readonly excerpt?: ExcerptId;
 }
 
@@ -341,12 +341,15 @@ export type ExcerptPart = 'file' | 'front' | 'body';
 /** An excerpt within its plugin, `${part}:${path}`. */
 export type ExcerptKey = `${ExcerptPart}:${string}`;
 
+/** What a harness loads by its name. No name invokes a file. */
+export type InvocableKind = Exclude<TriggerKind, 'file'>;
+
 /** An excerpt of a plugin, `${plugin}:${part}:${path}`. A plugin name has no `:`. */
 export type ExcerptId = `${string}:${ExcerptKey}`;
 
 /** How the names of an excerpt make the harness load it without a path. The body of a skill or an agent has one. */
 export interface Activation {
-	readonly kind: TriggerKind;
+	readonly kind: InvocableKind;
 	/**
 	 * Every name by which the harness invokes the excerpt within its plugin. The harness invokes it
 	 * as `<plugin>:<name>`. No other excerpt of the plugin carries one of them for the same kind.
@@ -367,7 +370,7 @@ export interface Activation {
 export interface Excerpt {
 	readonly path: string;
 	readonly part: ExcerptPart;
-	/** Absent for an excerpt that only a path mention or a declared read observes. */
+	/** Absent for a file that no name invokes. Only a mention or a declared read observes it. */
 	readonly activation?: Activation;
 }
 

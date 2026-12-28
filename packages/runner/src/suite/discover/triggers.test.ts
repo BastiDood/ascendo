@@ -1,7 +1,12 @@
 import type { Excerpt, Activation, PluginScope } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
-import { resolveTriggers, UnknownTriggerError, UnloadedTriggerError } from './cases/triggers.ts';
+import {
+	TriggerResolver,
+	UnknownTriggerError,
+	UnloadedTriggerError,
+	type PromptTriggers,
+} from './cases/triggers.ts';
 
 const TRIAGE = 'skills/triage.v2/SKILL.md';
 
@@ -15,6 +20,8 @@ const SCOPES = new Map([
 					anchor(TRIAGE, 'skill', 'triage-v2', 'triage-issues'),
 					anchor('skills/review/SKILL.md', 'skill', 'review'),
 					anchor('agents/review.md', 'agent', 'review'),
+					{ path: 'shared/tone.md', part: 'file' },
+					{ path: 'shared/labels.md', part: 'file' },
 				),
 			],
 			['codex', scope(anchor(TRIAGE, 'skill', 'triage-issues'))],
@@ -22,13 +29,9 @@ const SCOPES = new Map([
 	],
 	['other', new Map([['claude', scope(anchor('agents/lint.md', 'agent', 'lint'))]])],
 ]);
-const CLAUDE = { scopes: SCOPES, harnesses: ['claude'] };
-const BOTH = { scopes: SCOPES, harnesses: ['claude', 'codex'] };
-
 function scope(...excerpts: readonly Excerpt[]) {
 	return { excerpts } satisfies Pick<PluginScope, 'excerpts'>;
 }
-
 function anchor(path: string, kind: Activation['kind'], ...names: Activation['names']) {
 	return {
 		path,
@@ -37,20 +40,28 @@ function anchor(path: string, kind: Activation['kind'], ...names: Activation['na
 	} satisfies Excerpt;
 }
 
-describe(resolveTriggers, () => {
-	test('resolves every name of an excerpt to its ID for each harness', () => {
+describe(TriggerResolver, () => {
+	const TRIAGED = { plugin: 'probe', name: 'triage-v2' };
+
+	test('resolves a name for each harness that finds it', () => {
 		expect.assertions(1);
-
-		const triggers = { skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] };
-
-		expect(resolveTriggers('a', triggers, CLAUDE, ['probe'])).toStrictEqual({
+		const shared = { plugin: 'probe', name: 'triage-issues' };
+		const triage = new Set([`probe:body:${TRIAGE}`]);
+		expect(resolved({ skills: [TRIAGED, shared], agents: [] })).toStrictEqual({
 			checked: ['skill', 'agent'],
 			expected: [
 				{
-					plugin: 'probe',
+					...TRIAGED,
 					kind: 'skill',
-					name: 'triage-v2',
-					excerpts: new Map([['claude', `probe:body:${TRIAGE}`]]),
+					excerpts: new Map([['claude', triage]]),
+				},
+				{
+					...shared,
+					kind: 'skill',
+					excerpts: new Map([
+						['claude', triage],
+						['codex', triage],
+					]),
 				},
 			],
 		});
@@ -58,77 +69,61 @@ describe(resolveTriggers, () => {
 
 	test('resolves a skill and an agent of one name by their kinds', () => {
 		expect.assertions(1);
-
 		const review = { plugin: 'probe', name: 'review' };
+		const { expected } = resolved({ skills: [review], agents: [review] });
+		expect(expected.map(({ excerpts }) => excerpts.get('claude'))).toStrictEqual([
+			new Set(['probe:body:skills/review/SKILL.md']),
+			new Set(['probe:body:agents/review.md']),
+		]);
+	});
 
-		expect(
-			resolveTriggers('a', { skills: [review], agents: [review] }, CLAUDE, ['probe']),
-		).toStrictEqual({
-			checked: ['skill', 'agent'],
+	test('resolves a pattern to every on-demand file that no name invokes', () => {
+		expect.assertions(1);
+		const files = [{ plugin: 'probe', path: '**/*.md' }];
+		expect(resolved({ files })).toMatchObject({
+			checked: ['file'],
 			expected: [
 				{
-					...review,
-					kind: 'skill',
-					excerpts: new Map([['claude', 'probe:body:skills/review/SKILL.md']]),
-				},
-				{
-					...review,
-					kind: 'agent',
-					excerpts: new Map([['claude', 'probe:body:agents/review.md']]),
+					plugin: 'probe',
+					kind: 'file',
+					name: '**/*.md',
+					excerpts: new Map([
+						[
+							'claude',
+							new Set(['probe:file:shared/tone.md', 'probe:file:shared/labels.md']),
+						],
+					]),
 				},
 			],
 		});
 	});
 
-	test('rejects a skill that names only an agent', () => {
+	test.for([
+		[
+			'a pattern that matches only what a name invokes',
+			{ files: [{ plugin: 'probe', path: 'skills/**' }] },
+		],
+		['a skill that names only an agent', { skills: [{ plugin: 'other', name: 'lint' }] }],
+	] as const)('rejects %s', ([, prompt]) => {
 		expect.assertions(1);
-
-		expect(() =>
-			resolveTriggers(
-				'a',
-				{ skills: [{ plugin: 'other', name: 'lint' }], agents: [] },
-				CLAUDE,
-				['other'],
-			),
-		).toThrow(UnknownTriggerError);
-	});
-
-	test('names the harness for which a trigger names no excerpt', () => {
-		expect.assertions(1);
-
-		expect(() =>
-			resolveTriggers(
-				'a',
-				{ skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] },
-				BOTH,
-				['probe'],
-			),
-		).toThrow(expect.objectContaining({ name: UnknownTriggerError.name, harness: 'codex' }));
+		expect(() => resolved(prompt, ['probe', 'other'])).toThrow(UnknownTriggerError);
 	});
 
 	test('names the Case that declares an unknown trigger', () => {
 		expect.assertions(1);
-
-		expect(() =>
-			resolveTriggers(
-				'Case `intake/greet`',
-				{ skills: [{ plugin: 'probe', name: 'missing' }], agents: [] },
-				CLAUDE,
-				['probe'],
-			),
-		).toThrow('Case `intake/greet` expects the skill `missing` of the plugin `probe`.');
+		expect(() => resolved({ skills: [{ plugin: 'probe', name: 'missing' }] })).toThrow(
+			'Case `a` expects the skill `missing` of the plugin `probe`.',
+		);
 	});
 
 	test('rejects a trigger of a plugin that the case does not load', () => {
 		expect.assertions(1);
-
-		expect(() =>
-			resolveTriggers(
-				'a',
-				{ skills: [], agents: [{ plugin: 'other', name: 'lint' }] },
-				BOTH,
-				['probe'],
-			),
-		).toThrow(UnloadedTriggerError);
+		expect(() => resolved({ agents: [{ plugin: 'other', name: 'lint' }] })).toThrow(
+			UnloadedTriggerError,
+		);
 	});
 });
+
+function resolved(prompt: PromptTriggers, plugins = ['probe']) {
+	return new TriggerResolver(SCOPES).resolve({ owner: 'Case `a`', plugins }, prompt);
+}
