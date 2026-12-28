@@ -12,11 +12,12 @@ import { prepareJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
 import {
+	Configuration,
 	Overrides,
 	VoteOverrides,
-	type ClaudeOverrides,
 	type ClaudeSettings,
 	type ClaudeVoteSettings,
+	type ConfigurationInput,
 } from './settings.ts';
 import { spellIn } from './spellings.ts';
 
@@ -27,7 +28,7 @@ declare module '@ascendo/core' {
 	}
 }
 
-export interface ClaudeOptions extends ClaudeOverrides {
+export interface ClaudeOptions extends ConfigurationInput {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `claude`; two harnesses of one suite need two IDs. */
 	readonly id?: string;
 	/** The harness whose sessions vote for the judges; without one, this harness judges its own runs. */
@@ -44,15 +45,16 @@ const VOTE_DEFAULTS = Object.freeze({
  * A Case overrides the defaults under the Harness ID. Votes have fixed built-in tools.
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
-	let configured: ClaudeOverrides;
+	let options: Configuration;
 	try {
-		configured = Overrides.parse(given);
+		options = Configuration.parse(given);
 	} catch (error) {
 		throw error instanceof z.ZodError
 			? new AscendoError(`Invalid settings for Harness \`${id}\`.`, { cause: error })
 			: error;
 	}
 
+	const { experimentalEnvScrubbing, ...configured } = options;
 	const settings = {
 		model: 'claude-sonnet-5-6',
 		effort: 'medium',
@@ -80,7 +82,14 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 			const credentials = credentialsFrom(env);
 			const machine = { platform: process.platform, temp, hostHome: homedir() };
 			const execution = executionEnvironment(env, machine.platform);
-			const sandbox = { credentials, execution, onRateLimit, spell, machine };
+			const sandbox = {
+				credentials,
+				execution,
+				experimentalEnvScrubbing,
+				onRateLimit,
+				spell,
+				machine,
+			};
 			return {
 				normalize,
 				agent: runAgent.bind(null, sandbox),

@@ -15,8 +15,8 @@ const Thinking = z.discriminatedUnion('type', [
 
 const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 
-export type ClaudeVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
-/** Votes share the model and budget settings only. */
+type VoteOverrides = z.infer<typeof VoteOverrides>;
+/** Judge front matter can override only the model and budget settings. */
 export const VoteOverrides = z.strictObject({
 	/** Model ID or alias. */
 	model: z.string().exactOptional(),
@@ -28,7 +28,7 @@ export const VoteOverrides = z.strictObject({
 
 const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 
-export type ClaudeOverrides = z.infer<typeof Overrides>;
+type ClaudeOverrides = z.infer<typeof Overrides>;
 /** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
@@ -45,6 +45,20 @@ export const Overrides = z.strictObject({
 });
 
 export type ClaudeSettings = SetRequired<ClaudeOverrides, 'model' | 'effort'>;
+export type ClaudeVoteSettings = SetRequired<VoteOverrides, 'model' | 'effort'>;
+
+export type ConfigurationInput = z.input<typeof Configuration>;
+export type Configuration = z.infer<typeof Configuration>;
+/** Only the Harness can enable subprocess environment scrubbing. */
+export const Configuration = z.strictObject({
+	...Overrides.shape,
+	/**
+	 * Strip credentials from subprocess environments. Off by default.
+	 * Plugin hooks can inherit `ANTHROPIC_API_KEY` when off.
+	 * On Linux the scrub can create empty Workspace files.
+	 */
+	experimentalEnvScrubbing: z.boolean().default(false),
+});
 
 interface AgentOptions
 	extends ClaudeVoteSettings, Writable<Pick<Options, 'tools' | 'disallowedTools'>> {}

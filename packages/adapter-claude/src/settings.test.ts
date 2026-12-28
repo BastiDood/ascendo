@@ -15,10 +15,23 @@ describe(claude, () => {
 	test('applies explicit options to the Agent and selected Judge', () => {
 		expect.assertions(3);
 		const options = { model: 'opus', effort: 'high', maxTurns: 7 } as const;
-		const { settings, voting } = claude({ ...options, tools: [], allowedDomains: null });
+		const { settings, voting } = claude({
+			...options,
+			tools: [],
+			allowedDomains: null,
+			experimentalEnvScrubbing: true,
+		});
 		expect(settings).toStrictEqual({ ...options, tools: [], allowedDomains: null });
 		expect(voting.settings).toStrictEqual(options);
 		expect(voting.defaults).toStrictEqual({ model: 'claude-haiku-5-5', effort: 'low' });
+	});
+
+	test('reserves `experimentalEnvScrubbing` for the Harness', () => {
+		expect.assertions(2);
+		const harness = claude({ experimentalEnvScrubbing: true });
+		const override = { experimentalEnvScrubbing: false };
+		expect(() => harness.overrides.parse(override)).toThrow('experimentalEnvScrubbing');
+		expect(() => harness.voting.overrides.parse(override)).toThrow('experimentalEnvScrubbing');
 	});
 
 	test('normalizes shell hosts for the Agent only', () => {

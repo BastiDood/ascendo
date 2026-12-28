@@ -27,7 +27,9 @@ test('keeps executable discovery alongside the selected credential and private S
 	const credentials = credentialsFrom(HOST);
 	const execution = executionEnvironment(HOST, 'linux');
 	const paths = { home: 'private', temp: 'scratch' };
-	expect(sessionEnvironment({ credentials, execution }, paths)).toStrictEqual({
+	expect(
+		sessionEnvironment({ credentials, execution, experimentalEnvScrubbing: false }, paths),
+	).toStrictEqual({
 		PATH: '/tools:/usr/bin',
 		SHELL: '/bin/bash',
 		ANTHROPIC_API_KEY: 'key',
@@ -35,7 +37,7 @@ test('keeps executable discovery alongside the selected credential and private S
 		CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
 		CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 		CLAUDE_CODE_SYNC_PLUGIN_INSTALL: '1',
-		CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+		CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '0',
 		CLAUDE_CONFIG_DIR: join('private', '.claude'),
 		CLAUDE_CODE_PROJECT_DIR_NAME: 'session',
 		HOME: 'private',
@@ -45,6 +47,17 @@ test('keeps executable discovery alongside the selected credential and private S
 		TEMP: 'scratch',
 		CLAUDE_CODE_TMPDIR: 'scratch',
 	});
+});
+
+test('enables `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` independently of the host', () => {
+	expect.assertions(1);
+	const credentials = credentialsFrom(HOST);
+	const execution = executionEnvironment(HOST, 'linux');
+	const { CLAUDE_CODE_SUBPROCESS_ENV_SCRUB } = sessionEnvironment(
+		{ credentials, execution, experimentalEnvScrubbing: true },
+		{ home: 'private', temp: 'scratch' },
+	);
+	expect(CLAUDE_CODE_SUBPROCESS_ENV_SCRUB).toBe('1');
 });
 
 describe(executionEnvironment, () => {

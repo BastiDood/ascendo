@@ -47,12 +47,11 @@ const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 	CLAUDE_CODE_SYNC_PLUGIN_INSTALL: '1',
-	/** The shell commands, the hooks, and the MCP servers of a session get no credential. */
-	CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
 };
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
+	readonly experimentalEnvScrubbing: boolean;
 	readonly credentials: Credentials;
 	readonly execution: Readonly<Record<string, string>>;
 	/** After a rejection, no session of the invocation can succeed. */
@@ -191,7 +190,7 @@ async function streamSession(
 	});
 
 	try {
-		// The scrub starts every session in the default mode, whatever the options name.
+		// With scrubbing enabled Claude Code starts in `default` regardless of the requested mode.
 		await session.setPermissionMode(permissionMode);
 		// The stream never returns the prompt.
 		await log({
@@ -249,7 +248,11 @@ async function streamSession(
 
 /** Agent Sessions and Votes share executable discovery. Each keeps its own profile and scratch space. */
 export function sessionEnvironment(
-	{ credentials, execution }: Pick<Sandbox, 'credentials' | 'execution'>,
+	{
+		credentials,
+		execution,
+		experimentalEnvScrubbing,
+	}: Pick<Sandbox, 'credentials' | 'execution' | 'experimentalEnvScrubbing'>,
 	{ home, temp }: Pick<CommonOptions, 'home' | 'temp'>,
 ) {
 	const config = configOf(home);
@@ -257,6 +260,7 @@ export function sessionEnvironment(
 		...execution,
 		...credentialEnvironment(credentials),
 		...HARNESS_SWITCHES,
+		CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: experimentalEnvScrubbing ? '1' : '0',
 		CLAUDE_CONFIG_DIR: config,
 		CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 		HOME: home,
