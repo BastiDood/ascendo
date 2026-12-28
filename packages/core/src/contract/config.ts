@@ -22,12 +22,11 @@ export interface Config {
 	/** The most sessions that run at the same time: agent sessions and judge votes together. Defaults to 1. */
 	readonly concurrency?: number;
 	/**
-	 * The most runs of each case in each condition that `full` plans for a role. A first wave of 3 runs
-	 * sizes a second wave, so that the verdict detects an effect of 10 points with 80% power, up to this
-	 * limit. The First Wave sets the minimum of 3. Defaults to 5.
+	 * The most attempts of each case in each condition. `asc run full` stops there. `asc run lite` stops
+	 * at 3 or at a smaller `maxRuns`. Both stop at the verdict of each role. Defaults to 5.
 	 */
 	readonly maxRuns?: number;
-	/** Defaults for root Cases. Each selection defaults to all. */
+	/** Defaults for Root Cases. Each selection defaults to all. */
 	readonly session?: {
 		/** Fake Server IDs. An empty list selects none. */
 		readonly servers?: readonly string[];

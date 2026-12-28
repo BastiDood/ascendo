@@ -3,7 +3,6 @@ import {
 	isCounted,
 	lastMessage,
 	type AnsweredMessage,
-	type CaseSummary,
 	type ComparedCaseSummary,
 	type ComparedRoleSummary,
 	type ConditionResult,
@@ -17,63 +16,36 @@ import {
 	type Summary,
 	type TriggerCount,
 	type TriggerReading,
-	ROLES,
 	type Role,
 } from '@ascendo/reporter';
 import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
-import { differenceOf } from './evidence.ts';
+import { byRole } from './roles.ts';
 import { wilson } from './statistics.ts';
 import { compareTriggers, triggerKey } from './triggers.ts';
 
-export { CONFIDENCE, POWER, type Interval, type Tally } from './statistics.ts';
-export { wilson };
-export { compareTriggers, triggerKey };
+export { byRole, compareTriggers, triggerKey, wilson };
 export {
-	plannedRuns,
-	countedCases,
-	waveStopOf,
-	sizedCasesOf,
-	tallyOf,
-	TARGET,
-	type SizedCase,
-	type SizedRun,
-	type SizingReason,
-	type WaveStop,
-} from './sizing.ts';
-export {
-	hypothesisOf,
-	judgeRoles,
-	judgeRole,
-	NON_REGRESSION,
+	judgedCases,
+	readingsOf,
 	type JudgedCase,
-	type RoleVerdict,
-	type Verdict,
-	VERDICTS,
-} from './verdict.ts';
-
-export type { CheckGrade, JudgeGrade, RoleSummary } from '@ascendo/reporter';
-export type {
-	CaseSummary,
-	ComparedCaseSummary,
-	ComparedRoleSummary,
-	ConditionSummary,
-	Flag,
-	GraderOutcome,
-	ScoredRun,
-	SuiteSummary,
-	TriggerReading,
-	TriggerCount,
-	MeasuredSummary,
-};
+	type ReadCase,
+	type ReadRun,
+} from './verdict/readings.ts';
+export {
+	CONFIDENCE,
+	judgeAgainstBaseline,
+	judgeAgainstPin,
+	judgeRoles,
+	pinVerdictOf,
+	verdictWithin,
+	type Decision,
+} from './verdict/index.ts';
 
 /** A run or a grader passes only with a perfect score. */
 const THRESHOLD = 1;
-
-/** A target whose baseline mean score reaches this leaves the plugin no room to show a gain. */
-const CEILING = 0.9;
 
 export function scoreRun(outcomes: readonly GraderOutcome[]) {
 	const zeroed = outcomes.some(({ zeroOnFailure, score }) => zeroOnFailure && score < THRESHOLD);
@@ -90,7 +62,7 @@ function weightedMean(outcomes: readonly GraderOutcome[]) {
 export interface CaseInput {
 	readonly id: string;
 	readonly role: Role;
-	/** The skills and agents of the plugin that every plugin run should fire. */
+	/** What every plugin run should fire. */
 	readonly triggers: TriggerExpectation;
 }
 
@@ -116,8 +88,8 @@ export function compareCases<Definition extends CaseInput>(
 			byCase.get(id) ?? [],
 			({ condition }) => condition,
 		);
-		const baseline = summarizeRuns(baselineRuns);
-		const plugin = summarizeRuns(pluginRuns);
+		const baseline = summarizeRuns(baselineRuns, role);
+		const plugin = summarizeRuns(pluginRuns, role);
 		const summary: Writable<ComparedCaseSummary> = {
 			id,
 			role,
@@ -134,10 +106,13 @@ export function compareCases<Definition extends CaseInput>(
 				}, []),
 				triggers,
 			),
-			flags: flagsOf(role, baseline.summary.mean),
+			flags: flagsOf(role, [baseline.summary, plugin.summary]),
 		};
-		const difference = differenceOf(plugin.summary, baseline.summary);
-		if (typeof difference !== 'undefined') summary.difference = difference;
+		const { mean } = plugin.summary;
+		const { mean: from } = baseline.summary;
+		if (typeof mean !== 'undefined' && typeof from !== 'undefined') {
+			summary.difference = mean - from;
+		}
 		return { definition, summary };
 	});
 }
@@ -202,12 +177,24 @@ function triggerCount(
 }
 
 /** Summarizes the counted runs of one condition of one case; `finished` counts the errored runs too. */
-function summarizeRuns(finished: readonly ScoredRun[]) {
+function summarizeRuns(finished: readonly ScoredRun[], role: Role) {
+	let completed = 0;
+	let blocked = 0;
 	const scores: number[] = [];
 	const graderScores = new Map<string, Writable<NonEmptyTuple<number>>>();
 	const unavailable = new Map<string, number>();
 	for (const { status, score, graders } of finished) {
-		if (!isCounted(status)) continue;
+		switch (status) {
+			case 'completed':
+				++completed;
+				break;
+			case 'blocked':
+				++blocked;
+				break;
+			case 'errored':
+				break;
+		}
+		if (!isCounted(status, role)) continue;
 
 		scores.push(score);
 		for (const grader of graders) {
@@ -227,6 +214,8 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 	const summary: Writable<ConditionSummary> = {
 		...summarize(scores),
 		finished: finished.length,
+		completed,
+		blocked,
 	};
 	if (summary.runs > 0) {
 		summary.interval = wilson({ successes: summary.passes, runs: summary.runs });
@@ -267,13 +256,19 @@ export function summarize(scores: readonly number[]) {
 	return summary;
 }
 
-/** Only a target needs room to gain; a canary is meant to pass without the plugin. */
-function flagsOf(role: Role, baselineMean: number | undefined): readonly Flag[] {
+/**
+ * A Target is saturated when every Run of both Conditions passed. The Plugin cannot improve it. Any
+ * other Run says that the Case still has something to show.
+ */
+function flagsOf(
+	role: Role,
+	conditions: readonly Pick<ConditionSummary, 'passes' | 'finished'>[],
+): readonly Flag[] {
 	switch (role) {
 		case 'target':
-			return typeof baselineMean === 'undefined' || baselineMean < CEILING
-				? []
-				: [{ kind: 'SATURATED', baselineMean }];
+			return conditions.every(({ passes, finished }) => finished > 0 && passes === finished)
+				? [{ kind: 'SATURATED' }]
+				: [];
 		case 'canary':
 			return [];
 	}
@@ -286,33 +281,20 @@ export interface SuiteCondition {
 
 /** Both conditions of each role that has a case from the targets to the canaries. */
 export function compareRoles(cases: readonly ComparedCaseSummary[]) {
-	return membersOf(cases).map(
-		({ role, members }) =>
-			({
-				role,
-				baseline: summarizeSuite(
-					members.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
-				),
-				plugin: summarizeSuite(
-					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
-				),
-			}) satisfies ComparedRoleSummary,
-	);
-}
-
-/** The cases of one role. */
-interface RoleMembers<T extends CaseSummary> {
-	readonly role: Role;
-	readonly members: T[];
-}
-
-/** The cases of each role that has one in the order of the roles. */
-function membersOf<T extends CaseSummary>(cases: readonly T[]) {
-	return ROLES.reduce<RoleMembers<T>[]>((roles, role) => {
-		const members = cases.filter(({ role: caseRole }) => caseRole === role);
-		if (members.length > 0) roles.push({ role, members });
-		return roles;
-	}, []);
+	return byRole(cases)
+		.map(
+			([role, members]) =>
+				({
+					role,
+					baseline: summarizeSuite(
+						members.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
+					),
+					plugin: summarizeSuite(
+						members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
+					),
+				}) satisfies ComparedRoleSummary,
+		)
+		.toArray();
 }
 
 /** Each case counts equally, whatever its number of runs. */

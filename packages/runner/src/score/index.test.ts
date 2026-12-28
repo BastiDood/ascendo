@@ -1,4 +1,5 @@
 import type { Trigger } from '@ascendo/core';
+import type { ScoredRun } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
 import {
@@ -8,7 +9,6 @@ import {
 	summarize,
 	summarizeSuite,
 	type CaseInput,
-	type ScoredRun,
 } from './index.ts';
 
 const GRADER_DEFAULTS = { kind: 'check', zeroOnFailure: false, reused: false } as const;
@@ -354,25 +354,40 @@ describe(compareCases, () => {
 		expect(a.flags).toStrictEqual([]);
 	});
 
-	test('flags only a target whose baseline mean reaches 0.9', () => {
-		expect.assertions(2);
+	test.for([
+		{ role: 'target', baseline: [1], plugin: [1, 1], flags: [{ kind: 'SATURATED' }] },
+		{ role: 'target', baseline: [1, 0.9], plugin: [1, 1], flags: [] },
+		{ role: 'target', baseline: [1, 1], plugin: [1, 0.9], flags: [] },
+		{ role: 'target', baseline: [], plugin: [1], flags: [] },
+		{ role: 'canary', baseline: [1], plugin: [1], flags: [] },
+	] as const)(
+		'flags $role with $baseline and $plugin as $flags',
+		({ role, flags, ...scores }) => {
+			expect.assertions(1);
+			const [entry] = summarized(
+				[
+					...runsIn('a', 'baseline', ...scores.baseline),
+					...runsIn('a', 'plugin', ...scores.plugin),
+				],
+				[{ id: 'a', role, triggers: { checked: [], expected: [] } }],
+			);
+			expect(entry?.flags).toStrictEqual(flags);
+		},
+	);
 
+	test.for([
+		['target', { runs: 2, mean: 0.5, blocked: 1 }],
+		['canary', { runs: 1, mean: 1, blocked: 1 }],
+	] as const)('a Blocked Run of a %s gives %o', ([role, expected]) => {
+		expect.assertions(1);
 		const runs = [
-			...runsIn('target', 'plugin', 1, 1),
-			...runsIn('target', 'baseline', 1, 0.8),
-			...runsIn('canary', 'plugin', 1, 1),
-			...runsIn('canary', 'baseline', 1, 1),
-		];
-		const [target, canary] = summarized(runs, [
-			{ id: 'target', role: 'target', triggers: { checked: [], expected: [] } },
-			{ id: 'canary', role: 'canary', triggers: { checked: [], expected: [] } },
+			run('a', 'plugin', 1),
+			{ ...run('a', 'plugin', 0), status: 'blocked' },
+		] satisfies ScoredRun[];
+		const [entry] = summarized(runs, [
+			{ id: 'a', role, triggers: { checked: [], expected: [] } },
 		]);
-
-		assert(typeof target !== 'undefined');
-		assert(typeof canary !== 'undefined');
-
-		expect(target.flags).toStrictEqual([{ kind: 'SATURATED', baselineMean: 0.9 }]);
-		expect(canary.flags).toStrictEqual([]);
+		expect(entry?.plugin.summary).toMatchObject(expected);
 	});
 
 	test('leaves the difference out without a counted run in each condition', () => {

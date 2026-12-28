@@ -1,9 +1,18 @@
-import { graderComparisons, passDrops, pluginReadings, type Declaration } from '@ascendo/reporter';
+import {
+	graderComparisons,
+	pluginReadings,
+	scoreDrops,
+	type Declaration,
+	type InterruptedRun,
+	type ScoredRun,
+} from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
-import { compareCases, summarize, type ScoredRun } from './index.ts';
+import { compareCases, summarize } from './index.ts';
 
 const SKILL = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
+const FRESH = { baseline: 1, plugin: 1 };
+const REFUND = { refund: { runs: 1, total: 0, fresh: FRESH } };
 const DETAILS = {
 	passes: 3,
 	triggers: { runs: 5, checked: [], expected: [], unexpected: [] },
@@ -19,14 +28,36 @@ describe(graderComparisons, () => {
 			graders: [{ id, summary: summarize([0, 0, 0, 0, 0]) }],
 		};
 		const plugin = { ...entry.plugin, graders: [{ id, summary: summarize([1, 0, 0, 0, 0]) }] };
+		const cases = { refund: { runs: 32, total: 7, fresh: FRESH } };
 		const refund = {
 			baseline: [{ id, passes: 0, total: 0, runs: 32 }],
 			plugin: [{ id, passes: 7, total: 7, runs: 32 }],
 		};
 
 		expect(
-			graderComparisons({ ...entry, baseline, plugin }, { graders: { refund } }),
+			graderComparisons({ ...entry, baseline, plugin }, { cases, graders: { refund } }),
 		).toMatchObject([{ effectChange: { passRateChange: -3 / 160 } }]);
+	});
+
+	test('a Condition without a new Run did not change since the Pin', () => {
+		expect.assertions(1);
+		const id = 'amount.ts';
+		const plugin = { graders: [{ id, summary: summarize([1, 0]) }] };
+		const entry = summary('refund', [], []);
+		const [row] = graderComparisons(
+			{ ...entry, plugin: { ...entry.plugin, ...plugin } },
+			{
+				cases: { refund: { runs: 4, total: 3, fresh: { baseline: 0, plugin: 0 } } },
+				graders: {
+					refund: { baseline: [], plugin: [{ id, passes: 3, total: 3, runs: 4 }] },
+				},
+			},
+		);
+		expect(row).toMatchObject({
+			plugin: { passes: 1, runs: 2 },
+			compared: { plugin: { passes: 3, runs: 4 } },
+			sincePin: { plugin: { passRateChange: 0, meanChange: 0 } },
+		});
 	});
 
 	test('keeps cleared comparisons visible without a completed Run', () => {
@@ -63,7 +94,9 @@ describe(graderComparisons, () => {
 		};
 		const current = { ...entry, baseline, plugin };
 
-		expect(graderComparisons(current, { graders: { refund: previous } })).toMatchObject([
+		expect(
+			graderComparisons(current, { cases: REFUND, graders: { refund: previous } }),
+		).toMatchObject([
 			{
 				id: 'amount',
 				sincePin: {
@@ -76,6 +109,7 @@ describe(graderComparisons, () => {
 		]);
 
 		const [row] = graderComparisons(current, {
+			cases: REFUND,
 			graders: { refund: { ...previous, baseline: [] } },
 		});
 
@@ -125,6 +159,7 @@ describe(graderComparisons, () => {
 			policy: 'maxFailureRate' as const,
 			limit: { failures: 0, per: 1 },
 			unavailable: [2],
+			interrupted: 0,
 			misses: [1],
 			incomplete: [2, 3],
 		};
@@ -175,37 +210,60 @@ describe(graderComparisons, () => {
 	});
 });
 
-describe(passDrops, () => {
-	test('puts a lost majority first even when the larger drop still has a majority', () => {
+describe(scoreDrops, () => {
+	test('puts repeated large losses of a reliable Case before a larger drop', () => {
 		expect.assertions(1);
-		const cases = [summary('smaller', [1, 0], [1, 0.9]), summary('larger', [1, 1], [1, 1, 0])];
-		const pin = {
-			cases: {
-				smaller: { runs: 5, total: 4, details: DETAILS },
-				larger: { runs: 3, total: 3 },
-			},
-		};
-
-		expect(passDrops({ cases, pin })).toMatchObject([
-			{
-				id: 'smaller',
-				reference: 'Pin',
-				from: { passes: 3, runs: 5 },
-				to: { passes: 1, runs: 2 },
-				lostMajority: true,
-			},
-			{ id: 'larger', reference: 'Baseline', lostMajority: false },
+		const cases = [
+			summary('larger', [0.8, 0.8, 0.8], [0, 0, 0]),
+			summary('repeated', [1, 1, 1, 1], [0.5, 0.5, 0.5, 1]),
+		];
+		const runs = [
+			...runsOf('larger', [0.8, 0.8, 0.8], [0, 0, 0]),
+			...runsOf('repeated', [1, 1, 1, 1], [0.5, 0.5, 0.5, 1]),
+		];
+		const drops = scoreDrops({ cases, runs });
+		expect(drops.map(({ id, baseline }) => [id, baseline?.isRepeated])).toStrictEqual([
+			['repeated', true],
+			['larger', false],
 		]);
 	});
 
-	test('ignores missing evidence on either side and equal pass rates at different depths', () => {
+	test('pairs the scores of the Attempts that both Conditions ran', () => {
+		expect.assertions(1);
+		const [drop] = scoreDrops({
+			cases: [summary('refund', [1, 0.75], [0.25])],
+			runs: runsOf('refund', [1, 0.75], [0.25]),
+		});
+		expect(drop).toMatchObject({
+			to: 0.25,
+			baseline: {
+				from: 0.875,
+				change: -0.625,
+				pairs: [{ attempt: 1, baseline: 1, plugin: 0.25 }],
+			},
+			reached: { baseline: { completed: 2, finished: 2 } },
+		});
+	});
+
+	test('reads the pinned mean and ignores equal or missing scores', () => {
 		expect.assertions(1);
 		const cases = [
+			summary('pinned', [], [0.5]),
 			summary('missing', [1], []),
-			summary('empty', [], [0]),
-			summary('equal', [1, 0], [1, 1, 0, 0]),
+			summary('equal', [1, 0], [0.5]),
+			summary('reused', [], [0.5]),
 		];
-		expect(passDrops({ cases })).toStrictEqual([]);
+		const pin = {
+			cases: {
+				pinned: { runs: 4, total: 3, fresh: FRESH },
+				equal: { runs: 0, total: 0, fresh: FRESH },
+				// The Invocation reused a part of the pinned Runs.
+				reused: { runs: 4, total: 4, fresh: { baseline: 0, plugin: 0 } },
+			},
+		};
+		expect(scoreDrops({ cases, runs: [], pin })).toMatchObject([
+			{ id: 'pinned', to: 0.5, pin: { from: 0.75, change: -0.25 } },
+		]);
 	});
 });
 
@@ -217,6 +275,7 @@ describe(pluginReadings, () => {
 				a: {
 					runs: 5,
 					total: 3,
+					fresh: FRESH,
 					details: {
 						...DETAILS,
 						triggers: {
@@ -277,4 +336,22 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 			comparisons: [],
 		},
 	};
+}
+
+interface PairedRun extends Pick<InterruptedRun, 'case' | 'condition' | 'attempt'> {
+	readonly status: 'completed';
+	readonly score: number;
+}
+
+function runsOf(id: string, baseline: readonly number[], plugin: readonly number[]) {
+	const runs: PairedRun[] = [];
+	for (const [condition, scores] of [
+		['baseline', baseline],
+		['plugin', plugin],
+	] as const) {
+		for (const [index, score] of scores.entries()) {
+			runs.push({ case: id, condition, attempt: index + 1, status: 'completed', score });
+		}
+	}
+	return runs;
 }
