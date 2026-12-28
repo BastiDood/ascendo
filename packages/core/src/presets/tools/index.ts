@@ -46,6 +46,9 @@ interface RuntimeTools extends Readonly<Partial<Record<Runtime, string>>> {
 	readonly name?: never;
 }
 
+/** The tool of each Runtime. A Runtime can have any name. */
+type ToolsByRuntime = ReadonlyMap<string, string | undefined>;
+
 type ToolTarget = string | RuntimeTools | ServerTarget;
 
 interface Outcomes<Occurrence> {
@@ -87,7 +90,7 @@ class ToolSelection<Input> {
 		this.#target = target;
 		const identity =
 			typeof target !== 'string' && typeof target.server === 'undefined'
-				? target
+				? new Map(Object.entries(target))
 				: new ResolvedTool(target);
 		this.requested = agentTool('requested', identity, input);
 		this.completed = agentTool('completed', identity, input);
@@ -172,7 +175,7 @@ function receivedTool<Input, Result>(
 
 function agentTool<Phase extends AgentPhase, Input>(
 	phase: Phase,
-	identity: RuntimeTools | ResolvedTool,
+	identity: ToolsByRuntime | ResolvedTool,
 	input: Expected<Input> | undefined,
 ) {
 	const sources = identity instanceof ResolvedTool ? [trace] : [trace, runtime];
@@ -193,10 +196,10 @@ function agentTool<Phase extends AgentPhase, Input>(
 	}));
 }
 
-function resolveTool(target: RuntimeTools, { runtime }: Pick<GradeContext, 'runtime'>) {
-	const name = target[runtime];
+function resolveTool(tools: ToolsByRuntime, { runtime }: Pick<GradeContext, 'runtime'>) {
+	const name = tools.get(runtime);
 	return typeof name === 'undefined'
-		? { unavailable: `No tool of \`${runtime}\` is mapped for ${mappedNames(target)}.` }
+		? { unavailable: `No tool of \`${runtime}\` is mapped for ${mappedNames(tools)}.` }
 		: new ResolvedTool(name);
 }
 
@@ -220,10 +223,10 @@ class ResolvedTool implements ToolIdentity {
 	}
 }
 
-function mappedNames(target: RuntimeTools) {
-	const names = Object.values(target)
+function mappedNames(tools: ToolsByRuntime) {
+	const names = tools
 		.values()
-		.filter(value => typeof value !== 'undefined')
+		.filter(name => typeof name !== 'undefined')
 		.map(name => `\`${name}\``)
 		.toArray();
 	return names.length === 0 ? 'the selected tool' : names.join(' or ');

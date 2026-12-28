@@ -339,6 +339,16 @@ describe('causal order', () => {
 		expect(value).toBeNull();
 		expect(rationale).toContain('`codex`');
 	});
+
+	test('finds no tool for a Runtime that has the name of an inherited property', async () => {
+		expect.assertions(1);
+
+		const { requested } = tool({ claude: 'Bash' });
+		const { value } = await requested
+			.times(0)
+			.evaluate(context([asked('main', 'read', 1)], { runtime: 'constructor' }));
+		expect(value).toBeNull();
+	});
 });
 
 /** The call of the main agent that starts a subagent. */
