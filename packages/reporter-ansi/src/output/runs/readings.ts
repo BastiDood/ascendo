@@ -1,6 +1,6 @@
+import { formatRate } from '@ascendo/format';
 import { pluginReadings, type PluginReading, type Report } from '@ascendo/reporter';
 
-import { rateText } from '#output/cells.ts';
 import type { Paint } from '#output/table.ts';
 
 /** Group readings by Case so long names do not widen every row. */
@@ -15,10 +15,16 @@ export function readingLines({ cases, pin }: Report, paint: Paint) {
 			lines.push(`  ${source} · ${paint(errors > 0 ? 'red' : 'dim', counts)}`);
 			for (const trigger of triggers) {
 				const { firedMean, skippedMean } = trigger;
-				lines.push(
-					triggerLine(trigger, runs, paint),
-					`    Mean When Fired ${rateText(firedMean, '-')} · Mean When Skipped ${rateText(skippedMean, '-')}`,
-				);
+				lines.push(triggerLine(trigger, runs, paint));
+
+				const means: string[] = [];
+				if (typeof firedMean !== 'undefined') {
+					means.push(`Mean When Fired ${formatRate(firedMean)}`);
+				}
+				if (typeof skippedMean !== 'undefined') {
+					means.push(`Mean When Skipped ${formatRate(skippedMean)}`);
+				}
+				if (means.length > 0) lines.push(`    ${means.join(' · ')}`);
 			}
 		}
 	}
@@ -33,6 +39,6 @@ function triggerLine(
 	paint: Paint,
 ) {
 	const suffix = unexpected ? paint('yellow', ' (Unexpected)') : '';
-	const count = samples === 0 ? '-' : `${fired}/${samples}`;
-	return `    \`${label}\`${suffix} · Fired ${count}`;
+	const count = samples === 0 ? '' : ` · Fired ${fired}/${samples}`;
+	return `    \`${label}\`${suffix}${count}`;
 }

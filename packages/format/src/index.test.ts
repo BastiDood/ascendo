@@ -28,7 +28,7 @@ describe('percent format', () => {
 
 	test('shows signed pass rate changes to two decimal places and preserves a measured zero', () => {
 		expect.assertions(4);
-		expect(formatPassRateChange()).toBe('-');
+		expect(formatPassRateChange()).toBe('');
 		expect([0.01, 1 / 3, -0.25, 0].map(change => formatPassRateChange(change))).toStrictEqual([
 			'+1.00%',
 			'+33.33%',
@@ -36,7 +36,7 @@ describe('percent format', () => {
 			'0.00%',
 		]);
 		expect(formatPassCount({ passes: 0, runs: 3 })).toBe('0/3');
-		expect(formatPassCount()).toBe('-');
+		expect(formatPassCount()).toBe('');
 	});
 
 	test('prints a whole percent bare and any other rate with 3 digits', () => {

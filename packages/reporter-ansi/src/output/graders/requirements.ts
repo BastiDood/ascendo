@@ -15,7 +15,7 @@ export function requirementLines(cases: Report['cases'], paint: Paint) {
 				];
 				const suffix = [{ text: decision }, { text: `\`${source}\`` }];
 				if (decision === 'cleared') {
-					rows.push([...prefix, { text: '-' }, { text: '-' }, { text: '-' }, ...suffix]);
+					rows.push([...prefix, { text: '' }, { text: '' }, { text: '' }, ...suffix]);
 					continue;
 				}
 

@@ -7,7 +7,7 @@ test('aligns the retained columns of tables with different widths', () => {
 	const current = prepareTable({
 		header: ['Run', 'Cache', 'Cost'],
 		numeric: [false, true, true],
-		rows: [[{ text: 'Plugin' }, { text: '-' }, { text: '5' }]],
+		rows: [[{ text: 'Plugin' }, { text: '' }, { text: '5' }]],
 	});
 	const pinned = prepareTable({
 		header: ['Run', 'Cost', 'Change'],

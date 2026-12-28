@@ -3,8 +3,8 @@ import { formatChange, formatRate, percentChangeSign } from '@ascendo/format';
 import type { Cell } from './table.ts';
 
 /** An unknown rate stays blank. */
-export function rateText(rate: number | undefined, absent = '') {
-	return typeof rate === 'undefined' ? absent : formatRate(rate);
+export function rateText(rate: number | undefined) {
+	return typeof rate === 'undefined' ? '' : formatRate(rate);
 }
 
 export function changeCell(delta: number | undefined, format = deltaText) {

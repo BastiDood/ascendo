@@ -58,5 +58,5 @@ export function wentOn(marks: Iterable<MessageMark>) {
 				break;
 		}
 	}
-	return sent === 0 ? '-' : `${went}/${sent}`;
+	return sent === 0 ? '' : `${went}/${sent}`;
 }

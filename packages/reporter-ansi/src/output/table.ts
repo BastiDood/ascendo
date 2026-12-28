@@ -67,14 +67,9 @@ export function prepareTable(table: Table) {
 function withoutEmptyColumns({ header, numeric, rows }: Table) {
 	const kept = header.reduce<number[]>((filled, _, column) => {
 		if (
-			rows.some(row => {
-				switch (row[column]?.text ?? '') {
-					case '':
-					case '-':
-						return false;
-					default:
-						return true;
-				}
+			rows.some(({ [column]: cell }) => {
+				const { text = '' } = cell ?? {};
+				return text.length > 0;
 			})
 		) {
 			filled.push(column);

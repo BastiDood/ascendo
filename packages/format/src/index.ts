@@ -61,7 +61,7 @@ export { formatPassRateChange as formatGain };
 
 /** Signed pass rate changes keep two decimal places throughout a Grader column. */
 export function formatPassRateChange(change?: number) {
-	return typeof change === 'undefined' ? '-' : PERCENT_CHANGE_FORMAT.hundredths.format(change);
+	return typeof change === 'undefined' ? '' : PERCENT_CHANGE_FORMAT.hundredths.format(change);
 }
 
 /** Both percentage formats round a change below half a hundredth of a percent to zero. */
@@ -85,7 +85,7 @@ function percentText(value: number, { whole, tenths, hundredths }: PercentFormat
 
 /** A missing sample has no pass rate. */
 export function formatPassCount(count?: { readonly passes: number; readonly runs: number }) {
-	return typeof count === 'undefined' || count.runs === 0 ? '-' : `${count.passes}/${count.runs}`;
+	return typeof count === 'undefined' || count.runs === 0 ? '' : `${count.passes}/${count.runs}`;
 }
 
 export function formatCount(value: number) {

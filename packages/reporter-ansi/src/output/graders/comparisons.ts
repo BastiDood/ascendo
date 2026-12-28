@@ -22,7 +22,7 @@ export function comparisonLines(cases: Report['cases'], paint: Paint) {
 				{ text: `\`${id}\`` },
 				{ text: `\`${grader}\`` },
 				{ text: policyLabel(policy) },
-				{ text: limit === null ? '-' : `${limit.passes}/${limit.per}` },
+				{ text: limit === null ? '' : `${limit.passes}/${limit.per}` },
 				comparisonChange(comparison),
 				{ text: decision },
 				{ text: comparisonNote(comparison) },
@@ -42,7 +42,7 @@ export function comparisonLines(cases: Report['cases'], paint: Paint) {
 }
 
 function comparisonChange(comparison: ComparisonDecision) {
-	if (!('change' in comparison) || typeof comparison.change === 'undefined') return { text: '-' };
+	if (!('change' in comparison) || typeof comparison.change === 'undefined') return { text: '' };
 
 	const { lower, upper } = comparison.change;
 	return lower === upper
