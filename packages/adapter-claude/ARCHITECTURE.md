@@ -4,7 +4,7 @@ Claude Code loads the Plugin Copy in place. Marketplace entries can change what 
 
 ## Settings
 
-The Harness takes optional `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`.
+The Harness takes optional `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, `allowedDomains`, and `experimentalEnvScrubbing`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`.
 
 Agent Sessions default to `claude-sonnet-5-6` with `medium` effort. Votes default to `claude-haiku-5-5` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Claude Harness, the options of that Harness can override `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for Votes. Votes keep their fixed built-in tools.
 
@@ -53,7 +53,9 @@ Skills and agents have separate namespaces. A full `<plugin>:<name>` can include
 
 ## Isolation
 
-`ANTHROPIC_API_KEY` takes precedence over `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Missing credentials fail before a Session. Subprocess scrubbing keeps credentials out of shell commands and hooks. Private profiles, disabled project settings and memory, and disabled feature flags and refusal fallback keep host state and alternative models out of the comparison.
+`ANTHROPIC_API_KEY` takes precedence over `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Missing credentials fail before a Session. Private profiles, disabled project settings and memory, and disabled feature flags and refusal fallback keep host state and alternative models out of the comparison.
+
+Only the Harness can set `experimentalEnvScrubbing`. It applies to its agent Sessions and Votes. The default is `false`. Plugin hooks can then inherit `ANTHROPIC_API_KEY` outside the shell sandbox. Enabling [subprocess environment scrubbing](https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes) removes the selected credential from subprocess environments. On Linux the scrub can [create empty files](https://github.com/anthropics/claude-code/issues/78072) such as `.env` and `package.json` before the prompt. These files can affect the reply, Evidence, and Resume Data. Their names and sizes cannot distinguish them from legitimate outputs. The switch controls the environment of new Sessions only. It stays out of the Chain Key and Vote digests. Changing it can reuse earlier replies and Votes.
 
 The SDK replaces the environment of the process. Agent Sessions and Votes inherit `PATH` for executable discovery. Linux needs it to locate `bwrap` and `socat`. Unix also inherits `SHELL` when set. Native Windows inherits `SystemRoot`, `ComSpec`, `PATHEXT`, and `CLAUDE_CODE_GIT_BASH_PATH` for shell discovery. No other host variables pass through.
 

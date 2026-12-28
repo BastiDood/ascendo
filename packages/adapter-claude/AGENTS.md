@@ -12,7 +12,7 @@ This package is the Harness of Claude Code. It derives the Plugin Scope of each 
 ## Sessions
 
 - The `tool()` helper of the Agent SDK accepts only Zod shapes. Serve each Tool through the request handlers of the MCP server instead. Its schemas are already JSON Schema.
-- `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every Session in the permission mode `default`, whatever `permissionMode` says. Set the permission mode on the query before you send the prompt.
+- With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` every Session starts in `default` regardless of `permissionMode`. Set the permission mode on the query before you send the prompt.
 - Keep `excludeDynamicSections` off. It moves the context of the Session into the first user message, where Claude Code never puts it.
 - Pass only the selected credential and the variables listed for executable discovery in the architecture. A desktop app puts account data into the environment of the host.
 - Put the Plugin roots into `permissions.blockReadsExemptPaths`, never into `permissions.additionalDirectories`. A working directory changes the system prompt. It also opens the Plugin Copy to writes.

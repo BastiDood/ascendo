@@ -106,7 +106,7 @@ multiplying quantity by unit price. FAIL otherwise.
 
 `asc` does not load `.env` files on its own. Rely on the native `--env-file` flag of the runner.
 
-- Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (via `claude setup-token`) for Claude Code.
+- Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (via `claude setup-token`) for Claude Code. Plugin hooks can inherit `ANTHROPIC_API_KEY` by default. See [subprocess environment scrubbing](https://ascendo.run/docs/claude-code/#credentials) before you run a Plugin.
 - Set `CODEX_API_KEY` for Codex.
 
 ```sh
