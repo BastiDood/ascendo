@@ -545,14 +545,23 @@ function sanitize(name: string) {
 	let sanitized = '';
 	for (let index = 0; index < name.length; ++index) {
 		const unit = name.charAt(index);
-		const kept =
-			(unit >= 'a' && unit <= 'z') ||
-			(unit >= 'A' && unit <= 'Z') ||
-			(unit >= '0' && unit <= '9') ||
-			'_-'.includes(unit);
-		sanitized += kept ? unit : '-';
+		sanitized += isKept(unit) ? unit : '-';
 	}
 	return sanitized;
+}
+
+function isKept(unit: string) {
+	switch (unit) {
+		case '_':
+		case '-':
+			return true;
+		default:
+			return (
+				(unit >= 'a' && unit <= 'z') ||
+				(unit >= 'A' && unit <= 'Z') ||
+				(unit >= '0' && unit <= '9')
+			);
+	}
 }
 
 function promptOf(plugin: string, { anchor, leaf, attributes: { name, hooks } }: Prompt) {
