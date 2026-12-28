@@ -3,6 +3,7 @@ import { assertion, pass } from '@ascendo/core/presets';
 
 import type { Case, CaseFields, Judge, NamedGrader } from './case.ts';
 import { discoveredCheck } from './check.fixture.ts';
+import { graderSetOf } from './shape.ts';
 
 const SETTINGS = {
 	weight: 1,
@@ -20,12 +21,7 @@ export interface CaseFixture extends Partial<CaseFields> {
 }
 
 /** A Case with one passing Grader unless the test gives its own. */
-export function caseOf({
-	graders: [grader, ...graders] = [],
-	judges: [judge, ...judges] = [],
-	after,
-	...fields
-}: CaseFixture = {}): Case {
+export function caseOf({ graders = [], judges = [], after, ...fields }: CaseFixture = {}): Case {
 	const own = {
 		id: 'refund',
 		directory: '+cases/refund',
@@ -39,14 +35,9 @@ export function caseOf({
 	} as const;
 	const start = typeof after === 'undefined' ? {} : { after };
 
-	return typeof judge === 'undefined'
-		? { ...own, ...start, graders: [grader ?? checkOf('answer.ts'), ...graders], judges }
-		: {
-				...own,
-				...start,
-				graders: typeof grader === 'undefined' ? [] : [grader, ...graders],
-				judges: [judge, ...judges],
-			};
+	return graders.length === 0 && judges.length === 0
+		? { ...own, ...start, graders: [checkOf('answer.ts')], judges }
+		: { ...own, ...start, ...graderSetOf(own.id, { graders, judges }) };
 }
 
 export function checkOf(id: string, grader: Partial<NamedGrader['grader']> = {}) {

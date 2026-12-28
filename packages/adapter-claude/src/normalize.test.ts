@@ -1,7 +1,7 @@
 import type { ServerTool } from '@ascendo/core';
 import type { SessionRecord } from '@ascendo/core/harness';
 import type { JsonObject } from 'type-fest';
-import { expect, test } from 'vitest';
+import { assert, expect, test } from 'vitest';
 
 import { decode, type ClaudeEntry, type Fact } from './entries.ts';
 import { claudeActivity } from './normalize.ts';
@@ -239,7 +239,9 @@ test('keeps the names of loaded tools and points to the image that a read return
 		log: [decode(read), decode(value)],
 		tools: [],
 	});
-	const [[path, bytes] = []] = blobs;
+	const [blob] = blobs;
+	assert(typeof blob !== 'undefined');
+	const [path, bytes] = blob;
 	expect(records).toMatchObject([
 		{ kind: 'request' },
 		{
@@ -252,7 +254,7 @@ test('keeps the names of loaded tools and points to the image that a read return
 			],
 		},
 	]);
-	expect(path?.endsWith('.png')).toBe(true);
+	expect(path.endsWith('.png')).toBe(true);
 	expect(String(bytes)).toBe('hello');
 });
 

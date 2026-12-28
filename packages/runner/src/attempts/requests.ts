@@ -37,12 +37,15 @@ export function requestsFor(
 		({ role }) => role,
 	);
 	for (const role of ROLES) {
-		const [first, ...others] = byRole.get(role) ?? [];
+		const selected = byRole.get(role);
+		if (typeof selected === 'undefined') continue;
+
+		const [first, ...others] = selected;
 		if (typeof first === 'undefined') continue;
 
 		let attempts = 0;
 		const own = new Map<number, number>();
-		for (const { id, index } of [first, ...others]) {
+		for (const { id, index } of selected) {
 			const count = runs.get(id) ?? 0;
 			if (count > 0) own.set(index, count);
 			attempts = Math.max(attempts, count);
