@@ -1,6 +1,6 @@
 # Suite Discovery
 
-This subsystem reads the Suite and resolves its configuration before Ascendo plans any Runs.
+This subsystem reads the Suite and resolves its configuration before Ascendo plans any Runs. Read the [subsystem architecture](./ARCHITECTURE.md) before changing the Suite layout, inheritance, or discovery checks.
 
 - Every layer must declare each inherited setting as a required field in its input interface. The layer immediately above supplies its effective value. Never reach past the parent to look up a default.
 - Only authored overrides may be optional. Apply the default once at the outermost layer. Each layer passes its local override to the next layer when present. Only omission inherits.

@@ -12,66 +12,15 @@ File locks of SQLite keep the commands of one checkout apart. Only SQLite opens 
 | Checkout | `.ascendo/+lock`                      | `asc clean`                                                                    | exclusive | from before it lists anything until after its last deletion                                 |
 | Chain    | `+local/+locks/<harness>/<chain-key>` | one step of a Conversation in one Condition. The key is that of the Root Case. | exclusive | from the read of its Attempts until the Sessions and grades of the step are stored          |
 
-- `asc run`, `asc pin list`, and readers of reports wait for an exclusive holder to release the checkout.
-- `asc list`, `asc clean`, and Pin writers fail at once if another command holds the checkout.
-- A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request for the checkout blocks the event loop for about 31 ms. SQLite refuses the lock of a Chain within a millisecond because no reader shares it. Hundreds of Conversations can thus wait at the same time.
-- Each step of the Scheduler takes the lock of the Root Case of a Conversation before it reads the Store. The Chain Key of each message covers the one before. One lock thus guards every Chain of the Conversation. The step releases it after its Sessions and grades settle. The lock is free between two steps. Two Invocations could otherwise each hold a Conversation that the other one needs for its next step.
-- An Invocation reads the Chain right after each grant. The first grant of `--refresh` deletes the old Attempts inside it. A later grant, such as that of the next step, applies the reuse rule again to the Attempts that another Invocation stored meanwhile and to those of its own.
-- Only `asc clean` deletes the lock file of a Chain. It holds the exclusive lock of the checkout then. No Invocation can hold a lock of a Chain at that time. Nothing deletes the lock file of the checkout.
-- The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
+`asc sync` takes no lock. Shared checkout readers wait for exclusive access to end. Exclusive checkout operations fail immediately when busy. A blocking SQLite timeout would suspend unrelated work on the event loop. Retry outside SQLite. These locks require a local filesystem.
 
-## Order of Operations
+## Race Freedom
 
-Each rule closes one race:
+An inspection or deletion must exclude writers from the first listing to the last move. A run must hold the checkout from its first read through presentation. Otherwise a cleanup can remove a selected Attempt or a run can publish into a Chain already selected for deletion.
 
-- A run takes the lock of the checkout before its first read of the Store. A run that read first could choose an Attempt that a clean then deletes.
-- A run releases the lock of the checkout only after its last write. A run that released it earlier could write into a Chain that a clean is deleting.
-- A clean takes the lock of the checkout before it lists anything. A clean that listed first would delete by a listing that a run has changed since.
+A descendant Chain Key includes the preceding key. One lock on the Root Case therefore covers all branches in the Condition. Read again after each grant. Another Invocation may have supplied all missing work. Apply `--refresh` on the first grant only. Release the lock between steps so two Invocations cannot wait on each other's Conversations.
 
-```mermaid
-sequenceDiagram
-    participant First as asc run
-    participant Lock as .ascendo/+lock
-    participant Clean as asc clean
-    participant Later as later asc run
-    First->>Lock: request shared
-    Lock-->>First: granted
-    Clean->>Lock: request exclusive with no wait
-    Lock-->>Clean: refused
-    Note over Clean: fails with an error
-    First->>Lock: release after the last write
-    Clean->>Lock: request exclusive with no wait
-    Lock-->>Clean: granted
-    Later->>Lock: request shared
-    Lock-->>Later: refused
-    Note over Later: waits 1 s after each refusal
-    Clean->>Lock: release after the last deletion
-    Later->>Lock: request shared
-    Lock-->>Later: granted
-```
-
-Two runs of one Conversation take turns. The second reuses what the first stored:
-
-```mermaid
-sequenceDiagram
-    participant A as asc run A
-    participant Lock as +locks/{harness}/{chain-key}
-    participant Chain as +cache/{harness}/{chain-key}
-    participant B as asc run B
-    A->>Lock: request exclusive
-    Lock-->>A: granted
-    A->>Chain: read the Attempts and find none that agrees
-    B->>Lock: request exclusive
-    Lock-->>B: refused
-    Note over B: waits 1 s after each refusal
-    A->>Chain: store three Attempts and their grades
-    A->>Lock: release after the step
-    B->>Lock: request exclusive
-    Lock-->>B: granted
-    B->>Chain: read the Attempts and find three that agree
-    Note over B: reuses all three
-    B->>Lock: release after the step
-```
+Only exclusive cleanup can delete a Chain lock file. Replacing a file while another process holds it would split the lock. The checkout lock must survive cleanup.
 
 ## Deadlocks
 

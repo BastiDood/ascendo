@@ -2,7 +2,7 @@
 
 An offline evaluation runner for Claude Code and Codex plugins. It fakes each MCP server of a plugin with a SQLite-backed implementation, runs the plugin through a harness adapter, and grades the result.
 
-Read [the architecture](./ARCHITECTURE.md) before you change behavior. Update it in the same change when a decision changes. Each package and some subsystems have an `ARCHITECTURE.md` of their own. The `AGENTS.md` beside it says when to read it.
+Before changing behavior, read [the architecture](./ARCHITECTURE.md) and follow the relevant branch down to the module you are changing. Update the owning document in the same change as the decision.
 
 The "Defined Terms" of the architecture are the required vocabulary of code, comments, documents, and conversation with me. Use those exact terms. Do not substitute synonyms such as "fingerprint" for a digest, "plugin model" for the Plugin Scope, "cache entry" for an Attempt, or "experiment" for a Case.
 
@@ -14,16 +14,16 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 
 ## Documentation
 
-- Keep every `ARCHITECTURE.md` at the level of systems and their data flow. Name no source file, function, type, or error class. Such names go stale. Their behavior belongs in the JSDoc beside the code.
+- Make each `ARCHITECTURE.md` sufficient to reason about its module given only the architecture of its ancestors. Assume that context. Never repeat it or send the reader elsewhere to recover it.
+- Give each decision one owner. Keep local decisions in the narrowest module that needs them. Put shared assumptions, contracts, and data flow at the lowest common ancestor of the consumers. The parent explains how its children cooperate and links directly to each child's architecture.
+- Link down one level of the architecture at a time. Skip directories without architecture. Never traverse a parent, refer to a sibling document, or disguise either with a repository path or URL. Local anchors and external sources are fine.
+- Explain the constraints behind a design, the alternatives they rule out, the limits of the guarantee, and why the design works. Preserve correctness arguments and counterexamples. For a possible optimization, say what evidence or capability would justify it. Distinguish deferred work from exclusions by design.
+- Omit anything a reader can readily learn from the code. Keep implementation details in JSDoc. Never cite implementation files, functions, types, or error classes. Keep externally observable names where they define a contract, such as Suite files, settings, Store paths, commands, flags, and report fields.
 - Match the style of the existing text. Headings, table headers, and row labels are in Title Case with lowercase prepositions. Questions, full sentences, and diagram text are in sentence case.
 - Write bold lead-ins in sentence case. In Title Case, a reader could take one for a Defined Term. A Defined Term within a lead-in keeps its capitals.
-- Treat the `ARCHITECTURE.md` files as a hierarchy. Each one assumes that the documents of its parent directories are already loaded. Repeat nothing from them.
-- An `ARCHITECTURE.md` may link only to a document below its own directory. It never links to a parent or a sibling. State a needed fact of a sibling instead.
-- Move a section into the directory of the subsystem that owns it when only that subsystem needs it. Link to it from the parent.
-- Keep the product contract in the architecture: the files of a Suite, the front matter and configuration keys, the paths below `.ascendo/`, the commands and flags of `asc`, and the report fields.
 - An `AGENTS.md` opens with the scope of its directory in one or two sentences. It then says when to read the `ARCHITECTURE.md` beside it. Everything else in it is a gotcha that an agent must not fall into. Put each gotcha in the `AGENTS.md` of the directory that it applies to.
 - An `AGENTS.md` repeats nothing of a parent `AGENTS.md` and cites no parent or sibling document. A harness that loads it has already loaded its parents.
-- Describe only the current state. Write no history and no migration notes. Ascendo has public `0.x` releases. Until `1.0`, a change may still break the Store, its layout, and every contract.
+- Describe the current design. Write no history or migration notes. Ascendo has public `0.x` releases. Until `1.0`, a change may still break the Store, its layout, and every contract.
 
 ## Code
 

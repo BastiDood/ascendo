@@ -1,43 +1,29 @@
 # Scoring
 
-This subsystem turns the Grader scores of the Runs into scores and Verdicts. The Scheduler asks it after each Attempt whether a Role has its Verdict.
+The question is the mean Change across Cases of a Role. A pass rate discards partial credit. Pooling all Runs can overweight Cases that happened to receive more Attempts. Counting replies as independent can overstate the evidence when one failed premise affects a whole Conversation.
 
 ## Scores
 
-- A Grader score is a number from 0 to 1. An Assertion scores one for Pass and zero for Fail or Unavailable. An available Metric keeps its value. An Unavailable Metric scores zero. The summary counts Unavailable results separately. A Judge returns 1 when more than half of its Votes are `PASS`. A tie therefore fails.
-- The Run score is the weighted mean of the Grader scores.
-- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. Enforcement alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
-- A Grader passes in a Run when its score is at or above the threshold of 1. A Run passes when its score is at or above the threshold.
-- An Errored Run is reported. No summary counts it.
-- A Blocked Run of a Target counts with a score of 0 from every Grader of its Case. No Grader of the Case saw a reply. Each Assertion and Metric is Unavailable. A requirement on such a Grader can therefore stay Unresolved. A Blocked Plugin Run itself already fails the command.
-- A Blocked Run of a Canary counts in no summary. An earlier message failed. The Run says nothing about what the Plugin did to the Canary.
-- The report gives the mean score, `pass@k`, and `pass^k` of each Grader, each Case, and each Role. `pass^k` measures reliability: the chance that $k$ Runs all pass.
-- The report gives the Wilson interval of the pass rate of each Condition of each Case.
-- The aggregates of a Role count only the Cases with at least one Counted Run. The report lists the left-out Cases in `excluded`. A summary without a Counted Run has no `mean`.
+A Run scores the weighted mean of its Graders. Full credit is 1. An Assertion earns 1 for Pass. A Metric keeps its value. Unavailable earns zero but remains distinguishable from Fail. A Judge requires a strict majority of `PASS` Votes. A tie fails. A `zeroOnFailure` Grader below full credit zeroes the Run even at weight zero.
+
+Omitting a Blocked Target would select for Conversations that went well. It contributes zero. A Blocked Canary supplies no measurement of the behavior it protects. Its missing score is handled conservatively in the Verdict. Summary means include only Cases with Counted Runs. The report distinguishes the chance of at least one pass in $k$ Runs ([`pass@k`](https://arxiv.org/abs/2107.03374)) from the chance of all $k$ passing ([`pass^k`](https://arxiv.org/abs/2406.12045)). Each Case and Condition has a Wilson interval for its pass rate.
 
 ## Verdicts
 
-The report of either Mode gives one Verdict for each Role that has a Case. It gives none when a Run errored. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass.
+A Role can reach its first decisive result after any complete Attempt. A Role that reaches the limit without one is `INCONCLUSIVE`. This cannot establish absence of an effect. Define the Canary margin $\delta=0.1$.
 
-| Verdict        | Role     | Meaning                                                           |
-| -------------- | -------- | ----------------------------------------------------------------- |
-| `IMPROVED`     | `target` | The Plugin raised the mean score.                                 |
-| `SUSTAINED`    | `canary` | The mean loss is below the margin $\delta$ of 0.1.                |
-| `REGRESSED`    | both     | The Plugin lowered the mean score.                                |
-| `INCONCLUSIVE` | both     | The Attempts prove none of these. It is no evidence of no effect. |
-
-A Verdict describes the Cases of the Suite. More Attempts can reduce uncertainty about those Cases. They cannot reveal failures on starting points that the Suite omits.
+A Verdict describes only the Cases in the comparison.
 
 ### Evidence
 
 Each Attempt compares the Plugin score of a Case with its Baseline score of the same Attempt number. The Runs of one Conversation in one Attempt share replies. They therefore count as one result. For Conversation $g$ with $n_g$ Cases of the Role, let $c_g$ be the mean change of these Cases. The Verdict asks about the mean change over all Cases. Every Case thus counts equally. A longer Conversation weighs more.
 
-The evidence compares the mean change with a bound $m$. These symbols describe it:
+The evidence compares the mean change with a bound $m$. Each Conversation contributes a factor for each stake.
 
 - $s$ is a stake. It is the part that a product bets on each result.
 - $q_s$ is the share of the evidence that starts on stake $s$.
 - $x_g$ is the result of Conversation $g$. It is $\frac{c_g - m}{1 + m}$ in the evidence $E_{>m}$ that the change lies above $m$. It is $\frac{m - c_g}{1 - m}$ in the evidence $E_{<m}$ that it lies below $m$. It is never below -1.
-- $B$ is the mean of the two largest $n_g$ of the Role.
+- $B$ is the mean of the two largest $n_g$ of the Role or the sole size when there is only one Conversation.
 - $b_g = \max(B, n_g)$ is the base of Conversation $g$.
 - $d$ is the mean of all $b_g$.
 - $F_g$ is the factor of Conversation $g$ for one stake.
@@ -45,11 +31,11 @@ The evidence compares the mean change with a bound $m$. These symbols describe i
 
 $$F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d} \qquad E = \sum_s q_s \prod_g F_g$$
 
-The product runs over every Conversation of every Attempt.
+The product runs over every Conversation in every complete Attempt. The share for a stake applies to its entire product.
 
 With Conversations of one size, $b_g = d = n_g$ and $F_g = 1 + s \, x_g$.
 
-A Verdict holds when its evidence reaches 40:
+The decision threshold is 40 in each direction.
 
 | Verdict     | Role     | Evidence    |
 | ----------- | -------- | ----------- |
@@ -57,9 +43,19 @@ A Verdict holds when its evidence reaches 40:
 | `SUSTAINED` | `canary` | $E_{>-0.1}$ |
 | `REGRESSED` | both     | $E_{<0}$    |
 
-If the mean change does not lie above $m$, the sum of $n_g x_g$ has an expected value of at most 0. The sum of $b_g - d$ is 0. The expected factors of an Attempt thus average at most 1. The product of numbers with such a mean is at most 1. The Conversations are independent. The expected product is therefore at most 1 too. No factor is negative. The product then reaches 40 in at most 1 of 40 comparisons. This holds whenever someone reads it. The Scheduler can therefore look after each Attempt without raising the rate of false Verdicts.
+### Why Repeated Looks Are Safe
 
-A stake $s$ says how large an effect the product looks for. A large one proves a large effect with few Attempts. A small one proves a small effect at all. The shares $q_s$ sum to 1:
+For $0\le s\le1$, every factor is nonnegative. The largest Conversation has size at most $2B$ and $B\le d$. Thus $n_g\le b_g\le 2d$. The bound $x_g\ge-1$ gives
+
+$$d F_g \ge (1-s^2)d-s(1-s)b_g \ge (1-s)^2d.$$
+
+Under the null for the upper direction, the conditional expectation of $\sum_g n_g x_g$ given prior Attempts is at most zero. The lower direction reverses the comparison. The adjustments sum to zero since $d$ is the mean base. The expected factors within one complete Attempt therefore average at most one. By conditional independence their product has expectation equal to the product of those expectations. The arithmetic-geometric mean inequality bounds that product by one.
+
+At complete Attempt boundaries each stake therefore gives a nonnegative supermartingale with initial value one. A fixed mixture preserves this property. Ville's inequality bounds the probability of ever reaching 40 by $1/40$ in that direction. This justifies looking after each complete Attempt. It does not justify selecting Cases or stakes after seeing their scores.
+
+### Choice of Stakes
+
+Large stakes can detect a large effect in few Attempts. Smaller stakes preserve sensitivity to small effects. The shares $q_s$ sum to 1.
 
 | Evidence          | Stakes           | Shares               |
 | ----------------- | ---------------- | -------------------- |
@@ -67,11 +63,11 @@ A stake $s$ says how large an effect the product looks for. A large one proves a
 | Canary, $E_{>m}$  | 0.4, 0.7, 0.9, 1 | 0.05, 0.1, 0.15, 0.7 |
 | Canary, $E_{<m}$  | 0.25, 0.6, 0.95  | 0.1, 0.2, 0.7        |
 
-One percent of the shares goes to six smaller stakes. Each one is half of the one before. The parameters came from simulated Suites before any real Suite ran under them. 7 Targets that pass only with the Plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume Conversations with the same number of Cases of the Role.
+One percent of the shares goes to six smaller stakes. Each one is half of the one before. The stakes are fixed from simulated Suites. Fitting them to the measured Runs would invalidate the bound. 7 Targets that pass only with the Plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume Conversations with the same number of Cases of the Role.
 
 ### Uneven Conversations
 
-A Conversation that is longer than the others costs evidence. The loss of its Cases could hide behind many passing single Cases. The Verdict must therefore see it more often. The table gives 40 single Canaries at a pass rate of 99% beside one longer Conversation:
+A Conversation that is longer than the others costs evidence. The loss of its Cases could hide behind many passing single Cases. The Verdict must therefore see it more often. The table gives 40 single Canaries at a pass rate of 99% beside one longer Conversation.
 
 | Cases of the Longer Conversation | `SUSTAINED` within 5 Attempts | Mean Attempts |
 | -------------------------------- | ----------------------------- | ------------- |
@@ -99,26 +95,18 @@ The interval of a Verdict holds every mean change $m$ that neither $E_{>m}$ nor 
 
 ### Against the Pin
 
-A Pin comparison judges each Condition against the pinned mean of each Case with the same evidence. It reads only the Runs that did not end with a pinned Session. The pinned ones would confirm themselves. Nothing starts or stops for this comparison. It therefore reads each new Run once.
+The reference is the pinned Case mean. Use only new Runs and read the whole comparable sample once. This comparison never requests work. A common depth keeps each Case equally weighted. Choose the depth that includes the most Runs. Break ties in favor of more Cases. Use the last Runs so branches of one Conversation stay aligned. The choice uses no score.
 
-Each Case must supply the same number of Runs. The mean change would otherwise describe a different mix of Cases. The comparison picks the number that reads the most Runs. It leaves out the Cases that have fewer. On a tie, it picks the one with more Cases. The choice depends on no score. Each Case supplies its last Runs. The Cases of one Conversation thus read the same Attempts.
-
-The pinned mean is itself a measurement. A smaller loss can be chance. Both Roles are therefore `REGRESSED` only when the loss exceeds $\delta$. They are `IMPROVED` above 0 and `SUSTAINED` above $-\delta$.
+Both Roles use the same non-regression margin. A loss beyond $\delta$ gives `REGRESSED`. A proven gain gives `IMPROVED`. Otherwise a proven Change above $-\delta$ gives `SUSTAINED` if every Case was reached. These bounds treat the reference as fixed. They cannot remove noise in the pinned sample.
 
 ## Assumptions
 
-- **Fixed comparison.** The 2.5% in each direction hold for one Plugin, one set of Cases, and one set of Graders. They do not cover a choice among several edits, Harnesses, or Pins. A reused Attempt supplies no new evidence.
-- **Independent Conversations.** Only Cases with the same Root Case share replies. A provider problem that hits many Runs at once breaks this assumption. No rule can detect it.
-- **One model.** Both Conditions must run on the same model. The model ID is part of the Chain Key. A new ID thus starts new Attempts in both. The digest covers the name and not what it resolves to. An alias such as `opus` moves to newer models. A stored Baseline then compares two models. The documents tell the User to write full IDs. Chettupalli and Dingari simulate a Baseline from an older model. Every rule that they test then admits useless skills in at least 65% of the exams.
+- **Fixed comparison.** The 2.5% bound in each direction applies to one Plugin Set, one set of Cases, and one set of Graders. They do not cover a choice among several edits, Harnesses, or Pins. A reused Attempt supplies no new evidence.
+- **Independent Conversations.** Conditional on earlier Attempts, Conversations are independent and the null bound must still hold for the next Attempt. A provider problem that hits many Runs at once breaks this assumption. No rule can detect it.
+- **One model.** Both Conditions must run on the same model. The model ID is part of the Chain Key. A new ID thus starts new Attempts in both. The digest covers only the name. An alias such as `opus` moves to newer models. A stored Baseline then compares two models. Full IDs reduce this risk. Chettupalli and Dingari simulate a Baseline from an older model. Every rule that they test then admits useless skills in at least 65% of the exams.
 - **Representative Cases.** The mix of Cases determines the question. The author decides how often the Suite asks the same one.
 
-## Flags
-
-`SATURATED` marks a Target whose Runs all pass in both Conditions. A Blocked or an Errored Run prevents it. The Plugin has no room to improve such a Case. A change of 0 leaves the evidence as it is. The Case still lowers the reported mean gain and needs Sessions in both Conditions. As a Canary, it adds evidence for `SUSTAINED` and usually needs no Baseline Run.
-
-## Undecided Roles
-
-More Root Cases help more than more Attempts. An Attempt repeats the same questions. A Root Case adds a new one. Both add results to the evidence. A flaky Canary removes more evidence than several passing ones add.
+A Saturated Target offers no room for improvement. Its zero Change dilutes a positive mean gain. As a Canary it can support `SUSTAINED`. More Attempts reduce uncertainty on the same questions. More Root Cases can also expose failures that the original Suite never asks about.
 
 ## Calibration
 
@@ -128,11 +116,11 @@ Calibration checks cover independent Runs, shared replies, uneven Conversations,
 
 ## Sources
 
-- [Estimating Means of Bounded Random Variables by Betting](https://arxiv.org/abs/2010.09686) (Waudby-Smith and Ramdas, 2024): the products of bounded factors and their intervals.
-- [Sequential Stratified Inference for the Mean](https://arxiv.org/abs/2409.06680) (Spertus et al., 2024): evidence for a weighted mean over independent groups.
-- [Game-Theoretic Statistics and Safe Anytime-Valid Inference](https://arxiv.org/abs/2210.01948) (Ramdas et al., 2023): evidence that holds whenever someone reads it.
-- [Anytime-Valid LLM Leaderboards via Benchmark-weighted and Block-Factorized e-Processes](https://arxiv.org/abs/2609.32248) (Gao et al., 2026): repeated passes over a fixed set of Cases that share replies in groups.
-- [Certifying That an Agent Skill Helps](https://arxiv.org/abs/2611.40028) (Chettupalli and Dingari, 2026): the same kind of evidence for single skills and what a stale Baseline does to it.
-- [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) (Miller, 2024): paired differences and results that depend on each other.
-- [Probable Inference, the Law of Succession, and Statistical Inference](https://doi.org/10.1080/01621459.1927.10502953) (Wilson, 1927): the Wilson interval.
-- [Non-Inferiority Clinical Trials](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/non-inferiority-clinical-trials) (FDA): the non-inferiority margin.
+- [Estimating Means of Bounded Random Variables by Betting](https://arxiv.org/abs/2010.09686) (Waudby-Smith and Ramdas, 2024) covers the products of bounded factors and their intervals.
+- [Sequential Stratified Inference for the Mean](https://arxiv.org/abs/2409.06680) (Spertus et al., 2024) describes evidence for a weighted mean over independent groups.
+- [Game-Theoretic Statistics and Safe Anytime-Valid Inference](https://arxiv.org/abs/2210.01948) (Ramdas et al., 2023) covers evidence that holds whenever someone reads it.
+- [Anytime-Valid LLM Leaderboards via Benchmark-weighted and Block-Factorized e-Processes](https://arxiv.org/abs/2609.32248) (Gao et al., 2026) addresses repeated passes over a fixed set of Cases that share replies in groups.
+- [Certifying That an Agent Skill Helps](https://arxiv.org/abs/2611.40028) (Chettupalli and Dingari, 2026) studies the same kind of evidence for single skills and what a stale Baseline does to it.
+- [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) (Miller, 2024) covers paired differences and results that depend on each other.
+- [Probable Inference, the Law of Succession, and Statistical Inference](https://doi.org/10.1080/01621459.1927.10502953) (Wilson, 1927) derives the Wilson interval.
+- [Non-Inferiority Clinical Trials](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/non-inferiority-clinical-trials) (FDA) discusses the non-inferiority margin.

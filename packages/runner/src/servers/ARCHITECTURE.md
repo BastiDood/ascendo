@@ -1,38 +1,29 @@
 # Fake Servers
 
-This subsystem turns each directory of `+servers/` into a Fake Server. It answers the Tool calls and the Resource reads of a Session.
+A single schema template per Fake Server can serve every Session. Only the database carries mutable state across calls. Modules and imports must be free of side effects at load time. Given the same arguments and starting state, handlers and readers must produce the same result and database changes. Otherwise concurrent Sessions can influence each other and a resumed Session cannot reproduce the state it continues.
 
 ## Databases
 
-Each Fake Server has its own in-memory SQLite database on `node:sqlite`. The Runner creates, seeds, snapshots, and restores it. The database adapter gives the Runner the DDL of `+schema.ts`. It also inserts the rows of a World and wraps the database for user code. Without a database adapter, `db` is the raw SQLite database. Only an adapter can create the tables of `+schema.ts` and insert rows. A `+schema.ts` or a World with rows therefore fails the Invocation without one.
+An adapter supplies the DDL of `+schema.ts` and inserts World rows. Without one, `db` is raw SQLite and neither `+schema.ts` nor seeded rows are available. Optional `+schema.sql` follows generated DDL. It can supply virtual tables, triggers, and comments explaining values to Judges. Store the original definitions with Evidence. Recreating them during grading could describe a different database.
 
-`+schema.sql` is optional. It holds the statements that the schema layer cannot define, such as FTS5 virtual tables and triggers. The Runner executes it after the DDL of `+schema.ts`. Use ordinary SQL comments in `+schema.sql` to document encoded values, units, and field meanings. For example, `-- kind = 7 identifies a library` explains a code that a table definition alone cannot convey. A comments-only file can accompany Drizzle tables in `+schema.ts`. The Runner retains generated statements from template creation in the `ddl` field of each Session. Grading reads these statements from there. It never calls the database adapter again.
+The live database allows data changes, transactions, savepoints, and the FTS5 data version check. It forbids schema changes and attachments. SQL policy enters both handler and Fake Server digests. The Suite decides how to interpret search text. Automatic FTS5 escaping would change Tool semantics.
 
-The template defines the schema before any Tool runs. The live database authorizes queries, row changes, transactions, and savepoints. It also allows the data version check that FTS5 uses. It rejects schema changes and database attachments. The SQL policy contributes to each handler digest and the full Fake Server digest.
+Templates take milliseconds to build and microseconds to copy. A persistent template cache would need evidence that rebuilding matters. Live server forwarding, model-backed handlers, and faults selected by argument values are outside the current design.
 
 ## Tools
 
-Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts` and a handler in `+handler.ts`. Discovery imports both before the Runner reads the Store. Discovery follows static imports from both files. Only a call runs the handler.
+Each `+servers/<server>/<tool>/` separates the advertised `+tool.ts` from private `+handler.ts`. Importing a handler from the manifest would turn implementation edits into catalog edits. The directory supplies `name`. The manifest supplies `description`, `input`, and optional `output`. Schemas support Standard Schema and Standard JSON Schema and advertise objects.
 
-- The manifest in `+tool.ts` holds `description`, `input`, and optionally `output`. The directory supplies `name`. Both schemas implement Standard Schema and Standard JSON Schema.
-- Ascendo advertises the input and output as JSON object schemas. A fault takes precedence over input validation. The handler imports the Tool from `+tool.ts`. Its helper infers the parsed input and the structured result. It returns the handler unchanged. The Tool never imports its handler. Ascendo validates each structured result against the optional output schema.
-- The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP tool definition. Ascendo advertises them in `tools/list` as they are. Claude Code reads the hints in `annotations` for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta` for tool search and the result size limit.
-- An unknown key in `annotations` or `icons` fails the Invocation. Each value in `_meta` must be JSON.
-- The Fake Server does not support tasks. A Tool therefore has no `execution` field.
-- A result is a text, a structured object, a Tool error, a file reference, or a resource link. A handler can also return a list of file references and links. A returned string is one text block. Ascendo does not parse it. A structured value becomes `structuredContent` and its serialized JSON as a text block. The Fake Server reads a referenced file when it answers. The file extension selects the block type: text, image, audio, or embedded resource. A plain object is no result. This prevents confusion between a content block and a row.
-- Ascendo assumes stateless handlers. Violations have undefined behavior.
-  - The same arguments and starting database state must produce the same result and database changes.
-  - The only shared mutable state a handler may read or write is the Session database through `db`. This restriction applies to imported helpers too.
-  - Tool modules and their imports must have no side effects at import time.
+Optional `title`, `annotations`, `icons`, and `_meta` survive advertisement. Unknown annotation and icon keys fail discovery. Metadata values must be JSON. These fields can affect tool selection and permissions. Fake Servers do not support MCP tasks or `execution`.
+
+Dispatch order numbers each Tool's calls from one per Session even when completion order differs. Faults precede validation. Evidence preserves the original arguments. A returned Tool error is evidence of behavior. A thrown exception or invalid result breaks the evaluation. Treating either as a Tool error would ask the agent to work around a broken Suite.
+
+The [MCP result contract](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) distinguishes text, structured values, file content, and resource links. A string stays one text block. Structured results must satisfy the declared output schema and supply both `structuredContent` and serialized text. A plain object is ambiguous between a row and a block. File references resolve when the Tool answers. Block order survives grading.
 
 ## Resources
 
-An optional `+resources.ts` default-exports the Resource catalog of the Fake Server. The Harness advertises `resources/list`, `resources/templates/list`, and `resources/read` for this server.
+`+resources.ts` can supply fixed `resources`, ordered `templates`, and a fallback `read`. Exact URI wins. Each template combines a scheme and authority in `baseUri` with a slash-prefixed `template`. Literal segments need URL encoding. Required path arguments and declared query names determine `params` and `search`. The query name `__proto__` is reserved. Advertised templates must be unique.
 
-- The `resources` map keys each fixed Resource by its exact URI. The entry holds metadata and a `text` or base64 `blob` payload. An exact URI takes precedence over every template.
-- Each entry of `templates` declares its `baseUri`, literal `template`, metadata, and read callback. The base holds the scheme and authority. The template starts with a slash and accepts required named path arguments and declared query parameters. Literal path segments must be URL-encoded. The query name `__proto__` is reserved. Ascendo derives the advertised URI template and the types of `params` and `search` from it. The advertised template strings must be unique.
-- Ascendo tries templates in their declaration order. The first template with valid path and query arguments handles the read. If a template matches the path but rejects the query, Ascendo tries the next template. An undeclared query name invalidates the query even if the decoder drops the name. If no template accepts a claimed path, the Resource is missing. The optional catalog-level `read` receives the original `uri` only when no fixed Resource or template claims it.
-- Resource readers and their imports must be stateless. The same arguments and database snapshot must produce the same content. Loading the catalog must have no side effects.
-- A reader can run synchronously or asynchronously. It returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing Resource. It can carry `mimeType` and `_meta`. A missing result from a selected reader is final. A template reader uses its advertised MIME type if the result omits one. A thrown error or an invalid result ends the Session.
-- Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Conversation. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
-- Discovery validates `+resources.ts` and compiles its templates once. Sessions treat shared listings and fixed Resource bodies as read-only. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key as the rest of the Session.
+The first valid path and query wins. Reject undeclared names before a decoder can discard them. An invalid query can fall through to another template. A claimed path cannot fall through to the catalog reader. A selected reader returning `undefined` establishes absence. Otherwise it returns `text` or a base64 `blob` with optional `mimeType` and `_meta`. The template supplies a missing MIME type.
+
+A reader that needs `db` gets a stable read-only snapshot for that read. It can see earlier Tool changes without mutating them. A URI alone cannot identify private reader inputs. Selective invalidation would need observations of catalog access and all such inputs. Until then Resource inputs affect the entire Fake Server.

@@ -1,17 +1,19 @@
-# Sync
-
-This subsystem writes the files that `asc sync` generates.
+# Suite Types and Sharing
 
 ## Generated Types
 
-TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/+local/+types/`. It augments the registry of servers in `@ascendo/core` with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it. The declaration also references the default export of `+config.ts`. Its `database` determines the type of `db` for Tool handlers, Resource readers, and Graders. Omitting the adapter selects raw SQLite. Without the generated declaration, TypeScript cannot infer a database handle. A change to the adapter needs no new sync.
+TypeScript cannot discover a Suite's directories. `asc sync` generates local declarations for the Fake Server schemas and Tools. The project must include `.ascendo/+local/+types/**/*.d.ts`. Referencing the Suite configuration lets a change of database adapter update the inferred handle without another sync. A change to the inventory needs regeneration.
 
-- The generator does not use the TypeScript API. It lists the server directories and their files. It writes `typeof import(...)` references.
-- The generator uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise, it uses relative paths. The output is inside the project root. TypeScript therefore resolves its subpath imports against the project `package.json`.
-- The project `tsconfig.json` must include `.ascendo/+local/+types/**/*.d.ts`.
-- The types are not committed. `asc sync` rebuilds them in milliseconds.
-- The sync operation fails when the Suite is not a directory.
-- Each sync replaces the generated declaration atomically. If two syncs overlap, the last replacement wins.
-- It also writes two files for Git. Every sync rewrites them. The author does not edit them.
-  - `.ascendo/.gitignore` follows from `--share`.
-  - `.ascendo/.gitattributes` keeps Git from changing line endings in the cache. It also marks the cache as generated. GitHub then collapses it in a diff.
+Project subpath imports take precedence over relative paths. Keeping the output under the project root makes both resolvable. The declarations are cheap to rebuild. Each sync replaces them atomically. Concurrent syncs leave the last complete replacement.
+
+## Sharing Policy
+
+`asc sync --share` rewrites `.ascendo/.gitignore` and `.ascendo/.gitattributes`. Every level retains the Git metadata and Pins. Machine-local output stays private.
+
+| Level                   | Additional Files               | Consequence                                                                                                                          |
+| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `pins`                  | None                           | A teammate can compare with a Pin but must collect their own Runs.                                                                   |
+| `results`               | `+cache/` without `+evidence/` | Reuse remains possible with existing grades. Names, models, timing, and costs remain visible. Quoted text and rationales are absent. |
+| `transcripts` (default) | The entire shared cache        | A teammate can also grade shared Evidence after editing a Grader or rubric. Git history grows fastest.                               |
+
+Explicit inclusion prevents a project ignore pattern such as `*.db` from splitting a Session. Attributes preserve line endings and mark the cache as generated. Cleanup can shrink a checkout. It cannot remove previously committed content from Git history.

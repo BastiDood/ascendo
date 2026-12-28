@@ -1,19 +1,19 @@
 # Suite Contracts
 
-`@ascendo/core` defines the contracts that a Suite author uses to describe a Suite and grade its Runs. The author-facing entry exports configuration, Tools, Resources, Worlds, Graders, and their evidence types. The generated Suite types extend these contracts with the Fake Servers and database of one Suite.
+A Suite can load its own copy of the authoring package. Discovery must recognize a complete Assertion or Metric across package instances. Graders compose Assertions directly. A Metric becomes an Assertion only through a threshold. Otherwise a fraction would have no unambiguous truth value.
 
-- `@ascendo/core/presets` builds Assertions and Metrics over the Evidence of a Session. Only a completed check can grade a Session. The grading contract marks each Assertion and Metric so Discovery can recognize checks across copies of the package. Combinators accept Assertions. A threshold converts a Metric to an Assertion. Custom checks share the same synchronous or asynchronous evaluation contract.
-- `@ascendo/core/harness` defines how a Harness derives a Plugin Scope and receives Fake Servers and Session inputs. It defines the outcomes and Evidence that a Harness returns. The Harness prepares once for all Judges of a graded Session. The Runner supplies definitions and read-only queries for connected Fake Servers with nonblank schema definitions. The Harness exposes database Tools only when the Runner supplies at least one database. Concurrent Votes receive independent prompts, logs, and temporary directories. The Runner supplies the effective settings of each Session. An adapter with separate Vote settings declares the defaults for implicit judging and the settings for explicit selection. A Harness can declare independent scheduling policies for Runs and Votes. By default, the Runs of one Chain take turns. The first Vote of each Judge must then succeed before the others start.
-- `@ascendo/core/database` defines how the database adapter reads a schema, inserts the rows of a World, and wraps SQLite for Suite code. It declares a stable ID and can supply the effective settings that affect database behavior.
+## Evidence Selection
 
-The Runner reads the Suite and executes these contracts. Each Harness adapter defines the behavior of its Harness.
+The Suite supplies its registry of Fake Servers through generated types. Without that registry TypeScript cannot promise a database handle. A check selects the Runtime, trace, Workspace, a named database, or all connected databases. The configured adapter determines the database handle.
+
+A composite declares the union of its children's requirements so discovery can reject an impossible database request before any paid work. Evaluation loads only the branches it visits. A skipped check cannot incur I/O or produce a Grader Error.
 
 ## Assertion Logic
 
-An Assertion or Metric declares its Evidence sources. A custom check names each selected source and its evaluator receives those names and values. The available selections are the trace, the Runtime, the Workspace, one Fake Server database, or a read-only map of all databases in the Server Set. The generated Suite types restrict database names to registered Fake Servers. Without the generated types, no database handle is available to TypeScript. Both database selections use the handle of the configured database adapter or the SQLite database when no adapter is configured. A check with no Evidence selects an empty object.
-
-Negation and a threshold preserve their child's Evidence declarations. Conjunction and disjunction declare the union of their children's sources. Discovery uses those declarations to check named databases against the Server Set before any Run. A leaf loads its sources when it runs. A skipped child loads nothing.
-
 Assertions use Strong Kleene three-valued logic (K3). In the order Fail, Unavailable, Pass, conjunction takes the minimum and disjunction takes the maximum. Negation exchanges Pass and Fail. It preserves Unavailable. Empty conjunction yields Pass. Empty disjunction yields Fail. Distributivity and De Morgan's laws hold. An Assertion or its negation can still be Unavailable.
 
-Evaluation proceeds from left to right. A decisive result skips the remaining checks. A successful conjunction of multiple Assertions summarizes the number that passed. A successful disjunction names the first passing alternative. A single Assertion retains its rationale in either group. Successful negation omits the rejected explanation. A passing threshold reports the measurement and minimum. A decisive failure retains its rationale. Separate lines distinguish missing Evidence or failed alternatives. A Grader Error in an evaluated check propagates. It has no truth value. An inclusive threshold compares an available Metric to a minimum. Even a zero threshold preserves Unavailable.
+Evaluation is left to right. A decisive Fail ends a conjunction. A decisive Pass ends a disjunction. Unavailable alone can do neither. Even a threshold of zero cannot turn an absent measurement into a Pass. A Grader Error in an evaluated branch has no truth value and propagates.
+
+## Adapter Boundaries
+
+A Harness describes how a Plugin can reach a Session before execution and supplies native evidence after it. Separate policies for agent Sessions and Votes let the same Runtime use different models, settings, and scheduling. The database adapter describes the schema, accepts World rows, and exposes typed access. Its stable identity and effective settings let a consumer distinguish database semantics without owning the connection lifetime.

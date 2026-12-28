@@ -1,10 +1,5 @@
 # Listing
 
-`asc list [globs...]` lists each Pending Case once. A Case is pending when a Harness needs a new agent Session in either Condition. This includes Cases that have never run. A Version Mismatch or regrading alone does not require a new agent Session.
+`asc list` must identify work that needs an agent Session without running a Grader or spending a Vote. It follows `lite` scheduling as far as stored facts determine the answer. It assumes the stable temporary directory is available.
 
-The command follows the Scheduler of `asc run lite` over the Store alone. It starts no Session, grades nothing, and writes nothing:
-
-- The first Attempt that the Store cannot finish ends the listing. Its Cases are pending. The scores of a new Session could change what comes after it.
-- A stored reply without a needed score also ends the listing. This includes the score of a Blocking Grader on an earlier reply. Its Case is not pending because `asc run` only grades the reply again. The new score can still ask for more Attempts.
-- It runs no Blocking Grader. An unfinished Attempt counts as ended only when a stored score below one blocked it.
-- It assumes that the next Invocation gets the usual temporary directory.
+The first incomplete Attempt bounds the prediction. A missing reply can establish that a Case is pending. A missing score alone cannot. Regrading a stored reply might block the next message or decide the Role. Only a stored Blocking Grader result can establish that an unfinished branch has ended. A Version Mismatch alone costs no Session.

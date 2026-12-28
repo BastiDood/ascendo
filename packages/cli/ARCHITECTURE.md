@@ -1,10 +1,6 @@
 # The `asc` Command
 
-This package is the command line of Ascendo. It resolves paths relative to the current directory, parses arguments, and renders the reports of the Runner. It holds no rule of its own about Cases, Runs, or Verdicts.
-
-Command registration and help load no Ascendo package. Each action loads the Runner operation and presentation it needs.
-
-Node.js 26.5.0 is the first release with both text imports and the Map methods used to record Suite dependencies. The supported range is `^26.5.0`. The launcher enables Node's `--experimental-import-text` flag for Suite discovery. A process that calls the Runner directly must enable the same flag to import SQL and Markdown.
+The current directory anchors all paths. Options select inputs, scope, and output policy. They cannot override Suite settings. Help and command discovery must work without loading a Suite or optional integrations. Node `^26.5.0` supplies text imports and the dependency tracking primitives. Suite discovery needs `--experimental-import-text`.
 
 ## Commands
 
@@ -12,7 +8,7 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `asc mcp`                    | Start the optional Ascendo MCP server over stdio.                                                                                                              |
 | `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                      |
-| `asc run lite [globs...]`    | Runs the selected Cases until each Role has its Verdict or 3 Attempts.                                                                                         |
+| `asc run lite [globs...]`    | Runs the selected Cases until each Role has its Verdict or the smaller of 3 and `maxRuns` Attempts.                                                            |
 | `asc run full [globs...]`    | Runs the selected Cases until each Role has its Verdict or `maxRuns` Attempts.                                                                                 |
 | `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time. |
 | `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                      |
@@ -23,43 +19,21 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | `asc clean superseded`       | Deletes every Session that the next Invocation would not reuse.                                                                                                |
 | `asc clean transcripts`      | Deletes the Evidence and the Resume Data of every Session. The results stay.                                                                                   |
 
-Each Runner command passes the current directory to the Runner as the project root. Put options after the complete command path. For example, `asc run lite --suite checks --marketplace plugins --refresh plugin tracker` selects the Group `tracker`. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+Each Runner command passes the current directory to the Runner as the project root. Put options after the complete command path. For example, `asc run lite --suite checks --marketplace plugins --refresh plugin tracker` selects the Group `tracker`. `Ctrl+C` aborts the Invocation. A second `Ctrl+C` ends the process as usual.
 
 `--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean list`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
 
 `--refresh <scope>` replaces the stored Attempts of the selected Cases. It also replaces the earlier replies of a Conversation that these Cases continue. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. Without `--refresh` the Invocation reuses what still holds.
 
-`asc sync --share <level>` chooses which files of the cache to commit:
+An omitted glob selects the whole Suite. An unmatched glob fails the Invocation. Subsets and both Modes can reuse each other's Runs. Only a whole-Suite `full` report can become a Pin.
 
-- `pins` takes only the Pins.
-- `results` adds what decides a Verdict without any quoted text.
-- `transcripts` adds the Evidence. It is the default.
+`asc sync --share <level>` selects `pins`, `results`, or `transcripts` (default). The project can persist the choice in `prepare` because each sync rewrites it. `asc clean` alone shows help. Its deletion commands do not ask for confirmation. A commit can propagate the loss of shared Sessions.
 
-The choice belongs in the `prepare` script of the project. Every sync writes it again. The command prints what is ready to commit.
+## Output and Optional Packages
 
-The subcommands of `asc clean` go from what costs nothing to get back to what costs the most. The help of each one names the loss. A team that shares the cache loses the same Sessions with the next commit. No subcommand asks a question. `asc clean` alone prints its help.
+`asc list` writes one Pending Case ID per line in Suite order. An empty selection of Pending Cases succeeds silently. `asc run` sends Pin conflicts and changes in planned totals to standard error. Progress covers all Harnesses. Each terminal report gives an eight-character ID prefix for `asc pin set`. A Pin that mixes Harness versions warrants a warning.
 
-The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive holders. Changes of selection, `asc list`, and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
-
-## Output
-
-`asc mcp` loads `@ascendo/mcp` only when the server starts. If the package or a dependency is missing during import, the command prints installation instructions to standard error and exits with code 1. Other import errors retain their original diagnostics. Standard output is reserved for protocol messages.
-
-The CLI discovers the optional `@ascendo/reporter-html` package at server startup. It supplies the Report App and standalone pages when available. The renderer loads when a client opens a report, reads the App, or reads an HTML Resource.
-
-`asc list` prints the ID of each matching Pending Case once on standard output in Suite order. Each line ends with a newline. An empty list prints nothing and exits with 0.
-
-When the planned total changes, `asc run` announces the new total and the difference on standard error before the next progress line. The notice uses yellow when standard error supports color. The total grows as long as a Role has no Verdict. It spans all Roles and Harnesses.
-
-`asc run` prints a conflict with the Pin on standard error before any Run. It prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin set` takes that prefix.
-
-The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/+local/+html/+harnesses/<harness>/` with the extension `.html`. Its name is that of the JSON report without the fractional seconds. If the package or a dependency is missing during import, the command prints installation instructions to standard error and skips the pages. The renderer must load before any Session starts when the package import succeeds. Other import errors fail the Invocation. The Runner owns the output directory and deletes the pages during `asc clean`.
-
-Each cleanup prints what it deleted, the freed size in decimal units, and the number of deleted Sessions.
-
-`asc pin set` warns when the Pin of a Harness mixes Sessions or Votes of several Harness versions.
-
-An error that ends a command prints as the formatted chain of its causes. The command then exits with 1.
+Missing `@ascendo/reporter-html` leaves terminal reporting available. A broken installed renderer must fail before paid Sessions start. HTML pages use the JSON basename at whole-second precision under `.ascendo/+local/+html/+harnesses/<harness>/`. Missing `@ascendo/mcp` prevents `asc mcp` itself. Diagnostics go to standard error so standard output remains a valid protocol stream.
 
 ## Exit Codes
 
@@ -67,7 +41,7 @@ The first matching row across all Harnesses decides the exit code. The report ke
 
 | Code  | Meaning                                                                                            |
 | ----- | -------------------------------------------------------------------------------------------------- |
-| `130` | Ctrl+C interrupted the Invocation.                                                                 |
+| `130` | `Ctrl+C` interrupted the Invocation.                                                               |
 | `1`   | A command failed, a stop ended a Harness, or a Run is Errored.                                     |
 | `3`   | A Grader requirement failed or a Plugin Run was Blocked. Absolute Plugin failure limits count too. |
 | `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                                     |
