@@ -54,6 +54,7 @@ const HARNESS_SWITCHES = {
 /** What every session of the invocation shares. */
 export interface Sandbox {
 	readonly credentials: Credentials;
+	readonly execution: Readonly<Record<string, string>>;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
 	/** The spellings of a path on this machine, which a stored history leaves out and restores. */
@@ -129,8 +130,6 @@ async function streamSession(
 		prompt,
 		options,
 		sandbox: { credentials, onRateLimit },
-		home,
-		temp,
 		signal,
 		raw,
 		onTotals,
@@ -143,8 +142,8 @@ async function streamSession(
 		permissionMode = 'auto';
 	}
 
-	const config = configOf(home);
-	const directories = [dirname(raw), config];
+	const env = sessionEnvironment(input.sandbox, input);
+	const directories = [dirname(raw), env.CLAUDE_CONFIG_DIR];
 	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));
 
 	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
@@ -175,18 +174,7 @@ async function streamSession(
 				...Object.fromEntries(WATCHED.values().map(event => [event, watch])),
 				...contextHooks(input),
 			},
-			env: {
-				...credentialEnvironment(credentials),
-				...HARNESS_SWITCHES,
-				CLAUDE_CONFIG_DIR: config,
-				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
-				HOME: home,
-				USERPROFILE: home,
-				TMPDIR: temp,
-				TMP: temp,
-				TEMP: temp,
-				CLAUDE_CODE_TMPDIR: temp,
-			},
+			env,
 			plugins: localPlugins(plugins),
 			settings: {
 				...marketplaceSettings(plugins),
@@ -257,6 +245,27 @@ async function streamSession(
 	if (!record.finished) signal.throwIfAborted();
 
 	return record.session;
+}
+
+/** Agent Sessions and Votes share executable discovery. Each keeps its own profile and scratch space. */
+export function sessionEnvironment(
+	{ credentials, execution }: Pick<Sandbox, 'credentials' | 'execution'>,
+	{ home, temp }: Pick<CommonOptions, 'home' | 'temp'>,
+) {
+	const config = configOf(home);
+	return {
+		...execution,
+		...credentialEnvironment(credentials),
+		...HARNESS_SWITCHES,
+		CLAUDE_CONFIG_DIR: config,
+		CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
+		HOME: home,
+		USERPROFILE: home,
+		TMPDIR: temp,
+		TMP: temp,
+		TEMP: temp,
+		CLAUDE_CODE_TMPDIR: temp,
+	};
 }
 
 /** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, which matches the machine of a user. */

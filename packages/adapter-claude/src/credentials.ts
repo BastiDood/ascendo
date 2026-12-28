@@ -42,7 +42,7 @@ export function secretOf(credentials: Credentials) {
 	}
 }
 
-/** The only variables that a session receives from the host. */
+/** Pass only the selected credential to Claude Code. */
 export function credentialEnvironment(credentials: Credentials) {
 	switch (credentials.type) {
 		case 'api-key':

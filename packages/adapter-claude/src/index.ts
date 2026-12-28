@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
+import { executionEnvironment } from './environment.ts';
 import { prepareJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
@@ -78,7 +79,8 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 			const spell = spellIn.bind(null, temp);
 			const credentials = credentialsFrom(env);
 			const machine = { platform: process.platform, temp, hostHome: homedir() };
-			const sandbox = { credentials, onRateLimit, spell, machine };
+			const execution = executionEnvironment(env, machine.platform);
+			const sandbox = { credentials, execution, onRateLimit, spell, machine };
 			return {
 				normalize,
 				agent: runAgent.bind(null, sandbox),
