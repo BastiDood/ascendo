@@ -7,10 +7,8 @@ import { z } from 'zod';
 import {
 	checkHarnessIds,
 	ConflictingJudgeHarnessError,
-	selectHarnesses,
 	DuplicateHarnessError,
 	judgesOf,
-	UnknownHarnessError,
 } from './harnesses.ts';
 import {
 	ConfigModule,
@@ -21,7 +19,7 @@ import {
 	inheritGrader,
 	inheritGrading,
 	inheritJudge,
-	resolveHarnesses,
+	resolveOverrides,
 } from './parse/index.ts';
 
 describe('grader requirements', () => {
@@ -145,6 +143,7 @@ describe('grader requirements', () => {
 		});
 	});
 });
+
 describe('suite defaults', () => {
 	const harness = harnessOf('stub');
 
@@ -231,28 +230,6 @@ describe(checkHarnessIds, () => {
 	});
 });
 
-describe(selectHarnesses, () => {
-	test('selects every configured Harness unless the Case restricts the list', () => {
-		expect.assertions(2);
-		const ids = new Set(['claude', 'codex']);
-		expect(selectHarnesses('Case a', ids).values().toArray()).toStrictEqual([
-			'claude',
-			'codex',
-		]);
-		expect(selectHarnesses('Case a', ids, ['codex']).values().toArray()).toStrictEqual([
-			'codex',
-		]);
-	});
-
-	test('rejects a harness that the suite does not run', () => {
-		expect.assertions(1);
-
-		expect(() => selectHarnesses('Case a', new Set(['claude']), ['codex'])).toThrow(
-			UnknownHarnessError,
-		);
-	});
-});
-
 describe(judgesOf, () => {
 	test('rejects an agent setting in the front matter of a judge', async () => {
 		expect.assertions(1);
@@ -263,7 +240,7 @@ describe(judgesOf, () => {
 		};
 		const harness = { ...harnessOf('agent'), judge };
 		await expect(
-			resolveHarnesses('vote.md', new Map([['judge', { tools: [] }]]), judgesOf([harness])),
+			resolveOverrides('vote.md', new Map([['judge', { tools: [] }]]), judgesOf([harness])),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 

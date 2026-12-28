@@ -25,8 +25,8 @@ import type { Database } from '#database/index.ts';
 import { HarnessId } from '#harness-id.ts';
 import { accepts } from '#schema.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#score/wave.ts';
-import type { NamedTrigger } from '#suite/discover/cases/triggers.ts';
-import { selectHarnesses, type HarnessSection } from '#suite/discover/harnesses.ts';
+import type { FileTrigger, NamedTrigger } from '#suite/discover/cases/triggers.ts';
+import { UnknownHarnessError, type HarnessSection } from '#suite/discover/harnesses.ts';
 
 import { reduceRatio, UNIT_INTERVAL, PASS_RATE_CHANGE, EFFECT_DROP, type Bounds } from './ratio.ts';
 
@@ -63,31 +63,31 @@ export class InvalidOverridesError extends AscendoError {
 	}
 }
 
-/**
- * A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. A
- * Harness without a section has none.
- */
-export async function resolveHarnesses(
+/** Each section holds the overrides of one Harness. A Harness without a section has none. */
+export async function resolveOverrides(
 	file: string,
-	selection: HarnessSelection | undefined,
+	sections: HarnessOverrides | undefined,
 	harnesses: readonly HarnessSection[],
 ) {
-	const ids = new Set(harnesses.values().map(({ id }) => id));
-	const selected = selectHarnesses(file, ids, selection?.keys());
-	const resolved = new Map<string, AdapterSettings>();
-	await Promise.all(
-		harnesses.values().map(async ({ id, overrides }) => {
-			const section = selection?.get(id);
-			if (typeof section === 'undefined') return;
+	if (typeof sections === 'undefined') return new Map<string, AdapterSettings>();
 
-			const result = await overrides['~standard'].validate(section);
-			if (typeof result.issues !== 'undefined') {
-				throw new InvalidOverridesError(file, id, result.issues);
-			}
-			resolved.set(id, result.value);
-		}),
+	const schemas = new Map(harnesses.values().map(({ id, overrides }) => [id, overrides]));
+	return new Map(
+		await Promise.all(
+			sections.entries().map(async ([id, section]) => {
+				const schema = schemas.get(id);
+				if (typeof schema === 'undefined') {
+					throw new UnknownHarnessError(file, id, schemas.keys());
+				}
+
+				const result = await schema['~standard'].validate(section);
+				if (typeof result.issues !== 'undefined') {
+					throw new InvalidOverridesError(file, id, result.issues);
+				}
+				return [id, result.value] as const;
+			}),
+		),
 	);
-	return { selected, overrides: resolved };
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */
@@ -106,10 +106,16 @@ const NamedTrigger = z.strictObject({
 	name: z.string().min(1),
 }) satisfies z.ZodType<NamedTrigger>;
 
-// The skills and the agents that the session of a prompt should fire. An empty list expects none. Without a list, nothing checks that kind.
+const FileTrigger = z.strictObject({
+	plugin: z.string().min(1),
+	path: z.string().min(1),
+}) satisfies z.ZodType<FileTrigger>;
+
+// What the session of a prompt should fire. An empty list expects none. Without a list, nothing checks that kind.
 const Triggers = z.strictObject({
 	skills: z.array(NamedTrigger).exactOptional(),
 	agents: z.array(NamedTrigger).exactOptional(),
+	files: z.array(FileTrigger).exactOptional(),
 });
 
 // Every case states what it measures, so that no verdict rests on a default.
@@ -117,6 +123,7 @@ const CaseRole = z.enum(ROLES);
 
 // Keep every authored ID for lookup. A Zod record silently drops `__proto__`. The `overrides` of the
 // harness parse its section.
+export type HarnessOverrides = z.infer<typeof HarnessOverrides>;
 const HarnessOverrides = z.preprocess(
 	value =>
 		typeof value !== 'object' || value === null || Array.isArray(value)
@@ -124,16 +131,6 @@ const HarnessOverrides = z.preprocess(
 			: new Map(Object.entries(value)),
 	z.map(z.string(), z.record(z.string(), z.unknown())),
 );
-export type HarnessSelection = z.infer<typeof HarnessSelection>;
-const HarnessSelection = HarnessOverrides.transform((sections, { issues }) => {
-	if (sections.size > 0) return sections;
-	issues.push({
-		code: 'custom',
-		input: sections,
-		message: 'Select at least one Harness or omit `harness` to run all.',
-	});
-	return z.NEVER;
-});
 
 // The plugins that a session loads together by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
@@ -251,7 +248,7 @@ const CaseFields = {
 	role: CaseRole,
 	grader: GRADER_OVERRIDES.prefault({}),
 	judge: JUDGE_OVERRIDES.prefault({}),
-	harness: HarnessSelection.exactOptional(),
+	harness: HarnessOverrides.exactOptional(),
 };
 
 const RootPrompt = z.strictObject({ ...CaseFields, ...Root });

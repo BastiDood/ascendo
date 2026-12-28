@@ -31,15 +31,15 @@ import { parentGradingOf } from './cases/groups.ts';
 import { groupCaseFiles, type CaseFiles, type GraderFile } from './cases/index.ts';
 import { linkCases } from './cases/links.ts';
 import { graderSetOf, startOf, type RootState } from './cases/shape.ts';
-import { resolveTriggers, type PluginScopes } from './cases/triggers.ts';
+import { TriggerResolver } from './cases/triggers.ts';
 import { checkHarnessIds, judgesOf, type HarnessSection } from './harnesses.ts';
 import {
 	ConfigModule,
 	GraderModule,
 	GroupConfigModule,
-	type HarnessSelection,
+	type HarnessOverrides,
 	parseSuiteFile,
-	resolveHarnesses,
+	resolveOverrides,
 	JudgeFields,
 	inheritGrader,
 	inheritGrading,
@@ -148,7 +148,9 @@ export async function discoverSuite<Plugin extends DiscoveredPlugin>(
 			config.session.servers,
 		),
 		database: config.database,
-		scopes: new Map(resolved.map(({ plugin: { name }, scopes }) => [name, scopes])),
+		resolver: new TriggerResolver(
+			new Map(resolved.map(({ plugin: { name }, scopes }) => [name, scopes])),
+		),
 	};
 
 	const linked = linkCases<RootState, LoadedCases[number], Case>(
@@ -248,7 +250,7 @@ async function loadCase(
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
 	{ harnesses, judgeHarnesses }: Pick<CaseDefaults, 'harnesses' | 'judgeHarnesses'>,
 ) {
-	const [{ fields, overrides, body, selected }, loadedWorld, loadedGraders, loadedJudges] =
+	const [{ fields, overrides, body }, loadedWorld, loadedGraders, loadedJudges] =
 		await Promise.all([
 			loadMarkdown(suite, prompt, parsePrompt, harnesses),
 			typeof world === 'undefined' ? world : loadWorld(suite, world),
@@ -266,7 +268,6 @@ async function loadCase(
 	return {
 		id,
 		directory: join(suite, '+cases', id),
-		harness: selected,
 		prompt: body,
 		overrides,
 		fields,
@@ -299,7 +300,7 @@ async function loadJudge(
 }
 
 /** Validate file fields before checking each named Harness against its own override schema. */
-async function loadMarkdown<Fields extends { readonly harness?: HarnessSelection }>(
+async function loadMarkdown<Fields extends { readonly harness?: HarnessOverrides }>(
 	suite: string,
 	file: string,
 	parse: (attributes: UnknownRecord) => Fields,
@@ -309,8 +310,8 @@ async function loadMarkdown<Fields extends { readonly harness?: HarnessSelection
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
 	const attrs = parseSuiteFile(file, () => parseFrontMatter(yaml));
 	const fields = parseSuiteFile(file, () => parse(attrs));
-	const { selected, overrides } = await resolveHarnesses(file, fields.harness, harnesses);
-	return { fields, selected, overrides, body: body.trim() };
+	const overrides = await resolveOverrides(file, fields.harness, harnesses);
+	return { fields, overrides, body: body.trim() };
 }
 
 async function importText(suite: string, file: string) {
@@ -351,36 +352,33 @@ type LoadedStart = LoadedCases[number];
 
 /** A root Case resolves its Plugin Set and its World. */
 function beginCase(
-	links: Links,
+	{ known, fallback, servers: available, database, resolver }: Links,
 	{ start: _start, ...loaded }: LoadedStart,
 	{ session, world, workspace }: RootState,
 ) {
 	const owner = `Case \`${loaded.id}\``;
-	const set = pluginSetOf(owner, links.fallback, links.known, session.plugins);
-	const servers = selectServers(owner, links.servers, session.servers);
+	const set = pluginSetOf(owner, fallback, known, session.plugins);
+	const servers = selectServers(owner, available, session.servers);
 	const root: Writable<RootCase> = {
 		...loaded,
 		plugins: set,
-		triggers: triggersOf(links, loaded, set),
-		world: resolveWorld(owner, world, servers, links.database),
+		triggers: resolver.resolve({ owner, plugins: set }, loaded.triggers),
+		world: resolveWorld(owner, world, servers, database),
 	};
 	if (typeof workspace !== 'undefined') root.workspace = workspace;
 	return root;
 }
 
 /** A Case with `after` has the Plugin Set and the World of the one before it. */
-function followCase(links: Links, { start: _start, ...loaded }: LoadedStart, before: Case) {
-	const { plugins, world } = before;
-	const triggers = triggersOf(links, loaded, plugins);
-	return { ...loaded, plugins, triggers, after: before, world } satisfies ContinuingCase;
-}
-
-function triggersOf(
-	{ scopes }: Links,
-	{ id, triggers, harness }: Pick<LoadedStart, 'id' | 'triggers' | 'harness'>,
-	set: readonly string[],
+function followCase(
+	{ resolver }: Pick<Links, 'resolver'>,
+	{ start: _start, ...loaded }: LoadedStart,
+	before: Case,
 ) {
-	return resolveTriggers(`Case \`${id}\``, triggers, { scopes, harnesses: harness }, set);
+	const { plugins, world } = before;
+	const owner = `Case \`${loaded.id}\``;
+	const triggers = resolver.resolve({ owner, plugins }, loaded.triggers);
+	return { ...loaded, plugins, triggers, after: before, world } satisfies ContinuingCase;
 }
 
 export {
@@ -409,14 +407,14 @@ interface CaseDefaults {
 /**
  * What links the Cases: the plugins of the plugin source, the set that applies where
  * a Case names none, the fake servers of the suite, the database adapter that seeds the
- * worlds, and the scope of each plugin for each harness. The scopes resolve the triggers.
+ * worlds, and the resolver of the triggers.
  */
 interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
 	readonly servers: ServerSelection<DigestedServer>;
 	readonly database: DatabaseProvider | undefined;
-	readonly scopes: PluginScopes;
+	readonly resolver: TriggerResolver;
 }
 
 const TextModule = z.object({ default: z.string() });

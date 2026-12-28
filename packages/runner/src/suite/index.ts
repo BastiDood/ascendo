@@ -45,7 +45,7 @@ export interface PreparedHarness {
 	/** Every plugin of the plugin source with its scope for this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ScopedCopy>;
 	readonly graders: GraderDigests;
-	/** Those that this harness runs. */
+	/** The selected Cases. Every harness runs all of them. */
 	readonly cases: readonly Case[];
 	readonly conversations: readonly PlannedConversation[];
 }
@@ -80,15 +80,14 @@ export async function prepareSuite(
 	const harnesses = config.harness.map(harness => {
 		const settings = resolveSettings(harness, { concurrency, votes: judge.votes });
 		const { run } = settings;
-		const own = cases.filter(({ harness: set }) => set.has(harness.id));
 		const copies = scopedFor(plugins, harness.id);
 		return {
 			harness,
 			settings,
 			plugins: copies,
 			graders: { codeDigests: checks, judgeDigests: judgeDigests(settings.judge) },
-			cases: own,
-			conversations: planConversations({ run, plugins: copies, starts }, own),
+			cases,
+			conversations: planConversations({ run, plugins: copies, starts }, cases),
 		} satisfies PreparedHarness;
 	});
 	return { config, cases, harnesses, sources: loaded.plugins };

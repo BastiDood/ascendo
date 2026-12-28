@@ -31,7 +31,6 @@ export function caseOf({
 		directory: '+cases/refund',
 		prompt: 'Refund my last order.',
 		overrides: new Map<string, AdapterSettings>([['stub', {}]]),
-		harness: new Set(['stub']),
 		role: 'target',
 		triggers: { checked: [], expected: [] },
 		world: [],

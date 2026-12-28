@@ -6,7 +6,7 @@ import {
 	InvalidOverridesError,
 	JudgeFields,
 	parsePrompt,
-	resolveHarnesses,
+	resolveOverrides,
 } from './parse/index.ts';
 
 const CLAUDE = {
@@ -16,28 +16,25 @@ const CLAUDE = {
 const CODEX = { ...CLAUDE, id: 'codex' };
 const harnesses = [CLAUDE, CODEX];
 
-describe(resolveHarnesses, () => {
+describe(resolveOverrides, () => {
 	test.for([
-		{ fields: {}, ids: ['claude', 'codex'], expected: [] },
-		{ fields: { harness: { claude: {} } }, ids: ['claude'], expected: [['claude', {}]] },
+		{ fields: {}, expected: [] },
+		{ fields: { harness: {} }, expected: [] },
 		{
 			fields: { harness: { claude: { effort: 'HIGH' } } },
-			ids: ['claude'],
 			expected: [['claude', { effort: 'high' }]],
 		},
 		{
 			fields: { harness: { claude: { effort: 'high' }, codex: {} } },
-			ids: ['claude', 'codex'],
 			expected: [
 				['claude', { effort: 'high' }],
 				['codex', {}],
 			],
 		},
-	])('selects Case Harnesses and resolves overrides %o', async ({ fields, ids, expected }) => {
-		expect.assertions(2);
+	])('resolves the overrides of a Case %o', async ({ fields, expected }) => {
+		expect.assertions(1);
 		const { harness } = parsePrompt({ role: 'target', ...fields });
-		const { selected, overrides } = await resolveHarnesses('a.md', harness, harnesses);
-		expect(selected.values().toArray()).toStrictEqual(ids);
+		const overrides = await resolveOverrides('a.md', harness, harnesses);
 		expect(overrides.entries().toArray()).toStrictEqual(expected);
 	});
 
@@ -50,20 +47,11 @@ describe(resolveHarnesses, () => {
 				judge: { votes: 5 },
 				harness: { [id]: { effort: 'high' } },
 			});
-			const { overrides } = await resolveHarnesses('a.md', harness, [{ ...CLAUDE, id }]);
+			const overrides = await resolveOverrides('a.md', harness, [{ ...CLAUDE, id }]);
 			expect(judge.votes).toBe(5);
 			expect(overrides.get(id)).toStrictEqual({ effort: 'high' });
 		},
 	);
-
-	test('gives an omitted constructor section no overrides', async () => {
-		expect.assertions(1);
-		const { overrides } = await resolveHarnesses('a.md', new Map([['claude', {}]]), [
-			CLAUDE,
-			{ ...CODEX, id: 'constructor' },
-		]);
-		expect(overrides.has('constructor')).toBe(false);
-	});
 
 	test.for(['typo', '__proto__'])(
 		'rejects unknown ID %s in each kind of front matter',
@@ -73,7 +61,7 @@ describe(resolveHarnesses, () => {
 			const parsed = [parsePrompt({ role: 'target', ...fields }), JudgeFields.parse(fields)];
 			await Promise.all(
 				parsed.map(async ({ harness }) => {
-					await expect(resolveHarnesses('a.md', harness, harnesses)).rejects.toThrow(
+					await expect(resolveOverrides('a.md', harness, harnesses)).rejects.toThrow(
 						UnknownHarnessError,
 					);
 				}),
@@ -84,7 +72,6 @@ describe(resolveHarnesses, () => {
 	test.for([
 		{ harness: [] },
 		{ harness: ['claude'] },
-		{ harness: {} },
 		{ harness: { claude: null } },
 		{ claude: {} },
 	])('rejects invalid Case settings %o', fields => {
@@ -95,7 +82,7 @@ describe(resolveHarnesses, () => {
 	test('rejects a section that the Harness does not accept', async () => {
 		expect.assertions(1);
 		await expect(
-			resolveHarnesses('+cases/a/+prompt.md', new Map([['claude', { budget: 5 }]]), [CLAUDE]),
+			resolveOverrides('+cases/a/+prompt.md', new Map([['claude', { budget: 5 }]]), [CLAUDE]),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 });

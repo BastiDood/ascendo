@@ -52,7 +52,7 @@ export interface CaseFields {
 	readonly prompt: string;
 	readonly overrides: Overrides;
 	readonly role: Role;
-	/** The skills and agents of the plugins that every plugin run should fire. */
+	/** What the prompt should use of the plugins on every harness that finds it. */
 	readonly triggers: DeclaredTriggers;
 	/**
 	 * The world for each server that the sessions get. The servers keep suite order. A Case with
@@ -61,8 +61,6 @@ export interface CaseFields {
 	readonly world: readonly ServerStart<DigestedServer>[];
 	/** The plugins that the plugin condition loads, sorted. A Case with `after` loads those of the root Case. */
 	readonly plugins: readonly string[];
-	/** The IDs of the Harnesses that run this Case. */
-	readonly harness: ReadonlySet<string>;
 }
 
 /** It starts its own conversation from its World and its Workspace. */

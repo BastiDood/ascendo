@@ -20,10 +20,11 @@ export class UnknownHarnessError extends AscendoError {
 	readonly owner: string;
 	readonly harness: string;
 
-	constructor(owner: string, harness: string, ids: ReadonlySet<string>) {
+	constructor(owner: string, harness: string, ids: Iterable<string>) {
 		super(
-			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${ids
-				.values()
+			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${Iterator.from(
+				ids,
+			)
 				.map(id => `\`${id}\``)
 				.toArray()
 				.join(', ')}.`,
@@ -69,20 +70,4 @@ export function checkHarnessIds(harnesses: Iterable<Harness>) {
 		if (seen.has(id)) throw new DuplicateHarnessError(id);
 		seen.add(id);
 	}
-}
-
-/** A Case runs on every configured Harness unless it selects a subset. */
-export function selectHarnesses(
-	owner: string,
-	ids: ReadonlySet<string>,
-	selection?: Iterable<string>,
-) {
-	if (typeof selection === 'undefined') return ids;
-
-	const selected = new Set<string>();
-	for (const id of selection) {
-		if (!ids.has(id)) throw new UnknownHarnessError(owner, id, ids);
-		selected.add(id);
-	}
-	return selected;
 }
