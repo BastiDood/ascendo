@@ -2,6 +2,7 @@ import { openUnion, parseListed } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
 const TAG = { type: z.string() };
+type Id = z.infer<typeof Id>;
 const Id = z.string().nullish();
 const InputText = z.looseObject({ type: z.literal('input_text'), text: z.string() });
 const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), text: z.string() });
@@ -27,7 +28,7 @@ const AudioPart = z
  * Codex inlines a file as `data:<media type>;base64,<data>`. Null for any other URL and for an
  * uploaded file, which has an ID instead of bytes.
  */
-function inlineFile(url: z.infer<typeof Id>) {
+function inlineFile(url: Id) {
 	if (typeof url !== 'string') return null;
 
 	const comma = url.indexOf(',');

@@ -196,6 +196,7 @@ function skillFinderOf(
 	}
 }
 
+type Skills = z.infer<typeof Skills>;
 /** `skills` of a manifest or of a marketplace entry. */
 const Skills = z.union([z.string(), z.array(z.string())]).nullish();
 
@@ -218,7 +219,7 @@ function skillPathsOf(plugin: string, value: unknown) {
 }
 
 function parseSkills(value: unknown) {
-	let skills: z.infer<typeof Skills>;
+	let skills: Skills;
 	try {
 		skills = Skills.parse(value);
 	} catch (error) {

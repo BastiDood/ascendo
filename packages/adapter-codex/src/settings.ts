@@ -4,7 +4,7 @@ import { z } from 'zod';
 /** The reasoning efforts that the Codex SDK accepts; a model advertises the ones it supports. */
 const Effort = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
 
-export type CodexVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
+type VoteOverrides = z.infer<typeof VoteOverrides>;
 /** Votes share the model settings only. */
 export const VoteOverrides = z.strictObject({
 	/** A model of the Codex model catalog, such as `gpt-6-luna`. */
@@ -32,3 +32,4 @@ export const Overrides = z.strictObject({
 });
 
 export type CodexSettings = SetRequired<CodexOverrides, 'model' | 'effort'>;
+export type CodexVoteSettings = SetRequired<VoteOverrides, 'model' | 'effort'>;
