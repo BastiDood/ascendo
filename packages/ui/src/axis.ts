@@ -26,6 +26,6 @@ export function axisOf({ min, max, count, format }: AxisRange) {
 }
 
 /** Where a value sits on an axis in percentages of its length. */
-export function positionOf({ domain: [lower, upper] }: Axis, value: number) {
+export function positionOf({ domain: [lower, upper] }: Pick<Axis, 'domain'>, value: number) {
 	return ((value - lower) / (upper - lower)) * 100;
 }

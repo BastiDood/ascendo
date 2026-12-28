@@ -406,7 +406,7 @@ function* serverCalls({ transcript }: Pick<Trace, 'transcript'>, target: ServerT
 	}
 }
 
-function isTool({ mcp }: ToolStep, { server, name }: ServerTarget) {
+function isTool({ mcp }: Pick<ToolStep, 'mcp'>, { server, name }: ServerTarget) {
 	return mcp?.server === server && mcp.tool === name;
 }
 

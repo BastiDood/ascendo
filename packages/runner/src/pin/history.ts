@@ -78,7 +78,12 @@ export function snapshot(name: string) {
 }
 
 /** Publish by hard link. Even an interrupted writer cannot replace a snapshot or expose a partial one. */
-export async function retain(root: string, pin: Pin, { name }: Snapshot, current?: Pin) {
+export async function retain(
+	root: string,
+	pin: Pin,
+	{ name }: Pick<Snapshot, 'name'>,
+	current?: Pin,
+) {
 	const { harness } = pin.run;
 	const directory = dirname(currentPinFile(root, harness));
 	const file = join(directory, name);
@@ -114,7 +119,11 @@ async function readSnapshot(file: string) {
 }
 
 /** The snapshot exists before the single atomic change of selection. */
-export async function selectSnapshot(root: string, harness: string, { name }: Snapshot) {
+export async function selectSnapshot(
+	root: string,
+	harness: string,
+	{ name }: Pick<Snapshot, 'name'>,
+) {
 	const current = currentPinFile(root, harness);
 	await using staged = await stagingFile(root);
 	await writeFile(staged.path, `${name}\n`, { flag: 'wx' });

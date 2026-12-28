@@ -46,7 +46,11 @@ export function agent(name?: string) {
 }
 
 /** A known mismatch rules out a child even when its other fields are missing. */
-function matchesChild(scope: Scope, { id, name, parentId }: AgentInfo, expected?: string) {
+function matchesChild(
+	scope: Scope,
+	{ id, name, parentId }: Pick<AgentInfo, 'id' | 'name' | 'parentId'>,
+	expected?: string,
+) {
 	if (id === scope.trace.main) return false;
 
 	const parent = matchesParent(scope, parentId);

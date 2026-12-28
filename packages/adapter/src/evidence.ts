@@ -167,13 +167,16 @@ export function isoTime(milliseconds: number | null | undefined) {
 	return typeof milliseconds === 'number' ? new Date(milliseconds).toISOString() : null;
 }
 
-export function startPeriod(thread: ThreadDraft, startedAt: string | null | undefined) {
+export function startPeriod(
+	thread: Pick<ThreadDraft, 'periods'>,
+	startedAt: string | null | undefined,
+) {
 	thread.periods ??= [];
 	thread.periods.push(metadata({ startedAt }));
 }
 
 /** An end without a start belongs to work before this session. */
-export function endPeriod({ periods }: ThreadDraft, end: PeriodEnd) {
+export function endPeriod({ periods }: Pick<ThreadDraft, 'periods'>, end: PeriodEnd) {
 	const period = periods?.at(-1);
 	if (typeof period !== 'undefined') Object.assign(period, metadata({ ...end }));
 }
@@ -191,7 +194,10 @@ export function metadata<T extends Record<string, string | number | null | undef
 }
 
 /** Adds one reply of the model to its thread. */
-export function countReply(thread: ThreadDraft, reply: Reply) {
+export function countReply(
+	thread: Pick<ThreadDraft, 'usage' | 'replies' | 'effort' | 'reasoningTokens'>,
+	reply: Reply,
+) {
 	const { model, usage, reasoningTokens, effort } = reply;
 	thread.usage = addUsage(thread.usage ?? {}, model, usage);
 	thread.replies ??= [];

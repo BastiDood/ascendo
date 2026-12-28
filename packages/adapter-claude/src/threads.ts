@@ -31,7 +31,7 @@ export function recordAgent(agents: Map<string, string>, message: Origin) {
 
 /** Keep an unattributed child separate from the main thread. */
 export function threadOf(
-	{ agent_id: id, parent_tool_use_id: parent }: Origin,
+	{ agent_id: id, parent_tool_use_id: parent }: Pick<Origin, 'agent_id' | 'parent_tool_use_id'>,
 	agents: ReadonlyMap<string, string>,
 	main: string | undefined,
 ) {

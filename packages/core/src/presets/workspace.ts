@@ -127,7 +127,7 @@ class Paths {
 		);
 	}
 
-	*#selected({ workspace }: GradeContext) {
+	*#selected({ workspace }: Pick<GradeContext, 'workspace'>) {
 		for (const { path, status } of workspace.changes) {
 			if (typeof this.#status !== 'undefined' && this.#status !== status) continue;
 			if (this.#filters.every(filter => filter(path))) yield path;

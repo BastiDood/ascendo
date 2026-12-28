@@ -21,7 +21,10 @@ export type AgentSelector = 'all' | 'main' | ById | ByName | Delegated;
 export type Selection = 'all' | ReadonlySet<string>;
 
 /** Absent when the trace knows no such agent. */
-export function selectAgents({ agents, main }: Trace, within: AgentSelector) {
+export function selectAgents(
+	{ agents, main }: Pick<Trace, 'agents' | 'main'>,
+	within: AgentSelector,
+) {
 	if (agents.size === 0) return;
 	if (within === 'all') return within;
 
@@ -87,7 +90,11 @@ export function hasGap(
 	);
 }
 
-function affects({ agents, main }: Trace, within: AgentSelector, gap: EvidenceGap) {
+function affects(
+	{ agents, main }: Pick<Trace, 'agents' | 'main'>,
+	within: AgentSelector,
+	gap: EvidenceGap,
+) {
 	if (within === 'all') return true;
 	if (typeof within === 'object' && 'delegated' in within) {
 		return !('agentId' in gap) || gap.agentId !== main;

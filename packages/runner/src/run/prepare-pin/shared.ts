@@ -14,7 +14,7 @@ export class SharedFiles {
 	readonly #realRoot;
 	readonly #plugins: ReadonlyMap<string, LoadedPlugin>;
 	/** The module loader resolves links. Relative paths also agree on the spelling of a drive. */
-	readonly #files = new Memo(async ({ root, files }: LoadedPlugin) => {
+	readonly #files = new Memo(async ({ root, files }: Pick<LoadedPlugin, 'root' | 'files'>) => {
 		const [project, plugin] = await Promise.all([this.#realRoot(), realpath(root)]);
 		return new Set(
 			files.values().map(file => toPosix(relative(project, resolve(plugin, file)))),

@@ -274,7 +274,15 @@ export class TranscriptBuilder {
 	 * Links the call to the agent that it reached. A script can start an agent or send to one without a
 	 * request of the model. That is a step of its own.
 	 */
-	#reach({ threadId, childId, toolUseId: id, timestamp }: ThreadRecord, name: string) {
+	#reach(
+		{
+			threadId,
+			childId,
+			toolUseId: id,
+			timestamp,
+		}: Pick<ThreadRecord, 'threadId' | 'childId' | 'toolUseId' | 'timestamp'>,
+		name: string,
+	) {
 		if (typeof id === 'undefined') return;
 
 		const known = this.#tools.get(id);

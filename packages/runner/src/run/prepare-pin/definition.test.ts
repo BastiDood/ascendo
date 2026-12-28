@@ -347,7 +347,6 @@ async function defined({
 		},
 	};
 	return await caseDefinition(inputs, evalCase, {
-		id: 'ask',
 		digest: start,
 		external: ['world'],
 	});

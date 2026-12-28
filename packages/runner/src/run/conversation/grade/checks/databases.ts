@@ -43,7 +43,7 @@ export class SessionDatabases implements Disposable {
 		this.#handles = handles;
 	}
 
-	#open({ id, database }: Server) {
+	#open({ id, database }: Pick<Server, 'id' | 'database'>) {
 		const client = this.#resources.use(openStoredDatabase(this.#directory, id));
 		return database.handleOf(client);
 	}

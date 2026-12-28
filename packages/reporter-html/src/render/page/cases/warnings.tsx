@@ -60,7 +60,7 @@ export function DisclosedIcon({
 }
 
 /** The text of a warning, then each call and each line of an output that caused it. */
-function warningLabel(text: string, { causes }: Warning) {
+function warningLabel(text: string, { causes }: Pick<Warning, 'causes'>) {
 	const lines = [text];
 	for (const { kind, text } of causes) {
 		lines.push(`${causeLabel(kind)}: ${text.trimEnd()}`);

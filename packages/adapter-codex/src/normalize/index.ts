@@ -203,7 +203,10 @@ class ThreadIndex {
 		return paths;
 	}
 
-	recordSpawn(parentId: string, { childId: id, toolUseId, model }: ThreadRecord) {
+	recordSpawn(
+		parentId: string,
+		{ childId: id, toolUseId, model }: Pick<ThreadRecord, 'childId' | 'toolUseId' | 'model'>,
+	) {
 		if (!this.threads.has(id)) this.gaps.push({ kind: 'missing-transcript', agentId: id });
 
 		const child: ThreadDraft = this.threads.getOrInsert(id, { id });
@@ -249,7 +252,10 @@ interface TurnKind {
 	readonly kind: 'turn';
 }
 
-function recordTurn(thread: ThreadDraft, { turn, timestamp }: Extract<CodexEntry, TurnKind>) {
+function recordTurn(
+	thread: ThreadDraft,
+	{ turn, timestamp }: Pick<Extract<CodexEntry, TurnKind>, 'turn' | 'timestamp'>,
+) {
 	switch (turn.type) {
 		case 'task_started':
 			startPeriod(thread, timestamp);
@@ -301,8 +307,11 @@ type CompletedEntry = Extract<CodexEntry, CompletedKind>;
 
 function* operationRecords(
 	source: RecordSource,
-	{ event: { started_at_ms: startedAt, completed_at_ms: endedAt }, item }: CompletedEntry,
-	{ blobs, written }: ViewedFiles,
+	{
+		event: { started_at_ms: startedAt, completed_at_ms: endedAt },
+		item,
+	}: Pick<CompletedEntry, 'event' | 'item'>,
+	{ blobs, written }: Pick<ViewedFiles, 'blobs' | 'written'>,
 ) {
 	const timed = {
 		...source,

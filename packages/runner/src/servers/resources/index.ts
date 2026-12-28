@@ -85,7 +85,7 @@ export class ServedResources implements ResourceServer {
 
 /** A path claim rules out the raw reader even when every matching template rejects the query. */
 function resolveReader(
-	{ routes, fallback }: ResourceCatalog,
+	{ routes, fallback }: Pick<ResourceCatalog, 'routes' | 'fallback'>,
 	uri: string,
 ): SelectedReader | undefined {
 	let raw: SelectedReader | undefined;

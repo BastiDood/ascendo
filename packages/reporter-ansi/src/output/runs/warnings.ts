@@ -70,7 +70,7 @@ export function* disclosureLines(messages: FinishedRun['messages'], paint: Paint
 }
 
 /** Each call and each line of an output that caused it. */
-function* causeLines({ causes }: Warning, paint: Paint) {
+function* causeLines({ causes }: Pick<Warning, 'causes'>, paint: Paint) {
 	for (const { kind, text } of causes) {
 		for (const line of `${kind === 'call' ? 'Call' : 'Output'}: ${text.trimEnd()}`.split(
 			'\n',

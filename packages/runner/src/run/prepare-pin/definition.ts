@@ -14,7 +14,7 @@ interface DefinitionInputs {
 export async function caseDefinition(
 	inputs: DefinitionInputs,
 	evalCase: Case,
-	{ digest: start, external: imported }: Start,
+	{ digest: start, external: imported }: Pick<Start, 'digest' | 'external'>,
 ) {
 	const { plugins, world } = evalCase;
 	const messages = conversationOf(evalCase);

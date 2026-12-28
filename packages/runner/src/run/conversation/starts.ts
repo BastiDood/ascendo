@@ -48,7 +48,10 @@ export class StartStates {
 	}
 
 	/** A link is copied as what it points at, so that no session reaches a file that the key does not cover. */
-	async #copy({ id, workspace }: Start): Promise<WorkspaceSource | undefined> {
+	async #copy({
+		id,
+		workspace,
+	}: Pick<Start, 'id' | 'workspace'>): Promise<WorkspaceSource | undefined> {
 		if (typeof workspace === 'undefined') return;
 
 		const directory = join(this.#directory, String(this.#copies++));

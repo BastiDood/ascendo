@@ -102,7 +102,7 @@ export async function prepareJudge(
 async function stageEvidence(
 	cwd: string,
 	{ restore, workspaces, conversation, earlier, evidence }: GradedSession,
-	{ blobs, manifest, transcript }: EvidenceFiles,
+	{ blobs, manifest, transcript }: Pick<EvidenceFiles, 'blobs' | 'manifest' | 'transcript'>,
 ) {
 	const workspace = new SessionWorkspace(
 		workspaces,

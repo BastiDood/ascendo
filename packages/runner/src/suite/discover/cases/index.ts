@@ -175,7 +175,7 @@ function caseFilesOf(id: string, files: readonly CaseTreeFile[]) {
 	return evalCase;
 }
 
-function compareIds({ id: a }: GraderFile, { id: b }: GraderFile) {
+function compareIds({ id: a }: Pick<GraderFile, 'id'>, { id: b }: Pick<GraderFile, 'id'>) {
 	return ascending(a, b);
 }
 

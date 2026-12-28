@@ -621,7 +621,7 @@ class ThreadIndex {
 	 * message a human origin. The first message of a subagent is its prompt. A thread that the log does not
 	 * name has none.
 	 */
-	inputMarks({ threadId }: MessageSource, { origin }: MessageEntry['origin']) {
+	inputMarks({ threadId }: Pick<MessageSource, 'threadId'>, { origin }: MessageEntry['origin']) {
 		const { from, runId, kind } = origin ?? {};
 		if (typeof from === 'string') return { sender: from };
 		if (typeof runId === 'string') return this.#runs.get(runId) ?? { sender: runId };
@@ -845,7 +845,10 @@ function earlier(end: string | null | undefined, milliseconds: number | null | u
 }
 
 /** Run IDs sort by launch order within a task. Keep the log itself in emission order. */
-function recordLaunch(launches: Map<string, TaskEntry['origin']>, { taskId, origin }: TaskEntry) {
+function recordLaunch(
+	launches: Map<string, TaskEntry['origin']>,
+	{ taskId, origin }: Pick<TaskEntry, 'taskId' | 'origin'>,
+) {
 	const first = launches.getOrInsert(taskId, origin);
 	if (
 		typeof origin.run_id === 'string' &&
