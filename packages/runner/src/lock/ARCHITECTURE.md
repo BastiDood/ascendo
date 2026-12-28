@@ -2,21 +2,21 @@
 
 File locks of SQLite keep the commands of one checkout apart. Only SQLite opens a lock file. A connection holds its lock in an open transaction. Closing the connection or ending the process releases the lock. The journal of each lock stays in memory. Each lock thus stays one file.
 
-| Lock     | File                                  | Holder                                                                     | Mode      | Held                                                                                        |
-| -------- | ------------------------------------- | -------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| Checkout | `.ascendo/+lock`                      | `asc run`                                                                  | shared    | from before its first read of the Store until after its last write, its HTML pages included |
-| Checkout | `.ascendo/+lock`                      | `asc pin list`                                                             | shared    | through the listing                                                                         |
-| Checkout | `.ascendo/+lock`                      | a reader of the local reports                                              | shared    | through the read                                                                            |
-| Checkout | `.ascendo/+lock`                      | `asc list`                                                                 | exclusive | through the inspection of all Chains                                                        |
-| Checkout | `.ascendo/+lock`                      | Pin writers                                                                | exclusive | through validation and publication of the selection                                         |
-| Checkout | `.ascendo/+lock`                      | `asc clean`                                                                | exclusive | from before it lists anything until after its last deletion                                 |
-| Chain    | `+local/+locks/<harness>/<chain-key>` | one Wave of a Case in one Condition. The key is that of the first message. | exclusive | from the read of its Attempts until the Sessions and grades of the Wave are stored          |
+| Lock     | File                                  | Holder                                                                         | Mode      | Held                                                                                        |
+| -------- | ------------------------------------- | ------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
+| Checkout | `.ascendo/+lock`                      | `asc run`                                                                      | shared    | from before its first read of the Store until after its last write, its HTML pages included |
+| Checkout | `.ascendo/+lock`                      | `asc pin list`                                                                 | shared    | through the listing                                                                         |
+| Checkout | `.ascendo/+lock`                      | a reader of the local reports                                                  | shared    | through the read                                                                            |
+| Checkout | `.ascendo/+lock`                      | `asc list`                                                                     | exclusive | through the inspection of all Chains                                                        |
+| Checkout | `.ascendo/+lock`                      | Pin writers                                                                    | exclusive | through validation and publication of the selection                                         |
+| Checkout | `.ascendo/+lock`                      | `asc clean`                                                                    | exclusive | from before it lists anything until after its last deletion                                 |
+| Chain    | `+local/+locks/<harness>/<chain-key>` | one step of a Conversation in one Condition. The key is that of the Root Case. | exclusive | from the read of its Attempts until the Sessions and grades of the step are stored          |
 
 - `asc run`, `asc pin list`, and readers of reports wait for an exclusive holder to release the checkout.
 - `asc list`, `asc clean`, and Pin writers fail at once if another command holds the checkout.
-- A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
-- Each Wave of a Case takes the lock of its first message before it reads the Store. The Chain Key of each message covers the one before. Two Conversations that share any Chain thus share the first one. One lock guards all of them. The Wave releases it after all its Sessions and grades settle. The lock is free between Waves.
-- An Invocation reads the Chain right after each grant. The first grant of `--refresh` deletes the old Attempts inside it. A later grant, such as that of the Second Wave, applies the reuse rule again to the Attempts that another Invocation stored meanwhile and to those of its own.
+- A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request for the checkout blocks the event loop for about 31 ms. SQLite refuses the lock of a Chain within a millisecond because no reader shares it. Hundreds of Conversations can thus wait at the same time.
+- Each step of the Scheduler takes the lock of the Root Case of a Conversation before it reads the Store. The Chain Key of each message covers the one before. One lock thus guards every Chain of the Conversation. The step releases it after its Sessions and grades settle. The lock is free between two steps. Two Invocations could otherwise each hold a Conversation that the other one needs for its next step.
+- An Invocation reads the Chain right after each grant. The first grant of `--refresh` deletes the old Attempts inside it. A later grant, such as that of the next step, applies the reuse rule again to the Attempts that another Invocation stored meanwhile and to those of its own.
 - Only `asc clean` deletes the lock file of a Chain. It holds the exclusive lock of the checkout then. No Invocation can hold a lock of a Chain at that time. Nothing deletes the lock file of the checkout.
 - The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
 
@@ -50,7 +50,7 @@ sequenceDiagram
     Lock-->>Later: granted
 ```
 
-Two runs of one Chain take turns. The second reuses what the first stored:
+Two runs of one Conversation take turns. The second reuses what the first stored:
 
 ```mermaid
 sequenceDiagram
@@ -65,12 +65,12 @@ sequenceDiagram
     Lock-->>B: refused
     Note over B: waits 1 s after each refusal
     A->>Chain: store three Attempts and their grades
-    A->>Lock: release after the First Wave
+    A->>Lock: release after the step
     B->>Lock: request exclusive
     Lock-->>B: granted
     B->>Chain: read the Attempts and find three that agree
     Note over B: reuses all three
-    B->>Lock: release after the First Wave
+    B->>Lock: release after the step
 ```
 
 ## Deadlocks

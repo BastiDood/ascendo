@@ -46,7 +46,7 @@ The App keeps one state. Each host message is an event that one pure function tu
 
 ## Evaluation Tasks
 
-The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for the first Wave or `full` for all required Waves. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.
+The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for at most 3 Attempts per Case or `full` for at most `maxRuns`. Both stop at the first Verdict of each Role. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.
 
 Pass the returned `taskId` to `tasks/get`. While the Task is `working`, `statusMessage` shows the latest progress across Harnesses. The total changes when more Runs are planned. Each change updates the message even if no Run finished. Polling can skip intermediate updates.
 

@@ -6,11 +6,12 @@ These subsystems document their own contract:
 
 - [Plugins](./src/plugins/ARCHITECTURE.md): the Plugin Source, the manifests, the listed files, the Plugin Copy, and the checks of each Plugin Scope.
 - [Observation](./src/run/conversation/send/capture/observe/ARCHITECTURE.md): how the records of a Session become its Observation.
-- [Scoring](./src/score/ARCHITECTURE.md): the scores, the Verdicts, and the Waves.
+- [Scoring](./src/score/ARCHITECTURE.md): the scores and the Verdicts.
+- [Scheduler](./src/schedule/ARCHITECTURE.md): how many Attempts each Case gets.
 - [Pin](./src/pin/ARCHITECTURE.md): the Pin and its comparisons.
 - [Fake Servers](./src/servers/ARCHITECTURE.md): the databases, the Tools, and the Resources of the Fake Servers.
 - [Stored Attempts](./src/attempts/ARCHITECTURE.md): which stored Attempts of a Conversation count.
-- [Conversations](./src/run/conversation/ARCHITECTURE.md): how an Attempt sends the messages of a Case, when it is Blocked, and how a stored one resumes.
+- [Conversations](./src/run/conversation/ARCHITECTURE.md): how an Attempt sends the messages of its Cases, when it is Blocked, and how a stored one resumes.
 - [Grading](./src/run/conversation/grade/ARCHITECTURE.md): the Code Graders, the Judges, their evidence, and their requirements.
 - [Concurrency](./src/lock/ARCHITECTURE.md): the locks and the order of operations.
 - [Listing](./src/list/ARCHITECTURE.md): which Cases `asc list` finds.
@@ -57,16 +58,16 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `harness.judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs. The built-in Harnesses use independent Vote defaults. Selecting a Judge Harness explicitly applies its authored Vote settings over its Vote defaults.
 - `database` is the optional database adapter of the Fake Servers. Discovery binds every Fake Server to it or to raw SQLite.
 - `concurrency` is the most Sessions that run at the same time: agent Sessions and Votes together. It defaults to 1.
-- `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
+- `maxRuns` is the most Attempts of each Case in each Condition. `full` stops there. `lite` stops at 3 or at a smaller `maxRuns`. It defaults to 5. It is at least 1.
 - `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 1 and must be a positive integer.
 - `grader.zeroOnFailure` defaults to `false`. It independently controls Run Score zeroing.
 - `grader.blockOnFailure` defaults to `false`. It decides whether a failed Grader ends every Run that would send another message.
 - `grader.enforcement` enables no requirement by default. A Group or Case can set a Plugin reliability requirement, a minimum Resolution Rate, and Baseline or Pin comparisons.
 - `session.servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
-- `session.plugins` sets the default Plugin Set of the root Cases. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Invocation.
+- `session.plugins` sets the default Plugin Set of the Root Cases. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Invocation.
 - `dangerouslyDeclaredReads` declares what the programs of each Plugin can read. It maps the name of a Plugin to its programs. Each program has the list of files that running it can read. A listed Plugin must declare every program that a hook names and every program that a shell runs by its bare name. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules are in [Declared Reads](./src/plugins/ARCHITECTURE.md#declared-reads).
 
-The `harness` map in YAML front matter keys overrides by Harness ID. Cases use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Judge Harnesses that share an ID must use the same Vote override schema. Each authored field replaces the corresponding role setting. The Runner resolves these values on first use. The Chain Key or Judge digest and every corresponding Session use the same result. Only the Case selects which Harnesses run. A Judge can override individual Harnesses without restricting the others.
+The `harness` map in YAML front matter keys overrides by Harness ID. Cases use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Judge Harnesses that share an ID must use the same Vote override schema. Each authored field replaces the corresponding role setting. The Runner resolves these values on first use. The Chain Key or Judge digest and every corresponding Session use the same result. A section only overrides settings. A Harness without a section keeps its own.
 
 ### Group Configuration
 
@@ -78,7 +79,7 @@ Each Group inherits the effective settings of its immediate parent. Each authore
 
 The Harness can restrict its settings and accepted overrides for Votes. Built-in tool selection applies to agent Sessions in both Conditions. It changes no Server Set. A Judge cannot override it. The Chain Key covers only the effective agent settings. The Judge digest covers only the effective Vote settings. A default hidden by an override affects neither digest.
 
-Each Harness runs every Case that does not restrict itself with `harness` in its front matter. A Harness that runs no selected Case does not start and writes no report. The Harnesses run side by side on one scheduler. `concurrency` caps the Sessions of every Harness together.
+Each Harness runs every selected Case. No setting limits a Case to some of them. The Harnesses run side by side on one scheduler. `concurrency` caps the Sessions of every Harness together.
 
 Each Harness has an ID. The ID names the directories of the Harness below `.ascendo/` and below the directory of the Invocation. Discovery accepts only lowercase letters, digits, and inner hyphens. Two Harnesses with one ID fail the Invocation.
 
@@ -100,7 +101,7 @@ Each directory `+servers/<server>/` defines one Fake Server. [Fake Servers](./sr
 A Case without `after` can set `session.servers` to replace the Suite Server Set.
 
 - An ID that `+servers/` does not have fails the Invocation.
-- A Case with `after` gets the Server Set of its root Case. Its front matter rejects the entire `session` section.
+- A Case with `after` gets the Server Set of its Root Case. Its front matter rejects the entire `session` section.
 - Discovery rejects a Code Grader that requires a database outside the effective Server Set of its Case. This applies to every branch of a composite check, even one that evaluation can skip.
 - A Fake Server outside the Server Set is absent from the Session and records no calls. A Grader that expects none of its calls therefore passes. The map of connected databases omits that Fake Server.
 - A Case may leave out a server that one of its Plugins declares. Its Sessions then model a user who has not signed in to the server of the Plugin.
@@ -114,11 +115,11 @@ A Case without `after` can set `session.servers` to replace the Suite Server Set
 - `grader.zeroOnFailure` overrides the inherited Run Score behavior for each Grader in this Case.
 - `grader.blockOnFailure` overrides the inherited setting for each Grader in this Case.
 - `grader.enforcement` overrides the inherited requirements. The leaves are `plugin.minPassRate` or `plugin.maxFailureRate`, `plugin.minResolutionRate`, `baseline.minPassRateChange`, `pin.maxPassRateDrop`, and `pin.maxEffectDrop`. Each can be set to `null` to clear its inherited requirement. The first two share one inherited requirement.
-- `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case with `after` loads the Plugin Set of its root Case. A name that the Plugin Source does not provide fails the Invocation.
-- `session.servers`: the Server Set. A Case with `after` gets the Server Set of its root Case.
-- `triggers`: the skills and agents of the Plugins that the Session of this prompt should fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
+- `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case with `after` loads the Plugin Set of its Root Case. A name that the Plugin Source does not provide fails the Invocation.
+- `session.servers`: the Server Set. A Case with `after` gets the Server Set of its Root Case.
+- `triggers`: what the Session of this prompt should use of the Plugins, in the lists `skills`, `agents`, and `files`. An entry of `skills` or `agents` is a `plugin` and a `name`. An entry of `files` is a `plugin` and a `path` (see [Triggers](#triggers)).
 - `after`: the ID of the Case whose reply this message answers
-- `harness` selects the Harnesses that run the Case. Omit it for all. A nonempty map selects exactly its keys. An empty section keeps the defaults of its Harness. For example, `harness: { claude: { maxTurns: 20 }, codex: {} }` runs both Harnesses and overrides only Claude Code.
+- `harness`: the overrides of the Case by Harness ID. For example, `harness: { claude: { maxTurns: 20 } }` changes the limit on Claude Code. Every other Harness runs the Case with its own settings.
 
 The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `session`. Discovery rejects a Case without a Grader.
 
@@ -127,21 +128,21 @@ The front matter of a Case is either a root shape or a continuing shape. The roo
 - A Case has one World. To test a variation, create a separate Case.
 - A World seeds only the Fake Servers that it names. The other Fake Servers of the Server Set start empty.
 - Discovery rejects a World that names an unknown server, an unknown Tool, or an unknown table. A view takes no rows. Discovery therefore also rejects rows for a view of `+schema.ts`. A World that seeds a server outside the Server Set fails the Invocation.
-- A Case with `after` starts from the state that the message before it left. Discovery rejects a `+world.ts` or a `+workspace/` in it. The World of its root Case still supplies the faults.
+- A Case with `after` starts from the state that the message before it left. Discovery rejects a `+world.ts` or a `+workspace/` in it. The World of its Root Case still supplies the faults.
 
 ### Conversations
 
-The Conversation of a Case starts at its root Case. It sends the message of each Case on the path of `after` links and then its own. Each of these Cases is a full Case with a Role and Graders. Its own Runs measure its message.
+The author links Cases with `after` when a message only makes sense after an earlier reply. Each Case of a Conversation is a full Case with a Role and Graders. Its own Runs measure its message.
 
-Each Run sends the whole Conversation itself. No two Cases and no two Attempts share a reply. A Case at the third message thus runs three Sessions for each Attempt.
+An Attempt sends each message of the Conversation at most once. Every Case after a reply continues that same reply. Three Cases that follow each other thus need three Sessions for each Attempt. No two Attempts share a reply.
 
-A Run gets its scores only from the Graders of its own Case on the last reply. Of the earlier Cases it runs only the Blocking Graders. A score below one makes the Run Blocked. An Unavailable result does the same. The Run sends no further message and scores zero. This holds in both Conditions. A Blocked Run in the Plugin Condition also fails the command. One in the Baseline Condition does not. A Pin can hold both. Refusing them would leave only the luckiest reports to pin. The setting changes nothing in the Runs of its own Case.
+A Run gets its scores only from the Graders of its own Case. The Blocking Graders of the earlier Cases decide whether the message of the Case goes out. A score below one makes the Run Blocked. An Unavailable result does the same. This holds in both Conditions. A Blocked Run in the Plugin Condition also fails the command. One in the Baseline Condition does not. A Pin can hold both. Refusing them would leave only the luckiest reports to pin. The setting changes nothing in the Runs of its own Case.
 
-All Cases of a Conversation load the Plugin Set and get the Server Set of the root Case. Each Case keeps its own Role, `triggers`, `harness`, Graders, and grading defaults.
+All Cases of a Conversation load the Plugin Set and get the Server Set of the Root Case. Each Case keeps its own Role, `triggers`, `harness`, Graders, and grading defaults.
 
-Discovery rejects a reference to an unknown Case and a cycle. `harness` of a Case selects the Harnesses of its own Runs only. An earlier message in them uses the overrides of its own Case.
+Discovery rejects a reference to an unknown Case and a cycle. Each message uses the `harness` overrides of its own Case.
 
-[Conversations](./src/run/conversation/ARCHITECTURE.md) describes how a stored Attempt resumes after an edit.
+[Conversations](./src/run/conversation/ARCHITECTURE.md) describes the order of the messages and how a stored Attempt resumes after an edit.
 
 ### Graders
 
@@ -151,9 +152,9 @@ A `.ts` file is a Code Grader. A `.md` file is a Judge. [Grading](./src/run/conv
 
 ### Triggers
 
-`triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin.
+`triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin. The declaration also protects reuse. An edit of a declared skill, agent, or file reruns the Case even if no stored Session used it (see [The Bias of Reuse](#the-bias-of-reuse)).
 
-A Case declares which skills and agents the Session that answers its prompt should fire. A Case with `after` inherits no declaration. It expects only what its own prompt should fire. For example, a review Case can expect both the `triage` skill and the `code-reviewer` agent from the `probe` Plugin.
+A Case declares which skills and agents the Session that answers its prompt should fire. It can also declare which files of a Plugin the agent should open, such as a reference file of a skill. A Case with `after` inherits no declaration. It expects only what its own prompt should fire. For example, a review Case can expect the `triage` skill with its label reference, the `code-reviewer` agent, and a style guide outside every skill.
 
 ```yaml
 triggers:
@@ -163,11 +164,16 @@ triggers:
   agents:
     - plugin: probe
       name: code-reviewer
+  files:
+    - plugin: probe
+      path: skills/triage/references/labels.md
+    - plugin: probe
+      path: shared/style.md
 ```
 
-`skills` and `agents` are independent. An empty list expects no Trigger of that kind. An omitted list leaves the kind unchecked. The report then flags nothing. An omitted `triggers` leaves both kinds unchecked. `runs` of the report still lists every Trigger that fired.
+The three lists are independent. An empty list expects no Trigger of that kind. An omitted list leaves the kind unchecked. The report then flags nothing. An omitted `triggers` leaves every kind unchecked. `runs` of the report still lists every Trigger that fired.
 
-An Excerpt that a name invokes has a kind: a skill or an agent. A command is a skill. No name invokes any other Excerpt. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
+An Excerpt that a name invokes has a kind: a skill or an agent. No name invokes any other Excerpt. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
 
 The Harness reports each skill and each agent that a Session ran as a record of its kind. A name that resolves to an Excerpt of a Plugin under test gives the record its Plugin, its name within the Plugin, and its Excerpt. Any other record keeps the name as the Harness wrote it and has no Plugin.
 
@@ -175,9 +181,21 @@ The Harness reports each skill and each agent that a Session ran as a record of 
 - The Triggers of the Run are the Excerpts that fired by their IDs, such as `probe:body:skills/triage/SKILL.md`. Each appears once. A Harness can name one Excerpt in several ways, such as by its directory and by the `name` of its front matter. Every name of an Excerpt therefore counts as the same Trigger.
 - A Trigger of any loaded Plugin counts.
 
-Discovery resolves each entry of `skills` and `agents` among the Excerpts of that kind in the Plugin Scope of every Harness that runs the prompt. The globs have no effect on this set. Discovery looks only in the Plugins that the Case loads. A Trigger of any other Plugin fails the Invocation. So does a Trigger that names no Excerpt of its kind for one of the Harnesses. The error names the Case and that Harness.
+A `path` of `files` is a pattern in the syntax of `.gitignore`. It is relative to the root of the Plugin that `plugin` names. It matches with case on every system.
 
-The counts compare Excerpts. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the prompt writes. It shows any other Excerpt that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the Completed Runs of the Plugin Condition. It also shows which other Triggers of a declared kind fired. These counts cover only the message of the Case. Each earlier message has its counts in its own Case.
+- It stands for every on-demand file that it matches and that no name invokes. The `SKILL.md` of a skill belongs into `skills`. A file of the Surface is in every Session.
+- The entry fires when a tool call of the Session names one of these files by its path. The report then counts it once. A named file that no entry matches is unexpected.
+- Each of these files belongs to the Reach. `skills/triage/**` thus reruns the Case for an edit of any reference file of the skill. That includes a file that the Plugin no longer has.
+- A declared program also stands for what `dangerouslyDeclaredReads` lists for it. Any other file that is not Markdown stands for every loaded Plugin. It can be a script. Nothing tells what it reads. An edit of any loaded Plugin then reruns the Case.
+- A path proves no read. A directory, a glob, or a relative path names no file. The entry can then appear as missed although the agent read the file (see [Named Files](./src/run/conversation/send/capture/observe/ARCHITECTURE.md#named-files)).
+
+The files of a Workspace are no Triggers. The Chain Key covers the whole start Workspace. A Code Grader can check whether the agent read one.
+
+Discovery resolves each entry of `skills` and `agents` among the Excerpts of that kind in the Plugin Scope of every Harness of the Suite. It resolves each pattern of `files` among the on-demand files of the same Plugin Scope. Discovery looks only in the Plugins that the Case loads. A Trigger of any other Plugin fails the Invocation. So does a Trigger that finds nothing on any Harness. The error names the Case.
+
+The Harnesses differ in what they find. Codex loads no agents of a Plugin. A Harness that finds nothing for a Trigger leaves it out of the Reach and of its report. A pattern of `files` still covers the files that the Plugin lost. The other Harnesses still expect the Trigger.
+
+The counts compare Excerpts. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the prompt writes. It shows an expected file by its pattern. It shows any other Excerpt that fired by the first name that the Plugin Scope of the Harness gives it. Any other file appears by its path. For each Case, the report shows how often each expected Trigger fired in the Completed Runs of the Plugin Condition. It also shows which other Triggers of a declared kind fired. These counts cover only the message of the Case. Each earlier message has its counts in its own Case.
 
 A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave. A missed Trigger never makes a Run Blocked. It changes no score, no Verdict, and no exit code.
 
@@ -185,37 +203,37 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 
 1. Discover the Suite. Copy the Plugin Source. Hash each `+workspace/` that a selected Case starts from. Derive and check the Plugin Scope of every Plugin for every Harness.
 2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
-3. Plan the jobs: one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
-4. For each Case and Condition, take the lock of its Conversation. Reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)). If a Session or a grade is missing, copy the start Workspace (see [Start Workspaces](#start-workspaces)). The next steps repeat for each message that an Attempt still lacks. After each reply, run the Blocking Graders before the next message.
+3. Ask the [Scheduler](./src/schedule/ARCHITECTURE.md) which Attempts each Case needs next.
+4. For each Conversation and Condition with a missing Run, take its lock. Reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)). If a Session or a grade is missing, copy the start Workspace (see [Start Workspaces](#start-workspaces)). The next steps repeat for each message that an Attempt still lacks. After each reply, run the Blocking Graders before the next message.
 5. For each Attempt that runs a Session, create an empty home. Copy the Workspace of the start into the working directory. Reuse its content hashes. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Resume Data.
 6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A later Session writes a log of its own. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
 9. After the Session, compute the Workspace changes. Let the Harness normalize its log and its thread histories into records. Turn the records into the Observation of the Session (see [Observation](./src/run/conversation/send/capture/observe/ARCHITECTURE.md)) and into its Transcript (see [Transcript](#transcript)). Store the Session with its Evidence: the Transcript, the changed files of the Workspace, and the serialized databases. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
-10. Grade the last reply of the Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. Each Grader reads the databases from the files in the Evidence. The copy of the evidence for the Judges is made when the first Vote gets a slot.
-11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/score/ARCHITECTURE.md)).
+10. Grade each reply for the Run of its own Case: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. Each Grader reads the databases from the files in the Evidence. The copy of the evidence for the Judges is made when the first Vote gets a slot.
+11. Score the Runs. Go back to step 3 until the Scheduler asks for nothing more.
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
 
-`--refresh all` replaces the Attempts of every selected Case. `--refresh baseline` and `--refresh plugin` restrict replacement to the named Condition. A new Attempt starts at the first message. The Attempts of the Cases before it stay. They belong to those Cases.
+`--refresh all` replaces the Attempts of every selected Case. The Runner deletes them before the first step of the Scheduler, also those that this Invocation does not need again. `--refresh baseline` and `--refresh plugin` restrict replacement to the named Condition. A new Attempt starts at the first message. The replies to the earlier messages of a selected Case therefore go too. Every other Case that shares them gets new Sessions as well.
 
 ## Scheduling
 
 Every Session takes a slot: an agent Session and a Vote. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no Session slot. They have a queue of their own. It grades as many Sessions at the same time as the machine has processors. Only these Sessions hold their Transcript in memory. No Vote waits for that queue.
 
-A job starts as soon as its dependencies finish and the two cache rules below let it:
+A Session starts as soon as its dependencies finish and the two cache rules below let it:
 
-- A message waits for the Session of the message before it in the same Attempt and for the Blocking Graders of that reply.
-- A Vote waits for the Session of its Attempt.
+- A message waits for the reply before it in the same Attempt and for the Blocking Graders of that reply. The messages of several Cases after one reply go out side by side.
+- A Vote waits for the reply that it judges. The Judges among the Blocking Graders go first.
 
-Each Wave starts all its Chains together. Only ready Sessions enter the shared priority queue. A cached Attempt can start grading immediately. A fresh Attempt can start grading as soon as its Session is stored. Grading can overlap the next Run of the same Chain. Each Chain releases its own resources without waiting for other Chains.
+Each step of the Scheduler starts all its Conversations together. Only ready Sessions enter the shared priority queue. A stored reply can be graded immediately. A new one can be graded as soon as its Session is stored. Grading can overlap the next Attempt. Each Conversation releases its own resources without waiting for the others.
 
-The Harness that runs the Case controls when Runs of one Chain can start. The Harness that casts the Votes controls when Votes of one Judge can start. These choices are independent. They do not affect the Store keys or Pins.
+The Harness that runs the Case controls when the Attempts of one Conversation can start. The Harness that casts the Votes controls when Votes of one Judge can start. These choices are independent. They do not affect the Store keys or Pins.
 
-- Claude Code sends one Session of a Case and Condition first. The other Runs start together when it ends. All of them send the same tools and the same system prompt. The later ones thus read that part from the cache of the provider. The working directory follows in a message of its own. Each Session can therefore have a directory of its own. Each Judge waits for its first Vote to succeed before it submits the remaining Votes.
-- Codex submits all Runs of a Chain in the Wave independently. Each Judge submits all its Votes together. Each Session still needs a slot.
+- Claude Code sends the first Session of one Attempt of a Conversation first. The other Attempts start together when it ends. All of them send the same tools and the same system prompt. The later ones thus read that part from the cache of the provider. The working directory follows in a message of its own. Each Session can therefore have a directory of its own. Each Judge waits for its first Vote to succeed before it submits the remaining Votes.
+- Codex submits all Attempts of a step independently. Each Judge submits all its Votes together. Each Session still needs a slot.
 - A Harness that declares no scheduling policy follows the same rules as Claude Code.
 
-A waiting Session on the longest remaining dependency path starts first. The path of an Attempt counts the messages that it still sends and the dependent Votes on its last reply. The first Session of a Chain ranks one step higher when others wait for it. A Judge adds a second step only when more Votes depend on its first Vote. Independent Judges can run together.
+A waiting Session on the longest remaining dependency path starts first. The path of a Session counts the messages that still follow it and the dependent Votes on the last of them. The first Session of a Conversation ranks one step higher when other Attempts wait for it. A Judge adds a second step only when more Votes depend on its first Vote. Independent Judges can run together.
 
 A stop immediately removes the waiting Sessions of each affected Harness from the queue. They reject with the reason for the stop without taking a slot. A running Session keeps its slot through cleanup. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
 
@@ -304,12 +322,11 @@ The Chain Key covers what changes the Session:
 
 - the version of the stored Evidence and the Observation version
 - the Condition
-- in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/plugins/ARCHITECTURE.md#digests))
+- in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set. (see [Plugins](./src/plugins/ARCHITECTURE.md#digests))
 - the Harness ID, the Runtime, and the effective settings of the message
-- the Server Set and the ordered Tool catalog of each Fake Server in it. The catalog preserves the order of Tools and the fields of each advertised schema. The Chain Key and the Pin share its digest. Each manifest counts even if no Session called its Tool. Every message counts the Server Set of the root Case.
-- the ID of the Case that the Attempt belongs to. Two Cases thus never share a Session.
-- the prompt
-- the start: `+world.ts` and `+workspace/` of the root Case for the first message or else the Chain Key of the message before
+- the Server Set and the ordered Tool catalog of each Fake Server in it. The catalog preserves the order of Tools and the fields of each advertised schema. The Chain Key and the Pin share its digest. Each manifest counts even if no Session called its Tool. Every message counts the Server Set of the Root Case.
+- the ID, the Role, and the prompt of the Case. Two Cases thus never share the reply to their own messages. A change of the Role starts new Sessions because the Runs that led to it cannot also confirm it.
+- the start: `+world.ts` and `+workspace/` of the Root Case for the first message or else the Chain Key of the message before
 
 The Chain Key covers every `+tool.ts` and the files outside Tool directories and `_shared/` in each Fake Server. It covers their transitive imports and resolutions. This includes the database schema and all inputs of `+resources.ts`. Both the Chain Key and the Pin cover the database adapter ID and its effective settings for each Fake Server in the Server Set. Raw SQLite has no adapter identity. An empty Server Set has no dependency on the database adapter. Even a file inside a Tool directory counts when a manifest or Resource imports it. A new Tool, a removed Tool, or a catalog change therefore affects both Conditions.
 
@@ -317,13 +334,13 @@ Each Tool has a separate digest of the other files in its directory and their tr
 
 The Chain Key leaves out private Tool implementations and the on-demand Excerpts of the Plugins. The reuse rule checks them by the Reach of the Chain.
 
-The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin. The shape consists of the on-demand Excerpts, the edges between them, the Excerpts that run code, the programs that a shell runs by name, the reads of the hooks of each event, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does a `dangerouslyDeclaredReads` entry that reaches other files. An opaque Plugin has no declaration.
+The scope digest covers the shape of the Plugin Scope and the on-demand files that the declared reads of the Plugin reach. The shape consists of the Excerpts that a name invokes, the edges between them, those that run code, the programs that a shell runs by name, the reads of the hooks of each event, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does a `dangerouslyDeclaredReads` entry that reaches another file. An opaque Plugin has no declaration.
 
 A score lies beside its Session. Its name is the digest of the Grader. The Session and its Evidence never change. The digest therefore covers only what the Grader adds:
 
 - Each Code Grader covers its ID, its declared Evidence, the version of the scoring contract, and the digest of its source, imports, and shared files in `+graders/`. Only a check that declares the trace includes the normalization version. The stored Transcript already identifies the Tools of the Session. The current Tool catalog adds no dependency. A Code Grader with `cache: false` has no stored score digest. It runs again on the stored Session.
 - Judges on the same Harness share a digest of the rendering and normalization versions, system prompt, generated Evidence reference, Judge Harness ID, and Runtime. Each Judge combines this digest with its ID, rubric, effective Vote settings, and effective Vote count. Editing one rubric invalidates only its own Votes. The Store keeps each verdict and its rationale. Changing `weight`, `zeroOnFailure`, `enforcement`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
-- `role` and `triggers` are no part of any key. They change only the reading of the report.
+- `triggers` is no part of any key. It joins the Reach of the Chain and changes the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
 - Each digest uses SHA-256. A structured value uses canonical JSON with recursively sorted object keys. Array order counts unless the producer normalizes a set. Import resolutions, file inventories, declared Evidence sources, and the Reach are independent of discovery order. The Server Set, the messages of a Conversation, and the Tool catalog retain their execution order. The catalog also retains schema field order as the Harness sees it.
 - The keys hash relative paths and contents. They contain no absolute path and no time. Source files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
@@ -341,75 +358,80 @@ No key covers the version of a Harness or of Ascendo. For the Claude Harness, th
 
 ### The Reuse Rule
 
-Each stored Session holds the digest that every reachable dependency had when it ran. A dependency is an on-demand Excerpt, a Whole Plugin, or a Tool handler. The Session also holds which of them it observed. A fault or invalid input skips the handler. A handler that returns a Tool error still counts.
+Each stored Session holds the digest that every reachable dependency had when it ran. A dependency is an on-demand Excerpt, a Whole Plugin, or a Tool handler. The Session also holds which of them it observed. The body of a `SKILL.md` and each other file of its directory are dependencies of their own. So is an on-demand file outside every skill. A fault or invalid input skips the handler. A handler that returns a Tool error still counts.
 
 An Invocation applies these steps when it reads a Chain and after each new Session:
 
-1. Take the Reach of the Chain. An errored Attempt adds to it. It may have read an Excerpt before it failed.
-2. An Attempt **agrees** when every member of the Reach had its current digest when the Attempt ran. The Attempt need not have observed the member itself.
-3. The Chain reuses every completed Attempt that agrees.
-4. The Chain runs the Attempts that are missing. A new Session can add to the Reach and rule out an older Attempt. The Chain then runs one more.
+1. Take the Reach of the Chain. An errored Session adds to it. It may have used a skill before it failed. In the Plugin Condition, the skills, the agents, and the files that `triggers` of the Case declares belong to it from the start.
+2. A Session **agrees** when every member of the Reach had its current digest when the Session ran. The Session need not have observed the member itself.
+3. The Chain offers every completed Session that agrees.
+4. The Attempts of the Conversation consist of the Sessions that agree. [Stored Attempts](./src/attempts/ARCHITECTURE.md) describes which of them count.
+5. The Conversation runs the Attempts that are missing. A new Session can add to the Reach and rule out an older one. The Conversation then runs one more Attempt.
 
 ```mermaid
 flowchart TB
-    subgraph chain["One Chain with an edit of excerpt B"]
-        a1["Attempt 1: ran before the edit and read A"]
-        a2["Attempt 2: ran before the edit and read A and B"]
-        a3["Attempt 3: ran before the edit and read A"]
+    subgraph chain["One Chain with an edit of skill B"]
+        a1["Session 1: ran before the edit and used A"]
+        a2["Session 2: ran before the edit and used A and B"]
+        a3["Session 3: ran before the edit and used A"]
     end
     reach["Reach: A and B"]
-    rule{"Did B have its current digest when the Attempt ran?"}
-    none["No Attempt agrees. All three run again."]
+    rule{"Did B have its current digest when the Session ran?"}
+    none["No Session agrees. All three run again."]
     chain --> reach
     reach --> rule
     rule -->|No for each of them| none
 ```
 
-The rule compares each Attempt only with the current files. It has these effects:
+The rule compares each Session only with the current files. It has these effects:
 
-- Attempts of several machines can lie in one Chain.
-- A revert brings the earlier Attempts back.
-- An Attempt with an unreadable record could have observed anything. The Reach of its Chain then covers every dependency.
-- A directory without a record is no Attempt. Git leaves one behind when it removes a shared Session with ignored Evidence.
+- Sessions of several machines can lie in one Chain.
+- A revert brings the earlier Sessions back.
+- A Session with an unreadable record could have observed anything. The Reach of its Chain then covers every dependency.
+- A directory without a record is no Session. Git leaves one behind when it removes a shared Session with ignored Evidence.
 
 Both Conditions follow the same rule. The Baseline Condition loads no Plugin. Its Sessions still observe executed handlers.
 
 Each message of a Conversation has a Chain and a Reach of its own. An edit thus rules out the Sessions of the first message that it affects and everything after them. The Sessions before that message stay (see [Conversations](./src/run/conversation/ARCHITECTURE.md)).
 
-Deleting an Attempt could shrink the Reach. An edit would then no longer rule out the Attempts that ran before it. The clean operation and `--refresh` therefore leave the Reach of the Chain behind. It keeps counting.
+Deleting a Session could shrink the Reach. An edit would then no longer rule out the Sessions that ran before it. The clean operation and `--refresh` therefore leave the Reach of the Chain behind. It keeps counting.
 
 A machine without the Evidence of an Attempt can reuse it only when every needed score is stored. A fresh Judge or a fresh check that declares the start or end of the Workspace also needs the Evidence of every earlier message. The initial Workspace and the stored list of changes need no reconstruction of those messages.
 
-`--refresh` deletes every Attempt of a Chain before its first Session. No old Attempt is left for a later Run to reuse.
+`--refresh` deletes every Session of the Chains on the way to a selected Case before the first new one. No old Attempt is left for a later Run to reuse.
 
 ### Whole-Case Invalidation
 
-An edit to anything in the Reach rules out every Attempt from before the edit. This includes Attempts that never observed it. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
+An edit to anything in the Reach rules out every Session of the Chain from before the edit. This includes Sessions that never observed it. Rerunning only the affected ones would bias the Case toward the old Plugin. A Session decides to use a skill before it sees the edit. A new one may therefore skip the skill. The edited skill then ends up under-represented.
 
 ### The Bias of Reuse
 
-Reuse still depends on the samples that it reuses. Take a Case whose Runs reach an Excerpt with probability $p$. Take an edit of that Excerpt. With $N$ stored Attempts, none of them read the Excerpt with probability $(1 - p)^N$. The Case is then reused. Its samples hold no Run of the edited branch. Over chance, its pass rate is off by
+Reuse still depends on the samples that it reuses. Take a Case whose Sessions use a file with probability $p$. Take an edit of that file. With $N$ stored Attempts, none of them used the file with probability $(1 - p)^N$. The Case is then reused. Its samples hold no Run of the edited file. Over chance, its pass rate is off by
 
 $$\text{bias} = (1 - p)^N \cdot p \cdot (q_{\text{skip}} - q_{\text{new}})$$
 
-Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the Excerpt. $q_{\text{new}}$ is that of the Runs that read the edited Excerpt. The worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
+Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the file. $q_{\text{new}}$ is that of the Runs that use the edited file. The worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
 
 | N Attempts | 1    | 2    | 3     | 4    | 5    | 7    | 10   |
 | ---------- | ---- | ---- | ----- | ---- | ---- | ---- | ---- |
 | max bias   | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 | 0.05 | 0.04 |
 
-Every Wave brings a Chain to at least the 3 Attempts of the First Wave before a Verdict reads it. The worst case of 0.105 is just above $\delta = 0.1$ of the Pin. It assumes the least favourable $p$ and an edit that turns the branch from always passing to always failing. In that worst case, a true drop of about 0.2 can still read `SUSTAINED`.
+A Role stops at its first Verdict. Many Chains therefore hold only one or two Attempts. The bias of a file that few Sessions use can then be large. In the simulation, 12% of the Sessions use a skill that an edit breaks. The Canaries still read `SUSTAINED` in about half of the reports.
 
-The bias does not grow with further edits. Once a Session reads the Excerpt, it stays in the Reach of the Chain. A Chain with fewer than 3 stored Attempts runs the missing ones after the edit. A new one that reads the Excerpt rules out the older ones. The bias of such a Chain is lower than that of a full one.
+**`triggers` closes this gap.** A declared skill, agent, or file is in the Reach before any Session uses it. Its edit always reruns the Case. A Case should therefore declare everything that it is meant to exercise. Ascendo cannot tell which other file a Session could have read. The bias remains for a file that a Case uses now and then without a declaration. `--refresh plugin` runs every selected Case again.
+
+In a simulation, 40 Canaries read a reference file with a probability of 17%. An edit broke it. Without a declaration, the Role was `SUSTAINED` in 29% of the reports after that edit. With the file in `triggers` of each Case, that fell below 0.1%. No bias remains when a Case needs a file in nearly every Session or never.
+
+The bias does not grow with further edits. Once a Session uses the file, it stays in the Reach of the Chain. A new Session that uses it also rules out the older ones.
 
 ### Deliberate Invalidations
 
 Each rule below makes more of a Case stale than its reads prove. Each one errs on the side of a rerun. The first three change the Chain Key. They show in no warning. The `inputs` of the report hold the current surface digest and scope digest of each Plugin. `reuse` gives `new` for each Chain that such a change started. Each other rule makes a Plugin Whole. The reporters show it as a Pessimization of the Run with its reason.
 
 - A change of the Surface of a Plugin reruns every Case that loads it. The Surface reaches the context of every Session that loads the Plugin. No Observation can rule it out.
-- A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Excerpts of the old shape. A reuse by them could miss a change.
+- A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name dependencies of the old shape. A reuse by them could miss a change.
 - A Plugin that starts code without a call and that `dangerouslyDeclaredReads` does not list makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads (see [Plugin Scope](./src/plugins/ARCHITECTURE.md#plugin-scopes)).
-- A Session that loads an Excerpt that runs unseen code, such as a skill with hooks in its front matter, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
+- A Session that loads a skill or an agent that runs unseen code, such as a skill with hooks in its front matter, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
 - A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads. A program that `dangerouslyDeclaredReads` declares is the exception. A mention that names a declared program and a file that no entry declares is still `file`.
 - A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.
 - A call that names a Plugin through its Root, a directory, or a glob observes that Plugin Whole (`unexplained`). A variable such as `${CLAUDE_PLUGIN_ROOT}` stands for the Root of every Plugin. Without a file after it, every loaded Plugin is Whole. Ascendo cannot tell which files it reads. A Root without a separator after it also observes each Plugin whose Root extends it Whole, such as `tracker-v2/` for `tracker*`.
@@ -420,7 +442,7 @@ Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove.
 
 ### Start Workspaces
 
-The Runner hashes each start `+workspace/` when it computes the keys. It copies the directory only when the Store lacks something that needs it. A `lite` Invocation that finds everything in the Store thus copies nothing. A `full` one still copies it while a Second Wave could need more Attempts than the Store holds.
+The Runner hashes each start `+workspace/` when it computes the keys. It copies the directory only when the Store lacks something that needs it. An Invocation that finds everything in the Store thus copies nothing.
 
 - The first Conversation that needs the start requests the copy. Every other Conversation and every Harness shares it. The copy lies in `+workspaces/<index>/` of the temporary directory.
 - The Runner hashes the copy and compares it with the hashes from the start of the Invocation. A difference stops the Invocation with an error that names the Case. No Session thus runs under a key that does not cover its files.
@@ -438,10 +460,10 @@ A stored Session is a directory with a random ID below its Chain Key:
 | `+evidence/`            | `+cache/`, or `+local/+evidence/` with Git files | `+transcript.jsonl`, `+evidence.json`, `+databases/`, `+workspace/`, `+blobs/`, `+details.json`, and `+scores/`                                                                       |
 | Resume Data             | `+local/+resume/`                                | `+resume.json`, `+history.jsonl`, `+workspace/`, and `+databases/` of a Session that another message can follow                                                                       |
 
-A Blocked Attempt has no reply to the last message of its Conversation. `+blocked/<digest>.json` beside those replies records that it counts for them. It holds the ID of the Blocked Session, the state of every dependency, and the digests of the Graders of the messages that the Attempt missed.
+A Blocked Attempt has no reply to the messages after its last one. `+blocked/<digest>.json` in the Chain of each Case that it missed records that it counts there. It holds the ID of the Blocked Session, the state of every dependency, and the digests of the Graders of the messages that the Attempt missed.
 
 - Only finished Sessions and finished scores are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
-- An Attempt whose Session ended with an error result is never reused. Its error can come from the Harness, the API, or the network. It stays in the Store since its Observation counts.
+- A Session that ended with an error result is never reused. Its error can come from the Harness, the API, or the network. It stays in the Store since its Observation counts.
 - The Evidence of a Session has these parts. A Code Grader derives the trace in memory from them.
   - `+transcript.jsonl` holds the Transcript with one step per line. It points to inline files in `+blobs/` by a relative path. A blob has its digest as its name.
   - `+evidence.json` holds the agents with their skill runs, the known gaps, and the names of the connected Fake Servers.
@@ -492,9 +514,11 @@ Two Invocations of `asc run` can run in one checkout at the same time. Each reus
 
 ## Stops
 
-A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `blocked`, `errored`, or `interrupted`. Its `stopped` field gives the first reason that stopped the Harness. A later one, such as a rate limit after Ctrl+C, does not replace it. A Run is `interrupted` when the stop ended one of its Sessions or its grading.
+A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `blocked`, `errored`, or `interrupted`. Its `stopped` field gives the first reason that stopped the Harness. A later one, such as a rate limit after Ctrl+C, does not replace it. A Run is `interrupted` when the stop ended one of its Sessions or its grading. It is also `interrupted` when its Attempt never started because another Run is Errored.
 
-The Verdicts of a stopped report read the Counted Runs that finished before the stop. A stop can drop single Runs or whole Cases. A partial Verdict can therefore differ from the final one in either direction. It is not final. The next Invocation reuses the Counted Runs from the Store and runs the others.
+The Verdicts of a stopped report read the Attempts that every Case of the Role finished before the stop. Without such an Attempt, the Verdict is `INCONCLUSIVE`. A partial Verdict can therefore differ from the final one in either direction. It is not final. The next Invocation reuses the finished Sessions from the Store and runs the others.
+
+An Errored Run is no stop. The Attempts that already sent a message finish. No other one starts, even when it already waits for a slot. The Scheduler asks for no more. The command fails.
 
 - `interrupt`: Ctrl+C.
 - `rate_limit`: a Session of a Harness reported that a rate limit rejected it. The stop ends the Runs of that Harness and their Votes. A rejected Vote stops the Harness whose Runs it grades. No Session of it waits any longer. Its running Sessions end. The other Harnesses run on. The report gives the limit and its reset time. The next `asc run` repeats only what the stop cut off: the Sessions that had not finished and the grades of the Sessions that had.
@@ -554,17 +578,17 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
 - The report ID is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the Invocation.
 - The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
-- `cases[].enforcement` groups absolute requirements by decision. Each finding includes the Grader, source, policy, limit, planned Run count, confirmed failures in `misses`, and Unresolved Attempt numbers in `incomplete`. The `unavailable` array identifies the subset whose checks returned Unavailable. The `comparisons` list gives each Baseline and Pin comparison. It is empty without one. Each signed `change` contains `lower` and `upper` bounds. A comparison whose range straddles the limit has reason `uncertain`. A missing required sample or Pin leaves the comparison Unresolved. An unattainable requirement reports its ceiling and counts as a Fail.
+- `cases[].enforcement` groups absolute requirements by decision. Each finding includes the Grader, source, policy, limit, the number of Attempts in `runs`, confirmed failures in `misses`, and Unresolved Attempt numbers in `incomplete`. `interrupted` counts the Attempts that a stop or an Errored Run cut off. Any of them could have ended either way. The `unavailable` array identifies the subset whose checks returned Unavailable. The `comparisons` list gives each Baseline and Pin comparison. It is empty without one. Each signed `change` contains `lower` and `upper` bounds. A comparison whose range straddles the limit has reason `uncertain`. A missing required sample or Pin leaves the comparison Unresolved. An unattainable requirement reports its ceiling and counts as a Fail.
 - It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
 - `reuse` of each Case gives for each Condition the reason that the Invocation reused its stored Attempts or ran them again:
-  - `reused` means that stored Attempts hold. `new` means that the Chain has no stored Attempt. `forced` means that `--refresh` replaced them. `unreadable` means that no record of the Chain can be read.
-  - `changed` lists in `excerpts` what changed since the closest stored Attempt. An Excerpt appears as `<plugin>:<part>:<path>`. A Plugin that a Session observed Whole appears as `<plugin>:*`. A handler or one of its dependencies appears as `+servers/<server>/<tool>/+handler.ts`.
-  - `errored` means that every matching Attempt ended with an error.
+  - `reused` means that stored Attempts hold. `new` means that the Chain has no stored Session. `forced` means that `--refresh` replaced them. `unreadable` means that no record of the Chain can be read.
+  - `changed` lists in `dependencies` what changed since the closest stored Session. The body of a skill or an agent appears as `<plugin>:body:<path>`. Any other file appears as `<plugin>:file:<path>`. A Plugin that a Session observed Whole appears as `<plugin>:*`. A handler or one of its dependencies appears as `+servers/<server>/<tool>/+handler.ts`.
+  - `errored` means that every matching Session ended with an error.
   - `unscored` means that no stored Attempt counts since each one lacks a needed score. Their Evidence is on another machine.
   - `stranded` means that no stored Attempt finished the current Conversation. This machine cannot continue them.
   - For a Conversation, the reason comes from the message after the longest stored Attempt that goes on. A shorter Attempt can run earlier messages again. A Blocked Attempt that was reused does not hide the reason.
 - `changes` of each finished Run lists the files that the Session changed. It is absent when only the results came from another machine. Each quoted text then holds the notice.
-- `messages` of each finished Run lists its Sessions from the root Case on. Each has its Session ID, the Case of its message, its Triggers, its Session details, its directory, the Votes on its reply in `judgeSessions`, and in `checks` the grade of each Blocking Grader. The last one tells where a Run ended early.
+- `messages` of each finished Run lists its Sessions from the Root Case on. The Runs of one Attempt repeat the Sessions that they share. Each has its Session ID, the Case of its message, its Triggers, its Session details, its directory, the Votes on its reply in `judgeSessions`, and in `checks` the grade of each Blocking Grader. The last one tells where a Run ended early.
 - `pessimized` of each Session gives its Pessimizations: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted.
 - `disclosed` of each Session gives its Disclosures: the Plugin and the `reason`. The reason `script` adds the declared programs that the cause names in `files` and the `cause`. The reason `hooks` stands for code that started without a call. It adds nothing. The cause has the form of the cause of a Pessimization.
 - `reused` of each Session and of each Grader score says whether the Session, the score, or the Votes came from the Store.
@@ -572,17 +596,16 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
 - The Session details of the agent and of each Vote give the model, the outcome, the turns, the duration, the time to the first token, the context window, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model. They hold only what every Harness reports. The cost appears only when the Harness prices the Session.
 - `settings` holds `concurrency` and the ID, Runtime, and resolved Suite settings of each Harness role. Case and Judge overrides apply only to their own Sessions. `settings.votes` gives the Suite default. Each grade of a finished Run has a `kind`. A `check` grade can have a `rationale`. A `judge` grade has its `votes`. Their length gives the effective count.
 - `versions` of the report gives the current versions of the run Harness and of the judge Harness. `stale` lists each Condition with a Version Mismatch. It gives the affected Run count, the finished Run count, and the other Harness versions.
-- Each Case has its Role, its flags, its Trigger counts, its Baseline aggregates, and its difference. The flag of the `kind` `SATURATED` gives the `baselineMean` that caused it.
-- The Verdict spans Newcombe and the paired interval when available. Every Case has the same weight in `estimate`.
-- `checked` of the Trigger counts lists the kinds that the prompt declares. Only these can be unexpected. `runs` gives the Completed Runs of the Plugin Condition. Only these received the message of the Case. `before` of a Case lists the Cases before it from the root Case on.
+- Each Case has its Role, its flags, its Trigger counts, its Baseline aggregates, and its difference. The flag of the `kind` `SATURATED` marks a Saturated Target.
+- `checked` of the Trigger counts lists the kinds that the prompt declares. Only these can be unexpected. `runs` gives the Completed Runs of the Plugin Condition. Only these received the message of the Case. `before` of a Case lists the Cases before it from the Root Case on.
 - Each expected or unexpected Trigger gives `fired` over these `runs`. The mean scores `firedMean` and `skippedMean` each appear only when their group has a Completed Run. The difference between these means can reflect which Runs fired the Trigger. Every Completed Run still counts toward the score of the Case.
 - The aggregates cover each Grader, each Case, and each Role (see [Scoring](./src/score/ARCHITECTURE.md)). Targets must gain and Canaries must hold. No aggregate therefore mixes the two Roles. Every counted Case counts equally in the aggregates of its Role.
-- `verdicts` gives each Role that has a Case its test, its margin, its counted and left-out Cases, the Verdict, `measured`, and `waves`. `measured` holds the mean score of each side over the counted Cases, the `estimate`, the `interval`, and `detectable`. It is absent when no Case counts. `waves` gives the planned Runs per Case and the reason that the Waves of the Role stopped. A Role whose Harness stopped before the decision of its Role has no `waves`. With `max-runs`, `waves` also gives `needed`: the fewest Runs per Case whose predicted interval reaches the target. With `fell-short`, it gives `needed` when some number of Runs reaches the target.
-- `confidence` is the confidence of each interval. `power` is the power at which each `detectable` is computed. `sizing` is the rule of the Waves: the First Wave, `maxRuns`, and the target. `maxRuns` is the First Wave in `lite`. The Verdict interval determines `detectable`.
+- `verdicts` gives each Role that has a Case its test, its margin, the number of its Cases, the Verdict, the number of `attempts` that it used, and `measured`. `measured` holds the mean score of each side over the counted Cases, the `estimate`, and the `interval`. It leaves out a mean that no Counted Run supplies, such as that of a Baseline that the Canaries did not need. It is absent when the Verdict used no Attempt. `withinMargin` marks a proven loss that is also proven to be below the margin. `verdicts` is empty when a Run errored.
+- `confidence` is the confidence of each interval. `attemptLimit` is the most Attempts that the Mode allows. `settings.maxRuns` is the authored limit of `full`.
 - `inputs` holds the Harness versions that ran the Counted Runs of each Condition and those that cast their Votes, the digests of each Plugin of the Plugin Source, the run settings, and the definition, the Plugin Set, the Observations, and the shared files of each Case. A Pin takes its inputs from here. It keeps only the full digest of each Plugin. It leaves out the shared files.
-- With a Pin, `pin` gives the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` Cases, and the Verdicts of each Condition against the Pin.
+- With a Pin, `pin` gives the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` Cases, and the Verdicts of each Condition against the Pin. `excluded` of such a Verdict lists the Cases that have too few new Runs for it. A Role is absent when the Pin has no Run of its Cases in the Condition.
 - `pin.graders` holds the available Grader tallies of matching Cases by ID. Each Condition lists the Grader ID, Counted Runs, passes, and score total. The Changes Since Pin view compares each Condition when both evaluations have Counted Runs for it. Comparing Plugin Effects requires Counted Runs for both Conditions in both evaluations.
-- `pin.cases` holds the Plugin tally for each matching Case by ID. Its optional `details` holds `passes`, `finished`, and `triggers`. Both reporters compare pass rates only with Counted Runs on both sides. A passing majority is lost when more than half passed before and at most half pass now.
+- `pin.cases` holds the Plugin tally for each matching Case by ID. Its `fresh` counts the finished Runs of each Condition that did not end with a pinned Session. Its optional `details` holds `passes` and `triggers`. Both reporters compare pass rates only with Counted Runs on both sides.
 - `cost` is what this Invocation spent on agent Sessions and Votes. Each of the two kinds gives its input, output, cache-read, and cache-creation tokens.
   - The Votes count toward the report of the Harness whose Runs they grade. They run on the judge Harness. The agent Sessions run on the run Harness.
   - A Harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every Session of that kind reported a cost. A partial sum would understate it.

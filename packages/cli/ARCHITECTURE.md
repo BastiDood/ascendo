@@ -12,8 +12,8 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `asc mcp`                    | Start the optional Ascendo MCP server over stdio.                                                                                                              |
 | `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                      |
-| `asc run lite [globs...]`    | Runs the First Wave of the selected Cases.                                                                                                                     |
-| `asc run full [globs...]`    | Runs both Waves of the selected Cases.                                                                                                                         |
+| `asc run lite [globs...]`    | Runs the selected Cases until each Role has its Verdict or 3 Attempts.                                                                                         |
+| `asc run full [globs...]`    | Runs the selected Cases until each Role has its Verdict or `maxRuns` Attempts.                                                                                 |
 | `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time. |
 | `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                      |
 | `asc sync`                   | Writes the generated types of the Fake Servers and the Git setup of `.ascendo/`.                                                                               |
@@ -27,7 +27,7 @@ Each Runner command passes the current directory to the Runner as the project ro
 
 `--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean list`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
 
-`--refresh <scope>` replaces the stored Attempts of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. Without `--refresh` the Invocation reuses what still holds.
+`--refresh <scope>` replaces the stored Attempts of the selected Cases. It also replaces the earlier replies of a Conversation that these Cases continue. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. Without `--refresh` the Invocation reuses what still holds.
 
 `asc sync --share <level>` chooses which files of the cache to commit:
 
@@ -49,7 +49,7 @@ The CLI discovers the optional `@ascendo/reporter-html` package at server startu
 
 `asc list` prints the ID of each matching Pending Case once on standard output in Suite order. Each line ends with a newline. An empty list prints nothing and exits with 0.
 
-When the planned total changes, `asc run` announces the new total and the difference on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
+When the planned total changes, `asc run` announces the new total and the difference on standard error before the next progress line. The notice uses yellow when standard error supports color. The total grows as long as a Role has no Verdict. It spans all Roles and Harnesses.
 
 `asc run` prints a conflict with the Pin on standard error before any Run. It prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin set` takes that prefix.
 
@@ -68,7 +68,7 @@ The first matching row across all Harnesses decides the exit code. The report ke
 | Code  | Meaning                                                                                            |
 | ----- | -------------------------------------------------------------------------------------------------- |
 | `130` | Ctrl+C interrupted the Invocation.                                                                 |
-| `1`   | A command failed or a stop ended a Harness.                                                        |
+| `1`   | A command failed, a stop ended a Harness, or a Run is Errored.                                     |
 | `3`   | A Grader requirement failed or a Plugin Run was Blocked. Absolute Plugin failure limits count too. |
 | `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                                     |
 | `4`   | Required Grader Evidence is Unresolved or a selected Case has no Counted Plugin Run.               |

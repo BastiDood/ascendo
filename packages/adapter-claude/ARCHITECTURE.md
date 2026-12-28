@@ -43,7 +43,7 @@ The Plugin Scope is strict. It fails the Invocation on a source that Claude Code
 - a skill directory with two spellings of `SKILL.md`.
 - a spelling other than `SKILL.md` below `skills/`. The same holds at the plugin root when the Plugin has no `skills/`.
 - a component file whose extension is not exactly `.md`.
-- a preload or an `agent` setting that names no single skill, command, or agent of the Plugin.
+- a preload or an `agent` setting that names no single skill or agent of the Plugin.
 - an agent with more preloads than Claude Code takes.
 - `settings.json` or a component directory in another letter case.
 
@@ -57,26 +57,26 @@ A Plugin passes through the Plugin Scope in four steps:
    - `.lsp.json` and a `lspServers` key of a manifest or the marketplace entry, which start language servers
    - a `settings` key of a manifest or the marketplace entry, which can load the body of an agent into every Session
 
-   The files right in `bin/` are the programs that a shell runs by name. A hook that calls an MCP Tool, asks a model, or calls a URL reads no file of a Plugin. The Session reports the tool calls of a hook that starts an agent. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills`, `commands`, or `agents` by path keeps those files Surface. A path that only repeats the scan of the default directory changes nothing. This is the directory itself, a command or an agent right in it, or one skill in it without another `SKILL.md` below. Its files stay on demand. Their names resolve to a Trigger only where they match those of the default directory. A `commands` or an `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
+   The files right in `bin/` are the programs that a shell runs by name. A hook that calls an MCP Tool, asks a model, or calls a URL reads no file of a Plugin. The Session reports the tool calls of a hook that starts an agent. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills` or `agents` by path keeps those files Surface. A path that only repeats the scan of the default directory changes nothing. This is the directory itself, an agent right in it, or one skill in it without another `SKILL.md` below. Its files stay on demand. Their names resolve to a Trigger only where they match those of the default directory. An `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
 
-2. **Excerpts.** Each file becomes what Claude Code loads it as. The body of each skill, command, and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. A command is a skill. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
-3. **Front matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
-4. **Code and context.** A skill runs unseen code when its front matter declares hooks. A skill or a command can also embed a shell command that Claude Code runs before the model sees the body. The Session reports each of these commands. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
+2. **Excerpts.** Each file becomes what Claude Code loads it as. The body of each skill and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
+3. **Front matter.** The Plugin Scope reads the front matter of each skill and agent as Claude Code does. It reads `skills` only for an agent.
+4. **Code and context.** A skill runs unseen code when its front matter declares hooks. It can also embed a shell command that Claude Code runs before the model sees the body. The Session reports each of these commands. Claude Code ignores the hooks of a plugin agent. An agent includes the skills that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
 
 The fourth step also decides what loads in every Session:
 
-- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command by its body when it has neither a `description` nor a `when_to_use`. It loads one with `paths` on its own. No record tells which Session it entered. The other files of that skill stay on demand.
+- A body that Claude Code can load without its name is Surface. Claude Code describes a skill by its body when it has neither a `description` nor a `when_to_use`. It loads one with `paths` on its own. No record tells which Session it entered. The other files of that skill stay on demand.
 - The agent that `agent` in the plugin settings names is in every Session. Its body is Surface. Every other agent keeps its body on demand.
 - The Plugin Scope still lists each of these bodies as a Surface Excerpt with its names. A name that invokes it thus still resolves to a Trigger. The surface digest covers the body.
 - Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. The whole file is Surface.
-- Two skills or commands that carry one name fail the load. So do two agents. Claude Code would load only one of them. A skill and an agent can carry one name. Claude Code looks them up apart.
-- A skill or a command that loads for its `paths` and that declares hooks or embeds a shell command joins the startup. So does a root `SKILL.md` that declares hooks.
+- Two skills that carry one name fail the load. So do two agents. Claude Code would load only one of them. A skill and an agent can carry one name. Claude Code looks them up apart.
+- A skill that loads for its `paths` and that declares hooks or embeds a shell command joins the startup. So does a root `SKILL.md` that declares hooks.
 
 ### Load Paths
 
 Claude Code reads these files on its own into every Session. Each of them is Surface. Each path matches in any letter case:
 
-- the front matter of every skill, command, and agent
+- the front matter of every skill and agent
 - the bodies that the fourth step makes Surface
 - everything at or below `.claude-plugin/`, `plugin.json`, `settings.json`, `.mcp.json`, `.lsp.json`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
 - every file at or below a `./` path that a manifest or the marketplace entry names outside `source` unless it only repeats the scan of a default directory
@@ -95,7 +95,7 @@ The Roots are the shell spellings of the plugin root and of the skill directory.
 
 ## Inline Shell Commands
 
-Claude Code runs a shell command that a skill or a command embeds before the model sees the body. The Session reports each command that ran (see [Observation](#observation)). A body that loads for its `paths` is an exception. No live probe has covered such a load. The Plugin Scope therefore looks for the commands in such a body itself. It finds each one as Claude Code does:
+Claude Code runs a shell command that a skill embeds before the model sees the body. The Session reports each command that ran (see [Observation](#observation)). A body that loads for its `paths` is an exception. No live probe has covered such a load. The Plugin Scope therefore looks for the commands in such a body itself. It finds each one as Claude Code does:
 
 - The block form is the text between ` ```! ` and the next ` ``` `.
 - The inline form is a `!` at the start of a line or after whitespace, followed by a command in backticks. Claude Code first blanks every one-line code span that does not follow `!` or a backtick. The command can span lines.
@@ -111,7 +111,7 @@ Claude Code sends the report of a subagent and the notification of a background 
 
 The message stream leaves out three things that can read a Plugin. The Harness gets them in other ways and writes them to the raw log:
 
-- **Shell commands of skills.** A `PreSkillShellCommand` hook reports each shell command that a skill or a command embeds. The paths of the command are filled in. The Session observes the files that the command names. The other files stay on demand.
+- **Shell commands of skills.** A `PreSkillShellCommand` hook reports each shell command that a skill embeds. The paths of the command are filled in. The Session observes the files that the command names. The other files stay on demand.
 - **Agents of hooks.** A hook of the type `agent` starts an agent. The `PreToolUse`, `PostToolUse`, and `PostToolUseFailure` hooks report its tool calls. Claude Code gives that agent an ID with the prefix `hook-agent-`. When it loads a skill, every loaded Plugin is Whole.
 - **Shell hooks.** The option `includeHookEvents` adds a message to the stream for each hook that runs. The message names the event and not the hook. When any hook of an event runs, the reads of every hook of that event therefore count. The stream leaves out `PreCompact`, `PostCompact`, `StopFailure`, and `Interrupt`. A hook of the Harness reports each of these events.
 
@@ -119,7 +119,7 @@ Nothing reports the hooks of `InstructionsLoaded` and `SessionEnd`. The reads of
 
 A turn that `CronCreate` or `ScheduleWakeup` schedules never starts. The Session ends with the answer to its only prompt.
 
-`Task` is another name of `Agent`. Each `Skill` tool use and each slash command names a skill or a command. Each `Agent` tool use names an agent. Claude Code looks up skills and agents apart. A name therefore resolves only among the names of its kind, in this order:
+`Task` is another name of `Agent`. Each `Skill` tool use and each slash command names a skill or a built-in command. Each `Agent` tool use names an agent. Claude Code looks up skills and agents apart. A name therefore resolves only among the names of its kind, in this order:
 
 1. A name that the Plugin Scope of a loaded Plugin lists observes that Excerpt. The Plugin Scope lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
 2. A name that only the `init` message of the Session lists, outside the namespace of every loaded Plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded Plugin, a name that its Plugin Scope does not list can still load one of its Excerpts.
@@ -135,7 +135,7 @@ The Harness reports these records:
 
 A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use. The message stream does not show that expansion. Every Session therefore registers a `UserPromptExpansion` hook. The hook writes the expansion to the raw log and returns nothing. The hooks of the Plugin thus decide as they would without it.
 
-Claude Code names the skill or the agent of a Plugin `<plugin>:<name>`. A command in a subdirectory of `commands/` adds each directory to its name, such as `<plugin>:git:push`. The Harness looks up the whole name among the names of the Plugin Scope. A match gives the record its Plugin and its name within the Plugin. Any other record keeps the whole name. A built-in agent such as `general-purpose` or a built-in command such as `compact` thus has no Plugin.
+Claude Code names the skill or the agent of a Plugin `<plugin>:<name>`. An agent in a subdirectory of `agents/` adds each directory to its name, such as `<plugin>:git:reviewer`. The Harness looks up the whole name among the names of the Plugin Scope. A match gives the record its Plugin and its name within the Plugin. Any other record keeps the whole name. A built-in agent such as `general-purpose` or a built-in command such as `compact` thus has no Plugin.
 
 Claude Code answers a tool use that it rejects or that throws with an error result. Such a tool use is no record when its name matches no Excerpt, such as a skill name without its Plugin. Its name still observes as the Observation describes. A match stays a record. Its call can throw after the subagent has run.
 

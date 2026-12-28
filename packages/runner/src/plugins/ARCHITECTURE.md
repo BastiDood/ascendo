@@ -94,13 +94,15 @@ A Harness can prepare installation data from those inputs. The Runner passes tha
 
 A Plugin Scope declares:
 
-- The on-demand **Excerpts**. The Harness splits the files of skills, commands, and agents. Every other file is one whole Excerpt.
+- The on-demand **Excerpts**. The Harness splits the files of skills and agents. Every other file is one whole Excerpt.
 - For each Excerpt that a name invokes, its kind (`skill` or `agent`), its names within the Plugin, the Excerpts that the Harness loads together with it, and whether loading it runs code of the Plugin that no record of the Session shows. An agent includes the skills that it preloads.
 - The **Surface**: every Excerpt that the Plugin Scope does not list as on demand, plus the marketplace entry. Anything that the adapter does not list therefore stays Surface. The Plugin Scope can also list a Surface Excerpt for its names alone, such as the body of a skill that the Harness loads by path or describes by its body. The surface digest covers such an Excerpt. A mention of it observes nothing.
 - The **startup** of the Plugin: the code that can run although no call names its path. It lists each command that the Harness starts, such as that of a hook, with the file that holds it. It also lists each program that a shell of the Session runs by its bare name. A command has the event after which the Harness reports its run. A command without one counts in every Session. Code that no text describes has a place but no text.
 - The **Roots**: the installs of the Harness and the tokens of its environment.
 
 A process of a Plugin can read the files of every Plugin of the Session. A Plugin with any startup is therefore **opaque** unless `dangerouslyDeclaredReads` lists it. When any Plugin of a Plugin Set is opaque, every Plugin of the Plugin Set counts as Surface in full (see [Declared Reads](#declared-reads)).
+
+Each on-demand Excerpt is a **dependency** of its own: the body of a skill or an agent and every other on-demand file, wherever it lies in the Plugin. Its ID is `<plugin>:<part>:<path>`. A Case can use one without the others. The directory of a skill groups nothing. The `triggers` of a Case name the files that its Sessions can read besides those that they did.
 
 A Markdown file is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
@@ -161,11 +163,11 @@ These limits are accepted:
 
 ## Digests
 
-- The **excerpt digest** covers one Excerpt.
+- The **digest of a dependency** covers one on-demand Excerpt. It also covers the paths that start with the whole path of its file. A glob after a file name, such as `notes.md*`, reads a new file of such a path too.
 - The **surface digest** covers the Surface of a Plugin and its marketplace entry.
-- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, the programs that a shell runs by name, every file that each declared program reads, and every file that the hooks of each event read. An opaque Plugin has no declaration.
+- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts a name invokes, their names and includes, which of them run code, the Roots, the programs that a shell runs by name, and the on-demand files that each declared program and the hooks of each event reach. An opaque Plugin has no declaration. The digest leaves out every other file. A new reference file thus reruns nothing on its own. A new file that a declared pattern matches changes the digest.
 - The **full digest** covers every listed file of a Plugin and its marketplace entry. It stands for a Plugin that a Session observed Whole.
 
 Every digest covers the fields of a manifest and of the marketplace entry. It leaves out their formatting and their descriptive fields. A Plugin at the root of its marketplace also lists `marketplace.json` as a file. That file counts in full. A root `plugin.json` that is no Agent Plugins manifest counts in full.
 
-The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set is opaque, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The reuse rule checks the excerpt digests and the full digests of the Reach of the Chain.
+The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set is opaque, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The reuse rule checks the digests of the dependencies and the full digests of the Reach of the Chain. The digests thus form a tree of two levels: the dependencies and the rest of the Plugin.

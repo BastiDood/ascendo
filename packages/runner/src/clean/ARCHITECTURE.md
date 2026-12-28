@@ -13,6 +13,6 @@ A plan lists the paths of a kind before anything is deleted. `asc clean list` re
 
 A temporary directory with a random name holds its own lock file. `logs` deletes a temporary directory of any project when nothing holds its lock.
 
-The operation keeps the Pins and the generated types. Every message of a Case has a Chain in use. A Harness that the configuration no longer lists has no Chain in use.
+The operation keeps the Pins and the generated types. The message of every Case has a Chain in use. A Harness that the configuration no longer lists has no Chain in use.
 
 `superseded` gives up the reuse after a revert to free disk. The operation leaves what the deleted Sessions of a kept Chain observed in `+reached/`. In a shared cache, a deletion reaches the team with the next commit. A Session that a teammate still needs on another branch then runs again there.

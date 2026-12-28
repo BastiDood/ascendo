@@ -1,50 +1,50 @@
 # Conversations
 
-This subsystem brings each Case to its Runs in one Condition. It sends the messages of the Conversation one after another. It decides after each reply whether the next message follows. It resumes the stored Attempts that lack a message after an edit.
+This subsystem brings the Cases of a Conversation to their Runs in one Condition. It sends each message of an Attempt at most once. It decides after each reply whether the next message follows. It resumes the stored Attempts that lack a message.
 
 ## Lifetime
 
-One Conversation serves all Waves of its Case in one Condition. Only the holder of its lock can store a Session, a score, or a record of a Blocked Attempt:
+One Conversation serves every step of the Scheduler in one Condition. Only the holder of its lock can store a Session, a score, or a record of a Blocked Attempt:
 
 ```mermaid
 flowchart TB
     lock["Take the lock and read the Chains"] --> decide{"Decide which Attempts count"}
-    subgraph slots["Slots without a record, side by side"]
+    subgraph attempts["Attempts without a wanted Run, side by side"]
         send["Send the next message and store the reply"] --> check{"Blocking Graders of the reply"}
         check -->|"every one scores 1"| send
-        check -->|"the Attempt ended"| grade["Grade the last reply and record the Run"]
+        send --> grade["Grade the reply for its own Case and record the Run"]
+        check -->|"one scores below 1"| blocked["Record a Blocked Run for every Case after it"]
     end
-    decide -->|"continue or new"| send
-    decide -->|"finish"| grade
+    decide -->|"a Run is missing"| send
     grade --> decide
-    decide -->|"every slot has a record"| release["Record the Blocked Attempts and release the lock"]
+    blocked --> decide
+    decide -->|"every wanted Run has a record"| release["Record the Blocked Attempts and release the lock"]
 ```
 
-A later Wave reads only what the earlier ones did not. A stored reply never changes. Only its scores can grow.
+A step that asks for nothing more takes no lock and returns the same Runs. The lock covers one step. Two Invocations would otherwise each hold a Conversation while they wait for that of the other. A later step reads the Store again. A stored reply never changes. Only its scores can grow.
 
 ## Attempts
 
-Every Attempt starts at the first message with a Session of its own. Take a Case `refund/yes` whose message "Yes" follows the message of `refund/ask`. Its Graders score only the reply to "Yes":
+Take the Root Case `refund/ask` with the messages "Yes" of `refund/yes` and "No" of `refund/no` after it. One Attempt answers all three with three Sessions:
 
 ```mermaid
 flowchart TB
-    subgraph yes["Runs of refund/yes in one Condition"]
-        a1["Attempt 1: refund/ask"] --> gate1{"Blocking Graders of refund/ask"}
-        gate1 -->|every one scores 1| b1["Attempt 1: Yes"]
-        b1 --> s1["Graders of refund/yes score the Run"]
-        a2["Attempt 2: refund/ask"] --> gate2{"Blocking Graders of refund/ask"}
-        gate2 -->|one scores below 1| z2["Blocked: the Run scores 0"]
-        a3["Attempt 3: refund/ask"] -->|the Session errors| e3["Errored: no summary counts the Run"]
-    end
-    subgraph ask["Runs of refund/ask in the same Condition"]
-        c1["Attempts 1 to 3: refund/ask"] --> s3["Graders of refund/ask score the Runs"]
-    end
+    ask["Session 1: refund/ask"] --> gate{"Blocking Graders of refund/ask"}
+    ask --> askrun["Every Grader of refund/ask scores its Run"]
+    gate -->|"every one scores 1"| yes["Session 2 continues the reply: Yes"]
+    gate -->|"every one scores 1"| no["Session 3 continues the reply: No"]
+    gate -->|"one scores below 1"| blocked["The Runs of refund/yes and refund/no are Blocked"]
+    yes --> yesrun["Every Grader of refund/yes scores its Run"]
+    no --> norun["Every Grader of refund/no scores its Run"]
 ```
 
-- **No shared reply.** One unlucky reply could otherwise fail every Run after it at once. The interval of the Verdict assumes that the Runs do not depend on each other. The two Cases above therefore ask the same question in separate Sessions.
-- **Blocked Runs count.** The messages of a Conversation depend on each other. A failed premise thus scores the whole Run zero in either Condition. Leaving these Runs out would compare only the Conversations that went well.
+- **Shared replies.** The Cases of one Attempt share the replies before their own messages. The Verdict counts their Runs as one result. No two Attempts share a reply. One bad reply could otherwise fail every Run of a Case.
+- **Only what a Case needs.** A message goes out when a wanted Run of its own Case or of a later one needs it. For a later Case, only its Blocking Graders run.
+- **One pass per Grader.** Each Grader runs at most once on a reply in one Invocation. The Blocking Graders go first when another message waits for them.
+- **Blocked Runs.** The messages of a Conversation depend on each other. A failed premise ends the Attempt for every Case after it in either Condition. A Target then scores 0. A Canary has no score.
 - **Only Blocked Plugin Runs fail the command.** The Baseline runs without the Plugin. No edit could fix what blocks it.
-- **Checks of an earlier reply.** The Runner runs only the Blocking Graders on it. Their scores lie beside the Session like any other score. They follow the same reuse rule.
+- **Errored Runs.** The first one of a Harness keeps every Attempt without a message from starting. Its Runs are `interrupted`. The Errored Run stays in the report even when an edit rules out an earlier reply of its Attempt.
+- **Order after a stop.** Every Case reads the same Attempt under the same number. The Attempts that more Cases finished come first.
 - **Failures of a Grader.** A Grader Error or a Vote without a valid verdict stops the Invocation. It never makes a Run Blocked.
 
 ## Resuming After an Edit
@@ -53,17 +53,19 @@ Each message has its own Chain. Its Chain Key covers the Chain Key of the messag
 
 | Edit                                                                    | Messages That Run Again                                                                                             |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| The World or the Workspace of the root Case, or the Surface of a Plugin | All                                                                                                                 |
-| The prompt of a Case                                                    | That message and the ones after it                                                                                  |
-| A file that Sessions of one message read                                | That message and the ones after it                                                                                  |
+| The World or the Workspace of the Root Case, or the Surface of a Plugin | All                                                                                                                 |
+| The prompt or the Role of a Case                                        | That message and the ones after it                                                                                  |
+| A skill or an agent that Sessions of one message used                   | That message and the ones after it                                                                                  |
 | A Blocking Grader                                                       | None. The stored replies get a new score. An Attempt that now passes goes on. An Attempt that now fails ends there. |
-| A Grader of the last message                                            | None                                                                                                                |
+| Any other Grader                                                        | None                                                                                                                |
+
+A change of a Role also needs new Sessions. A Target becomes a Canary because its Runs passed. The same Runs cannot also prove that it holds.
 
 The Runner continues each stored Attempt from its last valid reply. The history of the earlier replies stays the same. Two Git branches of one checkout can each continue the same reply. After a merge, the earliest continuation counts even when the other one got further. A Blocked Attempt is always the shorter one. Counting the longest continuation would hide it.
 
 ## Resume Data
 
-The Runner keeps Resume Data for each reply that another message can follow. It holds the history as the Harness wrote it, the Workspace after the reply, the database of each Fake Server after the reply, and the usage totals of the Session. A Harness reports these totals again for the Session that continues the history. The Runner subtracts them so that each Session counts only its own usage.
+The Runner keeps Resume Data for each reply that a Case of the Suite follows. Several Cases can continue it at the same time. Each one works on a copy. It holds the history as the Harness wrote it, the Workspace after the reply, the database of each Fake Server after the reply, and the usage totals of the Session. A Harness reports these totals again for the Session that continues the history. The Runner subtracts them so that each Session counts only its own usage.
 
 The history contains the encrypted reasoning of the model. The provider accepts that reasoning only under certain requirements. A continued Session otherwise starts without it. Other requirements decide whether the provider can reuse its prompt cache. The columns for Claude Code and Codex say whether a requirement applies to that Harness:
 
@@ -76,4 +78,4 @@ The history contains the encrypted reasoning of the model. The provider accepts 
 | Same Conversation ID | No          | Yes   | Each Session gets a copy of the history under the original ID in its own home.                                                            |
 | Same Account         | Yes         | Yes   | Resume Data never leaves the machine that ran the Session. The Claude Harness also reports when the API drops the reasoning.              |
 
-The API drops the reasoning when the user changes the account on the same machine. The reply then says nothing about the Plugin. Its Run is therefore Errored. The Runner also deletes the Resume Data that the reply continued. The next Invocation thus starts a new Attempt.
+The API drops the reasoning when the user changes the account on the same machine. The reply then says nothing about the Plugin. Its Run is therefore Errored. The Runner also deletes the Resume Data that the reply continued. The next Invocation thus starts a new Attempt. Such a Run keeps no other Attempt from starting. One Invocation can then find every history that the new account cannot continue.

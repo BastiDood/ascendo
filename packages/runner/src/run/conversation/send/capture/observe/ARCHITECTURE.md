@@ -1,6 +1,6 @@
 # Observation
 
-A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. It decides this by matching the values of each tool call and its output against strings that it computed itself.
+A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo decides this by matching the values of each tool call and its output against strings that it computed itself.
 
 ## Reads of a Session
 
@@ -23,7 +23,7 @@ The records hold placeholders for the directories and the names of the machine. 
 
 ## Steps
 
-Observation takes the loaded Plugins with their Plugin Scopes and the records of a Session one by one. It performs no I/O. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, a Disclosure for each mention of declared programs, and a Disclosure for each Plugin whose code started without a call:
+Observation takes the loaded Plugins with their Plugin Scopes and the records of a Session one by one. It performs no I/O. It returns the Plugins that the Session observed Whole, the observed Excerpts, the files that a call named (see [Named Files](#named-files)), a Pessimization for each Plugin that became Whole, a Disclosure for each mention of declared programs, and a Disclosure for each Plugin whose code started without a call:
 
 1. An opaque Session observes every loaded Plugin Whole (`opaque`).
 2. A name that the adapter could not map makes every loaded Plugin Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code that no record shows, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
@@ -53,7 +53,7 @@ Each value of a call, each marker, each path, and each file path pass through on
 
 For each occurrence of a marker:
 
-- When a `..` follows the start of the marker anywhere in the value or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root.
+- When a `..` follows the start of the marker anywhere in the value or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root. Three dots or more are an ellipsis, such as the spread of JavaScript. They climb nowhere.
 - When the path of a Plugin follows the marker only without its trailing separator, each Plugin whose path starts with that text is Whole (`unexplained`). The text after it can only extend the name of the directory, such as `tracker*` or `tracker-v2`. A search tool at the Root of a Plugin, such as `Glob` of Claude Code, names its Root this way.
 - When no path of a Plugin follows the marker, even without its separator, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, and the root of the marketplace.
 - Otherwise, each Plugin whose path follows the marker is a candidate. A token has an empty path. Every Plugin is then a candidate. From the end of the Root, the walk follows a trie of the normalized paths of the listed files of the candidate along the text. It collects the first file that it reaches and every file whose path extends that file. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.
@@ -71,9 +71,21 @@ For each candidate:
 - Any other file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts. A mention that names declared and undeclared files together is `file`.
 - When nothing is collected, the candidate is Whole (`unexplained`). The text then names its Root, a directory, a glob before a file name, or a variable.
 
-The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no Excerpt and no Disclosure. Its full digest covers every Excerpt. Its reuse trusts no declaration.
+The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no other Observation and no Disclosure. Its full digest covers every file. Its reuse trusts no declaration.
 
 A `cd` into a Plugin, a working directory inside it, and a relative path from there therefore make the Plugin Whole. What a `cd` does is never worked out.
+
+A directory and a glob before a file name also make the Plugin Whole. A shell can leave the directory that the text names. A brace expansion turns `references/{.,.}./shared.md` into a path with a `..`.
+
+## Named Files
+
+A call **names** a file when one of its values spells the path of the file after a Root. Such a file is a Trigger if it is on demand and no name invokes it. The longest path that the text spells counts. `labels.md*` thus names `labels.md` and not the other files that the glob reads.
+
+- Only the input of a tool request, of an operation, or of a hidden call names a file. A listing or a search prints paths that nobody opened. A prompt comes from the Case.
+- A directory, a glob before a file name, and a program by its bare name name no file.
+- The files that `dangerouslyDeclaredReads` lists for a program are possible reads. Only the program itself is named.
+- A `..` after the file changes nothing about its name. It still makes every loaded Plugin Whole.
+- A named file proves no successful read. A Session that is opaque or that observed the Plugin Whole keeps the files that its calls named.
 
 ## Disclosed Limits
 

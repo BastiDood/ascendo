@@ -16,10 +16,11 @@ Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github
 Ascendo addresses each of the problems above:
 
 - **Significant verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`.
-- **Adaptive sample sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs (up to the configured `maxRuns`) for 80% statistical power.
+- **As few runs as possible:** Ascendo looks at the scores after every attempt. It stops as soon as the verdict is known. The limit is 3 attempts for `asc run lite` and `maxRuns` for `asc run full`.
+- **Shared conversations:** cases that follow the same earlier message share its reply. Each attempt sends every message only once.
 - **Targets and canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
 - **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the runs without your plugin against the pin. A drop in that baseline points at an update of the agent runtime (e.g., a new model), not a plugin regression.
-- **Read-tracked run caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
+- **Usage-tracked run caching:** each run records which files of your plugin it used. A later `asc run` reuses the runs of a case until you change one of them or the case itself. Editing a grader rescores the stored runs.
 
 > [!IMPORTANT]
 > Currently, only Claude Code (via [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)) and [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) are supported.
@@ -112,7 +113,7 @@ multiplying quantity by unit price. FAIL otherwise.
 asc run lite
 ```
 
-`asc run lite` runs every case 3 times with your plugin + 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons.
+`asc run lite` runs every case up to 3 times with your plugin and up to 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. It stops early once the verdict is known. Fix the cases until their runs pass and fail for the intended reasons.
 
 Ascendo stores every run in `.ascendo/`. Your agent can investigate the transcripts there. A later `asc run` reuses the runs that your changes did not affect. Commit `.ascendo/` to let your teammates reuse them too. Read [what you share](https://ascendo.run/docs/cache-reuse/#share-the-cache-with-your-team) before you commit it to a public repository.
 
@@ -121,11 +122,11 @@ asc run full
 asc pin set claude "<report-id>"  # Replace both IDs with those from your report.
 ```
 
-`asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
+`asc run full` continues from the stored runs. It adds attempts only for a role without a verdict. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
 
 `asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list claude` to see the history and `asc pin set claude <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
 
-A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.plugin.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
+A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop or a run that ended with an error takes precedence over both (exit code 1). A report with such a run has no verdict. A grader can exceed `enforcement.plugin.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 
 ## Ascendo via MCP
 
@@ -133,7 +134,7 @@ To let an agent run your suite, install `@ascendo/mcp` alongside `@ascendo/cli`.
 
 `run_suite` requires a client that supports [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). Otherwise, use `asc run lite` or `asc run full` in the terminal.
 
-Only use trusted suites. Evaluations can incur charges. Ask your agent to list pending cases with `list_cases` or run the first wave by passing these arguments to `run_suite`.
+Only use trusted suites. Evaluations can incur charges. Ask your agent to list pending cases with `list_cases` or run the suite by passing these arguments to `run_suite`.
 
 ```json
 { "mode": "lite" }
@@ -147,12 +148,18 @@ See [Ascendo via MCP](https://ascendo.run/docs/mcp/) for the CLI equivalents, ta
 
 Start with the Suite. Measure the current skill and its revision against the same Cases.
 
-1. Add or revise Targets for the behavior you want. If fresh Baseline Runs confirm that a Target is [saturated](https://ascendo.run/docs/suite-design/#when-a-target-is-saturated), keep it as a Canary when the behavior is worth preserving. Replace it with a harder Target. Decide what improvement would justify the change.
+1. Add or revise Targets for the behavior you want. If the report marks a Target as [saturated](https://ascendo.run/docs/suite-design/#when-a-target-is-saturated), set `role: canary` when the behavior is worth preserving. Then add a harder Target. Decide what improvement would justify the change.
 2. Run `asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
-3. Run `asc run full` on the unchanged skill. If you chose Roles based on earlier scores, use `asc run full --refresh all` on the whole Suite. Review the report and run `asc pin set <harness-id> <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
+3. Run `asc run full` on the unchanged skill. A Case with a new Role gets new Sessions by itself. Review the report and run `asc pin set <harness-id> <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
 4. Edit the skill and repeat `asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.
 5. When the candidate meets your criteria, run `asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve failed Grader requirements and any inconclusive evidence that affects the decision.
 6. Run `asc pin set <harness-id> <report-id>` with the accepted confirmation report ID. Commit the updated Pin.
+
+## Change the Model
+
+Write full model IDs such as `claude-opus-5-6` in `+config.ts`. An alias such as `opus` moves to newer models without notice. Ascendo would then compare Runs of two models.
+
+Run your unchanged plugin and Suite on a new model before you edit anything. Use `asc run full`. Canaries should stay `SUSTAINED`. Targets may improve a little. Pin that report first. Later comparisons then measure your edits instead of the model.
 
 ## Agent Skills
 
