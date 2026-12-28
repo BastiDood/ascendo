@@ -47,7 +47,9 @@ interface Evidence {
 	readonly pinned: PinnedSamples | 'missing-pin' | 'unmatched-case';
 }
 
-/** Evaluate the final Wave once. Keep declarations even when no Attempt could start. */
+const NO_RUNS = { baseline: 0, plugin: 0 };
+
+/** Evaluate the final Runs once. Keep declarations even when no Attempt could start. */
 export function caseEnforcement(
 	limits: readonly Limit[],
 	runs: readonly EnforcedRun[],
@@ -69,8 +71,15 @@ export function caseEnforcement(
 			continue;
 		}
 
-		const { runs, misses, incomplete, unavailable } = plugin.get(grader);
-		const finding = { ...requirement, runs, misses, incomplete, unavailable };
+		const { runs, misses, incomplete, unavailable, interrupted } = plugin.get(grader);
+		const finding = {
+			...requirement,
+			runs: runs - interrupted,
+			interrupted,
+			misses,
+			incomplete,
+			unavailable,
+		};
 		findings[decideAbsolute(finding)].push(finding);
 	}
 
@@ -82,23 +91,64 @@ export function caseEnforcement(
 	const baselineRuns = byCondition.get('baseline') ?? [];
 	const baseline = new Memo((grader: string) => sampleOf(grader, baselineRuns));
 	const previous = pinnedGraders(pin, id);
+	const { baseline: newBaseline, plugin: newPlugin } = pin?.cases[id]?.fresh ?? NO_RUNS;
 	const comparisons = requirements.map(requirement => {
-		const { grader } = requirement;
+		const { grader, policy } = requirement;
+		const current = { plugin: plugin.get(grader), baseline: baseline.get(grader) };
+
+		if (typeof previous === 'string') {
+			return decideComparison(requirement, { ...current, pinned: previous });
+		}
+
+		const pinned = {
+			plugin: pinnedSample(grader, previous.plugin),
+			baseline: pinnedSample(grader, previous.baseline),
+		};
+
+		if (policy === 'minPassRateChange') {
+			return decideComparison(requirement, { ...current, pinned });
+		}
+
+		const { current: ownPlugin, pinned: oldPlugin } = sincePin(
+			current.plugin,
+			pinned.plugin,
+			newPlugin,
+		);
+		const { current: ownBaseline, pinned: oldBaseline } = sincePin(
+			current.baseline,
+			pinned.baseline,
+			newBaseline,
+		);
 		return decideComparison(requirement, {
-			plugin: plugin.get(grader),
-			baseline: baseline.get(grader),
-			pinned:
-				typeof previous === 'string'
-					? previous
-					: {
-							plugin: pinnedSample(grader, previous.plugin),
-							baseline: pinnedSample(grader, previous.baseline),
-						},
+			plugin: ownPlugin,
+			baseline: ownBaseline,
+			pinned: { plugin: oldPlugin, baseline: oldBaseline },
 		});
 	});
 
 	return { ...findings, blocked, comparisons } satisfies Enforcement;
 }
+
+/**
+ * The samples of one Condition as a comparison with the Pin reads them. A part of the pinned Runs says
+ * nothing new about them. A Condition without a new Run thus did not change. Its unknown outcomes are the
+ * same on both sides and cancel out. An interrupted Run could have been a new one.
+ */
+function sincePin(current: CurrentSample, pinned: Sample, fresh: number): ConditionSamples {
+	const { passes, runs } = pinned;
+	const isHeld = fresh === 0 && current.runs > 0 && current.interrupted === 0 && runs > 0;
+	if (!isHeld) return { current, pinned };
+
+	const known = { passes, runs };
+	return { current: known, pinned: known };
+}
+
+interface ConditionSamples {
+	readonly current: Sample;
+	readonly pinned: Sample;
+}
+
+type CurrentSample = ReturnType<typeof sampleOf>;
 
 /** Each planned Attempt contributes once to every Grader of its Condition. */
 function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
@@ -106,7 +156,14 @@ function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
 	const misses: number[] = [];
 	const incomplete: number[] = [];
 	const unavailable: number[] = [];
+	let interrupted = 0;
 	for (const run of runs) {
+		// Nothing tells how it would end. It is no result of the Grader.
+		if (run.status === 'interrupted') {
+			++interrupted;
+			continue;
+		}
+
 		const { attempt } = run;
 		const result = resultOf(grader, run);
 		switch (result) {
@@ -124,15 +181,20 @@ function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
 		}
 	}
 
-	const { length: unknown } = incomplete;
-	return { runs: runs.length, passes, unknown, misses, incomplete, unavailable };
+	return {
+		runs: runs.length,
+		passes,
+		unknown: incomplete.length + interrupted,
+		misses,
+		incomplete,
+		unavailable,
+		interrupted,
+	};
 }
 
-function resultOf(grader: string, run: EnforcedRun) {
-	if (run.status === 'interrupted') return 'incomplete';
-
-	const grade = run.graders.find(({ id }) => id === grader);
-	return typeof grade === 'undefined' ? 'incomplete' : gradeResult(grade, run.status);
+function resultOf(grader: string, { graders, status }: Exclude<EnforcedRun, InterruptedRun>) {
+	const grade = graders.find(({ id }) => id === grader);
+	return typeof grade === 'undefined' ? 'incomplete' : gradeResult(grade, status);
 }
 
 /** An errored Run can establish a failure. It cannot establish a pass. */
@@ -143,10 +205,10 @@ function gradeResult(grade: GraderOutcome, status: FinishedRun['status']) {
 }
 
 function decideAbsolute(finding: Finding) {
-	if (finding.runs === 0) return 'unresolved';
+	const { attempts, lower, upper, threshold } = absoluteEvidence(finding);
+	if (attempts === 0) return 'unresolved';
 
-	const { lower, upper, threshold } = absoluteEvidence(finding);
-	const denominator = BigInt(finding.runs);
+	const denominator = BigInt(attempts);
 	const per = BigInt(finding.limit.per);
 
 	// A maximum failure rate is the same requirement as its complementary minimum pass rate.

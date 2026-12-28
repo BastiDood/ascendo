@@ -52,8 +52,8 @@ test('a cleanup of orphans keeps the records of Blocked Attempts', async () => {
 	const record = { session: 'ask', state: { 'probe:*': 'digest' }, scores: ['grader'] };
 	// Two machines can record the same Attempt.
 	using chains = chainsIn(root, store, ['first', 'last']);
-	await chains.block(record);
-	await chains.block(record);
+	await chains.block(1, record);
+	await chains.block(1, record);
 	await expect(store.readBlocked('last')).resolves.toStrictEqual([record]);
 	await expect(store.listOrphans()).resolves.toStrictEqual([]);
 	await expect(store.readBlocked('first')).resolves.toStrictEqual([]);
@@ -67,7 +67,7 @@ test('nothing writes to a conversation after the release of its lock', async () 
 	const store = new Store(root, 'test');
 	const chains = chainsIn(root, store, ['chain']);
 	chains[Symbol.dispose]();
-	await expect(chains.block({ session: 'ask', state: {}, scores: [] })).rejects.toThrow(
+	await expect(chains.block(0, { session: 'ask', state: {}, scores: [] })).rejects.toThrow(
 		'The lock of the conversation is released.',
 	);
 	await expect(store.readBlocked('chain')).resolves.toStrictEqual([]);

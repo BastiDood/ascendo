@@ -1,436 +1,384 @@
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Scheduling } from '@ascendo/core/harness';
-import type { FinishedRun } from '@ascendo/reporter';
-import type { Writable } from 'type-fest';
+import type { RunRecord } from '@ascendo/reporter';
+import { descending } from 'd3-array';
 
 import {
+	caseFacts,
 	decide,
 	endOf,
 	lastOf,
 	missingRecord,
-	type Attempt,
-	type ConversationFacts,
-	type Question,
-	type Slot,
+	repliesTo,
+	requestsFor,
+	Resolver,
+	wantedRuns,
+	type Decided,
+	type Request,
 } from '#attempts/index.ts';
 import { planScores, type GraderDigests } from '#grading/index.ts';
-import type { Reuse, StoredChain } from '#reuse/index.ts';
-import type { OpenChains, ResumeData, Store, StoredChains, StoredReply } from '#store/index.ts';
-import type { PlannedConversation, PlannedMessage } from '#suite/index.ts';
+import type { Reuse } from '#reuse/index.ts';
+import type { OpenChains, ResumeData, Store, StoredReply } from '#store/index.ts';
+import type { PlannedConversation } from '#suite/index.ts';
 
 import { Answers } from './answers.ts';
-import { blockedGrades, type ScoreWriter, type SessionGrades } from './grade/index.ts';
+import {
+	AttemptRunner,
+	type AttemptChains,
+	type AttemptParts,
+	type AttemptState,
+	type PendingAttempt,
+	type StoredAttempt,
+} from './attempt.ts';
 import { ConversationGrades, type GradingParts } from './grades.ts';
-import { priorityOf } from './priority.ts';
-import { WaveProgress, type ProgressEvents, type WaveBudget } from './progress.ts';
-import { finishRun, interruptedRun, type Answer, type RecordContext } from './record.ts';
-import type { MessageSender, NextMessage } from './send/index.ts';
-import { Warmup } from './send/warmup.ts';
+import { KnownReplies, messageAt, subjectAt, type Facts } from './known.ts';
+import { pendingAttempts } from './pending.ts';
+import { Priorities } from './priority.ts';
+import { RunProgress, type ProgressEvents } from './progress.ts';
+import { interruptedRun, type UnnumberedRun } from './record.ts';
 
-export type { ProgressEvents, WaveBudget };
+export type { ProgressEvents };
 
-/** What a wave asks of every conversation of a role. */
-export interface ConversationWave extends WaveBudget, ProgressEvents {
+/** What one step of the Scheduler asks of a conversation. */
+export interface ConversationStep extends ProgressEvents {
+	/** The Runs that each Case needs by its ID. Those of earlier steps count too. */
+	readonly runs: ReadonlyMap<string, number>;
 	/** Stops the Invocation. An error that follows a stop is only its consequence. */
 	readonly fail: (error: unknown) => void;
 }
 
 /** What a conversation does with its Chains under their lock. */
 export interface ConversationChains
-	extends
-		Disposable,
-		ScoreWriter,
-		Pick<OpenChains, 'read' | 'clear' | 'add' | 'lose' | 'block'> {}
+	extends Disposable, AttemptChains, Pick<OpenChains, 'read' | 'clear' | 'block'> {}
 
 interface ConversationStore extends Pick<Store, 'readScore' | 'readResume'> {
 	readonly open: (...args: Parameters<Store['open']>) => Promise<ConversationChains>;
 }
 
 /** What the conversations of one harness share. */
-export interface ConversationParts extends GradingParts {
+export interface ConversationParts extends GradingParts, AttemptParts {
 	readonly store: ConversationStore;
 	readonly graders: GraderDigests;
-	readonly sender: Pick<MessageSender, 'send' | 'resumeOf'>;
-	readonly records: RecordContext;
-	readonly scheduling: Scheduling;
-	/** The most Runs that the Waves of a Role can ask for. */
-	readonly maxRuns: number;
 	readonly signal: AbortSignal;
 }
 
-/** What the last decision found in the Store. */
-interface Opened {
-	/** Why the Case reuses its stored Attempts or runs new Sessions. The first decision tells it. */
-	readonly reuse: Reuse;
-	/** The Attempts that already belong to the conversation. */
-	readonly held: number;
+/** Everything that the first step of a conversation prepares. */
+interface OpenedConversation extends AttemptState {
+	readonly runner: AttemptRunner;
 }
 
-type Replies = Attempt<StoredReply>;
-type StoredSlot = Slot<StoredReply>;
-
 /**
- * The conversation that every Run of a Case sends in one Condition. Each Attempt starts at the first
- * message. A stored Attempt resumes after the last message that an edit leaves valid. `decide` picks
- * the Attempts that count. This class performs what the decision asks for.
+ * The conversation of a Root Case with every Case that follows it in one Condition. Each Attempt sends
+ * each message at most once. Its Cases share the replies on the way to their own messages. A stored
+ * Attempt resumes after the last message that an edit leaves valid. `decide` picks the Attempts that
+ * count. This class asks for the ones that are missing.
  */
 export class Conversation {
 	readonly planned: PlannedConversation;
+	/** Why each Case reused its stored Attempts or ran new Sessions. A Case that no step wanted is absent. */
+	readonly reuse: ReadonlyMap<string, Reuse>;
+	readonly #reuse = new Map<string, Reuse>();
 	readonly #parts: ConversationParts;
-	readonly #warmup: Warmup;
-	/** Absent until the first Wave has planned the scores. */
-	#grades?: ConversationGrades;
-	#stored: StoredChains = { chains: [], blocked: [] };
-	/** The Resume Data of each reply that another message could follow. */
-	readonly #resumes = new Answers((data: ResumeData | undefined) => typeof data !== 'undefined');
-	/** The Sessions that this Invocation ran. An errored one that is missing here would run again forever. */
-	readonly #own = new Set<string>();
-	/** The record of each finished Attempt by its last Session. */
-	readonly #records = new Map<string, Promise<FinishedRun>>();
-	#isRefreshed: boolean;
-	#opened?: Opened;
+	readonly #isRefreshed: boolean;
+	/** The Runs that earlier steps asked for by the ID of the Case. */
+	readonly #asked = new Map<string, number>();
+	/** What the last step returned. */
+	#records: readonly RunRecord[] = [];
+	#opened?: OpenedConversation;
 
 	/** `isRefreshed` replaces the stored Attempts. */
 	constructor(planned: PlannedConversation, parts: ConversationParts, isRefreshed: boolean) {
 		this.planned = planned;
+		this.reuse = this.#reuse;
 		this.#parts = parts;
-		this.#warmup = new Warmup(parts.scheduling.runs);
 		this.#isRefreshed = isRefreshed;
 	}
 
-	/** Absent until the first Wave has read the Store. */
-	get opened() {
-		return this.#opened;
+	/**
+	 * Deletes the stored Attempts that this Invocation replaces. It runs before the first step. A
+	 * conversation that no step wants would otherwise keep them for a later Invocation.
+	 */
+	async refresh() {
+		if (!this.#isRefreshed) return;
+
+		using chains = await this.#openChains();
+		await chains.clear();
 	}
 
-	/** Brings the conversation to the runs of the wave and returns the record of each. */
-	async run({ fail, runs, before, ...events }: ConversationWave) {
-		const { store, graders, signal } = this.#parts;
-		const {
-			planned,
-			planned: { messages },
-		} = this;
-		using progress = new WaveProgress({ runs, before }, events, attempt =>
-			interruptedRun(planned, attempt),
-		);
+	/** Brings each Case to the Runs that the step wants. Returns the record of each one by Case and Attempt. */
+	async run({ fail, runs, ...events }: ConversationStep) {
+		const requests = requestsFor(this.planned.messages, runs);
+		if (!requests.some(request => this.#asksForMore(request))) return this.#records;
+
+		using resources = new DisposableStack();
+		const progress = this.#track(resources, requests, events);
+
 		try {
-			this.#grades ??= new ConversationGrades(
-				planned,
-				await planScores(graders, messages),
-				this.#parts,
-			);
-			const [{ key }, ...others] = messages;
-			// Another invocation then waits for the sessions and their grades and reuses them.
-			using chains = await store.open([key, ...others.map(({ key }) => key)], signal);
-			const isRefreshed = this.#isRefreshed;
-			this.#isRefreshed = false;
-			this.#stored = isRefreshed ? await chains.clear() : await chains.read();
-
-			while (!signal.aborted) {
-				// The reads of a new Session can rule out stored Attempts. The last decision then no longer holds.
-				// oxlint-disable-next-line no-await-in-loop -- each pass depends on the Sessions of the last one
-				const { slots, held, reuse } = await this.#decide(chains, runs);
-				const reason: Reuse = isRefreshed ? { type: 'forced' } : reuse;
-				this.#opened = { held, reuse: this.#opened?.reuse ?? reason };
-
-				const due = slots
-					.entries()
-					.filter(([, slot]) => !this.#isRecorded(slot))
-					.toArray();
-				if (due.length === 0) {
-					// oxlint-disable-next-line no-await-in-loop -- the loop ends here
-					await this.#recordBlocked(chains, slots);
-					break;
-				}
-
-				// A replaced Attempt had finished already. Another one takes its place.
-				progress.require(due.length);
-				// oxlint-disable-next-line no-await-in-loop -- each pass depends on the decision before it
-				await settleAll(
-					due.map(async ([index, slot]) => {
-						try {
-							progress.finish(await this.#settle(chains, slot, index + 1));
-						} catch (error) {
-							fail(error);
-							progress.finish(interruptedRun(planned, index + 1));
-						}
-					}),
-				);
-			}
+			await this.#bring(requests, progress, fail);
 		} catch (error) {
 			fail(error);
 		}
-		return await this.#recorded(runs);
+		this.#records = await this.#recorded(requests);
+		return this.#records;
 	}
 
-	#isRecorded(slot: StoredSlot) {
-		if (slot.kind === 'new') return false;
-
-		const { id } = lastOf(slot.attempt);
-		return this.#records.has(id);
-	}
-
-	/** Answers what the decision asks. Each Attempt passes its Blocking Graders on its own. */
-	async #decide(chains: ConversationChains, wanted: number) {
-		while (true) {
-			const decision = decide(this.#facts, wanted);
-			switch (decision.kind) {
-				case 'ask':
-					// oxlint-disable-next-line no-await-in-loop -- an answer can raise another question
-					await this.#answer(chains, decision);
-					break;
-				case 'decided': {
-					const { slots, held } = decision;
-					const { starts, maxRuns } = this.#parts;
-					// Copy the Workspace now if a Session can still need it. A later edit then changes nothing.
-					if (held < maxRuns || slots.some(({ kind }) => kind !== 'finish')) {
-						// oxlint-disable-next-line no-await-in-loop -- the loop ends here
-						await starts.workspace(this.planned.start);
-					}
-					return decision;
-				}
-			}
-		}
-	}
-
-	async #answer(chains: ConversationChains, { resume, follow }: Question<StoredReply>) {
-		await settleAll([
-			...resume.map(async reply => {
-				await this.#resumeOf(reply);
-			}),
-			...follow.map(async attempt => {
-				await this.#follow(chains, attempt);
-			}),
-		]);
-	}
-
-	/** Sends the messages that the Run still lacks and grades its last reply. */
-	async #settle(chains: ConversationChains, slot: StoredSlot, number: number) {
-		const attempt = await this.#finish(chains, slot);
-		const { id } = lastOf(attempt);
-		// A changed Attempt has another last Session and gets a new record.
-		return await this.#records.getOrInsertComputed(
-			id,
-			async () => await this.#record(chains, attempt, number),
-		);
-	}
-
-	async #finish(chains: ConversationChains, slot: StoredSlot) {
-		switch (slot.kind) {
-			case 'finish':
-				return slot.attempt;
-			case 'continue':
-				return await this.#continue(chains, slot.attempt);
-			case 'new': {
-				const first = await this.#send(chains, 0);
-				return await this.#continue(chains, [first]);
-			}
-		}
-	}
-
-	/** Sends messages until a reply ends the Attempt. */
-	async #continue(chains: ConversationChains, attempt: Replies): Promise<Replies> {
-		const { standing } = await this.#follow(chains, attempt);
-		if (standing !== 'open') return attempt;
-
-		const next = await this.#send(chains, attempt.length, lastOf(attempt));
-		return await this.#continue(chains, [...attempt, next]);
-	}
-
-	async #send(chains: ConversationChains, index: number, previous?: StoredReply) {
-		const { sender, scheduling } = this.#parts;
-		const next: Writable<NextMessage> = {
-			index,
-			priority: priorityOf(this.planned, index, scheduling.votes),
-		};
-		if (typeof previous !== 'undefined') {
-			const resume = await this.#resumeOf(previous);
-			if (typeof resume === 'undefined') {
-				throw new TypeError(`No Resume Data of \`${previous.id}\`.`);
-			}
-			next.previous = { reply: previous, resume };
-		}
-
-		const reply = await this.#warmup.run(
-			async waiting =>
-				await sender.send(chains, this.planned, {
-					...next,
-					priority: next.priority + waiting,
-				}),
-		);
-		this.#add(index, reply);
-		return reply;
-	}
-
-	/** The next decision counts the Session. */
-	#add(index: number, reply: StoredReply) {
-		const chains = Array.from(this.#stored.chains);
-		const chain = chains[index];
-		if (typeof chain === 'undefined') throw new TypeError(`No chain \`${index}\`.`);
-		chains[index] = { ...chain, sessions: [...chain.sessions, reply] };
-		this.#stored = { ...this.#stored, chains };
-		this.#own.add(reply.id);
-	}
-
-	/** Only a reply to the message of the Case itself has every Grader to run. */
-	async #record(chains: ConversationChains, attempt: Replies, number: number) {
-		const { records } = this.#parts;
-		const { messages, case: subject } = this.planned;
-		const { standing, replies } = await this.#follow(chains, attempt);
-		switch (standing) {
-			case 'open':
-				throw new TypeError(`An Attempt of case \`${subject.id}\` awaits a message.`);
-			case 'blocked': {
-				const answers = await this.#answersOf(replies);
-				const { message } = lastOf(answers);
-				const graders = blockedGrades(subject, message.case.id);
-				return finishRun(records, this.planned, { standing, answers, graders }, number);
-			}
-			case 'errored':
-			case 'completed': {
-				// An errored earlier message leaves the Case without a reply to grade.
-				const { graders, ...votes } =
-					replies.length < messages.length
-						? NO_GRADES
-						: await this.#graded.grade(chains, replies, {
-								kind: 'run',
-								attempt: number,
-							});
-				const answers = await this.#answersOf(replies, votes);
-				return finishRun(records, this.planned, { standing, answers, graders }, number);
-			}
-		}
-	}
-
-	/** `votes` are those on the reply to the last message of the conversation. */
-	async #answersOf([first, ...others]: Replies, votes: Answer['votes'] = NO_GRADES) {
-		const { messages } = this.planned;
-		const [root] = messages;
-		return await Promise.all([
-			this.#answerOf(root, first, votes),
-			...others.map(async (reply, index) => {
-				const message = messages[index + 1];
-				if (typeof message !== 'undefined') {
-					return await this.#answerOf(message, reply, votes);
-				}
-				throw new TypeError(`No message for \`${reply.id}\`.`);
-			}),
-		]);
-	}
-
-	async #answerOf(message: PlannedMessage, reply: StoredReply, votes: Answer['votes']) {
-		const own = this.#own.has(reply.id);
-
-		if (message === lastOf(this.planned.messages)) {
-			return { message, reply, own, checks: [], votes } satisfies Answer;
-		}
-
-		const checked = await this.#graded.checkOf(reply);
-		const { graders: checks, ...cast } = checked ?? NO_GRADES;
-		return { message, reply, own, checks, votes: cast } satisfies Answer;
-	}
-
-	/** Runs the Blocking Graders from the first reply on until one ends the Attempt. Returns the replies up to it. */
-	async #follow(chains: ConversationChains, attempt: Replies) {
-		const [first, ...others] = attempt;
-		while (true) {
-			const { standing, index } = endOf(this.#facts, attempt);
-			const replies: Replies = [first, ...others.slice(0, index)];
-			if (standing !== 'unknown') return { standing, replies };
-
-			// oxlint-disable-next-line no-await-in-loop -- a blocked reply ends the Attempt
-			await this.#graded.check(chains, replies);
-		}
-	}
-
-	async #resumeOf(reply: StoredReply) {
-		const { store, sender } = this.#parts;
-		return await this.#resumes.ask(reply.id, async () => await sender.resumeOf(store, reply));
-	}
-
-	/** Another machine cannot continue the Blocked Attempts. The others show by their last reply where they belong. */
-	async #recordBlocked(chains: ConversationChains, slots: readonly StoredSlot[]) {
-		const facts = this.#facts;
-		await settleAll(
-			slots.map(async slot => {
-				if (slot.kind === 'new') return;
-
-				const { standing, index } = endOf(facts, slot.attempt);
-				if (standing !== 'blocked') return;
-
-				const record = missingRecord(facts, slot.attempt, index);
-				if (typeof record !== 'undefined') await chains.block(record);
-			}),
-		);
-	}
-
-	/** The Runs of the Wave in the order of their Attempts. A stop ends only the ones without a record. */
-	async #recorded(count: number) {
-		const settled = await Promise.allSettled(this.#recordsOf(count));
-		const finished = settled.filter(result => result.status === 'fulfilled');
-		return Array.from({ length: count }, (_, index) => {
-			const record = finished[index];
-			return typeof record === 'undefined'
-				? interruptedRun(this.planned, index + 1)
-				: ({ ...record.value, attempt: index + 1 } satisfies FinishedRun);
+	#asksForMore({ runs }: Pick<Request, 'runs'>) {
+		return runs.entries().some(([index, count]) => {
+			const {
+				case: { id },
+			} = messageAt(this.planned, index);
+			const asked = this.#asked.get(id) ?? 0;
+			return count > asked;
 		});
 	}
 
-	/** A stop leaves questions open. An Attempt without an answer then has no record either. */
-	#recordsOf(count: number) {
-		if (typeof this.#grades === 'undefined') return [];
+	/** The progress of each Case by the index of its message. */
+	#track(resources: DisposableStack, requests: Iterable<Request>, events: ProgressEvents) {
+		const progress = new Map<number, RunProgress>();
+		for (const { runs } of requests) {
+			for (const [index, count] of runs) {
+				const subject = subjectAt(this.planned, index);
+				const { id } = subject.case;
+				const before = this.#asked.get(id) ?? 0;
+				this.#asked.set(id, count);
+				progress.set(
+					index,
+					resources.use(
+						new RunProgress({ runs: count, before }, events, attempt =>
+							interruptedRun(subject, attempt),
+						),
+					),
+				);
+			}
+		}
+		return progress;
+	}
 
-		const gates = new Map(this.#grades.gates);
-		const resumable = new Map(this.#resumes.known);
-		for (const { id } of this.#stored.chains.flatMap(({ sessions }) => sessions)) {
-			gates.getOrInsert(id, 'open');
-			resumable.getOrInsert(id, false);
+	/** Runs what the Store lacks. The reads of a new Session can rule out stored Attempts. */
+	async #bring(
+		requests: readonly Request[],
+		progress: ReadonlyMap<number, RunProgress>,
+		fail: ConversationStep['fail'],
+	) {
+		const { starts, signal, opening } = this.#parts;
+		const opened = await this.#open();
+		const { known, runner } = opened;
+
+		// Another invocation then waits for the sessions and their grades and reuses them.
+		using chains = await this.#openChains();
+		known.replace(await chains.read());
+		const resolver = this.#resolverOf(opened, chains);
+
+		while (!signal.aborted) {
+			// oxlint-disable-next-line no-await-in-loop -- each pass depends on the Sessions of the last one
+			const decision = await resolver.resolve(requests);
+			this.#recordReuse(decision);
+
+			const { facts } = known;
+			const pending = pendingAttempts(
+				wantedRuns(decision.chosen),
+				runner.isRecorded.bind(runner, facts),
+			);
+			if (pending.length === 0) {
+				// oxlint-disable-next-line no-await-in-loop -- the loop ends here
+				await recordBlocked(chains, facts, decision);
+				break;
+			}
+			// The Attempts of this pass would only add Runs to a report without a Verdict.
+			if (opening.aborted) break;
+
+			// A replaced Attempt had finished already. Another one takes its place.
+			for (const [index, own] of progress) {
+				const { length } = pending.filter(({ cases }) => cases.has(index));
+				own.require(length);
+			}
+
+			if (pending.some(attempt => needsSession(attempt))) {
+				// Copy the Workspace before a Session waits for its slot. A later edit then changes nothing.
+				// oxlint-disable-next-line no-await-in-loop -- each pass depends on the decision before it
+				await starts.workspace(this.planned.start);
+			}
+
+			// oxlint-disable-next-line no-await-in-loop -- each pass depends on the decision before it
+			await settleAll(
+				pending.map(async attempt => {
+					await runner.run(chains, attempt, {
+						fail,
+						finish(index, record) {
+							progress.get(index)?.finish(record);
+						},
+					});
+				}),
+			);
+		}
+	}
+
+	async #openChains() {
+		const { store, signal } = this.#parts;
+		const [{ key }, ...others] = this.planned.messages;
+		return await store.open([key, ...others.map(({ key }) => key)], signal);
+	}
+
+	async #open() {
+		if (typeof this.#opened !== 'undefined') return this.#opened;
+
+		const { planned } = this;
+		const { graders, scheduling } = this.#parts;
+		const scores = await planScores(graders, planned.messages);
+		const grades = new ConversationGrades(planned, scores, this.#parts);
+		const resumes = new Answers((data: ResumeData | undefined) => typeof data !== 'undefined');
+		const state = {
+			planned,
+			grades,
+			resumes,
+			priorities: new Priorities(planned.messages, scheduling.votes),
+			known: new KnownReplies({
+				planned,
+				scores,
+				gates: grades.gates,
+				resumable: resumes.known,
+			}),
+		} satisfies AttemptState;
+		this.#opened = { ...state, runner: new AttemptRunner(this.#parts, state) };
+		return this.#opened;
+	}
+
+	/** It runs a Blocking Grader whose score the Store lacks. */
+	#resolverOf(
+		{ known, grades, resumes, priorities }: OpenedConversation,
+		chains: ConversationChains,
+	) {
+		const { store, sender } = this.#parts;
+		const { planned } = this;
+		const selected = new Set(
+			planned.messages
+				.entries()
+				.filter(([, { isSelected }]) => isSelected)
+				.map(([index]) => index),
+		);
+		return new Resolver(() => known.facts, {
+			async resume(reply) {
+				await resumes.ask(reply.id, async () => await sender.resumeOf(store, reply));
+			},
+			async gate(index, replies) {
+				const { id } = lastOf(replies);
+				await grades.check(chains, {
+					message: messageAt(planned, index),
+					replies,
+					downstream: priorities.after(index, selected),
+					label: { kind: 'message', session: id },
+				});
+			},
+		});
+	}
+
+	/** The first decision of the Invocation tells it. */
+	#recordReuse({ reuse }: Pick<Decided<StoredReply>, 'reuse'>) {
+		for (const [index, reason] of reuse) {
+			const {
+				case: { id },
+			} = messageAt(this.planned, index);
+			if (!this.#reuse.has(id)) {
+				this.#reuse.set(id, this.#isRefreshed ? { type: 'forced' } : reason);
+			}
+		}
+	}
+
+	/** The Runs of the step in the order of their Attempts. */
+	async #recorded(requests: readonly Request[]) {
+		// A stop can come before the first step prepared anything.
+		if (typeof this.#opened === 'undefined') {
+			return requests.flatMap(request => numbered(this.planned, request, []).toArray());
 		}
 
-		const decision = decide({ ...this.#facts, gates, resumable }, count);
-		if (decision.kind === 'ask') throw new TypeError('Every question has an answer.');
-
-		return decision.slots.reduce<Promise<FinishedRun>[]>((records, slot) => {
-			if (slot.kind === 'new') return records;
-
-			const { id } = lastOf(slot.attempt);
-			const record = this.#records.get(id);
-			if (typeof record !== 'undefined') records.push(record);
-			return records;
-		}, []);
-	}
-
-	get #facts(): ConversationFacts<StoredReply> {
-		const { chains, blocked } = this.#stored;
-		const {
-			scores: [first, ...others],
-			gates,
-		} = this.#graded;
-		const [root = NO_CHAIN, ...later] = chains;
-		return {
-			messages: [
-				{ scores: first, chain: root },
-				...others.map((scores, index) => ({ scores, chain: later[index] ?? NO_CHAIN })),
-			],
-			blocked,
-			digests: this.planned.digests,
-			gates,
-			resumable: this.#resumes.known,
-			own: this.#own,
-		};
-	}
-
-	get #graded() {
-		if (typeof this.#grades === 'undefined') throw new TypeError('No Wave planned the scores.');
-		return this.#grades;
+		const { known, runner } = this.#opened;
+		const { facts } = known;
+		// It can also leave questions open. An Attempt without the answer then has no record either.
+		const { chosen } = decide(facts, requests);
+		const recorded = await Promise.all(
+			chosen.map(async ({ request, attempts }) => {
+				const records = await Promise.all(
+					attempts.map(async attempt => await recordsOf(runner, facts, request, attempt)),
+				);
+				return numbered(this.planned, request, records).toArray();
+			}),
+		);
+		return recorded.flat();
 	}
 }
 
-/** A stop can come before the first read. */
-const NO_CHAIN: StoredChain<StoredReply> = {
-	sessions: [],
-	reached: new Set<string>(),
-	broken: [],
-};
+/** The finished Runs of one Attempt by the index of the message of the Case. */
+type AttemptRecords = ReadonlyMap<number, UnnumberedRun>;
 
-const NO_GRADES: SessionGrades = { graders: [], judgeSessions: [], judgeVersions: [] };
+async function recordsOf(
+	runner: AttemptRunner,
+	facts: Facts,
+	{ runs }: Pick<Request, 'runs'>,
+	attempt: StoredAttempt,
+) {
+	const records = new Map<number, UnnumberedRun>();
+	await Promise.all(
+		runs.keys().map(async index => {
+			const record = await runner.recordOf(facts, index, attempt);
+			if (typeof record !== 'undefined') records.set(index, record);
+		}),
+	);
+	return records satisfies AttemptRecords;
+}
+
+/**
+ * Every Case reads the same Attempt under the same number. After a stop, the Attempts that more Cases
+ * finished come first. A Verdict reads only the ones that every Case finished.
+ */
+function* numbered(
+	planned: PlannedConversation,
+	{ runs }: Pick<Request, 'runs'>,
+	recorded: readonly AttemptRecords[],
+) {
+	const isComplete = runs
+		.entries()
+		.every(([index, count]) => recorded.slice(0, count).every(records => records.has(index)));
+	const ordered = isComplete
+		? recorded
+		: recorded.toSorted(({ size: a }, { size: b }) => descending(a, b));
+	for (const [index, count] of runs) {
+		const subject = subjectAt(planned, index);
+		for (let place = 0; place < count; ++place) {
+			const record = ordered[place]?.get(index);
+			const attempt = place + 1;
+			yield (
+				typeof record === 'undefined'
+					? interruptedRun(subject, attempt)
+					: { ...record, attempt }
+			) satisfies RunRecord;
+		}
+	}
+}
+
+/** A Session has to answer a message of the Attempt. */
+function needsSession({ stored, cases }: PendingAttempt) {
+	return typeof stored === 'undefined' || !cases.keys().every(index => stored.has(index));
+}
+
+/** Another machine cannot continue the Blocked Attempts. The others show by their last reply where they belong. */
+async function recordBlocked(
+	chains: Pick<ConversationChains, 'block'>,
+	facts: Facts,
+	{ chosen }: Pick<Decided<StoredReply>, 'chosen'>,
+) {
+	const writes: Promise<void>[] = [];
+	for (const { index, attempt } of wantedRuns(chosen)) {
+		if (typeof attempt === 'undefined') continue;
+
+		const view = caseFacts(facts, index);
+		const replies = repliesTo(attempt, view.path);
+		const {
+			standing,
+			replies: { length },
+		} = endOf(view, replies);
+		if (standing !== 'blocked') continue;
+
+		const record = missingRecord(view, replies, length - 1);
+		if (typeof record !== 'undefined') writes.push(chains.block(index, record));
+	}
+	await settleAll(writes);
+}

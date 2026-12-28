@@ -3,7 +3,8 @@ import type { PlannedInputs } from '@ascendo/reporter';
 
 import { pinConflictOf } from '#pin/conflict.ts';
 import { readPin } from '#pin/history.ts';
-import type { PreparedHarness } from '#suite/index.ts';
+import type { Case } from '#suite/discover/index.ts';
+import type { PreparedHarness, Start } from '#suite/index.ts';
 
 import { caseDefinition } from './definition.ts';
 import { SharedFiles } from './shared.ts';
@@ -23,9 +24,13 @@ export function preparePins(root: string, sources: readonly LoadedPlugin[]) {
 		conversations,
 	}: PreparedHarness) {
 		// Both Conditions of a Case measure the same.
-		const measured = new Map(
-			conversations.values().map(({ case: evalCase, start }) => [evalCase, start]),
-		);
+		const measured = new Map<Case, Start>();
+		for (const { messages, start } of conversations) {
+			for (const { case: evalCase, isSelected } of messages) {
+				if (isSelected) measured.set(evalCase, start);
+			}
+		}
+
 		const [pinned, ...definitions] = await Promise.all([
 			readPin(root, run.harness),
 			...measured.entries().map(async ([evalCase, start]) => {
@@ -49,7 +54,7 @@ export function preparePins(root: string, sources: readonly LoadedPlugin[]) {
 						surface: digests.surface,
 						scope: digests.scope,
 						opaque: digests.opaque,
-						excerpts: Object.fromEntries(digests.excerpts),
+						dependencies: Object.fromEntries(digests.dependencies),
 					},
 				]),
 			),

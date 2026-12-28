@@ -21,9 +21,4 @@ export class Answers<Answer, Fact> {
 			return answer;
 		});
 	}
-
-	/** Absent when nobody asked. */
-	async get(id: string) {
-		return await this.#asked.get(id);
-	}
 }

@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import { toPosix } from '@ascendo/adapter/paths';
 import type {
 	AnsweredMessage,
+	Condition,
 	FinishedRun,
 	GraderOutcome,
 	HarnessVersions,
@@ -10,14 +11,15 @@ import type {
 } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
-import { lastOf, type Attempt, type FinalStanding } from '#attempts/index.ts';
+import { lastOf, type FinalStanding, type Replies } from '#attempts/index.ts';
+import type { SessionGrades } from '#grading/index.ts';
 import { unionOf } from '#reuse/index.ts';
 import { scoreRun } from '#score/index.ts';
 import type { StoredReply } from '#store/index.ts';
-import type { PlannedConversation, PlannedMessage } from '#suite/index.ts';
+import { triggersFor, type Case } from '#suite/discover/index.ts';
+import type { PlannedMessage } from '#suite/index.ts';
 import { isStale, sortVersions, type RunVersions } from '#versions/index.ts';
 
-import type { SessionGrades } from './grade/index.ts';
 import type { ObservedCopy } from './send/index.ts';
 import { namedTriggers } from './triggers.ts';
 
@@ -37,7 +39,7 @@ export interface Answer {
 	readonly reply: StoredReply;
 	/** This Invocation ran the Session. */
 	readonly own: boolean;
-	/** The grades that decide whether the next message follows. Empty for the last message. */
+	/** The grades that decide whether the next message follows. Empty for the message of the Case itself. */
 	readonly checks: readonly GraderOutcome[];
 	readonly votes: Pick<SessionGrades, 'judgeSessions' | 'judgeVersions'>;
 }
@@ -45,17 +47,23 @@ export interface Answer {
 /** An Attempt that ended with the grades of its Case. */
 export interface GradedAttempt {
 	readonly standing: FinalStanding;
-	readonly answers: Attempt<Answer>;
+	readonly answers: Replies<Answer>;
 	readonly graders: readonly GraderOutcome[];
 }
 
-type Subject = Pick<PlannedConversation, 'case' | 'condition'>;
+/** What a Run evaluates. */
+export interface Subject {
+	readonly case: Pick<Case, 'id'>;
+	readonly condition: Condition;
+}
+
+/** A finished Run without its number. An edit can change which Attempts count before it. */
+export type UnnumberedRun = Omit<FinishedRun, 'attempt'>;
 
 export function finishRun(
 	context: RecordContext,
 	{ case: { id }, condition }: Subject,
 	{ standing, answers, graders }: GradedAttempt,
-	attempt: number,
 ) {
 	const { reply } = lastOf(answers);
 	const { score, passed } = scoreRun(graders);
@@ -65,10 +73,9 @@ export function finishRun(
 	} satisfies RunVersions;
 
 	const [first, ...others] = answers;
-	const run: Writable<FinishedRun> = {
+	const run: Writable<UnnumberedRun> = {
 		case: id,
 		condition,
-		attempt,
 		status: standing,
 		messages: [
 			describeMessage(context, first),
@@ -97,7 +104,7 @@ function describeMessage(
 		id: reply.id,
 		reused: !own,
 		checks,
-		triggers: namedTriggers(harness, plugins, fired, triggers.expected),
+		triggers: namedTriggers(plugins, fired, triggersFor(harness, triggers).toArray()),
 		session,
 		judgeSessions,
 		pessimized,

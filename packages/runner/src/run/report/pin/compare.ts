@@ -3,27 +3,47 @@ import {
 	type PinComparison,
 	type SettingChange,
 	CONDITIONS,
+	lastMessage,
 	type Condition,
-	type Role,
+	type FinishedRun,
+	type PinVerdict,
 } from '@ascendo/reporter';
-import { ascending } from 'd3-array';
+import { ascending, descending } from 'd3-array';
+import type { NonEmptyTuple } from 'type-fest';
 
 import { sameValue } from '#digest.ts';
 import type { Pin, PinInputs } from '#pin/file.ts';
-import { judgeRoles, NON_REGRESSION, type JudgedCase, type Tally } from '#score/index.ts';
+import {
+	byRole,
+	judgeAgainstPin,
+	readingsOf,
+	type JudgedCase,
+	type ReadCase,
+} from '#score/index.ts';
 import { PARTS } from '#versions/index.ts';
 
-/** What a report summarizes of a case. */
-export interface ReportCase {
-	readonly id: string;
-	readonly role: Role;
-	readonly baseline: { readonly summary: Tally };
-	readonly plugin: { readonly summary: Tally };
+/** A Run with the Sessions that it used. */
+interface ComparedRun extends Pick<
+	FinishedRun,
+	'case' | 'condition' | 'attempt' | 'status' | 'score'
+> {
+	readonly messages: Readonly<NonEmptyTuple<Pick<FinishedRun['messages'][number], 'id'>>>;
+}
+
+/** What a report compares with the Pin. */
+export interface ComparedReport {
+	readonly inputs: PinInputs;
+	readonly cases: readonly ReadCase[];
+	readonly runs: readonly ComparedRun[];
+	/** The Runs support a Verdict. The comparison has none otherwise. */
+	readonly isJudged: boolean;
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */
-export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly ReportCase[]) {
+export function comparePin(pin: Pin, { inputs, cases, runs, isJudged }: ComparedReport) {
 	const matched = matchedOf(pin.cases, inputs.definitions, cases);
+	const fresh = newRunsOf(matched, runs);
+	const judged = isJudged ? matched : [];
 	const counted = new Set(matched.values().map(({ entry: { id } }) => id));
 
 	return {
@@ -32,20 +52,46 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly ReportCa
 		changes: changesOf(pin, inputs),
 		graders: Object.fromEntries(graderEntries(matched)),
 		cases: Object.fromEntries(
-			matched.values().map(({ reference }) => [reference.id, reference.plugin]),
+			matched.values().map(({ reference: { id, plugin } }) => {
+				const own = fresh.get(id);
+				const counts = { baseline: 0, plugin: 0 };
+				if (typeof own !== 'undefined') {
+					for (const { condition } of own) ++counts[condition];
+				}
+				return [id, { ...plugin, fresh: counts }];
+			}),
 		),
 		changed: cases.reduce<string[]>((ids, { id }) => {
 			if (!counted.has(id)) ids.push(id);
 			return ids;
 		}, []),
-		baseline: judgeAgainstPin('baseline', matched),
-		plugin: judgeAgainstPin('plugin', matched),
+		baseline: pinVerdicts('baseline', judged, fresh),
+		plugin: pinVerdicts('plugin', judged, fresh),
 	} satisfies PinComparison;
+}
+
+/**
+ * The Runs of each Case that did not end with a pinned Session. The pinned ones would confirm
+ * themselves. An Attempt that resumed after a pinned reply gives a new Run to the Cases after that
+ * reply. An edit of a skill that only these Cases use could otherwise never regress.
+ */
+function newRunsOf(matched: Iterable<MatchedCase>, runs: readonly ComparedRun[]) {
+	const pinned = new Set<string>();
+	for (const { reference } of matched) {
+		for (const id of reference.sessions) pinned.add(id);
+	}
+	return Map.groupBy(
+		runs.values().filter(run => {
+			const { id } = lastMessage(run);
+			return !pinned.has(id);
+		}),
+		({ case: id }) => id,
+	);
 }
 
 /** A case of the report with the pinned case whose definition it matches. */
 interface MatchedCase {
-	readonly entry: ReportCase;
+	readonly entry: ReadCase;
 	readonly reference: Pin['cases'][number];
 }
 
@@ -60,7 +106,7 @@ function* graderEntries(matched: Iterable<MatchedCase>) {
 function matchedOf(
 	pinnedCases: Pin['cases'],
 	definitions: PinInputs['definitions'],
-	cases: readonly ReportCase[],
+	cases: readonly ReadCase[],
 ) {
 	const pinned = new Map(pinnedCases.values().map(entry => [entry.id, entry]));
 
@@ -131,15 +177,68 @@ function changesOf(
 	return changes;
 }
 
-function judgeAgainstPin(condition: Condition, matched: readonly MatchedCase[]) {
-	const cases = matched.map(
-		({ entry, reference }) =>
-			({
-				id: entry.id,
-				role: entry.role,
-				subject: entry[condition].summary,
-				reference: reference[condition],
-			}) satisfies JudgedCase,
-	);
-	return judgeRoles(cases, () => NON_REGRESSION);
+/** A Role whose Cases the Pin never measured in this Condition has no Verdict. */
+function pinVerdicts(
+	condition: Condition,
+	matched: Iterable<MatchedCase>,
+	fresh: ReadonlyMap<string, readonly ComparedRun[]>,
+) {
+	const measured: PinnedCase[] = [];
+	for (const { entry, reference } of matched) {
+		const { total, runs } = reference[condition];
+		if (runs === 0) continue;
+
+		const own = fresh.get(entry.id)?.filter(run => run.condition === condition) ?? [];
+		measured.push({
+			entry,
+			role: entry.role,
+			mean: total / runs,
+			subject: readingsOf(entry.role, own),
+		});
+	}
+	return byRole(measured)
+		.map(([role, own]) => {
+			const depth = comparedDepth(own.map(({ subject }) => subject.length));
+			const excluded: string[] = [];
+			const members: JudgedCase[] = [];
+			for (const { entry, mean, subject } of own) {
+				if (depth === 0 || subject.length < depth) {
+					excluded.push(entry.id);
+					continue;
+				}
+
+				// An Attempt that resumed is new for its later Cases only. The last Runs of two Cases thus share it.
+				const last = subject.slice(-depth);
+				members.push({ ...entry, subject: last, reference: last.map(() => mean) });
+			}
+			return Object.assign(judgeAgainstPin(role, members), {
+				excluded,
+			}) satisfies PinVerdict;
+		})
+		.toArray();
+}
+
+/** A Case that the Pin measured with its new Runs in one Condition. */
+interface PinnedCase extends Pick<ReadCase, 'role'> {
+	readonly entry: ReadCase;
+	readonly mean: number;
+	readonly subject: JudgedCase['subject'];
+}
+
+/**
+ * The number of new Runs that the comparison reads of each Case. Every Case needs the same number. The
+ * one that reads the most Runs wins. A Case with fewer Runs is left out. The choice depends on no score.
+ */
+function comparedDepth(counts: number[]) {
+	let depth = 0;
+	let most = 0;
+	for (const [index, count] of counts.sort(descending).entries()) {
+		const runs = count * (index + 1);
+		// On a tie, more Cases win.
+		if (runs > 0 && runs >= most) {
+			most = runs;
+			depth = count;
+		}
+	}
+	return depth;
 }

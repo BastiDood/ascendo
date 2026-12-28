@@ -35,7 +35,7 @@ import {
 	BlockedRecord,
 	SessionDetails,
 	StoredSession,
-	type StoredChains,
+	type StoredMessage,
 	type StoredRecord,
 	type StoredReply,
 } from './session.ts';
@@ -48,7 +48,7 @@ export type {
 	OpenChains,
 	ResumeData,
 	SessionDetails,
-	StoredChains,
+	StoredMessage,
 	StoredRecord,
 	StoredReply,
 	StoredSession,
@@ -78,7 +78,7 @@ interface NamedValue<Value> {
 export class Store {
 	readonly #directories: Directories;
 	readonly #restore: Restoring;
-	/** Nothing changes a stored session. A later Wave thus reads only the new ones. */
+	/** Nothing changes a stored session. A later step thus reads only the new ones. */
 	readonly #replies = new Map<string, Promise<KnownReply | undefined>>();
 
 	/** Only a reader that shows the paths of a session needs `restore`. */
@@ -87,22 +87,24 @@ export class Store {
 		this.#restore = restore;
 	}
 
-	/** Each chain key covers the one before it. The lock of the first chain thus guards all of them. */
+	/** Every other chain key covers the first one. The lock of the first chain thus guards all of them. */
 	async open(keys: Readonly<NonEmptyTuple<string>>, signal: AbortSignal) {
 		const [first] = keys;
 		const lock = await lockChain(join(this.#directories.locks, first), signal);
 		return new OpenChains(this, this.#directories, keys, lock);
 	}
 
-	/** Everything that this machine has of a conversation. The caller holds its lock. */
-	async readChains(keys: readonly string[]): Promise<StoredChains> {
-		const [blocked, ...chains] = await Promise.all([
-			this.readBlocked(keys.at(-1) ?? ''),
-			...keys.map(
-				async key => await this.#readChain(key, async id => await this.readReply(key, id)),
-			),
-		]);
-		return { chains, blocked };
+	/** Everything that this machine has of each message of a conversation. The caller holds its lock. */
+	async readChains(keys: readonly string[]) {
+		return await Promise.all(
+			keys.map(async (key): Promise<StoredMessage> => {
+				const [chain, blocked] = await Promise.all([
+					this.#readChain(key, async id => await this.readReply(key, id)),
+					this.readBlocked(key),
+				]);
+				return { chain, blocked };
+			}),
+		);
 	}
 
 	/** The records alone. The exclusive lock of the checkout keeps them stable. */
@@ -129,7 +131,7 @@ export class Store {
 		return { sessions, reached, broken } satisfies StoredChain<Session>;
 	}
 
-	/** The Blocked Attempts of the conversation that ends with `chain`. */
+	/** The Attempts that a Grader ended before the message of `chain`. */
 	async readBlocked(chain: string) {
 		const directory = join(this.#directories.cache, chain, BLOCKED);
 		const files = await entriesOf(directory);

@@ -142,6 +142,18 @@ describe('grader requirements', () => {
 			maxEffectDrop: { source: '+config.ts', limit: { passes: 2, per: 1 } },
 		});
 	});
+
+	test.for([
+		{ plugin: { minPassRate: { passes: 4, per: 3 } } },
+		{ plugin: { minPassRate: { passes: -1, per: 3 } } },
+		{ plugin: { maxFailureRate: { failures: 4, per: 3 } } },
+		{ plugin: { minResolutionRate: { resolved: 4, per: 3 } } },
+		{ baseline: { minPassRateChange: { passes: -4, per: 3 } } },
+		{ pin: { maxEffectDrop: { passes: 7, per: 3 } } },
+	])('rejects a ratio outside its range: %o', enforcement => {
+		expect.assertions(1);
+		expect(() => GraderModule.parse({ default: { check, enforcement } })).toThrow(z.ZodError);
+	});
 });
 
 describe('suite defaults', () => {

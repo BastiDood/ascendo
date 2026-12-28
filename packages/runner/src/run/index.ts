@@ -5,13 +5,13 @@ import { settleAll } from '@ascendo/adapter/settle';
 import { CONDITIONS } from '@ascendo/reporter';
 
 import { writeReport } from '#reports/file.ts';
+import { maxRunsOf } from '#schedule/limits.ts';
 import { prepareSuite } from '#suite/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
 import type { EvaluationOptions, HarnessReport, RunOptions } from './contract.ts';
 import { StartStates } from './conversation/starts.ts';
 import { HarnessRun } from './harness.ts';
-import { maxRunsOf } from './mode.ts';
 import { preparePins } from './prepare-pin/index.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport } from './report/index.ts';
@@ -20,8 +20,8 @@ import { SlotQueue } from './slots.ts';
 export type EvaluationResult = Awaited<ReturnType<typeof evaluate>>;
 
 /**
- * Runs the suite on each harness of `+config.ts` that runs a selected case, side by side on one
- * scheduler. Returns the report of each.
+ * Runs the selected cases on every harness of `+config.ts`, side by side on one scheduler. Returns the
+ * report of each. A suite without cases has none.
  */
 export async function evaluate(
 	{ startedAt, root, suite, source, mode, globs, env, refresh, signal }: EvaluationOptions,
@@ -29,15 +29,18 @@ export async function evaluate(
 ) {
 	await using resources = new AsyncDisposableStack();
 	const { path: directory } = resources.use(await TemporaryDirectory.forProject(root, resources));
-	const { config, harnesses, sources } = await prepareSuite(
+	const { config, cases, harnesses, sources } = await prepareSuite(
 		{ root, suite, source },
 		globs,
 		directory,
 	);
+	if (cases.length === 0) return [];
+
 	const maxRuns = maxRunsOf(mode, config.maxRuns);
 	const failure = new AbortController();
 	const shared = {
 		root,
+		cases,
 		env,
 		directory,
 		starts: new StartStates(join(directory, '+workspaces')),
@@ -54,10 +57,7 @@ export async function evaluate(
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const started = await settleAll(
-		harnesses.reduce<Promise<HarnessRun>[]>((starting, prepared) => {
-			if (prepared.cases.length > 0) starting.push(HarnessRun.start(shared, prepared));
-			return starting;
-		}, []),
+		harnesses.map(async prepared => await HarnessRun.start(shared, prepared)),
 	);
 	for (const {
 		pin: { conflict },
@@ -71,8 +71,8 @@ export async function evaluate(
 	let finished = 0;
 	return await settleAll(
 		started.map(async (each): Promise<HarnessReport> => {
-			const { harness, settings, cases } = each.prepared;
-			const { runs, waves } = await each.run({
+			const { harness, settings } = each.prepared;
+			const runs = await each.run({
 				onPlanned(count) {
 					total += count;
 					onEvent({
@@ -101,8 +101,7 @@ export async function evaluate(
 				cases,
 				runs,
 				conversations: each.conversations,
-				waves,
-				maxRuns,
+				attemptLimit: maxRuns,
 				stopped: each.stopped,
 				cost: each.cost,
 				inputs,

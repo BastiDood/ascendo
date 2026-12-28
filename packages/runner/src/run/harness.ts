@@ -1,10 +1,13 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { settleAll } from '@ascendo/adapter/settle';
 import type { RateLimit } from '@ascendo/core/harness';
-import type { Condition, Role, WaveStop } from '@ascendo/reporter';
+import type { Condition } from '@ascendo/reporter';
 
+import { schedule, scheduledCases } from '#schedule/index.ts';
 import { Store } from '#store/index.ts';
+import type { Case } from '#suite/discover/index.ts';
 import type { PreparedHarness } from '#suite/index.ts';
 
 import type { EvaluationOptions } from './contract.ts';
@@ -17,12 +20,13 @@ import { machineNames, Privacy } from './privacy/index.ts';
 import { Slots, type SlotQueue } from './slots.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Meter, type StartedHarness } from './usage.ts';
-import { runRoles } from './waves.ts';
 
 /** What the harnesses of one Invocation share. */
 export interface SharedParts extends Pick<EvaluationOptions, 'root' | 'env'> {
 	/** The one directory of the Invocation, which holds a directory for each harness. */
 	readonly directory: string;
+	/** The selected Cases. Every harness runs all of them. */
+	readonly cases: readonly Case[];
 	readonly starts: StartStates;
 	/** Bounds the Sessions and Votes. */
 	readonly sessions: SlotQueue;
@@ -30,7 +34,7 @@ export interface SharedParts extends Pick<EvaluationOptions, 'root' | 'env'> {
 	readonly checks: SlotQueue;
 	/** The conditions whose selected chains replace their stored sessions. */
 	readonly refreshed: ReadonlySet<Condition>;
-	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
+	/** The most Attempts of each Case in each Condition, which the Mode caps. */
 	readonly maxRuns: number;
 	readonly preparePin: PreparePin;
 	/** The interrupt of the caller. */
@@ -46,7 +50,7 @@ export class HarnessRun {
 	readonly pin: PreparedPin;
 	readonly #agent: StartedHarness;
 	readonly #judges: StartedHarness;
-	readonly #shared: Pick<SharedParts, 'maxRuns' | 'failure' | 'signal'>;
+	readonly #shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
 	/** Aborts with the first reason that stops this harness. */
 	readonly #signal: AbortSignal;
 
@@ -62,16 +66,7 @@ export class HarnessRun {
 
 	/** Starts one harness and reads its pin, so that its runs only wait for slots. */
 	static async start(shared: SharedParts, prepared: PreparedHarness) {
-		const {
-			root,
-			env,
-			directory,
-			starts,
-			sessions: queue,
-			checks,
-			refreshed,
-			maxRuns,
-		} = shared;
+		const { root, env, directory, starts, sessions: queue, checks, refreshed } = shared;
 		const { harness, plugins: scoped } = prepared;
 		const judge = harness.judge ?? harness;
 		const version = harness.version();
@@ -109,6 +104,7 @@ export class HarnessRun {
 
 		const homes = join(directory, harness.id);
 		const slots = new Slots(queue, signal);
+		const opening = new AbortController();
 		const plugins = observedCopies(scoped);
 		const scheduling = {
 			runs: harness.scheduling?.runs ?? 'first-then-parallel',
@@ -128,6 +124,7 @@ export class HarnessRun {
 				privacy,
 				plugins,
 				directory,
+				opening,
 			}),
 			grader: new ReplyGrader({
 				judges,
@@ -150,7 +147,7 @@ export class HarnessRun {
 				versions: { run: runVersion, judge: judgeVersion },
 			},
 			scheduling,
-			maxRuns,
+			opening: opening.signal,
 			signal,
 		};
 		return new HarnessRun({
@@ -180,30 +177,45 @@ export class HarnessRun {
 		return stopOf(this.#signal, this.#shared.signal);
 	}
 
+	/** Runs what the Verdicts and the requirements of the Cases need. The Runs keep the order of the plan. */
 	async run(progress: ProgressEvents) {
-		const { maxRuns, failure } = this.#shared;
+		const { cases, maxRuns, failure } = this.#shared;
 		const signal = this.#signal;
-		const roles = await runRoles({
-			conversations: this.conversations,
-			maxRuns,
-			signal,
-			fail(error) {
-				if (!signal.aborted) failure.abort(error);
+
+		try {
+			await settleAll(this.conversations.map(async own => await own.refresh()));
+		} catch (error) {
+			fail(error);
+		}
+
+		return await schedule({
+			cases: scheduledCases(cases),
+			limit: maxRuns,
+			bring: async demand => {
+				const records = await settleAll(
+					this.conversations.map(
+						async conversation =>
+							await conversation.run({
+								...progress,
+								runs: demand[conversation.planned.condition],
+								fail,
+							}),
+					),
+				);
+				return records.flat();
 			},
-			...progress,
 		});
 
-		const waves = new Map<Role, WaveStop>();
-		for (const { role, waves: stop } of roles) {
-			if (typeof stop !== 'undefined') waves.set(role, stop);
+		/** An error that follows a stop is only its consequence. */
+		function fail(error: unknown) {
+			if (!signal.aborted) failure.abort(error);
 		}
-		return { runs: roles.flatMap(({ records }) => records), waves };
 	}
 }
 
 interface Started extends Pick<HarnessRun, 'prepared' | 'conversations' | 'pin'> {
 	readonly agent: StartedHarness;
 	readonly judges: StartedHarness;
-	readonly shared: Pick<SharedParts, 'maxRuns' | 'failure' | 'signal'>;
+	readonly shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
 	readonly signal: AbortSignal;
 }

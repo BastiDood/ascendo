@@ -10,13 +10,9 @@ import {
 	type Report,
 	type ReportedCase,
 	type Requirement,
-	type Role,
-	type RoleVerdict,
 	type RunRecord,
 	type Settings,
-	type SizedVerdict,
 	type Stop,
-	type WaveStop,
 } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
@@ -24,16 +20,21 @@ import type { Reuse } from '#reuse/index.ts';
 import {
 	compareCases,
 	compareRoles,
-	hypothesisOf,
+	judgedCases,
 	judgeRoles,
 	CONFIDENCE,
 	type CaseInput,
 	type ComparedCase,
-	POWER,
-	TARGET,
+	type ReadCase,
 } from '#score/index.ts';
-import { FIRST_WAVE } from '#score/wave.ts';
-import { conversationOf, gradersOf, type Case, type CaseGraders } from '#suite/discover/index.ts';
+import {
+	conversationOf,
+	gradersOf,
+	triggersFor,
+	type Case,
+	type CaseGraders,
+	type DeclaredTriggers,
+} from '#suite/discover/index.ts';
 import type { PlannedConversation } from '#suite/plan.ts';
 import { staleRunsOf } from '#versions/index.ts';
 
@@ -49,10 +50,15 @@ interface LinkedCase extends Pick<Case, 'id'> {
 
 interface ReportCaseInput extends CaseInput, CaseGraders, LinkedCase {}
 
+/** A Case with its Triggers for every Harness of the Suite. */
+interface DeclaredCase extends ReportCaseInput {
+	readonly triggers: DeclaredTriggers;
+}
+
 interface ReportedConversation {
-	readonly planned: Pick<PlannedConversation, 'case' | 'condition'>;
-	/** Absent when a stop came before the first Wave. */
-	readonly opened: { readonly reuse: Reuse } | undefined;
+	readonly planned: Pick<PlannedConversation, 'condition'>;
+	/** By the ID of the Case. A Case that no step of the Scheduler wanted is absent. */
+	readonly reuse: ReadonlyMap<string, Reuse>;
 }
 
 export interface ReportInput {
@@ -63,14 +69,13 @@ export interface ReportInput {
 	readonly mode: Mode;
 	readonly settings: Settings;
 	readonly versions: HarnessVersions;
-	readonly cases: readonly ReportCaseInput[];
+	readonly cases: readonly DeclaredCase[];
 	/** The Runs of each Case are ordered by Condition and then by Attempt. */
 	readonly runs: readonly RunRecord[];
 	/** Why each conversation reused its sessions or ran them. */
 	readonly conversations: Iterable<ReportedConversation>;
-	/** How the waves of each role stopped. */
-	readonly waves: ReadonlyMap<Role, WaveStop>;
-	readonly maxRuns: number;
+	/** The most Attempts of each Case in each Condition that the Mode allows. */
+	readonly attemptLimit: number;
 	readonly stopped?: Stop | undefined;
 	readonly cost: CostTotals;
 	/** What the invocation compares with the pin; the runs give the versions. */
@@ -91,8 +96,7 @@ export function buildReport({
 	cases,
 	runs,
 	conversations,
-	waves,
-	maxRuns,
+	attemptLimit,
 	stopped,
 	cost,
 	inputs: shared,
@@ -107,12 +111,24 @@ export function buildReport({
 	}
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
-	const compared = compareCases(finished, cases);
+	const { harness } = settings.run;
+	const compared = compareCases(
+		finished,
+		cases.map(({ triggers, ...evalCase }) => {
+			const { checked } = triggers;
+			const expected = triggersFor(harness, triggers).toArray();
+			return Object.assign(evalCase, { triggers: { checked, expected } });
+		}),
+	);
 	const summaries = compared.map(({ summary }) => summary);
-	const nothingRan = typeof stopped !== 'undefined' && runs.length === 0;
-	// Without any Run, a Verdict would describe nothing.
-	const judged = nothingRan ? [] : summaries;
-	const { inputs, pin } = compareWithPin({ shared, finished, summaries, pinned });
+	const read = cases.map((evalCase): ReadCase => {
+		const [{ id: root }] = conversationOf<LinkedCase>(evalCase);
+		const { id, role } = evalCase;
+		return { id, root, role };
+	});
+	// An error says nothing about the Plugin. The other Runs are no longer the planned sample.
+	const isJudged = finished.every(({ status }) => status !== 'errored');
+	const { inputs, pin } = compareWithPin({ shared, finished, cases: read, pinned, isJudged });
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,
@@ -125,27 +141,16 @@ export function buildReport({
 		versions,
 		stale: staleRunsOf(finished, versions),
 		confidence: CONFIDENCE,
-		power: POWER,
 		runs: sorted,
 		cost,
 		cases: reportedCases({ compared, conversations, runs: byCase, pin }),
-		roles: compareRoles(judged),
-		verdicts: judgeRoles(
-			judged.map(({ id, role, plugin, baseline }) => ({
-				id,
-				role,
-				subject: plugin.summary,
-				reference: baseline.summary,
-			})),
-			hypothesisOf,
-		).map(verdict => withWaves(verdict, waves)),
-		sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
+		roles: compareRoles(summaries),
+		verdicts: isJudged ? judgeRoles(judgedCases(read, sorted)) : [],
+		attemptLimit,
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (typeof pin !== 'undefined') {
-		report.pin = nothingRan ? { ...pin, baseline: [], plugin: [] } : pin;
-	}
+	if (typeof pin !== 'undefined') report.pin = pin;
 	if (typeof pinConflict !== 'undefined') report.pinConflict = pinConflict;
 	return report;
 }
@@ -159,17 +164,16 @@ interface CaseResults {
 }
 
 function reportedCases({ compared, conversations, runs, pin }: CaseResults) {
-	const byCase = Map.groupBy(conversations, ({ planned }) => planned.case.id);
+	const reused = new Map<string, ReportedCase['reuse']>();
+	for (const { planned, reuse } of conversations) {
+		for (const [id, reason] of reuse) {
+			const reasons = reused.getOrInsertComputed(id, () => ({}));
+			reasons[planned.condition] = reason;
+		}
+	}
+
 	const results: ReportedCase[] = [];
 	for (const { definition, summary } of compared) {
-		const reuses: ReportedCase['reuse'] = {};
-		const own = byCase.get(summary.id);
-		if (typeof own !== 'undefined') {
-			for (const { planned, opened } of own) {
-				if (typeof opened !== 'undefined') reuses[planned.condition] = opened.reuse;
-			}
-		}
-
 		const attempts = runs.get(summary.id) ?? [];
 		const { limits, requirements } = requirementsOf(definition);
 		const enforcement = caseEnforcement(limits, attempts, {
@@ -181,7 +185,7 @@ function reportedCases({ compared, conversations, runs, pin }: CaseResults) {
 		const before = conversationOf<LinkedCase>(definition)
 			.slice(0, -1)
 			.map(({ id }) => id);
-		results.push({ ...summary, before, enforcement, reuse: reuses });
+		results.push({ ...summary, before, enforcement, reuse: reused.get(summary.id) ?? {} });
 	}
 
 	return results;
@@ -205,11 +209,4 @@ function requirementsOf(definition: ReportCaseInput) {
 	}
 
 	return { limits, requirements };
-}
-
-function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
-	const stop = waves.get(verdict.role);
-	return typeof stop === 'undefined'
-		? verdict
-		: ({ ...verdict, waves: stop } satisfies SizedVerdict);
 }

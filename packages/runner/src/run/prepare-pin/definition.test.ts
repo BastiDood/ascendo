@@ -17,6 +17,7 @@ const TRACKER = serverOf('tracker');
 
 const SETTINGS = {
 	concurrency: 1,
+	maxRuns: 5,
 	votes: 5,
 	run: { harness: 'stub', runtime: 'stub', settings: {} },
 	judge: { harness: 'stub', runtime: 'stub', settings: {} },
@@ -235,7 +236,7 @@ describe(caseDefinition, () => {
 									plugin: 'docs',
 									kind: 'skill',
 									name: 'find',
-									excerpts: new Map<string, ExcerptId>(),
+									excerpts: new Map<string, ReadonlySet<ExcerptId>>(),
 								},
 							],
 						},

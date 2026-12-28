@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 
 import type { ReportFile } from '#reports/file.ts';
+import { LITE_RUNS } from '#schedule/limits.ts';
 
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 import type { Snapshot } from './history.ts';
@@ -76,7 +77,7 @@ function reasonText(rejection: Rejection) {
 		case 'unreadable':
 			return `Report \`${rejection.prefix}\` was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
-			return `Report \`${rejection.prefix}\` is a lite report. It runs only the first wave. Only a full report can be pinned.`;
+			return `Report \`${rejection.prefix}\` is a lite report. It stops after at most ${LITE_RUNS} Attempts. Only a full report can be pinned.`;
 		case 'stopped':
 			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
 		case 'errored':
@@ -183,6 +184,14 @@ export function pinSourceOf({
 	if (globs.length > 0) return 'subset';
 	if (runs.some(({ status }) => status === 'errored')) return 'errored';
 
+	const sessions = new Map<string, Set<string>>();
+	for (const run of runs) {
+		if (run.status === 'interrupted') continue;
+
+		const own = sessions.getOrInsertComputed(run.case, () => new Set<string>());
+		for (const { id } of run.messages) own.add(id);
+	}
+
 	// The current Suite supplies each Role when it compares against this Pin.
 	const cases: Pin['cases'] = [];
 	for (const { id, baseline, plugin, triggers } of reported) {
@@ -216,6 +225,7 @@ export function pinSourceOf({
 			id,
 			definition: definition.digest,
 			observed,
+			sessions: sessions.get(id)?.values().toArray().sort() ?? [],
 			graders,
 			baseline: { runs: baseline.summary.runs, total: baseline.summary.total },
 			plugin: { runs, total, details: { passes, triggers } },

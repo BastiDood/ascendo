@@ -1,3 +1,4 @@
+import type { ExcerptId } from '@ascendo/core/harness';
 import {
 	commandOutcome,
 	type AnsweredMessage,
@@ -6,15 +7,14 @@ import {
 	type Trigger,
 	CONDITIONS,
 	disclosureWarnings,
-	excerptLabel,
+	dependencyLabel,
 	pessimizationWarnings,
 	ReportSchema,
-	type Role,
 	type Disclosure,
-	type WaveStop,
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
+import { PIN_VERSION, type Pin } from '#pin/file.ts';
 import { pinSourceOf } from '#pin/source.ts';
 import { scoreRun } from '#score/index.ts';
 
@@ -23,37 +23,30 @@ import { type ReportInput, buildReport } from './index.ts';
 
 const SKILL = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
 
-test('a stop before Cases leaves every Role without a Verdict', () => {
-	expect.assertions(4);
+test('a stop before any Run ends leaves the Verdict open', () => {
+	expect.assertions(2);
 	const input = fixture();
 	const report = ReportSchema.parse(
 		buildReport({
 			...input,
-			cases: [
-				...input.cases,
-				{
-					id: 'other',
-					role: 'canary',
-					graders: [],
-					judges: [],
-					triggers: { checked: [], expected: [] },
-				},
-			],
-			runs: [],
-			stopped: { reason: 'error', message: 'The Suite is invalid.' },
+			runs: input.runs.map(({ case: id, condition, attempt }) => ({
+				case: id,
+				condition,
+				attempt,
+				status: 'interrupted' as const,
+			})),
+			stopped: { reason: 'interrupt' },
 		}),
 	);
-	expect(report.roles).toStrictEqual([]);
-	expect(report.verdicts).toStrictEqual([]);
-	expect(report.runs).toStrictEqual([]);
+	expect(report.verdicts).toMatchObject([{ verdict: 'INCONCLUSIVE', attempts: 0 }]);
 	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
-	expect(reason).toBe('stopped');
+	expect(reason).toBe('interrupt');
 });
 
-test('blocked Runs count as failures and an errored Run counts as nothing', () => {
-	expect.assertions(5);
+test('a Blocked Run of a Target counts as a failure and an errored one as nothing', () => {
+	expect.assertions(4);
 	const input = fixture();
-	const { cases, verdicts, inputs } = ReportSchema.parse(
+	const { cases, inputs } = ReportSchema.parse(
 		buildReport({
 			...input,
 			mode: 'full',
@@ -61,13 +54,39 @@ test('blocked Runs count as failures and an errored Run counts as nothing', () =
 		}),
 	);
 	const [target] = cases;
-	expect(target?.plugin.summary).toMatchObject({ runs: 2, finished: 3, passes: 1, total: 1 });
-	expect(verdicts).toMatchObject([{ role: 'target', cases: 1, measured: { subjectMean: 0.5 } }]);
+	assert(typeof target !== 'undefined');
+	expect(target.plugin.summary).toMatchObject({ runs: 2, finished: 3, passes: 1, total: 1 });
 	// Only a Run that sent the message of its Case can fire the Triggers of the Case.
-	expect(target?.triggers).toMatchObject({ runs: 1, expected: [{ fired: 1 }] });
-	// A Pin compares the versions behind every Run that it counts.
+	expect(target.triggers).toMatchObject({ runs: 1, expected: [{ fired: 1 }] });
+	// A Pin compares the versions behind every Run without an error.
 	expect(inputs.versions.plugin.run).toStrictEqual(['1', '2']);
-	expect(target?.enforcement.blocked).toStrictEqual([1]);
+	expect(target.enforcement.blocked).toStrictEqual([1]);
+});
+
+test('an errored Run fails the command and leaves the report without any Verdict', () => {
+	expect.assertions(4);
+	const plain = fixture();
+	const definition = plain.inputs.definitions.target.digest;
+	const tally = { runs: 3, total: 3 };
+	const entry = { id: 'target', definition, baseline: tally, plugin: tally, sessions: [] };
+	const pinned = {
+		version: PIN_VERSION,
+		report: 'pinned',
+		startedAt: '2026-11-20T00:00:00Z',
+		versions: { baseline: { run: [], judge: [] }, plugin: { run: [], judge: [] } },
+		plugins: {},
+		run: plain.inputs.run,
+		cases: [{ ...entry, observed: { baseline: {}, plugin: {} } }],
+	} satisfies Pin;
+	const input = { ...plain, pinned };
+	const { verdicts, pin } = buildReport(input);
+	expect([verdicts.length, pin?.plugin.length]).toStrictEqual([1, 1]);
+
+	const report = buildReport({ ...input, runs: input.runs.map(endedRun) });
+	expect(report.verdicts).toStrictEqual([]);
+	expect(report.pin?.plugin).toStrictEqual([]);
+	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
+	expect(reason).toBe('errored');
 });
 
 test('a report with blocked Runs can be pinned', () => {
@@ -78,6 +97,24 @@ test('a report with blocked Runs can be pinned', () => {
 	assert(typeof source === 'object');
 	// A Pin that refused them would hold only the luckiest reports.
 	expect(source.cases[0]?.plugin).toMatchObject({ runs: 2, total: 1 });
+});
+
+test('a report leaves out a Trigger that only another Harness can fire', () => {
+	expect.assertions(1);
+	const input = fixture();
+	const [target] = input.cases;
+	assert(typeof target !== 'undefined');
+
+	const reviewer = {
+		plugin: 'probe',
+		kind: 'agent',
+		name: 'reviewer',
+		excerpts: new Map([['other', new Set<ExcerptId>(['probe:body:agents/reviewer.md'])]]),
+	} as const;
+	const { checked, expected } = target.triggers;
+	const triggers = { checked, expected: [...expected, reviewer] };
+	const { cases } = buildReport({ ...input, cases: [{ ...target, triggers }] });
+	expect(cases[0]?.triggers.expected.map(({ name }) => name)).toStrictEqual([SKILL.name]);
 });
 
 test('a Case lists the Cases before it from the root Case on', () => {
@@ -160,7 +197,7 @@ function fixture() {
 		globs: [],
 		startedAt: '2026-01-01T00:00:00Z',
 		mode: 'lite',
-		settings: { run: settings, judge: settings, concurrency: 1, votes: 1 },
+		settings: { run: settings, judge: settings, concurrency: 1, votes: 1, maxRuns: 5 },
 		versions,
 		cases: [
 			{
@@ -168,7 +205,20 @@ function fixture() {
 				role: 'target',
 				graders: [],
 				judges: [],
-				triggers: { checked: ['skill'], expected: [SKILL] },
+				triggers: {
+					checked: ['skill'],
+					expected: [
+						{
+							...SKILL,
+							excerpts: new Map([
+								[
+									harness,
+									new Set<ExcerptId>(['probe:body:skills/review/SKILL.md']),
+								],
+							]),
+						},
+					],
+				},
 			},
 		],
 		runs: CONDITIONS.flatMap(condition =>
@@ -192,8 +242,7 @@ function fixture() {
 			})),
 		),
 		conversations: [],
-		waves: new Map<Role, WaveStop>(),
-		maxRuns: 3,
+		attemptLimit: 3,
 		cost: { agent: tokens, judge: tokens },
 		inputs: {
 			run: settings,
@@ -317,6 +366,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 			{
 				source: '+config.ts',
 				runs: 1,
+				interrupted: 0,
 				misses: [1],
 				incomplete: [],
 				unavailable: [],
@@ -394,6 +444,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				grader: 'consent.ts',
 				source: '+config.ts',
 				runs: 3,
+				interrupted: 0,
 				policy: 'maxFailureRate' as const,
 				limit: maxFailureRate,
 				misses: [1, 2],
@@ -406,6 +457,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				grader: 'privacy.ts',
 				source: '+config.ts',
 				runs: 3,
+				interrupted: 0,
 				policy: 'maxFailureRate' as const,
 				limit: maxFailureRate,
 				misses: [],
@@ -438,7 +490,7 @@ describe('plugin failure allowances', () => {
 		);
 
 		expect(unresolved).toStrictEqual([
-			{ ...timeline, runs: 1, misses: [], incomplete: [1], unavailable: [] },
+			{ ...timeline, runs: 0, interrupted: 1, misses: [], incomplete: [], unavailable: [] },
 		]);
 		expect(cleared).toStrictEqual([
 			{ grader: 'reply.md', source: 'reply.md', policy: 'maxFailureRate' },
@@ -450,15 +502,14 @@ describe('plugin failure allowances', () => {
 
 		const { unresolved } = enforce(limits, []);
 		expect(unresolved).toStrictEqual([
-			{ ...timeline, runs: 0, misses: [], incomplete: [], unavailable: [] },
+			{ ...timeline, runs: 0, interrupted: 0, misses: [], incomplete: [], unavailable: [] },
 		]);
 	});
 
-	test('counts earlier misses once when a later Wave expands the sample', () => {
+	test('counts earlier misses once when later Attempts expand the sample', () => {
 		expect.assertions(5);
 
-		const first = sample(0, 0.5, 1);
-		const { failed: initial } = enforce(limits, first);
+		const { failed: initial } = enforce(limits, sample(0, 0.5, 1));
 		expect(initial).toMatchObject([{ misses: [1, 2] }]);
 
 		const { passed: four } = enforce(limits, sample(1, 0, 1, 1));
@@ -474,21 +525,34 @@ describe('plugin failure allowances', () => {
 		expect(five).toHaveLength(1);
 	});
 
+	test('the ratio holds for whatever number of Attempts ran', () => {
+		expect.assertions(2);
+		const { passed } = enforce(limits, sample(1));
+		expect(passed).toHaveLength(1);
+		const { failed } = enforce(limits, sample(0));
+		expect(failed).toHaveLength(1);
+	});
+
 	test('retains known breaches and leaves a straddling interval unresolved', () => {
 		expect.assertions(2);
 
-		const gap = {
-			case: 'refund',
-			attempt: 3,
-			condition: 'plugin',
-			status: 'interrupted',
-		} as const;
-
+		const gap = { ...GAP, attempt: 3 };
 		const { unresolved: uncertain } = enforce(limits, [...sample(0, 1), gap]);
-		expect(uncertain).toMatchObject([{ misses: [1], incomplete: [3] }]);
+		expect(uncertain).toMatchObject([{ misses: [1], incomplete: [], interrupted: 1 }]);
 
 		const { failed: excess } = enforce(limits, [...sample(0, 0), gap]);
-		expect(excess).toMatchObject([{ misses: [1, 2], incomplete: [3] }]);
+		expect(excess).toMatchObject([{ misses: [1, 2], incomplete: [], interrupted: 1 }]);
+	});
+
+	test.for([
+		{ policy: 'minPassRate', limit: { passes: 1, per: 1 } },
+		{ policy: 'maxFailureRate', limit: { failures: 0, per: 1 } },
+		{ policy: 'minResolutionRate', limit: { resolved: 1, per: 1 } },
+	] as const)('an interrupted Attempt could still end either way: %o', requirement => {
+		expect.assertions(1);
+		const gap = { ...GAP, attempt: 2 };
+		const { unresolved } = enforce([{ ...timeline, ...requirement }], [...sample(1), gap]);
+		expect(unresolved).toHaveLength(1);
 	});
 
 	test('passes at a guaranteed boundary and enforces resolution independently', () => {
@@ -511,25 +575,9 @@ describe('plugin failure allowances', () => {
 		);
 		expect(equivalent).toHaveLength(1);
 	});
-
-	test('compares safe integer ratios without losing precision in the products', () => {
-		expect.assertions(1);
-
-		const maxFailureRate = { failures: 6_004_799_503_160_657, per: 9_007_199_254_740_986 };
-		const { failed: exact } = enforce(
-			[
-				{
-					grader: 'timeline.ts',
-					source: '+config.ts',
-					policy: 'maxFailureRate',
-					limit: maxFailureRate,
-				},
-			],
-			sample(0, 0, 1),
-		);
-		expect(exact).toHaveLength(1);
-	});
 });
+
+const GAP = { case: 'refund', condition: 'plugin', status: 'interrupted' } as const;
 
 /** The absolute requirements need no comparison. */
 function enforce(limits: readonly Limit[], runs: readonly EnforcedRun[]) {
@@ -613,14 +661,15 @@ describe(disclosureWarnings, () => {
 	});
 });
 
-describe(excerptLabel, () => {
+describe(dependencyLabel, () => {
 	test.for([
-		['probe:file:scripts/render.py', 'probe:scripts/render.py'],
-		['probe:body:skills/triage/SKILL.md', 'probe:skills/triage/SKILL.md (body)'],
+		['probe:body:skills/triage/SKILL.md', 'probe:skills/triage/SKILL.md'],
+		['probe:file:shared/tone.md', 'probe:shared/tone.md'],
 		['probe:*', 'probe:*'],
+		['+servers/docs/search/+handler.ts', '+servers/docs/search/+handler.ts'],
 	] as const)('shows %s as %s', ([id, label]) => {
 		expect.assertions(1);
 
-		expect(excerptLabel(id)).toBe(label);
+		expect(dependencyLabel(id)).toBe(label);
 	});
 });

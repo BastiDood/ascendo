@@ -1,134 +1,157 @@
-import type { Scheduling } from '@ascendo/core/harness';
+import PQueue from 'p-queue';
 import type { NonEmptyTuple } from 'type-fest';
 
-import { lastOf, type Attempt, type Gate } from '#attempts/index.ts';
-import type { PlannedScore } from '#grading/index.ts';
-import type { Store, StoredReply } from '#store/index.ts';
-import type { PlannedConversation } from '#suite/index.ts';
-
-import { Answers } from './answers.ts';
+import { lastOf, type Gate, type Replies } from '#attempts/index.ts';
 import {
 	gradesOf,
-	type GradeRequest,
-	type ReplyGrader,
+	readScored,
+	type MessageScores,
+	type PlannedScore,
 	type Scored,
-	type ScoreWriter,
-	type SessionGrades,
-} from './grade/index.ts';
-import { priorityOf } from './priority.ts';
+} from '#grading/index.ts';
+import type { Store, StoredReply } from '#store/index.ts';
+import type { PlannedConversation, PlannedMessage } from '#suite/index.ts';
+
+import type { GradeRequest, ReplyGrader, ScoreWriter } from './grade/index.ts';
 import type { StartStates } from './starts.ts';
 
 export interface GradingParts {
 	readonly store: Pick<Store, 'readScore'>;
 	readonly grader: Pick<ReplyGrader, 'grade'>;
 	readonly starts: Pick<StartStates, 'workspace'>;
-	readonly scheduling: Pick<Scheduling, 'votes'>;
 }
 
-/** The grades of an earlier reply with where they leave its Attempt. */
-interface Checked {
-	readonly gate: Gate;
-	readonly grades: SessionGrades;
+/** One reply with everything that its Attempt answered before. */
+export interface GradedReply {
+	readonly message: PlannedMessage;
+	readonly replies: Replies<StoredReply>;
+	/** The Sessions and Votes that wait for the grades. */
+	readonly downstream: number;
+	/** What a failure names. */
+	readonly label: GradeRequest['reply'];
 }
 
-/** The grades of the replies of one conversation. Only a score that the Store lacks reaches the Graders. */
+/** What this Invocation knows of the scores of one reply. */
+interface KnownScores {
+	readonly scored: Map<PlannedScore, Scored>;
+	/** The Votes on one reply share a directory. A second request thus waits for the first one. */
+	readonly requests: PQueue;
+}
+
+/** The grades of the replies of one conversation. Each Grader runs at most once on a reply. */
 export class ConversationGrades {
-	/** The scores that each message needs. */
-	readonly scores: Readonly<NonEmptyTuple<readonly PlannedScore[]>>;
+	/** Where each checked reply leaves its Attempt by the ID of its Session. */
+	readonly gates: ReadonlyMap<string, Gate>;
+	readonly #gates = new Map<string, Gate>();
+	readonly #known = new Map<string, KnownScores>();
 	readonly #planned: PlannedConversation;
+	/** The scores that each message needs by its index. */
+	readonly #messages: Readonly<NonEmptyTuple<MessageScores>>;
 	readonly #parts: GradingParts;
-	/** What the Blocking Graders said about each reply that they checked. */
-	readonly #checked = new Answers(({ gate }: Checked) => gate);
 
 	constructor(
 		planned: PlannedConversation,
-		scores: Readonly<NonEmptyTuple<readonly PlannedScore[]>>,
+		messages: Readonly<NonEmptyTuple<MessageScores>>,
 		parts: GradingParts,
 	) {
-		this.scores = scores;
+		this.gates = this.#gates;
 		this.#planned = planned;
+		this.#messages = messages;
 		this.#parts = parts;
 	}
 
-	/** Where each checked reply leaves its Attempt. */
-	get gates() {
-		return this.#checked.known;
+	/** Runs the Blocking Graders on the last of `replies`. */
+	async check(chains: ScoreWriter, reply: GradedReply) {
+		const { id } = lastOf(reply.replies);
+		const known = this.#gates.get(id);
+		if (typeof known !== 'undefined') return known;
+
+		const { graders } = await this.checked(chains, reply);
+		const gate = graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
+		this.#gates.set(id, gate);
+		return gate;
 	}
 
-	/** Runs the Blocking Graders of the last of `replies` once. `gates` then tells the result. */
-	async check(chains: ScoreWriter, replies: Attempt<StoredReply>) {
-		const { id } = lastOf(replies);
-		await this.#checked.ask(id, async () => {
-			const grades = await this.grade(chains, replies, { kind: 'message', session: id });
-			const gate = grades.graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
-			return { gate, grades };
-		});
+	/** The grades of the Blocking Graders on the last of `replies`. */
+	async checked(chains: ScoreWriter, reply: GradedReply) {
+		const { blocking } = this.#scoresOf(reply.message);
+		return await this.#grade(chains, reply, blocking);
 	}
 
-	/** Absent for a reply without a Blocking Grader. */
-	async checkOf({ id }: Pick<StoredReply, 'id'>) {
-		const checked = await this.#checked.get(id);
-		return checked?.grades;
+	/** Runs every Grader of the Case on the last of `replies`. */
+	async grade(chains: ScoreWriter, reply: GradedReply) {
+		const { scores } = this.#scoresOf(reply.message);
+		return await this.#grade(chains, reply, scores);
 	}
 
-	/** Grades the last of `replies`. */
-	async grade(chains: ScoreWriter, replies: Attempt<StoredReply>, label: GradeRequest['reply']) {
-		const reply = lastOf(replies);
-		const plans = this.scores[replies.length - 1] ?? [];
-		const stored = await Promise.all(plans.map(async plan => await this.#read(reply, plan)));
-		const missing = plans.filter((_, index) => typeof stored[index] === 'undefined');
-		const fresh = await this.#compute(chains, replies, missing, label);
+	#scoresOf({ path }: Pick<PlannedMessage, 'path'>) {
+		const index = lastOf(path);
+		const scores = this.#messages[index];
+		if (typeof scores === 'undefined') throw new TypeError(`No message \`${index}\`.`);
+		return scores;
+	}
+
+	async #grade(chains: ScoreWriter, request: GradedReply, plans: readonly PlannedScore[]) {
+		const { id } = lastOf(request.replies);
+		const { scored, requests } = this.#known.getOrInsertComputed(id, () => ({
+			scored: new Map<PlannedScore, Scored>(),
+			requests: new PQueue({ concurrency: 1 }),
+		}));
+		if (!plans.every(plan => scored.has(plan))) {
+			await requests.add(async () => {
+				await this.#complete(chains, request, plans, scored);
+			});
+		}
 		return gradesOf(
-			plans.map((plan, index) => {
-				const scored = stored[index] ?? fresh.get(plan);
-				if (typeof scored === 'undefined') {
+			plans.map(plan => {
+				const known = scored.get(plan);
+				if (typeof known === 'undefined') {
 					throw new TypeError('A planned score has no value.');
 				}
-				return scored;
+				return known;
 			}),
 		);
 	}
 
-	async #read(reply: StoredReply, plan: PlannedScore): Promise<Scored | undefined> {
-		const { store } = this.#parts;
-
-		switch (plan.kind) {
-			case 'check': {
-				const value = await store.readScore(reply, plan);
-				if (typeof value !== 'undefined') {
-					return { kind: 'check', plan, value, reused: true };
-				}
-				break;
-			}
-			case 'judge': {
-				const value = await store.readScore(reply, plan);
-				if (typeof value !== 'undefined') {
-					return { kind: 'judge', plan, value, reused: true };
-				}
-			}
-		}
-	}
-
-	async #compute(
+	/** Reads the scores that are not known yet and computes those that the Store lacks. */
+	async #complete(
 		chains: ScoreWriter,
-		attempt: Attempt<StoredReply>,
-		missing: readonly PlannedScore[],
-		reply: GradeRequest['reply'],
+		{ message, replies, downstream, label }: GradedReply,
+		plans: Iterable<PlannedScore>,
+		scored: Map<PlannedScore, Scored>,
 	) {
-		if (missing.length === 0) return new Map<PlannedScore, Scored>();
+		const { store, grader, starts } = this.#parts;
+		const reply = lastOf(replies);
+		const missing: PlannedScore[] = [];
+		await Promise.all(
+			Iterator.from(plans)
+				.filter(plan => !scored.has(plan))
+				.map(async plan => {
+					const stored = await readScored(store, reply, plan);
+					if (typeof stored === 'undefined') missing.push(plan);
+					else scored.set(plan, stored);
+				}),
+		);
+		if (missing.length === 0) return;
 
-		const { grader, starts, scheduling } = this.#parts;
+		const {
+			condition,
+			start,
+			messages: [root, ...others],
+		} = this.#planned;
 		// A Vote can wait for its slot. An edit in the meantime must not change what it reads.
-		await starts.workspace(this.#planned.start);
-		// Nothing waits for the grades of the last message.
-		const isLast = attempt.length === this.#planned.messages.length;
-		const downstream = isLast ? 0 : priorityOf(this.#planned, attempt.length, scheduling.votes);
-		return await grader.grade(chains, {
-			conversation: this.#planned,
-			attempt,
+		await starts.workspace(start);
+		const fresh = await grader.grade(chains, {
+			conversation: {
+				condition,
+				start,
+				messages: [root, ...others.filter((_, index) => message.path.includes(index + 1))],
+			},
+			replies,
 			missing,
 			downstream,
-			reply,
+			reply: label,
 		});
+		for (const [plan, score] of fresh) scored.set(plan, score);
 	}
 }

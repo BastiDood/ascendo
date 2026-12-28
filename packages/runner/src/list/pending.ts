@@ -1,124 +1,65 @@
-import { once, settleAll } from '@ascendo/adapter/settle';
+import { settleAll } from '@ascendo/adapter/settle';
 
-import {
-	decide,
-	lastOf,
-	type ConversationFacts,
-	type Gate,
-	type Question,
-} from '#attempts/index.ts';
-import { planScores, tally, type PlannedScore } from '#grading/index.ts';
-import { FIRST_WAVE } from '#score/wave.ts';
-import { Store, type StoredRecord } from '#store/index.ts';
-import type { PlannedConversation, PreparedHarness } from '#suite/index.ts';
+import { schedule, scheduledCases } from '#schedule/index.ts';
+import type { ReadRun } from '#score/index.ts';
+import { Store } from '#store/index.ts';
+import type { Case } from '#suite/discover/index.ts';
+import type { PreparedHarness } from '#suite/index.ts';
+
+import { StoredConversation } from './stored.ts';
+
+interface Listing {
+	readonly root: string;
+	readonly cases: readonly Case[];
+	/** The most Attempts of `asc run lite`. */
+	readonly limit: number;
+}
 
 /**
- * The IDs of the cases that need a new session on one harness. A second wave depends on scores. The
- * listing cannot predict it. It also counts a Case whose blocking Grader has not scored a stored
- * reply yet.
+ * The IDs of the cases that need a new session on one harness. It follows the schedule of `asc run lite`
+ * over the Store alone. The first Attempt that the Store cannot finish ends the schedule. The scores of a
+ * new session could change what comes after it.
  */
 export async function pendingCases(
-	root: string,
+	{ root, cases, limit }: Listing,
 	{ harness, graders, conversations }: PreparedHarness,
 ) {
 	const store = new Store(root, harness.id);
-	const version = once(async () => await harness.version());
+	const version = await harness.version();
+	const stored = await settleAll(
+		conversations.map(
+			async planned => await StoredConversation.read(planned, { store, graders, version }),
+		),
+	);
 
 	const pending = new Set<string>();
-	await settleAll(
-		conversations.map(async planned => {
-			if (await isPending(planned)) pending.add(planned.case.id);
-		}),
-	);
-	return pending.values().toArray();
-
-	/** Whether the First Wave of a conversation lacks an Attempt or a message of one. */
-	async function isPending({ messages, digests }: PlannedConversation) {
-		const scores = await planScores(graders, messages);
-		const answers = new StoredAnswers(store, scores, version);
-		const [first, ...others] = scores;
-		const { key: last } = lastOf(messages);
-		const facts = {
-			messages: await Promise.all([
-				factsOf(first, 0),
-				...others.map(async (needed, index) => await factsOf(needed, index + 1)),
-			]),
-			blocked: await store.readBlocked(last),
-			digests,
-			gates: answers.gates,
-			resumable: answers.resumable,
-			own: new Set<string>(),
-		} satisfies ConversationFacts<StoredRecord>;
-		while (true) {
-			const decision = decide(facts, FIRST_WAVE);
-			switch (decision.kind) {
-				case 'ask':
-					// oxlint-disable-next-line no-await-in-loop -- an answer can raise another question
-					await answers.answer(decision);
-					break;
-				case 'decided':
-					return decision.slots.some(({ kind }) => kind !== 'finish');
-			}
-		}
-
-		async function factsOf(scores: readonly PlannedScore[], index: number) {
-			const message = messages[index];
-			if (typeof message === 'undefined') throw new TypeError(`No message \`${index}\`.`);
-			return { scores, chain: await store.readChain(message.key) };
-		}
-	}
-}
-
-/** What the Store alone tells about the replies of one conversation. A missing score blocks nothing. */
-class StoredAnswers {
-	readonly gates = new Map<string, Gate>();
-	readonly resumable = new Map<string, boolean>();
-	readonly #store: Store;
-	readonly #scores: readonly (readonly PlannedScore[])[];
-	/** The current version of the harness. */
-	readonly #version: () => Promise<string>;
-
-	constructor(
-		store: Store,
-		scores: readonly (readonly PlannedScore[])[],
-		version: () => Promise<string>,
-	) {
-		this.#store = store;
-		this.#scores = scores;
-		this.#version = version;
-	}
-
-	async answer({ resume, follow }: Question<StoredRecord>) {
-		await settleAll([
-			...resume.map(async reply => {
-				const data = await this.#store.readResume(reply, {
-					version: await this.#version(),
-				});
-				this.resumable.set(reply.id, typeof data !== 'undefined');
-			}),
-			...follow.flatMap(attempt =>
-				attempt.map(async (reply, index) => {
-					this.gates.set(reply.id, await this.#gateOf(reply, this.#scores[index] ?? []));
+	await schedule<ReadRun>({
+		cases: scheduledCases(cases),
+		limit,
+		async bring(demand) {
+			const runs: ReadRun[] = [];
+			await settleAll(
+				stored.map(async conversation => {
+					const { condition } = conversation.planned;
+					for (const listed of await conversation.runs(demand[condition])) {
+						switch (listed.lacks) {
+							case 'nothing':
+								runs.push(listed.run);
+								break;
+							case 'session':
+								pending.add(listed.run.case);
+								runs.push({ ...listed.run, status: 'interrupted' });
+								break;
+							// `asc run` only grades the reply. The new score can still ask for more Attempts.
+							case 'score':
+								runs.push({ ...listed.run, status: 'interrupted' });
+								break;
+						}
+					}
 				}),
-			),
-		]);
-	}
-
-	async #gateOf(reply: StoredRecord, plans: readonly PlannedScore[]) {
-		const scores = await Promise.all(plans.map(async plan => await this.#read(reply, plan)));
-		return scores.some(score => typeof score !== 'undefined' && score < 1) ? 'blocked' : 'open';
-	}
-
-	async #read(reply: StoredRecord, plan: PlannedScore) {
-		switch (plan.kind) {
-			case 'check': {
-				const stored = await this.#store.readScore(reply, plan);
-				return stored?.score;
-			}
-			case 'judge': {
-				const stored = await this.#store.readScore(reply, plan);
-				return typeof stored === 'undefined' ? stored : tally(stored.verdicts);
-			}
-		}
-	}
+			);
+			return runs;
+		},
+	});
+	return pending.values().toArray();
 }

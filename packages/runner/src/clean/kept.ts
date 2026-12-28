@@ -2,7 +2,7 @@ import type { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 
 import { reusableAttempts } from '#attempts/index.ts';
-import type { StoredChain } from '#reuse/index.ts';
+import { withDeclared, type StoredChain } from '#reuse/index.ts';
 import type { StoredRecord } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
@@ -23,16 +23,21 @@ export async function keptSessions(
 	const kept = new Map<string, ReadonlySet<string>>();
 	await settleAll(
 		conversations.map(async ({ messages, digests }) => {
-			const chains = await Promise.all(
-				messages.map(async ({ key }) => await stored.get(key)),
+			const read = await Promise.all(
+				messages.map(async ({ key, path, declared }) => ({
+					path,
+					chain: withDeclared(await stored.get(key), declared, digests),
+				})),
 			);
 			// A Session whose earlier message no longer counts belongs to no Attempt.
 			const used =
 				scope === 'unused'
-					? chains.flatMap(({ sessions }) => sessions)
-					: reusableAttempts(chains, digests).flat();
+					? read.values().flatMap(({ chain }) => chain.sessions)
+					: reusableAttempts(read, digests)
+							.values()
+							.flatMap(attempt => attempt.values());
 			const ids = new Set(used.map(({ id }) => id));
-			// Two Cases never share a Chain.
+			// No other conversation has one of these Chains.
 			for (const { key } of messages) kept.set(key, ids);
 		}),
 	);

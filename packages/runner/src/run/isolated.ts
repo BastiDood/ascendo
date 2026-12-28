@@ -10,7 +10,7 @@ export type {
 	RunOptions,
 	RunResult,
 } from './contract.ts';
-export { REFRESH_SCOPES } from './mode.ts';
+export { REFRESH_SCOPES } from './contract.ts';
 
 export const runSuite = bindRun(
 	async (input, onEvent) => await isolate(import.meta.url, { operation: 'run', input }, onEvent),

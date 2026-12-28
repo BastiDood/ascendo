@@ -6,13 +6,14 @@ import type { Scheduling } from '@ascendo/core/harness';
 import type { JsonValue } from 'type-fest';
 import type { z } from 'zod';
 
-import { lastOf, type Attempt } from '#attempts/index.ts';
+import { lastOf, type Replies } from '#attempts/index.ts';
 import {
 	scrubJudgement,
 	scrubScore,
 	type PlannedCheck,
 	type PlannedJudge,
 	type PlannedScore,
+	type Scored,
 } from '#grading/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from '#run/conversation/homes.ts';
 import type { Privacy, Redaction } from '#run/privacy/index.ts';
@@ -30,22 +31,23 @@ import {
 } from './errors.ts';
 import { EvidencePool } from './evidence.ts';
 import { judge, prepareJudge } from './judge/index.ts';
-import type { Scored } from './outcomes.ts';
 import type { GradedSession } from './session.ts';
 
 export { longestJudge } from './judge/votes.ts';
-export { blockedGrades, gradesOf, type SessionGrades } from './outcomes.ts';
 export { FinalWorkspaces } from './workspaces/index.ts';
-export { EvidencePool, type Scored };
+export { EvidencePool };
 
 /** Only the holder of the lock writes scores. */
 export type ScoreWriter = Pick<OpenChains, 'writeScore' | 'logsOf'>;
 
+/** The messages of one Attempt up to that of the graded reply. */
+export type GradedConversation = Pick<PlannedConversation, 'condition' | 'start' | 'messages'>;
+
 /** One reply with the scores that it lacks. */
 export interface GradeRequest {
-	readonly conversation: PlannedConversation;
+	readonly conversation: GradedConversation;
 	/** The replies of the Attempt up to the graded one. */
-	readonly attempt: Attempt<StoredReply>;
+	readonly replies: Replies<StoredReply>;
 	readonly missing: readonly PlannedScore[];
 	/** The Sessions and Votes that wait for these grades. */
 	readonly downstream: number;
@@ -196,10 +198,10 @@ interface GradeTarget {
 }
 
 /** A listed score can be unreadable. The decision then counted on it. */
-function localReplyOf({ attempt, missing }: GradeRequest) {
-	const reply = lastOf(attempt);
+function localReplyOf({ replies, missing }: Pick<GradeRequest, 'replies' | 'missing'>) {
+	const reply = lastOf(replies);
 	const { evidence } = reply;
-	const before = attempt.slice(0, -1).map(({ evidence }) => evidence);
+	const before = replies.slice(0, -1).map(({ evidence }) => evidence);
 	const earlier = before.filter(evidence => typeof evidence !== 'undefined');
 	const isComplete = earlier.length === before.length;
 	if (

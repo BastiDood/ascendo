@@ -17,13 +17,13 @@ describe('settings resolution', () => {
 				overrides: HAIKU.overrides,
 			},
 		};
-		const { run, judge } = resolveSettings(harness, { concurrency: 1, votes: 5 });
+		const { run, judge } = resolveSettings(harness, { concurrency: 1, votes: 5, maxRuns: 5 });
 		expect(run.settings).toStrictEqual({ model: 'haiku', tools: ['WebSearch'] });
 		expect(judge.settings).toStrictEqual({ model: 'opus' });
 
 		const { judge: explicit } = resolveSettings(
 			{ ...STUB, settings: {}, judge: harness },
-			{ concurrency: 1, votes: 5 },
+			{ concurrency: 1, votes: 5, maxRuns: 5 },
 		);
 		expect(explicit.settings).toStrictEqual({ model: 'haiku' });
 	});
@@ -31,11 +31,12 @@ describe('settings resolution', () => {
 	test('lets a harness without a judge judge its own runs', () => {
 		expect.assertions(1);
 
-		const settings = resolveSettings(HAIKU, { concurrency: 1, votes: 5 });
+		const settings = resolveSettings(HAIKU, { concurrency: 1, votes: 5, maxRuns: 5 });
 
 		expect(settings).toStrictEqual({
 			concurrency: 1,
 			votes: 5,
+			maxRuns: 5,
 			run: { harness: 'stub', runtime: 'stub', settings: { model: 'haiku' } },
 			judge: { harness: 'stub', runtime: 'stub', settings: { model: 'haiku' } },
 		});
@@ -44,7 +45,10 @@ describe('settings resolution', () => {
 	test('gives the judge the settings of its own harness', () => {
 		expect.assertions(1);
 
-		const { judge } = resolveSettings({ ...HAIKU, judge: OPUS }, { concurrency: 1, votes: 5 });
+		const { judge } = resolveSettings(
+			{ ...HAIKU, judge: OPUS },
+			{ concurrency: 1, votes: 5, maxRuns: 5 },
+		);
 		expect(judge).toStrictEqual({
 			harness: 'stub',
 			runtime: 'stub',

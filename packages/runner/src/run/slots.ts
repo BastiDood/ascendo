@@ -38,7 +38,8 @@ export class Slots {
 		this.signal = signal;
 	}
 
-	async run<T>(priority: number, task: () => Promise<T>) {
-		return await this.#queue.run(priority, this.signal, task);
+	/** `opening` also ends the wait. It never ends a running task. */
+	async run<T>(priority: number, task: () => Promise<T>, opening = this.signal) {
+		return await this.#queue.run(priority, AbortSignal.any([this.signal, opening]), task);
 	}
 }

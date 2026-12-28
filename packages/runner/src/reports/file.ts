@@ -2,13 +2,12 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { AscendoError } from '@ascendo/core';
-import { ReportSchema, type Report } from '@ascendo/reporter';
+import { ReportSchema, type Mode, type Report } from '@ascendo/reporter';
 import { ascending } from 'd3-array';
 
 import { reportsDirectory } from '#artifacts.ts';
 import { ifExists, move, parseJson, StagedPath } from '#files/index.ts';
 import { HarnessId } from '#harness-id.ts';
-import type { Mode } from '#run/mode.ts';
 import { accepts } from '#schema.ts';
 
 const REPORT_SUFFIX = /-(?:lite|full)-(?<id>[0-9a-f]{32})\.json$/v;

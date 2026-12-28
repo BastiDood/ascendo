@@ -172,6 +172,7 @@ function pinOf(observed: Record<string, CaseObservations>) {
 			baseline: TALLY,
 			plugin: TALLY,
 			observed: own,
+			sessions: [],
 		})),
 	};
 }

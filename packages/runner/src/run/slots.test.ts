@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { SlotQueue } from './slots.ts';
+import { SlotQueue, Slots } from './slots.ts';
 
 test('a stop rejects queued Sessions immediately but keeps the running slot until settlement', async () => {
 	expect.assertions(3);
@@ -32,4 +32,29 @@ test('a stop rejects queued Sessions immediately but keeps the running slot unti
 	gate.resolve();
 	await Promise.all([running, low, high]);
 	expect(started).toStrictEqual(['running', 'high', 'low']);
+});
+
+test('a task that ends the opening keeps the next one from taking its slot', async () => {
+	expect.assertions(2);
+	const { signal } = new AbortController();
+	const slots = new Slots(new SlotQueue(1), signal);
+	const opening = new AbortController();
+	const reason = new Error('A Session errored.');
+	const started: string[] = [];
+	const first = slots.run(1, async () => {
+		started.push('first');
+		await Promise.resolve();
+		opening.abort(reason);
+	});
+	const next = slots.run(
+		1,
+		async () => {
+			started.push('next');
+			await Promise.resolve();
+		},
+		opening.signal,
+	);
+	await expect(next).rejects.toBe(reason);
+	await first;
+	expect(started).toStrictEqual(['first']);
 });

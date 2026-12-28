@@ -1,22 +1,23 @@
 import type { RunRecord } from '@ascendo/reporter';
 
-export interface WaveBudget {
-	/** The runs of each case in each condition, those of earlier waves included. */
-	readonly runs: number;
-	/** Those that earlier waves finished. */
-	readonly before: number;
-}
-
 export interface ProgressEvents {
 	readonly onPlanned: (count: number) => void;
 	readonly onFinished: (run: RunRecord) => void;
 }
 
+/** The Runs of one Case in one Condition that a step of the Scheduler wants. */
+export interface RunBudget {
+	/** Those of earlier steps included. */
+	readonly runs: number;
+	/** Those that earlier steps finished. */
+	readonly before: number;
+}
+
 /**
- * Reports each planned Run of a Wave as finished exactly once. The caller announced the Runs that the
- * budget adds. Disposal reports those that a stop cut off.
+ * Reports each planned Run of a step as finished exactly once. Disposal reports those that a stop cut
+ * off.
  */
-export class WaveProgress {
+export class RunProgress implements Disposable {
 	readonly #before: number;
 	readonly #events: ProgressEvents;
 	readonly #interrupt: (attempt: number) => RunRecord;
@@ -24,14 +25,15 @@ export class WaveProgress {
 	#finished = 0;
 
 	constructor(
-		{ runs, before }: WaveBudget,
+		{ runs, before }: RunBudget,
 		events: ProgressEvents,
 		interrupt: (attempt: number) => RunRecord,
 	) {
 		this.#before = before;
-		this.#planned = runs - before;
+		this.#planned = Math.max(0, runs - before);
 		this.#events = events;
 		this.#interrupt = interrupt;
+		if (this.#planned > 0) events.onPlanned(this.#planned);
 	}
 
 	/** Attempts that take the place of finished ones raise the plan. */

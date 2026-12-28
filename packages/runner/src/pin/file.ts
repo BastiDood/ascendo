@@ -14,7 +14,7 @@ export { ConditionGraders, type PlannedInputs } from '@ascendo/reporter';
 export { CaseObservations, PinInputs };
 
 /** The version of the pin format. */
-export const PIN_VERSION = 6;
+export const PIN_VERSION = 7;
 
 const { shape: SharedInputs } = PinInputs.omit({
 	definitions: true,
@@ -47,6 +47,8 @@ export const Pin = z.strictObject({
 					})
 					.check(checkTally),
 				observed: CaseObservations,
+				/** The IDs of the Sessions behind its Runs. A Run that shares one with the Pin confirms nothing. */
+				sessions: z.array(z.string()).readonly(),
 				graders: GraderTallies.exactOptional(),
 			}),
 		)

@@ -9,7 +9,7 @@ export type {
 	RunOptions,
 	RunResult,
 } from './contract.ts';
-export { REFRESH_SCOPES } from './mode.ts';
+export { REFRESH_SCOPES } from './contract.ts';
 
 /** Use once per module cache. */
 export const runSuite = bindRun(evaluate);

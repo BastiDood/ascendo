@@ -1,20 +1,20 @@
 import type { AdapterSettings } from '@ascendo/core';
-import type { Condition } from '@ascendo/reporter';
+import type { Condition, Role } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
 import { ServerDatabase } from '#database/index.ts';
 import type { DigestedServer } from '#servers/index.ts';
 
 import { caseOf } from './discover/cases/case.fixture.ts';
-import { keyMessages } from './keys.ts';
-import type { HarnessSettings } from './settings.ts';
+import { keyAfter, keyRoot } from './keys.ts';
+import { settingsOf, type HarnessSettings } from './settings.ts';
 
 const DOCS = serverOf('docs');
 const TRACKER = serverOf('tracker');
 
 const RUN = { harness: 'stub', runtime: 'stub', settings: {} };
 
-describe(keyMessages, () => {
+describe('chain keys', () => {
 	test('an edited message changes its own key and those of the messages after it', () => {
 		expect.assertions(4);
 
@@ -38,12 +38,22 @@ describe(keyMessages, () => {
 		expect(keyOf([], { condition: 'plugin', surface: '2' })).not.toBe(plugin);
 	});
 
-	test('two Cases after the same message share no Session', () => {
-		expect.assertions(1);
+	test('two Cases after the same message share it and nothing after it', () => {
+		expect.assertions(2);
 
-		const [first] = keysOf({ id: 'refund/yes' });
-		const [second] = keysOf({ id: 'refund/again' });
-		expect(first).not.toBe(second);
+		const [ask, first] = keysOf({ id: 'refund/yes' });
+		const [sameAsk, second] = keysOf({ id: 'refund/again' });
+		expect(sameAsk).toBe(ask);
+		expect(second).not.toBe(first);
+	});
+
+	test('a Case with another Role keeps the messages before it', () => {
+		expect.assertions(2);
+
+		const [ask, yes] = keysOf({});
+		const [sameAsk, canary] = keysOf({ role: 'canary' });
+		expect(sameAsk).toBe(ask);
+		expect(canary).not.toBe(yes);
 	});
 
 	test('keys a Run by Runtime and final settings under the same Harness ID', () => {
@@ -90,27 +100,30 @@ function keyOf(
 	const evalCase = caseOf({ overrides: new Map([['stub', section]]), plugins: ['docs'], world });
 	const plugin = { digests: { surface, scope: 'scope', full: 'full', opaque: false } };
 	const plugins = condition === 'plugin' ? [plugin] : [];
-	const [{ key }] = keyMessages({ case: evalCase, condition, run, plugins, start });
-	return key;
+	return keyRoot(
+		{ condition, plugins, world, start },
+		evalCase,
+		settingsOf(run, evalCase.overrides),
+	);
 }
 
 interface Messages {
 	readonly id?: string;
 	readonly first?: string;
 	readonly second?: string;
+	readonly role?: Role;
 }
 
-function keysOf({ id = 'refund/yes', first = 'Refund order 12.', second = 'Yes.' }: Messages) {
+function keysOf({
+	id = 'refund/yes',
+	first = 'Refund order 12.',
+	second = 'Yes.',
+	role = 'target',
+}: Messages) {
 	const ask = caseOf({ id: 'refund/ask', prompt: first });
-	const evalCase = caseOf({ id, prompt: second, after: ask });
-	const messages = keyMessages({
-		case: evalCase,
-		condition: 'baseline',
-		run: RUN,
-		plugins: [],
-		start: 'start',
-	});
-	return messages.map(({ key }) => key);
+	const inputs = { condition: 'baseline', plugins: [], world: [], start: 'start' } as const;
+	const key = keyRoot(inputs, ask, RUN);
+	return [key, keyAfter(key, { id, role, prompt: second }, RUN)] as const;
 }
 
 function serverOf(id: string) {

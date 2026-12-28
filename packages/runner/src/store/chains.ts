@@ -20,7 +20,7 @@ import {
 import { loseResume } from './resume.ts';
 import type {
 	BlockedRecord,
-	StoredChains,
+	StoredMessage,
 	StoredEvidence,
 	StoredRecord,
 	StoredReply,
@@ -58,7 +58,7 @@ export interface LocalReply extends StoredReply {
 
 /** What the lock of a conversation does not guard on its own. */
 interface ChainStore {
-	readonly readChains: (keys: readonly string[]) => Promise<StoredChains>;
+	readonly readChains: (keys: readonly string[]) => Promise<readonly StoredMessage[]>;
 	readonly readChain: (key: string) => Promise<StoredChain<StoredRecord>>;
 	readonly readReply: (chain: string, id: string) => Promise<StoredReply | undefined>;
 	readonly prune: (
@@ -100,7 +100,7 @@ export class OpenChains implements Disposable {
 		this.#lock[Symbol.dispose]();
 	}
 
-	/** Deletes every Attempt. What their Sessions reached keeps counting. Returns what is left. */
+	/** Deletes every Attempt. What their Sessions reached keeps counting. */
 	async clear() {
 		this.#assertHeld();
 		await settleAll(
@@ -108,7 +108,6 @@ export class OpenChains implements Disposable {
 				await this.#store.prune(key, await this.#store.readChain(key), () => false);
 			}),
 		);
-		return await this.read();
 	}
 
 	async read() {
@@ -163,7 +162,7 @@ export class OpenChains implements Disposable {
 	}
 
 	async writeScore(
-		{ chain, directory, evidence }: LocalReply,
+		{ chain, directory, evidence }: Pick<LocalReply, 'chain' | 'directory' | 'evidence'>,
 		{ digest, shared, full }: WrittenScore,
 	) {
 		this.#assertHeld();
@@ -174,15 +173,14 @@ export class OpenChains implements Disposable {
 		await this.#replace(digestFile(join(directory, SCORES), digest), shared);
 	}
 
-	/** Records that a Blocked Attempt belongs to the conversation. Two machines write the same file for it. */
-	async block({ session, state, scores }: BlockedRecord) {
+	/**
+	 * Records that a Blocked Attempt counts for the message at `index`, which it missed. Two machines
+	 * write the same file for it.
+	 */
+	async block(index: number, { session, state, scores }: BlockedRecord) {
 		this.#assertHeld();
 		const content = { session, state, scores };
-		const directory = join(
-			this.#directories.cache,
-			this.#keyAt(this.#keys.length - 1),
-			BLOCKED,
-		);
+		const directory = join(this.#directories.cache, this.#keyAt(index), BLOCKED);
 		await this.#replace(
 			digestFile(directory, digestValue(content)),
 			`${JSON.stringify(content)}\n`,

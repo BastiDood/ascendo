@@ -1,12 +1,20 @@
-import type { CommandOutcome, Mode, PinConflict, Progress, RunRecord } from '@ascendo/reporter';
+import {
+	CONDITIONS,
+	type CommandOutcome,
+	type Mode,
+	type PinConflict,
+	type Progress,
+	type RunRecord,
+} from '@ascendo/reporter';
 
 import type { HarnessReport } from '#reports/file.ts';
 import type { SuiteSource } from '#suite/index.ts';
 
-import type { REFRESH_SCOPES } from './mode.ts';
-
 export type { HarnessReport };
 export type { Mode, Progress };
+
+/** What `--refresh` can replace. */
+export const REFRESH_SCOPES = ['all', ...CONDITIONS] as const;
 
 interface RunInput extends SuiteSource {
 	readonly mode: Mode;

@@ -22,7 +22,15 @@ import { CheckEvidence } from './checks/index.ts';
 import { FinalWorkspaces } from './workspaces/index.ts';
 
 const START = { id: 'refund', digest: 'start', external: [] };
-const MESSAGE = { case: caseOf(), key: 'chain', settings: {} };
+const MESSAGE = {
+	case: caseOf(),
+	key: 'chain',
+	settings: {},
+	path: [0] as const,
+	isSelected: true,
+	isFollowed: false,
+	declared: { dependencies: new Set<string>(), files: [] },
+};
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
 	expect.assertions(7);

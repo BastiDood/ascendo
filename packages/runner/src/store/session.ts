@@ -55,7 +55,7 @@ export const SessionDetails = z.strictObject({
 });
 
 export type BlockedRecord = Readonly<z.infer<typeof BlockedRecord>>;
-/** It lies beside the replies to the last message of the conversation. */
+/** It lies beside the replies to the message that the Attempt missed. */
 export const BlockedRecord = z.strictObject({
 	session: z.string(),
 	state: StoredSession.shape.state,
@@ -83,9 +83,9 @@ export interface StoredReply extends StoredRecord {
 	readonly evidence?: StoredEvidence;
 }
 
-/** What the Store holds of one conversation. */
-export interface StoredChains {
-	/** One for each message. */
-	readonly chains: readonly StoredChain<StoredReply>[];
+/** What the Store holds of one message of a conversation. */
+export interface StoredMessage {
+	readonly chain: StoredChain<StoredReply>;
+	/** The Attempts that a Grader ended before this message. */
 	readonly blocked: readonly BlockedRecord[];
 }

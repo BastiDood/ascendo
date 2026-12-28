@@ -9,7 +9,7 @@ export type Overrides = ReadonlyMap<string, AdapterSettings>;
 
 export function resolveSettings(
 	harness: Harness,
-	{ concurrency, votes }: Pick<Settings, 'concurrency' | 'votes'>,
+	{ concurrency, votes, maxRuns }: Pick<Settings, 'concurrency' | 'votes' | 'maxRuns'>,
 ) {
 	const judge = harness.judge ?? harness;
 	const { voting } = judge;
@@ -21,6 +21,7 @@ export function resolveSettings(
 	return {
 		concurrency,
 		votes,
+		maxRuns,
 		run: { harness: harness.id, runtime: harness.runtime, settings: harness.settings },
 		judge: { harness: judge.id, runtime: judge.runtime, settings },
 	} satisfies Settings;

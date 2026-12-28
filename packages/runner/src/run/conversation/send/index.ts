@@ -28,6 +28,8 @@ export interface NextMessage {
 	readonly previous?: Previous;
 	/** The Sessions and Votes that wait for the reply. */
 	readonly priority: number;
+	/** The Attempt sent no message yet. An Errored Run keeps it from starting. */
+	readonly starts: boolean;
 }
 
 interface SenderParts {
@@ -41,6 +43,8 @@ interface SenderParts {
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
 	/** The temporary directory of the Invocation. A stored history names files in it. */
 	readonly directory: string;
+	/** Aborts once a Session errored. The report has no Verdict then. No other Attempt starts. */
+	readonly opening: AbortController;
 }
 
 /** Sends messages to one harness. Each reply is a stored Session. */
@@ -53,8 +57,19 @@ export class MessageSender {
 	readonly #plugins: ReadonlyMap<string, ObservedCopy>;
 	/** What the next message of another Invocation depends on. */
 	readonly #context: { readonly invocation: string; readonly version: string };
+	readonly #opening: AbortController;
 
-	constructor({ agent, slots, homes, starts, privacy, plugins, directory }: SenderParts) {
+	constructor({
+		agent,
+		slots,
+		homes,
+		starts,
+		privacy,
+		plugins,
+		directory,
+		opening,
+	}: SenderParts) {
+		this.#opening = opening;
 		this.#agent = agent;
 		this.#slots = slots;
 		this.#homes = new SessionHomes(homes);
@@ -68,7 +83,7 @@ export class MessageSender {
 	async send(
 		chains: Pick<OpenChains, 'add' | 'lose'>,
 		conversation: PlannedConversation,
-		{ index, previous, priority }: NextMessage,
+		{ index, previous, priority, starts }: NextMessage,
 	) {
 		const {
 			condition,
@@ -82,8 +97,9 @@ export class MessageSender {
 		// No dependency waits inside the priority queue.
 		return await this.#slots.run(
 			priority,
-			async () =>
-				await chains.add(index, async staged => {
+			async () => {
+				let hasLostReasoning = false;
+				const reply = await chains.add(index, async staged => {
 					// The home and the databases stay open through the last write of the Store.
 					await using resources = new AsyncDisposableStack();
 					const job: Writable<Launch> = {
@@ -101,6 +117,7 @@ export class MessageSender {
 					const { lostReasoning = false } = launched.agent.outcome;
 					// The next Invocation then starts a new Attempt.
 					if (lostReasoning && typeof previous !== 'undefined') {
+						hasLostReasoning = true;
 						await chains.lose(previous.reply);
 					}
 					return await capture(staged, this.#agent, this.#privacy, {
@@ -109,9 +126,18 @@ export class MessageSender {
 						startedAt,
 						previous,
 						context: this.#context,
-						isFollowed: index < messages.length - 1,
+						isFollowed: message.isFollowed,
 					});
-				}),
+				});
+				// The next Session takes the slot as soon as this task ends. After a change of the account,
+				// every older history loses its reasoning. One Invocation must find all of them.
+				const ends = !reply.completed && !hasLostReasoning;
+				if (ends && !this.#opening.signal.aborted) {
+					this.#opening.abort(new Error('A Session errored. No other Attempt starts.'));
+				}
+				return reply;
+			},
+			starts ? this.#opening.signal : this.#slots.signal,
 		);
 	}
 

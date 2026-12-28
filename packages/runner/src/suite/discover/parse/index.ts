@@ -23,8 +23,8 @@ import { z } from 'zod';
 
 import type { Database } from '#database/index.ts';
 import { HarnessId } from '#harness-id.ts';
+import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
 import { accepts } from '#schema.ts';
-import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#score/wave.ts';
 import type { FileTrigger, NamedTrigger } from '#suite/discover/cases/triggers.ts';
 import { UnknownHarnessError, type HarnessSection } from '#suite/discover/harnesses.ts';
 
@@ -407,7 +407,7 @@ const ConfigExport = z.strictObject({
 		),
 	),
 	session: Session.prefault({}),
-	maxRuns: COUNT.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
+	maxRuns: COUNT.default(DEFAULT_MAX_RUNS),
 	dangerouslyDeclaredReads: z.record(z.string(), PluginReads).readonly().default({}),
 }) satisfies z.ZodType<Config>;
 

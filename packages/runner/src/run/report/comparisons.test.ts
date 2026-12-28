@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { blockedGrades } from '#run/conversation/grade/index.ts';
+import { blockedGrades } from '#grading/index.ts';
 import { caseOf, checkOf, judgeOf } from '#suite/discover/cases/case.fixture.ts';
 
 import { caseEnforcement, decideComparison } from './comparisons.ts';
@@ -196,6 +196,7 @@ describe(decideComparison, () => {
 });
 
 describe('comparison evidence', () => {
+	const FRESH = { baseline: 1, plugin: 1 };
 	const grade = {
 		kind: 'check',
 		id: MINIMUM.grader,
@@ -218,7 +219,7 @@ describe('comparison evidence', () => {
 	test('uses opposite endpoints of each uncertain Condition', () => {
 		expect.assertions(1);
 		const pin = {
-			cases: { refund: { runs: 3, total: 2 } },
+			cases: { refund: { runs: 3, total: 2, fresh: FRESH } },
 			graders: { refund: { baseline: [tally], plugin: [tally] } },
 		};
 		const evidence = [
@@ -237,10 +238,39 @@ describe('comparison evidence', () => {
 		]);
 	});
 
+	test('a Condition without a new Run did not change since the Pin', () => {
+		expect.assertions(2);
+		const failed = { ...run, attempt: 2, graders: [{ ...grade, value: false, score: 0 }] };
+		const blocked = {
+			...run,
+			condition: 'baseline',
+			graders: [{ ...grade, value: null, score: 0 }],
+		} as const;
+		const pin = {
+			cases: { refund: { runs: 2, total: 1, fresh: { baseline: 0, plugin: 0 } } },
+			graders: {
+				refund: {
+					// Every pinned Baseline Run was Blocked.
+					baseline: [{ ...tally, runs: 2, passes: 0, total: 0, unavailable: 2 }],
+					plugin: [{ ...tally, runs: 2, passes: 1, total: 1 }],
+				},
+			},
+		};
+		const input = { id: 'refund', requirements: [DROP, EFFECT], pin };
+		const { comparisons } = caseEnforcement([], [failed, blocked], input);
+		const same = { decision: 'passed', change: { lower: 0, upper: 0 } };
+		expect(comparisons).toMatchObject([same, same]);
+
+		// The interrupted Run could have been a new one.
+		const interrupted = { ...run, attempt: 3, status: 'interrupted' } as const;
+		const { comparisons: open } = caseEnforcement([], [interrupted], input);
+		expect(open).toMatchObject([{ decision: 'unresolved' }, { decision: 'unresolved' }]);
+	});
+
 	test('carries unavailable results through a Pin', () => {
 		expect.assertions(1);
 		const pin = {
-			cases: { refund: { runs: 3, total: 2 } },
+			cases: { refund: { runs: 3, total: 2, fresh: FRESH } },
 			graders: {
 				refund: {
 					baseline: [{ ...tally, runs: 4 }],
@@ -292,7 +322,7 @@ describe('comparison evidence', () => {
 		});
 		const { comparisons: missing } = caseEnforcement([], runs, {
 			...input,
-			pin: { cases: { refund: { runs: 2, total: 1 } } },
+			pin: { cases: { refund: { runs: 2, total: 1, fresh: FRESH } } },
 		});
 		expect(absent).toMatchObject([{ reason: 'missing-pin' }]);
 		expect(unmatched).toMatchObject([{ reason: 'unmatched-case' }]);

@@ -38,15 +38,13 @@ export interface SuiteSource {
 	readonly source: string;
 }
 
-/** The selected Cases for one Harness with everything that decides which Sessions they need. */
+/** One Harness with everything that decides which Sessions the selected Cases need on it. */
 export interface PreparedHarness {
 	readonly harness: ConfigExport['harness'][number];
 	readonly settings: Settings;
 	/** Every plugin of the plugin source with its scope for this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ScopedCopy>;
 	readonly graders: GraderDigests;
-	/** The selected Cases. Every harness runs all of them. */
-	readonly cases: readonly Case[];
 	readonly conversations: readonly PlannedConversation[];
 }
 
@@ -74,11 +72,13 @@ export async function prepareSuite(
 	} = await discoverCopies(suite, loaded, join(directory, '+plugins'));
 	const cases = selectCases(discovered, globs);
 	const starts = await digestStarts(modules, cases);
-	const { concurrency, judge } = config;
+	const { concurrency, judge, maxRuns } = config;
 	const checks = codeDigests(graderSources(modules));
+	const followed = new Set<Case>();
+	for (const { after } of discovered) if (typeof after !== 'undefined') followed.add(after);
 
 	const harnesses = config.harness.map(harness => {
-		const settings = resolveSettings(harness, { concurrency, votes: judge.votes });
+		const settings = resolveSettings(harness, { concurrency, votes: judge.votes, maxRuns });
 		const { run } = settings;
 		const copies = scopedFor(plugins, harness.id);
 		return {
@@ -86,8 +86,7 @@ export async function prepareSuite(
 			settings,
 			plugins: copies,
 			graders: { codeDigests: checks, judgeDigests: judgeDigests(settings.judge) },
-			cases,
-			conversations: planConversations({ run, plugins: copies, starts }, cases),
+			conversations: planConversations({ run, plugins: copies, starts, followed }, cases),
 		} satisfies PreparedHarness;
 	});
 	return { config, cases, harnesses, sources: loaded.plugins };
