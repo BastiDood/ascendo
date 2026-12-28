@@ -19,20 +19,24 @@ export function requirementLines(cases: Report['cases'], paint: Paint) {
 					continue;
 				}
 
-				const { limit, runs, misses, unavailable, incomplete } = allowance;
-				const { lower, upper, threshold } = absoluteEvidence(allowance);
+				const { limit, runs, interrupted, misses, unavailable, incomplete } = allowance;
+				const { attempts, lower, upper, threshold } = absoluteEvidence(allowance);
 				const range =
-					lower === upper ? `${lower}/${runs}` : `${lower}/${runs} to ${upper}/${runs}`;
+					lower === upper
+						? `${lower}/${attempts}`
+						: `${lower}/${attempts} to ${upper}/${attempts}`;
 
 				const counts = `${runs - misses.length - incomplete.length} pass, ${misses.length} fail, ${unavailable.length} unavailable`;
 				const gaps = incomplete.length - unavailable.length;
-				const evidence = gaps > 0 ? `${counts}, ${gaps} incomplete` : counts;
+				const evidence = [counts];
+				if (gaps > 0) evidence.push(`${gaps} incomplete`);
+				if (interrupted > 0) evidence.push(`${interrupted} interrupted`);
 
 				rows.push([
 					...prefix,
 					{ text: `${threshold}/${limit.per}` },
 					{ text: range },
-					{ text: evidence },
+					{ text: evidence.join(', ') },
 					...suffix,
 				]);
 			}

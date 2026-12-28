@@ -1,4 +1,4 @@
-import { formatRate } from '@ascendo/format';
+import { formatCount, formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	roleTitle,
@@ -6,16 +6,15 @@ import {
 	partLabel,
 	type PinChange,
 	type PinComparison,
-	type RoleVerdict,
+	type PinVerdict,
 	type SettingChange,
 } from '@ascendo/reporter';
 import { max } from 'd3-array';
 
-import { rateText } from '#output/cells.ts';
 import { INDENT } from '#output/notation.ts';
 import { alignedWidths, prepareTable, type Paint } from '#output/table.ts';
 
-import { excludedNote, measuredCells, titleLine, verdictCell } from './cells.ts';
+import { measuredCells, titleLine, verdictCell } from './cells.ts';
 
 // A report starts in UTC, so that its date does not depend on the time zone of the reader.
 const DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -61,7 +60,7 @@ export function pinLines(
 				'Change',
 				`${level} High`,
 				'Verdict',
-				'Detectable',
+				'Attempts',
 				'Note',
 			],
 			numeric: [false, true, true, true, true, true, false, true, false],
@@ -122,14 +121,17 @@ function settingText(value: SettingChange['from']) {
 	return `\`${text}\``;
 }
 
-function pinRow(condition: string, comparison: RoleVerdict) {
-	const { measured, verdict, excluded } = comparison;
+function pinRow(condition: string, comparison: PinVerdict) {
+	const { cases, attempts, verdict, excluded } = comparison;
+	const others = excluded.map(id => `\`${id}\``).join(', ');
+	const note =
+		cases === 0 ? 'No new Attempts since this Pin.' : `Too Few New Attempts: ${others}`;
 	return [
 		{ text: condition },
 		...measuredCells(comparison),
 		verdictCell(verdict),
-		{ text: rateText(measured?.detectable) },
-		{ text: excludedNote(excluded) },
+		{ text: formatCount(attempts) },
+		{ text: excluded.length === 0 ? '' : note },
 	];
 }
 

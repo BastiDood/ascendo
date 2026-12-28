@@ -1,4 +1,4 @@
-import { conditionLabel, excerptLabel, type Report, type Reuse } from '@ascendo/reporter';
+import { conditionLabel, dependencyLabel, type Report, type Reuse } from '@ascendo/reporter';
 
 import { prepareTable, type Cell, type Paint } from '#output/table.ts';
 
@@ -16,7 +16,7 @@ export function reuseLines({ cases }: Report, paint: Paint) {
 			const changed = new Set<string>();
 			for (const reuse of [baseline, plugin]) {
 				if (reuse?.type !== 'changed') continue;
-				for (const excerpt of reuse.excerpts) changed.add(excerpt);
+				for (const id of reuse.dependencies) changed.add(id);
 			}
 
 			return [
@@ -26,7 +26,7 @@ export function reuseLines({ cases }: Report, paint: Paint) {
 				{
 					text: changed
 						.values()
-						.map(excerpt => `\`${excerptLabel(excerpt)}\``)
+						.map(id => `\`${dependencyLabel(id)}\``)
 						.toArray()
 						.join(', '),
 				},
