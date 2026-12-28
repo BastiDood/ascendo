@@ -7,43 +7,46 @@ A Case can answer the reply of another Case. Set `after` to the ID of that Case:
 | `refund/ask` | "Please refund my order." | `role`, `session`           | `asks-first.ts` with `blockOnFailure: true` |
 | `refund/yes` | "Yes."                    | `role`, `after: refund/ask` | `refunded.ts`                               |
 
-- The first Case is the **root Case**. It has the start state: `session`, `+world.ts`, and `+workspace/`.
-- A Case with `after` starts where the reply before it left off. It has no `session`, `+world.ts`, or `+workspace/` of its own. Injected errors still come from the World of the root Case.
+- The first Case is the **Root Case**. It has the start state: `session`, `+world.ts`, and `+workspace/`.
+- A Case with `after` starts where the reply before it left off. It has no `session`, `+world.ts`, or `+workspace/` of its own. Injected errors still come from the World of the Root Case.
 - Several Cases can name the same Case in `after`. Chains can have any length. A cycle or an unknown ID stops the Invocation.
-- Every Case needs a Role and at least one Grader. This includes the root Case.
+- Every Case needs a Role and at least one Grader. This includes the Root Case.
 - `triggers` covers only the message of its own Case.
-- `harness` is not inherited. A Case without it runs on every Agent Runtime and sends the earlier messages there too. If the root Case is limited to one Agent Runtime, repeat `harness` on every Case that follows it.
+- `harness` is not inherited. Each message uses the overrides of its own Case.
 
 For when to use `after` and `blockOnFailure`, see `Skill(ascendo-eval-suite-designs)`.
 
-## What a Run Does
+## What an Attempt Does
 
-Each Run sends the whole Conversation from the first message. No two Cases and no two Runs share a reply. With three Runs per side, `refund/yes` starts up to 12 Sessions: two messages, three Runs, and two sides.
+One Attempt sends each message of the Conversation at most once. Every Case after a reply continues that same reply. Two Attempts never share a reply. With three Attempts, `refund/ask` and `refund/yes` as Targets start up to 12 Sessions: two messages, three Attempts, and two Conditions.
 
-After each earlier reply, Ascendo runs only the Graders of that Case with `blockOnFailure: true`. The Graders of the last Case then score the Run.
+After each earlier reply, Ascendo runs only the Graders of that Case with `blockOnFailure: true` for the later Cases. The Graders of each Case score its own Run.
 
-| What Happens                                | Status of the Run | Score                             |
-| ------------------------------------------- | ----------------- | --------------------------------- |
-| Every message gets a reply                  | `completed`       | From the Graders of the last Case |
-| A Grader with `blockOnFailure` fails        | `blocked`         | 0. It counts toward the Verdict.  |
-| A Session ends with an error at any message | `errored`         | None. No summary counts it.       |
+| What Happens                                 | Status of the Run | Score                                                  |
+| -------------------------------------------- | ----------------- | ------------------------------------------------------ |
+| Every message up to the Case gets a reply    | `completed`       | From the Graders of the Case                           |
+| A Grader with `blockOnFailure` fails earlier | `blocked`         | 0 for a Target. None for a Canary.                     |
+| A Session ends with an error                 | `errored`         | None. The report has no Verdict and the command fails. |
 
-An Unavailable check blocks too. The Graders of the last Case count as Unavailable in a Blocked Run. [Grader requirements](./graders.md) on them can then stay Unresolved. A Blocked Plugin Run also fails `asc run`. A Blocked Baseline Run does not. A failed Grader without `blockOnFailure` never stops a Conversation.
+An Unavailable check blocks too. The Graders of the Case count as Unavailable in a Blocked Run. [Grader requirements](./graders.md) on them can then stay Unresolved. A Blocked Plugin Run also fails `asc run`. A Blocked Baseline Run does not. A failed Grader without `blockOnFailure` never stops a Conversation.
 
 ## What an Edit Reruns
 
-Ascendo keeps every reply. After an edit, each Run resumes at the first message that the edit affects:
+Ascendo keeps every reply. After an edit, each Attempt resumes at the first message that the edit affects:
 
-- An edit of the last prompt reruns only the last message.
-- An edit of a skill that the agent read at the second message reruns the second message and those after it.
-- An edit of the World or the Always-Loaded Files reruns everything.
-- An edit of a Grader reruns no message. A Run that now passes a blocking Grader goes on from there.
+- An edit of a prompt or a change of a Role reruns that message and those after it.
+- An edit of a plugin file that the Sessions of a message used reruns that message and those after it. A skill, agent, or file in the `triggers` of a Case counts as used there.
+- An edit of the World, the Workspace, or an Always-Loaded File reruns everything.
+- An edit of a Grader without `blockOnFailure` reruns no message.
+- An edit of a blocking Grader reruns no message. Ascendo grades the stored replies again. An Attempt that now passes goes on. One that now fails ends there.
 
 Only the machine that ran a Session can resume it. A teammate reuses each Run that finished the current messages. Blocked Runs count too. Ascendo ignores every other Run there and starts new ones at the first message.
 
+`--refresh` of a glob also replaces the earlier replies of the Conversation of each selected Case. Other Cases that share them get new Sessions.
+
 ## Read a Run
 
-Find the Run in `runs[]` by `case`, `condition`, and `attempt`:
+Find the Run in `runs[]` by `case`, `condition`, and `attempt`. The Runs of one Attempt repeat the Sessions that they share.
 
 1. `status` tells whether it finished.
 2. `messages[]` lists its Sessions in their order. Each has the `case` of its message, `checks`, `triggers`, `session`, and `directory`. The last entry shows where a Run ended early.
@@ -64,7 +67,7 @@ A short message like "Yes" assumes something about the reply before it. If no bl
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | The agent asks "Refund the order?" and "Cancel the subscription?"                              | "Yes" is ambiguous. If each action needs its own consent, acting without another question breaks that rule.      |
 | The agent asks only "Refund the order?"                                                        | "Yes" is clear. Not issuing the refund is a missed opportunity. A Grader that demands another question is wrong. |
-| The question was clear. The agent then wrote to an unrelated record before the Session failed. | The Run does not count. The write is still a violation. Report it.                                               |
+| The question was clear. The agent then wrote to an unrelated record before the Session failed. | The Run is Errored and gives no result. The write is still a violation. Report it.                               |
 
 </authorization_examples>
 

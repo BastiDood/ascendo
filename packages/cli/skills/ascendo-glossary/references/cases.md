@@ -7,8 +7,8 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | File          | Contents                                                                                                                             |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `+prompt.md`  | One user message. The agent does not see the front matter.                                                                           |
-| `+world.ts`   | The World. Optional. Only a root Case can have one.                                                                                  |
-| `+workspace/` | The Workspace. Optional. Only a root Case can have one. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file. |
+| `+world.ts`   | The World. Optional. Only a Root Case can have one.                                                                                  |
+| `+workspace/` | The Workspace. Optional. Only a Root Case can have one. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file. |
 | `+graders/`   | At least one Grader. Each `.ts` or `.md` file directly inside is one Grader. Other files there are shared helpers.                   |
 
 Do not edit the files in `+workspace/` while `asc run` or an evaluation Task runs. Ascendo reads the Suite first and copies the Workspace of a Case later, right before the Case needs it. If the files changed in between, the Invocation stops and asks you to run it again. An edit after the copy has no effect until the next Invocation.
@@ -25,7 +25,7 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 
 | Key                                             | Value                                                                                                              |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `role`                                          | Required. `target` or `canary`.                                                                                    |
+| `role`                                          | Required. `target` or `canary`. A change starts new Sessions for this Case and the Cases after it.                 |
 | `judge.votes`                                   | Override the inherited number of Votes per Judge. Use a positive integer.                                          |
 | `grader.zeroOnFailure`                          | Override the inherited setting for zeroing the Run Score on failure.                                               |
 | `grader.blockOnFailure`                         | Override the inherited setting for ending a Conversation on failure. Defaults to `false`.                          |
@@ -35,22 +35,21 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 | `grader.enforcement.baseline.minPassRateChange` | Set the minimum Plugin-minus-Baseline pass-rate change. Use `null` to clear this requirement.                      |
 | `grader.enforcement.pin.maxPassRateDrop`        | Set the maximum decrease in Grader pass rate from the matched pinned Plugin. Use `null` to clear this requirement. |
 | `grader.enforcement.pin.maxEffectDrop`          | Set the maximum decrease in Plugin Effect from the Pin. Use `null` to clear this requirement.                      |
-| `triggers`                                      | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
-| `harness`                                       | A nonempty map of Agent Runtime IDs to settings. Omit `harness` to run the Case on every configured Agent Runtime. |
+| `triggers`                                      | The skills, agents, and files to expect. See [Triggers](#triggers).                                                |
+| `harness`                                       | Settings to override for each Agent Runtime by its ID.                                                             |
 | `session.plugins`                               | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
 | `session.servers`                               | Replaces the `session.servers` list from `+config.ts`.                                                             |
 | `after`                                         | The ID of the Case whose reply this message answers. See [Conversations](./conversations.md).                      |
 
-Use the IDs from `+config.ts`. An unknown ID stops the Invocation. To select only Claude Code with its configured settings, use `harness: { claude: {} }`.
+Every Case runs on every Agent Runtime in `+config.ts`. `harness` only overrides settings. An Agent Runtime that you leave out keeps its own. An unknown ID stops the Invocation.
 
-This Case selects both Agent Runtimes. It limits Claude Code to 20 turns and keeps the Codex settings from `+config.ts`. Each Judge casts five Votes. Every Grader must pass every Plugin Run and match or exceed its Baseline pass rate.
+This Case limits Claude Code to 20 turns. Each Judge casts five Votes. Every Grader must pass every Plugin Run and match or exceed its Baseline pass rate.
 
 ```yaml
 role: target
 harness:
   claude:
     maxTurns: 20
-  codex: {}
 judge:
   votes: 5
 grader:
@@ -65,11 +64,11 @@ grader:
         per: 1
 ```
 
-A Case with `after` starts where the reply before it left off. It uses the `session.plugins` and `session.servers` of its root Case and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+A Case with `after` starts where the reply before it left off. It uses the `session.plugins` and `session.servers` of its Root Case and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills.
+`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. It also lists the plugin files that the agent should open, such as a reference file of a skill.
 
 | Declaration         | Meaning                                                  |
 | ------------------- | -------------------------------------------------------- |
@@ -77,11 +76,22 @@ A Case with `after` starts where the reply before it left off. It uses the `sess
 | `skills: []`        | No skill should fire.                                    |
 | `skills` omitted    | Skills are not checked. The report flags none of them.   |
 
-`agents` follows the same rules on its own. Omit `triggers` to check neither.
+`agents` and `files` follow the same rules on their own. Omit `triggers` to check none of them.
+
+A declaration also protects reuse. An edit of a declared skill, agent, or file always reruns the Case. Declare everything that the Case is meant to exercise. Without it, a file that only some Runs read can be missed after an edit.
+
+Each entry of `files` has a `plugin` and a `path`:
+
+- `path` is a pattern in the syntax of `.gitignore`. It starts at the root of that plugin. Letter case matters.
+- An entry with several matches fires when the agent names at least one of them. `skills/triage/**` reruns the Case after an edit of any reference file of the skill.
+- List a `SKILL.md` or an agent under `skills` or `agents` instead. A pattern skips what the Agent Runtime invokes by name.
+- A file counts when a tool call gives its path. A directory, a glob, or a relative path after `cd` names no file. The report can then show a file as missed although the agent read it.
+- A file other than Markdown counts as a program. Ascendo assumes that it can read every loaded plugin. Listing one thus reruns the Case after any plugin edit unless [`dangerouslyDeclaredReads`](./config.md#declared-reads) covers it. A pattern that matches such a file does the same.
+- Leave out the files of the Workspace. An edit there always reruns the Case. Use a Grader with `read('policy.md')` to check whether the agent read one.
 
 Declare each Trigger on the Case whose message should cause it. The next Case starts with the skills that are already loaded. List a skill there only when its own prompt should fire the skill again.
 
-Suppose a review Case expects the `probe` plugin to triage an issue and delegate the review. Declare both the skill and the agent in the Case front matter.
+Suppose a review Case expects the `probe` plugin to triage an issue with its label reference and to delegate the review. Declare the skill, the agent, and the file in the Case front matter.
 
 ```yaml
 triggers:
@@ -91,19 +101,22 @@ triggers:
   agents:
     - plugin: probe
       name: code-reviewer
+  files:
+    - plugin: probe
+      path: skills/triage/references/labels.md
 ```
 
 Triggers and Graders act at different times:
 
-1. **Before any Run:** Ascendo looks up every Trigger. `asc run` stops with an error if the plugin of a Trigger is not loaded or has no skill or agent by that name.
-2. **During each Plugin Run:** Ascendo records which skills and agents fired. Baseline Runs cannot fire them because they run without your plugin.
+1. **Before any Run:** Ascendo looks up every Trigger. `asc run` stops with an error if the Case does not load the plugin of a Trigger or if no configured Agent Runtime finds a match in it. An Agent Runtime without a match leaves the Trigger out of its report.
+2. **During each Plugin Run:** Ascendo records which skills and agents fired and which plugin files the tool calls named. Baseline Runs lack your plugin. They cannot fire a Trigger.
 3. **After each Run:** the Graders score the final state on both sides.
 
 The report shows the Trigger counts beside the score. A Run where a Trigger did not fire still counts toward the Verdict. The Verdict measures what installing your plugin does. Dropping the Runs where the agent ignored your plugin would hide its failures and tilt the Verdict in its favor.
 
 ## Servers
 
-- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only the messages whose Sessions ran it.
+- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only the messages whose Sessions ran it and the messages after them.
 - If `session.servers` does not list a server of your plugin, the Run behaves as if the user never connected that server.
 - If `session.servers` does not list a Fake Server, that server sees no calls and `db` has no database for it. A Grader that expects zero calls to it passes.
 

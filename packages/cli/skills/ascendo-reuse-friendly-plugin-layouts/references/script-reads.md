@@ -11,15 +11,15 @@ Use `dangerouslyDeclaredReads` in `+config.ts` when frequent edits cause expensi
 
 ## Split a Program by Its Jobs
 
-Ascendo uses one list of files for every call to a program. Suppose `guard.py shell` reads `rules/shell.json` and `guard.py reply` reads `rules/tone.json`. The entry for `guard.py` must include both files. An edit to either repeats the Plugin Runs for both jobs.
+Ascendo uses one list of files for every call to a program. Suppose `hooks/guard.py shell` reads `skills/shell-rules/shell.json` and `hooks/guard.py reply` reads `skills/tone-rules/tone.json`. The entry for `guard.py` must include both files. An edit of either file repeats the Plugin Runs for both jobs.
 
-In this example, Claude Code reports `PreToolUse` in 4 of 20 Cases and `Stop` in all 20. The shell check runs on `PreToolUse`. The reply check runs on `Stop`. No other code reads the rules.
+In this example, Claude Code reports `PreToolUse` in 4 of 20 Cases and `Stop` in all 20. The shell check runs on `PreToolUse`. The reply check runs on `Stop`. No other code reads the rules. No Run uses either skill by name.
 
-| Edit               | Reruns with One Entry | Reruns with a Split |
-| ------------------ | --------------------- | ------------------- |
-| `rules/shell.json` | 20 Cases              | 4 Cases             |
-| `rules/tone.json`  | 20 Cases              | 20 Cases            |
-| `guard.py`         | 20 Cases              | 20 Cases            |
+| Edit         | Reruns with One Entry | Reruns with a Split |
+| ------------ | --------------------- | ------------------- |
+| `shell.json` | 20 Cases              | 4 Cases             |
+| `tone.json`  | 20 Cases              | 20 Cases            |
+| `guard.py`   | 20 Cases              | 20 Cases            |
 
 ### Decide Whether to Split
 
@@ -34,7 +34,7 @@ If the user often edits a file that only one job reads, estimate how many Cases 
    # hooks/guard-shell.sh
    exec python3 "$(dirname "$0")/guard.py" shell "$@"
    ```
-2. Change the shell hook to `bash "${CLAUDE_PLUGIN_ROOT}/hooks/guard-shell.sh"`. Use `hooks/guard-reply.sh` for the reply hook. Remove the job argument from each caller. Check skills and commands for direct calls to `guard.py`. If any must stay, keep the shared entry and reconsider the split.
+2. Change the shell hook to `bash "${CLAUDE_PLUGIN_ROOT}/hooks/guard-shell.sh"`. Use `hooks/guard-reply.sh` for the reply hook. Remove the job argument from each caller. Check the skills for direct calls to `guard.py`. If any must stay, keep the shared entry and reconsider the split.
 3. Replace the shared entry with one per script as shown below. Keeping the entry for `hooks/guard.py` would add both rule files to both scripts.
 4. Verify both jobs against the same inputs as before. Check their outputs and exit codes. If either script can still select both jobs, its entry needs both rule files.
 
@@ -46,8 +46,8 @@ export default {
 	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
-			'hooks/guard-shell.sh': ['hooks/guard.py', 'rules/shell.json'],
-			'hooks/guard-reply.sh': ['hooks/guard.py', 'rules/tone.json'],
+			'hooks/guard-shell.sh': ['hooks/guard.py', 'skills/shell-rules/shell.json'],
+			'hooks/guard-reply.sh': ['hooks/guard.py', 'skills/tone-rules/tone.json'],
 		},
 	},
 } satisfies Config;

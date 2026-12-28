@@ -6,6 +6,8 @@
 
 Ascendo defaults to `gpt-6.1-terra` at `medium` effort for agent Sessions and `gpt-6-luna` at `low` effort for Votes. See [Codex models](https://learn.chatgpt.com/docs/models.md) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference.md).
 
+Set `model` to a full ID such as `gpt-6.1-terra`. An upgrade of Ascendo can change its default. Before you change the model, follow the recalibration steps of `Skill(ascendo-triage-report)`.
+
 For both roles, you can set `model` and `effort`. Only agents accept `allowedDomains`, `webSearchMode`, `shellTool`, `viewImage`, and `updatePlan`. Use these keys in Ascendo even when the Codex configuration file uses different names.
 
 Ascendo disables hosted search by default. Enabling it is independent of shell network access. Ascendo cannot verify which tools Codex exposes. A Judge runs read-only with search disabled. Codex reports tokens without a price.
@@ -31,7 +33,7 @@ Each completed web search is one step without `requested`. Its input is `{ query
 ## Gotchas
 
 - **Skill descriptions differ from the Codex default.** By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A Trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
-- **Agent Triggers fail.** Codex has no plugin agents. A Case whose `triggers` lists agents fails on Codex. Set `harness` on such a Case to your Claude Code Agent Runtime.
+- **Codex loads no agents of a plugin.** A Case can still list them under `triggers` if the Suite also configures Claude Code. The Codex report leaves them out. A Suite with only Codex stops with an error.
 - **Some files reach every Run.** These are Always-Loaded Files:
   - the front matter of every `SKILL.md`
   - every manifest
@@ -40,8 +42,8 @@ Each completed web search is one step without `requested`. Its input is `{ query
   - `agents/openai.yaml` in a skill directory
   - every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
   - every path below `extensions` in a manifest
-- **Other files load on demand.** A skill loads its `SKILL.md` body when it runs. Ascendo can also count files that a prompt, tool call, tool output, or declared program names.
-- **Ascendo cannot run plugin hooks on Codex.** Codex runs hooks that the user trusts. The Codex SDK gives Ascendo no way to grant that trust. Tell the user which behavior the Codex results omit. If a Case needs a hook that also works on Claude Code, ask before excluding Codex. Use `harness: { claude: {} }` in `+prompt.md` for the default Claude Code ID.
+- **Skill directories load on demand.** A skill loads its `SKILL.md` body when it runs. Ascendo can also count files that a prompt, tool call, tool output, or declared program names.
+- **Ascendo cannot run plugin hooks on Codex.** Codex runs hooks that the user trusts. The Codex SDK gives Ascendo no way to grant that trust. Every Case still runs on Codex. A Case that depends on a hook can fail there although the plugin is fine. If the Suite configures several Agent Runtimes, suggest a skill in place of the hook. Write no Case that depends on a hook that must stay. Tell the user which behavior the Codex results omit.
 - **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
 - **No project instructions.** Codex reads no `AGENTS.md` and no memories in a Run.
 

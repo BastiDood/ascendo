@@ -23,7 +23,7 @@ To use MCP, install `@ascendo/mcp` alongside the CLI. Configure the host to laun
 5. **Supply the credential.** `Skill(ascendo-troubleshooting)` lists the variable for each Agent Runtime and how to pass it.
 6. **Keep project files out of the plugins.** List in `.ascignore` the files to keep out of the plugins.
 7. **Write the first Cases.** Write Targets and Canaries with `Skill(ascendo-write-case)`. `Skill(ascendo-eval-suite-designs)` says how many each Role needs.
-8. **Run the first Wave.** Use `asc run lite` or `ascendo:run_suite`. Read the report with `Skill(ascendo-triage-report)`. Identify invalid setups and Grader errors. Preserve genuine plugin failures.
+8. **Run a first evaluation.** Use `asc run lite` or `ascendo:run_suite`. Read the report with `Skill(ascendo-triage-report)`. Identify invalid setups and Grader errors. Preserve genuine plugin failures.
 9. **Recommend a reference.** Use `Skill(ascendo-triage-report)` to evaluate the accepted version with `asc run full` or `ascendo:run_suite`. Present the report for review.
 
 ## Example Configuration

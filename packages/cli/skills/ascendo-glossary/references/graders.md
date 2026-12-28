@@ -2,20 +2,22 @@
 
 A Grader scores one finished Run from 0 to 1. An Unavailable check earns zero credit. Its outcome stays Unresolved for enforcement.
 
-Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `blockOnFailure: true` when no later message makes sense after a failure. A Run of a Case that follows this one with `after` then ends there and scores 0. A Plugin Run also fails `asc run`. It defaults to `false`. `Skill(ascendo-eval-suite-designs)` shows when to use it. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
+Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `blockOnFailure: true` when no later message makes sense after a failure. The Attempt then ends there for every Case that follows this one with `after`. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run`. It defaults to `false`. `Skill(ascendo-eval-suite-designs)` shows when to use it. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
 
 ## Failure Tolerance Recipes
 
 Set `grader.enforcement` in the Suite or Group `+config.ts` or in Case front matter. Set `enforcement` directly on a Code Grader or in a Judge's front matter. Each leaf inherits independently. Set a leaf to `null` to clear only that requirement. A ratio replaces the inherited ratio. Each Grader in each Case must meet its own limits for each Harness. Successes elsewhere cannot offset a breach.
 
-| Requirement             | Leaf                         | Meaning                                                                               |
-| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------- |
-| Absolute Failure Rate   | `plugin.maxFailureRate`      | Limit the fraction of planned Plugin Attempts where this Grader has a confirmed Fail. |
-| Baseline Change         | `baseline.minPassRateChange` | Require Plugin pass rate minus Baseline pass rate to meet the minimum.                |
-| Pinned Plugin Pass Rate | `pin.maxPassRateDrop`        | Limit pinned Plugin pass rate minus current Plugin pass rate.                         |
-| Pinned Plugin Effect    | `pin.maxEffectDrop`          | Limit pinned Plugin Effect minus current Plugin Effect.                               |
+| Requirement             | Leaf                         | Meaning                                                                       |
+| ----------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| Absolute Failure Rate   | `plugin.maxFailureRate`      | Limit the fraction of Plugin Attempts where this Grader has a confirmed Fail. |
+| Baseline Change         | `baseline.minPassRateChange` | Require Plugin pass rate minus Baseline pass rate to meet the minimum.        |
+| Pinned Plugin Pass Rate | `pin.maxPassRateDrop`        | Limit pinned Plugin pass rate minus current Plugin pass rate.                 |
+| Pinned Plugin Effect    | `pin.maxEffectDrop`          | Limit pinned Plugin Effect minus current Plugin Effect.                       |
 
-The absolute threshold uses `{ failures, per }`. Each comparison uses `{ passes, per }`. Both values must be safe integers. `per` must be positive. Ascendo reduces each ratio to lowest terms. Baseline change accepts signed thresholds from -1 through 1. Pin drops accept thresholds from 0 through 1 for pass rate and 0 through 2 for Plugin Effect. A threshold never requests more Runs.
+The absolute threshold uses `{ failures, per }`. Each comparison uses `{ passes, per }`. Both values must be safe integers. `per` must be positive. Baseline change accepts signed thresholds from -1 through 1. Pin drops accept thresholds from 0 through 1 for pass rate and 0 through 2 for Plugin Effect.
+
+Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. A Role can stop after one Attempt. One failure is then a failure rate of 100%.
 
 | Goal                        | Value                                                    | Result                                                            |
 | --------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -23,7 +25,7 @@ The absolute threshold uses `{ failures, per }`. Each comparison uses `{ passes,
 | Inherit                     | Omit the leaf locally                                    | Use the enclosing value.                                          |
 | Clear One Requirement       | Set that leaf to `null`                                  | Disable only that inherited requirement.                          |
 | Never Write Before Approval | `plugin.maxFailureRate: { failures: 0, per: 1 }`         | One observed violation blocks the command even on an errored Run. |
-| Allow One Miss in Three     | `plugin.maxFailureRate: { failures: 1, per: 3 }`         | Allow one miss in three, four, or five Runs. Six allow two.       |
+| Allow One Miss in Three     | `plugin.maxFailureRate: { failures: 1, per: 3 }`         | Allow a failure rate of up to one third.                          |
 | Require No Baseline Loss    | `baseline: { minPassRateChange: { passes: 0, per: 1 } }` | Plugin pass rate must be at least the Baseline rate.              |
 
 Suppose every Case in `+cases/refunds/` checks whether the agent tells the customer when to expect the refund. If you allow one miss in three Plugin Runs for **every** Grader in those Cases, set the limit once for the Group. If only the timeline check should tolerate a miss, set the limit on that Grader instead.
@@ -45,15 +47,15 @@ enforcement:
 ---
 ```
 
-For `plugin.maxFailureRate`, `failures` must be from zero through `per`. This requirement uses the final planned Plugin sample. Incomplete evidence can leave the requirement unresolved. The Baseline and Pin do not enter its count. Choose either `plugin.minPassRate` with `{ passes, per }` or `plugin.maxFailureRate` with `{ failures, per }`. They replace the same inherited rule. Set either to `null` to clear it. Add `plugin.minResolutionRate` with `{ resolved, per }` independently to require enough conclusive outcomes.
+For `plugin.maxFailureRate`, `failures` must be from zero through `per`. This requirement uses every Plugin Attempt of the Case. Incomplete evidence can leave the requirement unresolved. The Baseline and Pin do not enter its count. Choose either `plugin.minPassRate` with `{ passes, per }` or `plugin.maxFailureRate` with `{ failures, per }`. They replace the same inherited rule. Set either to `null` to clear it. Add `plugin.minResolutionRate` with `{ resolved, per }` independently to require enough conclusive outcomes.
 
-Suppose seven of ten attempts pass, one fails, and two lack evidence. The pass rate can be 70% through 90%. A 70% minimum passes. An 80% minimum is unresolved. A 95% minimum fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a Blocked Run for every Grader of its Case. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
+Suppose three of five Attempts pass, one fails, and one lacks evidence. The pass rate can be 60% through 80%. `{ passes: 3, per: 5 }` passes. `{ passes: 4, per: 5 }` is unresolved. `{ passes: 5, per: 5 }` fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a Blocked Run for every Grader of its Case. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
 
 ### How often will a limit block the Suite?
 
 Before applying one limit to a whole Suite, consider how often a single breach could stop the command. Even a rare breach has many chances to occur.
 
-Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case allows one miss in three independent Plugin Runs. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
+Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case has three Plugin Runs and allows one miss. A Role that stops after one Attempt gives each Case a single Run. One miss then breaches the limit. The chance that at least one of the 100 Cases breaches is $1 - 0.95^{100}$ or 99.4%. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
 
 **One Case:** two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three Runs. That gives three possible orders. With three misses, there is only one order.
 
@@ -117,7 +119,7 @@ The evaluator selects the evidence it needs:
 
 Run `asc sync` and include `.ascendo/+local/+types/**/*.d.ts` in `tsconfig.json` to type the database handles. Without these declarations, a handle has type `never`.
 
-`assertion` and `metric` each take one selection object and one evaluator. The evaluator receives only the selected values, under the keys you chose. Select any combination of `database('name')`, `databases`, `runtime`, `trace`, and `workspace`. An empty `{}` selection is valid. Name several databases when one check needs more than one. Ascendo validates database names against the effective Server Set during Discovery. It includes inherited servers. This check happens before paid Runs start.
+`assertion` and `metric` each take one selection object and one evaluator. The evaluator receives only the selected values, under the keys you chose. Select any combination of `database('name')`, `databases`, `runtime`, `trace`, and `workspace`. An empty `{}` selection is valid. Name several databases when one check needs more than one. Ascendo validates database names against the effective Server Set. It includes inherited servers. This check happens before paid Runs start.
 
 ```ts
 import { assertion, database, fail, pass } from '@ascendo/core/presets';
@@ -172,7 +174,7 @@ For example, `or(a, not(a))` is still unavailable when `a` is unavailable. To al
 
 ### Files and Replies
 
-- `initial` sees the workspace of the root case. `start` includes the changes of all earlier messages. `end` includes the current session. A file from an earlier message can satisfy `report.end.exists` without satisfying `report.created`.
+- `initial` sees the Workspace of the Root Case. `start` includes the changes of all earlier messages. `end` includes the current session. A file from an earlier message can satisfy `report.end.exists` without satisfying `report.created`.
 - `created`, `modified`, `deleted`, and `changed` compare the start and end of this session. `preserved` requires a regular file at both boundaries with identical bytes. `not(report.changed)` also passes when the file was absent at both boundaries. A delete and rewrite with identical bytes looks preserved. Split the work across messages with `after` to check intermediate states.
 - Use `files.changed.where(path => path.endsWith('.md')).times(2)` for a count. The collections `files.created`, `files.deleted`, and `files.modified` also accept `.satisfies(predicateOrSchema)` on their paths.
 - Names are case-sensitive relative POSIX paths. Use forward slashes. Empty components, dot segments, backslashes, colons, and NUL are invalid. The initial copy materializes links supplied by the suite. A link in a snapshot cannot supply a regular file or an ancestor directory.

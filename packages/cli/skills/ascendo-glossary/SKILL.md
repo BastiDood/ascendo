@@ -27,15 +27,19 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` or `ascendo:list_cases` to find Pending Cases.
 - **Evidence**: what the Graders read of a stored Run: the transcript, the Fake Server databases, and the changed files.
 - **Version Mismatch**: a Session or a Vote used a different Agent Runtime version. Ascendo can still reuse it.
-- **Case**: one test. It has a prompt, a Role, and Graders. A root Case has a start state. Any other Case names the Case before it in `after`. Its path below `+cases/` is its ID.
+- **Case**: one test. It has a prompt, a Role, and Graders. A Root Case has a start state. Any other Case names the Case before it in `after`. Its path below `+cases/` is its ID.
+- **Root Case**: a Case without `after`. Only Cases with the same Root Case share replies.
 - **Group**: a directory below `+cases/` that can hold Cases and other Groups. It can set Grader and Judge defaults for them.
 - **Invocation**: one command of `asc` from its start to its report.
-- **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.
+- **Attempt**: one execution of a Conversation with or without the plugin. It sends each message at most once. Its Cases share the replies before their own messages. Two Attempts never share a reply.
+- **Run**: the graded result of one Case in one Attempt.
+- **Errored Run**: a Run whose last Session ended with an error. This includes a Session that reaches `maxTurns`. It is never a result. It fails `asc run` and leaves the report without a Verdict.
 - **Baseline Runs** and **Plugin Runs**: the Runs without the plugin and those with it. The report calls the two sides "conditions".
 - **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
 - **Role**: what a Case asks of the plugin. Set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
 - **Target**: a Case where the plugin should help. It should score low without the plugin and high with it.
-- **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior.
+- **Saturated Target**: a Target whose Runs all pass in both Conditions. The plugin cannot improve it.
+- **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior. It runs without the plugin only after a Canary loses credit with it or when its own Grader requirement reads the Baseline.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
@@ -45,20 +49,20 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Plugin Effect**: the Change from Baseline to Plugin in the same report.
 - **Changes Since Pin**: the Change from the Pin to the current report for the same Condition or Plugin Effect.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
-- **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
-- **Selective Confirmation** means collecting extra Runs only for Cases whose earlier results suggest a failure. Ascendo sizes Waves by Role. If you investigate a suspected failure separately, keep those results out of the original estimate of the gain.
+- **Scheduler**: the part of `asc run` that gives each Role without a Verdict one more Attempt of all its Cases at a time. A Role stops at its first Verdict. `lite` stops at 3 Attempts or at a smaller `maxRuns`. `full` stops at `maxRuns` (default 5).
+- **Selective Confirmation** means collecting extra Runs only for Cases whose earlier results suggest a failure. The Scheduler gives every Case of a Role the same number of Attempts. If you investigate a suspected failure separately, keep those results out of the original estimate of the gain.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
 - **Tool**: one MCP tool in a Fake Server. Its directory holds a manifest and a handler.
 - **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
 - **World**: the data each Fake Server starts with in a Case, plus any injected errors.
 - **Workspace**: the files in the working directory of the agent when a Run starts.
-- **Conversation**: the messages that each Run of a Case sends. It follows `after` from the root Case to the Case itself.
+- **Conversation**: a Root Case with every Case that follows it through `after`. Each Case adds one message.
 - **Session**: the answer of the agent to one message. A Judge Vote is a Session of its own.
-- **Blocked Run**: a Run that a Grader with `blockOnFailure` ended at an earlier message. It scores 0 and counts toward the Verdict. A Blocked Plugin Run also fails `asc run`.
-- **Trigger**: a skill or agent of the plugin that a Session fired. A Case can list the ones it expects from its own message.
-- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its results with the current Pin of each Agent Runtime.
-- **Excerpt**: a piece of the plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
-- **Always-Loaded Files**: the Excerpts that count as read in every Run that loads the plugin. These include skill descriptions and manifests. See the reference for each Agent Runtime.
+- **Blocked Run**: a Run that a Grader with `blockOnFailure` ended at an earlier message. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run`.
+- **Trigger**: a skill or agent of the plugin that a Session fired or a plugin file that a tool call named. A Case can list the ones it expects from its own message.
+- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its new Attempts with the current Pin of each Agent Runtime.
+- **Reuse**: Ascendo keeps stored Sessions until something that they used changes. Ascendo tracks each plugin file on its own. An edit of one reruns the Plugin Condition of each Case that ever used it or declares it in `triggers`.
+- **Always-Loaded Files**: the files and front matter of a plugin that count as read in every Run that loads it. An edit of one reruns every Case that loads the plugin. These include skill descriptions and manifests. See the reference for each Agent Runtime.
 - **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
 - **Disclosed Run**: a Run that Ascendo reuses on the assumption that `dangerouslyDeclaredReads` lists every file a program can read. Each **Disclosure** names a plugin. For a program named in a prompt, tool call, or tool output, it also gives the program and the text that named it.
 
@@ -84,14 +88,14 @@ Read the reference of every Agent Runtime in `+config.ts` before you write promp
 
 ## Statistics
 
-[The statistics reference](./references/statistics.md) documents every formula: the Verdict test, the interval, `detectable`, the Waves, the Pin comparison, reused Runs, and Judge votes.
+[The statistics reference](./references/statistics.md) documents every formula: Grader requirements, the Verdict evidence, the interval, the Pin comparison, reused Runs, and Judge votes.
 
 ## Skills
 
 - Set up Ascendo in a project with `Skill(ascendo-quickstart)`.
 - Add or change one Case with `Skill(ascendo-write-case)`.
 - Read a report and decide the next change with `Skill(ascendo-triage-report)`.
-- Plan or review a Suite for discrimination and power with `Skill(ascendo-eval-suite-designs)`.
+- Plan or review a Suite for discrimination and decisive Verdicts with `Skill(ascendo-eval-suite-designs)`.
 - Structure a plugin so that edits rerun few Cases with `Skill(ascendo-reuse-friendly-plugin-layouts)`.
 - Fix a failing `asc` command with `Skill(ascendo-troubleshooting)`.
 - Check transcripts, logs, and reports for private data before sharing them with `Skill(ascendo-privacy-check)`.

@@ -2,7 +2,7 @@
 
 ## Grader Requirements
 
-Comparisons use the planned sample for each Grader and Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
+Comparisons use the Attempts of each Grader and Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
 
 - `enforcement.plugin.minPassRate: { passes, per }` and `enforcement.plugin.maxFailureRate: { failures, per }` are alternative spellings of the same constraint. Choose one. A confirmed Fail counts even on an errored Run.
 - `enforcement.plugin.minResolutionRate: { resolved, per }` limits uncertainty independently. A Completed Run with an Unavailable check earns zero credit but leaves that outcome Unresolved.
@@ -10,98 +10,124 @@ Comparisons use the planned sample for each Grader and Case. Let $P$ be the Plug
 - `enforcement.pin.maxPassRateDrop: { passes, per }` passes when $P_0-P \le \text{passes}/\text{per}$.
 - `enforcement.pin.maxEffectDrop: { passes, per }` passes when $(P_0-B_0)-(P-B) \le \text{passes}/\text{per}$. If $1-B$ is below the pinned Plugin Effect minus the allowed Drop, even a perfect Plugin cannot pass.
 
-Each ratio uses safe integer fields and a positive `per`. The first comparison accepts a signed threshold from -1 through 1. The Pin thresholds range from 0 through 1 for pass rate and from 0 through 2 for Plugin Effect. The ratios normalize to fractions.
+Each ratio uses safe integer fields and a positive `per`. The first comparison accepts a signed threshold from -1 through 1. The Pin thresholds range from 0 through 1 for pass rate and from 0 through 2 for Plugin Effect.
 
-These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. For N planned Attempts, P known Passes, and U Unresolved outcomes, use the range from P/N through (P+U)/N. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, caching, or Waves.
+Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. A Role can stop after one Attempt. One failure is then a failure rate of 100%.
+
+These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. Let N be the number of Attempts of the Condition. With P known Passes and U Unresolved outcomes, use the range from P/N through (P+U)/N. U includes the Attempts that a stop or an Errored Run cut off. The finding of a Plugin requirement reports their number in `interrupted`. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, or caching.
 
 Changing only an enforcement value can reuse cached Grader evidence. Regrade cached evidence when the Grader logic or relevant inputs changed. A fresh independent validation may be needed to calibrate a threshold. Reused Runs are not independent evidence.
 
-Ascendo compares each Case with itself: it takes the score with your plugin minus the score without it. The Verdict of a Role depends on the mean of these differences and on a 95% interval around that mean. Targets and Canaries get separate Verdicts.
-
 ## The Verdict
 
-For each Case $i$, let $d_i$ be the average Run Score of its Plugin Runs minus that of its Baseline Runs. A Blocked Run scores 0. Errored Runs are left out. A Case with only errored Runs on one side is not counted and appears under `excluded`. Let $N$ be the number of Cases left. The estimate is the mean difference $\bar{d}$:
+Ascendo compares each Case with itself: its Run Score with the plugin minus its Run Score without it, Attempt by Attempt. Targets and Canaries get separate Verdicts.
 
-$$
-\bar{d} = \frac{1}{N} \sum_{i=1}^{N} d_i
-$$
+| Verdict        | Role     | Meaning                                                           |
+| -------------- | -------- | ----------------------------------------------------------------- |
+| `IMPROVED`     | `target` | The plugin raised the mean score.                                 |
+| `SUSTAINED`    | `canary` | The mean loss is below the margin of $\delta = 0.1$.              |
+| `REGRESSED`    | both     | The plugin lowered the mean score.                                |
+| `INCONCLUSIVE` | both     | The Attempts prove none of these. It is no evidence of no effect. |
 
-Let $[L, U]$ be the 95% interval around $\bar{d}$. Let $\delta$ be the margin of the Role: $\delta = 0$ for Targets and $\delta = 0.1$ for Canaries.
+A report has no Verdict when a Run errored.
 
-| Role     | Question                                         | Verdict When the Answer Is Yes |
-| -------- | ------------------------------------------------ | ------------------------------ |
-| `target` | Does the plugin help at all?                     | `IMPROVED` when $L > 0$        |
-| `canary` | Does the plugin cost less than 0.1 of the score? | `SUSTAINED` when $L > -0.1$    |
+### Evidence
 
-The Verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONCLUSIVE`.
+The Runs of one Conversation in one Attempt share replies. They count as one result. For Conversation $g$ with $n_g$ Cases of the Role, let $c_g$ be the mean change of these Cases. Every Case counts equally. A longer Conversation thus weighs more.
 
-- `INCONCLUSIVE` means the Suite cannot tell yet. It does not mean your plugin has no effect.
-- A Canary can never show that your plugin has no effect. It can only show that the cost stays below $\delta$.
+The evidence that the mean change lies above a bound $m$ is a weighted mean of products. Each product takes one stake $s$ and one factor for each result:
 
-Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be the 0.975 quantile of the t distribution with $N - 1$ degrees of freedom. $[L, U]$ combines two 95% intervals and is clipped to $[-1, 1]$:
+$$E = \sum_s q_s \prod_g F_g \qquad F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d}$$
 
-- **Paired $t$ interval** over the Cases: $\bar{d} \pm t_{0.975, N-1} s_d / \sqrt{N}$. It captures how much the Cases differ from each other and thus requires at least two Cases.
-- **Newcombe interval** over all Runs of each side pooled together. It captures the random variation from Run to Run. It stays wide when every Run passes or every Run fails.
+- $x_g = \frac{c_g - m}{1 + m}$ in $E_{>m}$ and $x_g = \frac{m - c_g}{1 - m}$ in $E_{<m}$
+- $b_g = \max(B, n_g)$, where $B$ is the mean of the two largest $n_g$ of the Role
+- $d$ is the mean of all $b_g$
 
-Ascendo spans both intervals. With one Case it uses Newcombe alone. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. After the First Wave of three Runs per Condition for 12 such Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
+With Conversations of one size, $F_g = 1 + s \, x_g$.
 
-`detectable` is the Verdict estimate of the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. It uses a normal approximation. Let $h$ be the longer side of the Verdict interval before clipping. Let $z_p$ be the $p$ quantile of the standard normal distribution:
+A Verdict holds when its evidence reaches 40:
 
-$$
-h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
-$$
+| Verdict     | Role     | Evidence    |
+| ----------- | -------- | ----------- |
+| `IMPROVED`  | `target` | $E_{>0}$    |
+| `SUSTAINED` | `canary` | $E_{>-0.1}$ |
+| `REGRESSED` | both     | $E_{<0}$    |
 
-Compare `detectable` with the change that matters to the User. Check the Wave stop reason before recommending more Runs or Cases.
+If the mean change does not lie above $m$, chance lifts $E_{>m}$ to 40 in at most 1 of 40 comparisons. This holds whenever someone reads it. Ascendo can therefore look after each Attempt. False Verdicts stay at or below 2.5% in each direction.
 
-## Precision
+A stake $s$ says how large an effect the product looks for. A large one proves a large effect with few Attempts. A small one proves a small effect at all. The shares $q_s$ sum to 1:
 
-Assume independent Cases and independent repetitions within each Condition for this planning approximation. Let $K$ be the number of Runs per Case on each side. Let $\sigma_b^2$ be the variance of the true $d_i$ across Cases. Let $\sigma_w^2$ be the variance that Run-to-Run noise adds to one $d_i$ when $K = 1$. The variance of $\bar{d}$ is:
+| Evidence          | Stakes           | Shares               |
+| ----------------- | ---------------- | -------------------- |
+| Target, both ways | 0.3, 0.6, 0.9    | 0.1, 0.2, 0.7        |
+| Canary, $E_{>m}$  | 0.4, 0.7, 0.9, 1 | 0.05, 0.1, 0.15, 0.7 |
+| Canary, $E_{<m}$  | 0.25, 0.6, 0.95  | 0.1, 0.2, 0.7        |
 
-$$
-\operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
-$$
+These shares are scaled by 0.99. The remaining 0.01 goes to six smaller stakes. They start at half of the first stake of the row. Each one is half of the one before.
 
-- More Runs shrink only the $\sigma_w^2 / K$ term. More Cases shrink both terms.
-- Cases whose scores rise and fall together count for less than their number suggests. Variants of one scenario do this. So do Cases that follow the same opening.
-- More Graders add no samples because they all grade the same Run. Partial credit still tells you more than a single pass or fail.
+As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume that every Conversation holds the same number of Cases of the Role. A longer one costs evidence. In a simulation, 40 single Canaries at a pass rate of 99% needed 1.6 Attempts on average. One more Conversation with 6 Canaries raised that to 4.
 
-## Run Planning
+### Reading Order
 
-`asc run lite` runs one Wave with 3 Runs per Case on each side. `asc run full` can add one more Wave per Role. Wave planning uses the comparison of Plugin Runs with Baseline Runs. The Pin comparison uses the Runs that this plan produces.
+- The Verdict reads an Attempt only when every Case of the Role has a result for it.
+- The first Attempt that proves a Verdict decides. No later Attempt changes it. `attempts` of the Verdict tells how many it used.
+- A loss can be proven and also be below the margin. The Verdict is then `REGRESSED` with `withinMargin`.
 
-1. After the First Wave, Ascendo checks each Role once. A new plan stops if fewer than two Cases count or if `detectable` is 0.1 or less.
-2. Otherwise, Ascendo splits the spread of the $d_i$ into $\sigma_b^2$ and $\sigma_w^2$. It predicts the interval for a larger $K$. The second Wave brings each Case up to the smallest number of Runs that reaches the target. If every prediction misses the target, the Role still goes to `maxRuns`. The First Wave can overestimate the spread.
-3. There is no third Wave. The Verdict uses every finished Run once. Deciding again after each Wave would make false Verdicts more likely.
+### Missing Scores
 
-Read `verdicts[].waves.reason` in the JSON report for each Role that reached a planning decision.
+- **Blocked Target.** It scores 0.
+- **Blocked Canary.** The evidence uses the score that is worst for the Verdict in question. The reported means leave the Run out. A Canary that no Plugin Attempt reached prevents `SUSTAINED`.
+- **Canary without a Baseline Run.** Its Baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. Each is the worst case for the Verdict that it decides. The evidence is thus never overstated. `lite` and `full` both skip these Runs while every Canary passes. The report has no estimate for them. Never call their change 0. To learn whether the plugin improves such a Case, suggest a Target.
 
-| Reason        | Meaning                                                         |
-| ------------- | --------------------------------------------------------------- |
-| `reached`     | `detectable` is 0.1 or smaller.                                 |
-| `fell-short`  | The plan ended below `maxRuns`. `detectable` still exceeds 0.1. |
-| `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.       |
-| `needs-cases` | The Role needs more distinct Cases to reach the target.         |
+### Interval
 
-Use `waves.needed` to estimate the smallest number of Runs per Case that would reach the target. `max-runs` always includes it. `fell-short` includes it when such a number exists. This prediction uses the spread of the counted Runs. Ascendo does not schedule those Runs automatically.
+`measured.interval` holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. A Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. Without a Baseline Run, nothing bounds the change of a Canary from above.
 
-## Conversations
+## Flags
 
-Every Run of a Case with `after` sends its Conversation from the first message. A bad reply thus costs one Run and not every Run after it. This keeps the Runs independent as the interval assumes. A Blocked Run counts as a score of 0. An errored Run counts as nothing.
+`SATURATED` marks a Target whose Runs all pass in both Conditions. A Blocked or an Errored Run prevents it. It changes no Verdict and no exit code.
+
+## What Helps an Undecided Role
+
+More Root Cases help more than more Attempts. An Attempt repeats the same questions. A Root Case adds a new one. A flaky Canary removes more evidence than several passing ones add.
+
+## Assumptions
+
+- **Fixed comparison.** The 2.5% hold for one plugin, one set of Cases, and one set of Graders. They do not cover a choice among several edits, Agent Runtimes, or Pins. A reused Attempt supplies no new evidence.
+- **Independent Conversations.** Only Cases with the same Root Case share replies. A provider problem that hits many Runs at once breaks this assumption.
+- **One model.** Both Conditions must run on the same model. A new model ID starts new Runs in both. An alias such as `opus` moves to a newer model over time. Stored Runs from before the move then mix with new ones. `Skill(ascendo-triage-report)` has the steps for a change of the model.
+- **Representative Cases.** The mix of Cases determines the question.
+
+## Sources
+
+The method is anytime-valid testing by betting:
+
+- [Waudby-Smith and Ramdas (2024)](https://doi.org/10.1093/jrsssb/qkad009): the evidence for the mean of bounded scores. It holds whenever someone reads it.
+- [Gao et al. (2026)](https://arxiv.org/abs/2609.32248): the same for repeated passes over a fixed benchmark with dependent groups of items.
+- [Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028): the same for the question whether one skill helps an agent.
 
 ## Pinned Comparisons
 
-The comparison with the Pin works the same way. The only difference is that the pinned Runs take the place of the Baseline Runs. Both Roles use one test with $\delta = 0.1$:
+The comparison with the Pin judges each Condition against the pinned mean score of each Case with the same evidence. It reads only new Runs: those that did not end with a Session of the Pin. A Case after an edited message counts even when its Attempt resumed after a pinned reply. Every Case supplies the same number of Runs. The comparison picks the number that reads the most Runs in total. `excluded` lists the Cases that have fewer. With none left, the report says "No new Attempts since this Pin." The comparison starts no Session.
 
-- `REGRESSED` when $U < -0.1$. A Plugin regression against the Pin gives exit code 2 unless a stop or a failed Grader requirement takes precedence.
-- `IMPROVED` when $L > 0$.
-- `SUSTAINED` when $L > -0.1$.
-- `INCONCLUSIVE` otherwise.
+| Verdict        | What the Evidence Proves              |
+| -------------- | ------------------------------------- |
+| `REGRESSED`    | The mean change lies below $-\delta$. |
+| `IMPROVED`     | The mean change lies above 0.         |
+| `SUSTAINED`    | The mean change lies above $-\delta$. |
+| `INCONCLUSIVE` | None of these.                        |
 
-At the regression threshold, the nominal one-sided false alarm rate is 2.5% per Role. Reused Runs can change that rate. Read the interval to see which drops the evidence rules out. Use `detectable` for planning.
+Both Roles use $\delta = 0.1$. The pinned mean is itself a measurement of a few Runs. A smaller loss can be chance. A Plugin Condition that is `REGRESSED` gives exit code 2 unless a stop, an Errored Run, or a failed Grader requirement takes precedence. The error at the margin is at most 2.5% per Role if the pinned mean is exact. It is not. With 1 pinned and 5 new Attempts per Case, an unchanged plugin was `REGRESSED` in at most 2.4% of the simulated reports. With 20 new Attempts, it was `IMPROVED` in up to 11%.
 
 ## Reused Runs
 
-Ascendo reuses the stored Plugin Runs of a Case when none of them used the file that you edited. These Runs say nothing about your edit. A new Run could still open the file and behave differently. With 3 Runs, the worst-case bias from this reuse is 0.105 of the score. In that worst case, a true drop of about 0.2 can still show as `SUSTAINED`.
+Ascendo reuses the stored Plugin Runs of a Case when none of their Sessions used the plugin file that you edited. These Runs say nothing about your edit. A new Run could use it and behave differently. Take a Case whose Sessions use the file with probability $p$ and that has $N$ stored Attempts. None of them used it with probability $(1 - p)^N$. The pass rate of the reused Case is then off by $(1 - p)^N \cdot p \cdot |q_{\text{skip}} - q_{\text{new}}|$. Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the file and $q_{\text{new}}$ that of the Runs that use the edited file. The worst case over $p$:
+
+| N Attempts | 1    | 2    | 3     | 4    | 5    |
+| ---------- | ---- | ---- | ----- | ---- | ---- |
+| max bias   | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 |
+
+A Role stops at its first Verdict. Many Cases therefore hold only one or two Attempts. A skill, agent, or file that a Case declares in `triggers` has no such bias. Its edit always reruns the Case. Ascendo cannot tell which other file a Run could have read. Declaring it is up to the author of the Case.
 
 ## Judge Votes
 
