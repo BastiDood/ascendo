@@ -57,28 +57,28 @@ import { TriggerPills } from './triggers.tsx';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:empty:hidden @max-xl:max-w-24 @xl:@max-case-table:max-w-none @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
-const SCORE = '@case-table:col-start-3 @case-table:ms-3 @6xl:ms-6';
-const COST = '@case-table:col-span-4 @case-table:col-start-4 @case-table:ms-3 @6xl:ms-6';
-const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
-const RUNS = '@case-table:col-start-8 @case-table:ms-6';
-const GRADERS = '@case-table:col-start-12 @case-table:ms-6';
-const TRIGGERS = '@case-table:col-start-13 @case-table:ms-6';
-const CACHE = '@case-table:col-start-14 @case-table:ms-6';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 @case-table:me-6 @max-case-table:empty:hidden @max-xl:max-w-24 @xl:@max-case-table:max-w-none @max-case-table:[&_button]:min-h-8.5';
+const SCORE = '@case-table:col-span-5 @case-table:col-start-3';
+const COST = '@case-table:col-span-4 @case-table:col-start-8 @case-table:ms-6';
+const PASSED = 'col-span-3 col-start-13 row-start-1 @case-table:ms-6';
+const RUNS = '@case-table:col-start-12 @case-table:ms-6';
+const GRADERS = '@case-table:col-start-16 @case-table:ms-6';
+const TRIGGERS = '@case-table:col-start-17 @case-table:ms-6';
+const CACHE = '@case-table:col-start-18 @case-table:ms-6';
 const LABEL = 'text-muted-foreground @case-table:hidden';
 const CASE_ROW = cn(
 	'case-line col-span-full grid min-h-9 items-center border-b text-xs target:bg-muted/50',
 	'grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3.5 pt-2 pb-3.5',
 	'@xs:@max-xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]',
 	'@xl:px-4 @xl:py-2.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @2xl:gap-x-3',
-	'@case-table:grid-cols-subgrid @case-table:gap-0 @case-table:px-2 @case-table:py-1 @case-table:whitespace-nowrap',
+	'@case-table:grid-cols-subgrid @case-table:gap-0 @case-table:whitespace-nowrap',
 );
 const metric = tv({
 	base: 'flex flex-wrap items-center gap-[0.4rem] @case-table:grid @case-table:grid-cols-subgrid @case-table:gap-x-0.75',
 	variants: {
 		kind: {
 			score: cn(
-				'case-score justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:gap-4',
+				'case-score justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:@max-case-table:gap-4 @case-table:gap-x-0',
 				'@2xl:@max-case-table:[grid-area:1/3/2/6] @2xl:@max-case-table:justify-self-end @2xl:@max-case-table:mr-20',
 				SCORE,
 			),
@@ -88,7 +88,7 @@ const metric = tv({
 				COST,
 			),
 			passed: cn(
-				'case-passed @max-case-table:has-[>:only-child]:hidden @max-case-table:justify-end @max-case-table:ms-0 @max-xs:[grid-area:4/1/5/-1]',
+				'case-passed @max-case-table:has-[>:only-child]:hidden @max-case-table:justify-end @max-xs:[grid-area:4/1/5/-1]',
 				'@xs:@max-xl:[grid-area:3/4] @xl:@max-2xl:[grid-area:3/3] @xl:@max-case-table:justify-self-end @2xl:@max-case-table:[grid-area:2/4]',
 				PASSED,
 			),
@@ -101,33 +101,134 @@ const FACETS = cn(
 );
 
 /**
- * Every case of the report, grouped by role, one line each. A role opens into its reliability and
- * the shift of each of its cases, then its cases. Each summary opens a popover. The
- * header and every line are subgrids of one grid. Corresponding columns stay aligned across Roles.
+ * Cases within a Role share columns. Only the score track grows.
+ * Its two rates, arrow, and Change align independently across Cases.
  */
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
 	const drops = new Map(scoreDrops(report).map(drop => [drop.id, drop]));
 
-	const lines = rows
-		.map(row => {
-			const { summary } = row;
-			const readings = pluginReadings(summary, report.pin);
-			const findings = diagnosticsOf(summary, readings, drops.get(summary.id));
-			const [primary] = findings;
-			const severity = primary?.severity ?? UNFLAGGED_RANK;
+	const lines = rows.map(row => {
+		const { summary } = row;
+		const readings = pluginReadings(summary, report.pin);
+		const findings = diagnosticsOf(summary, readings, drops.get(summary.id));
+		const [primary] = findings;
+		const severity = primary?.severity ?? UNFLAGGED_RANK;
 
-			const triggerRows = readings.filter(
-				({ runs, triggers }) => runs > 0 && triggers.length > 0,
-			);
-			const graders = graderComparisons(summary, report.pin);
-			const { comparisons } = summary.enforcement;
-			const requirements =
-				graders.some(({ allowances }) => allowances.length > 0) || comparisons.length > 0;
-			return { row, triggerRows, graders, findings, severity, requirements };
-		})
-		.toArray();
+		const triggerRows = readings.filter(
+			({ runs, triggers }) => runs > 0 && triggers.length > 0,
+		);
+		const graders = graderComparisons(summary, report.pin);
+		const { comparisons } = summary.enforcement;
+		const requirements =
+			graders.some(({ allowances }) => allowances.length > 0) || comparisons.length > 0;
+		return { row, triggerRows, graders, findings, severity, requirements };
+	});
 
+	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
+
+	return (
+		<For each={ROLES}>
+			{role => {
+				const members = byRole.get(role);
+				if (typeof members === 'undefined') return null;
+
+				const columns = columnsOf(members);
+				const reliability = reliabilityOf(report, role);
+				let preview: JSX.Element;
+				if (typeof reliability !== 'undefined') {
+					const { curves, depth } = reliability;
+					preview = <AllPassPreview curves={curves} depth={depth} />;
+				}
+
+				const shifts = shiftsOf(members.values().map(({ row }) => row));
+
+				const ordered = members.sort((a, b) => {
+					if (a.severity !== b.severity) return a.severity - b.severity;
+
+					const first = a.row.summary.id;
+					const second = b.row.summary.id;
+					if (first === second) return 0;
+					return first < second ? -1 : 1;
+				});
+
+				return (
+					<details open class="group/role @container/cases text-xs">
+						<summary class="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-4 text-xs text-muted-foreground select-none hover:bg-muted/60">
+							<span class="flex w-4">
+								<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
+								<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
+							</span>
+							<span class="font-semibold text-foreground">
+								<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+							</span>
+							<Pill compact kind="Cases" tone="neutral">
+								<span class="font-semibold text-foreground tabular-nums">
+									{members.length}
+								</span>
+							</Pill>
+							<span class="ml-auto empty:hidden">{preview}</span>
+						</summary>
+						<Show when={typeof reliability !== 'undefined' || shifts.length > 0}>
+							<RolePanel role={role} reliability={reliability} shifts={shifts} />
+						</Show>
+						<div
+							class={cn(
+								'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
+								columns.has('measured')
+									? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
+									: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
+							)}
+						>
+							<ColumnHeader columns={columns} />
+							<For each={ordered}>
+								{({ row, triggerRows, graders, findings, requirements }) => (
+									<CaseLine
+										row={row}
+										report={report}
+										columns={columns}
+										triggerRows={triggerRows}
+										graders={graders}
+										findings={findings}
+										requirements={requirements}
+									/>
+								)}
+							</For>
+						</div>
+					</details>
+				);
+			}}
+		</For>
+	);
+}
+
+/** What a role shows before its cases: how reliably it passes and how each case shifted. */
+function RolePanel({ role, reliability, shifts }: RolePanelProps) {
+	return (
+		<div class="flex flex-col items-center gap-2 border-b px-3 py-3">
+			<Show when={reliability} keyed>
+				{({ curves }) => (
+					<Show when={curves.length > 1}>
+						<span class="flex items-center gap-3 text-xs text-muted-foreground">
+							<ConditionKey />
+						</span>
+					</Show>
+				)}
+			</Show>
+			{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
+			<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
+				<Show when={reliability} keyed>
+					{({ curves, k }) => <RoleReliability curves={curves} x={k} />}
+				</Show>
+				<Show when={shifts.length > 0}>
+					<ShiftPlots role={role} views={shifts} />
+				</Show>
+			</div>
+		</div>
+	);
+}
+
+function columnsOf(lines: Iterable<Omit<CaseLineProps, 'report' | 'columns'>>) {
 	const columns = new Set<CaseColumn>();
 	for (const {
 		row: { summary, means, runs, baseline },
@@ -146,114 +247,7 @@ export function CaseList({ report }: { report: Report }) {
 		if (triggerRows.length > 0) columns.add('triggers');
 		if (typeof summary.reuse.plugin !== 'undefined') columns.add('cache');
 	}
-
-	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
-
-	return (
-		<div class="@container/cases overflow-x-auto text-xs">
-			<div class="case-grid grid min-w-0 grid-cols-[max-content_minmax(0,1fr)_repeat(12,max-content)]">
-				<For each={ROLES}>
-					{role => {
-						const members = byRole.get(role);
-						if (typeof members === 'undefined') return null;
-
-						const reliability = reliabilityOf(report, role);
-						let preview: JSX.Element;
-						if (typeof reliability !== 'undefined') {
-							const { curves, depth } = reliability;
-							preview = <AllPassPreview curves={curves} depth={depth} />;
-						}
-
-						const shifts = shiftsOf(members.values().map(({ row }) => row));
-
-						const ordered = members.sort((a, b) => {
-							if (a.severity !== b.severity) return a.severity - b.severity;
-
-							const first = a.row.summary.id;
-							const second = b.row.summary.id;
-							if (first === second) return 0;
-							return first < second ? -1 : 1;
-						});
-
-						return (
-							<details
-								open
-								class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
-							>
-								<summary class="col-span-full flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
-									<span class="flex w-4">
-										<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
-										<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
-									</span>
-									<span class="font-semibold text-foreground">
-										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
-									</span>
-									<Pill compact kind="Cases" tone="neutral">
-										<span class="font-semibold text-foreground tabular-nums">
-											{members.length}
-										</span>
-									</Pill>
-									<span class="ml-auto empty:hidden">{preview}</span>
-								</summary>
-								<Show
-									when={typeof reliability !== 'undefined' || shifts.length > 0}
-								>
-									<RolePanel
-										role={role}
-										reliability={reliability}
-										shifts={shifts}
-									/>
-								</Show>
-								<ColumnHeader columns={columns} />
-								<For each={ordered}>
-									{({ row, triggerRows, graders, findings, requirements }) => (
-										<CaseLine
-											row={row}
-											report={report}
-											columns={columns}
-											triggerRows={triggerRows}
-											graders={graders}
-											findings={findings}
-											requirements={requirements}
-										/>
-									)}
-								</For>
-							</details>
-						);
-					}}
-				</For>
-			</div>
-		</div>
-	);
-}
-
-/** What a role shows before its cases: how reliably it passes and how each case shifted. */
-function RolePanel({ role, reliability, shifts }: RolePanelProps) {
-	return (
-		<div class="col-span-full overflow-x-clip border-b focus-within:z-10 hover:z-10">
-			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
-			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
-				<Show when={reliability} keyed>
-					{({ curves }) => (
-						<Show when={curves.length > 1}>
-							<span class="flex items-center gap-3 text-xs text-muted-foreground">
-								<ConditionKey />
-							</span>
-						</Show>
-					)}
-				</Show>
-				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
-				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
-					<Show when={reliability} keyed>
-						{({ curves, k }) => <RoleReliability curves={curves} x={k} />}
-					</Show>
-					<Show when={shifts.length > 0}>
-						<ShiftPlots role={role} views={shifts} />
-					</Show>
-				</div>
-			</div>
-		</div>
-	);
+	return columns;
 }
 
 /** What the two dots of the conditions mean. It sits in the key of a chart that shows both conditions. */
@@ -272,17 +266,16 @@ function ConditionKey() {
 	);
 }
 
-/** All Roles share one set of columns to keep their Case rows aligned. */
 type CaseColumn = 'diagnostics' | 'cost' | 'runs' | 'measured' | 'graders' | 'triggers' | 'cache';
 type CaseColumns = ReadonlySet<CaseColumn>;
 
 function ColumnHeader({ columns }: { columns: CaseColumns }) {
 	return (
-		<div class="case-head @max-case-table:hidden col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
+		<div class="case-head @max-case-table:hidden col-span-full grid min-h-9 grid-cols-subgrid items-center border-b px-4 text-xs font-medium whitespace-nowrap text-muted-foreground">
 			<Show when={columns.has('diagnostics')}>
 				<span class={DIAGNOSTICS}>Diagnostics</span>
 			</Show>
-			<span class="col-start-2">Case</span>
+			<span class="col-start-2 me-6">Case</span>
 			<Show when={columns.has('measured')}>
 				<span class={SCORE}>{COMPARED}</span>
 			</Show>
@@ -377,7 +370,7 @@ function CaseLine({
 			</Show>
 			<span
 				class={cn(
-					'case-name row-start-1 flex flex-wrap items-center gap-x-1.5 whitespace-normal wrap-anywhere',
+					'case-name row-start-1 flex items-center gap-x-2.5 @case-table:me-6 @max-case-table:flex-wrap @max-case-table:wrap-anywhere',
 					// An empty first column would still indent the name by its gap.
 					findings.length > 0 || requirements
 						? 'col-start-2'
@@ -437,7 +430,7 @@ function CaseLine({
 							title="Attempts"
 							available={runs.length + baseline.runs.length > 0}
 							preview={
-								<span class="flex flex-col gap-0.5">
+								<span class="flex min-w-0 flex-col gap-0.5">
 									<For each={[baseline.runs, runs]}>
 										{own => (
 											<Show when={own.length > 0}>
@@ -512,7 +505,7 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 				class={cn(slot, 'case-facet w-fit max-w-full rounded-md hover:bg-muted')}
 				trigger={
 					<Pill kind={title} kindClass="@case-table:hidden" tone="neutral">
-						<span class="flex min-h-6.5 max-w-full flex-wrap items-center gap-1 py-1 *:max-w-full">
+						<span class="flex min-h-6.5 max-w-full flex-wrap items-center gap-1 py-1">
 							{preview}
 						</span>
 					</Pill>

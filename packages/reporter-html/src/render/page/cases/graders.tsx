@@ -1,7 +1,7 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import type { GraderChange, GraderComparison } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
+import { Change, Shift, SHIFT_GRID, SHIFT_VALUES } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
@@ -52,7 +52,6 @@ const singleValue = tv({
 	base: 'text-muted-foreground',
 	variants: {
 		onlyTo: { true: 'col-start-3 justify-self-start', false: 'justify-self-end' },
-		track: { true: '@case-table:col-start-4' },
 	},
 });
 
@@ -449,10 +448,7 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 	const value = (
 		<Show when={pair} keyed>
 			{({ text, title, onlyTo }) => (
-				<span
-					class={singleValue({ onlyTo, track: onlyTo && track === true })}
-					title={title}
-				>
+				<span class={singleValue({ onlyTo })} title={title}>
 					<span aria-hidden="true">{text}</span>
 					<span class="sr-only">{title}</span>
 				</span>
@@ -462,11 +458,8 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 	return (
 		<Show when={track} fallback={value}>
 			<div class={SHIFT_GRID}>
-				<div
-					aria-hidden="true"
-					class="h-px w-20 shrink-0 self-center bg-border @max-case-table:hidden"
-				/>
-				{value}
+				<div aria-hidden="true" class="h-px self-center bg-border @max-case-table:hidden" />
+				<span class={SHIFT_VALUES}>{value}</span>
 			</div>
 		</Show>
 	);

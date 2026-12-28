@@ -5,11 +5,10 @@ import { cn, tv } from 'tailwind-variants';
 import { Badge } from './badge.tsx';
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
-export const SHIFT_GRID = cn(
-	'flex flex-wrap items-center gap-1 @max-xs:ml-auto',
-	'@case-table:grid @case-table:grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] @case-table:items-baseline @case-table:gap-x-0.75',
-);
-export const RATE_GRID = 'inline-grid grid-cols-[5.5ch_0.875em_5.5ch] items-baseline gap-x-0.75';
+export const SHIFT_GRID = 'flex flex-wrap items-center gap-1 @max-xs:ml-auto @case-table:contents';
+export const SHIFT_VALUES =
+	'grid grid-cols-[repeat(3,max-content)] gap-0.5 @case-table:col-span-3 @case-table:grid-cols-subgrid @case-table:ms-4 @case-table:me-1.5 @case-table:gap-x-0.75';
+export const RATE_GRID = 'inline-grid grid-cols-[repeat(3,max-content)] items-baseline gap-x-0.75';
 
 const shift = tv({
 	slots: { layout: '', track: 'h-3 w-20 shrink-0 self-center overflow-visible', values: '' },
@@ -17,8 +16,8 @@ const shift = tv({
 		change: {
 			true: {
 				layout: SHIFT_GRID,
-				track: '@max-case-table:mr-1 @max-xl:w-14 @2xl:@max-case-table:w-16',
-				values: 'grid grid-cols-[max-content_0.875em_max-content] gap-0.5 @case-table:contents',
+				track: '@case-table:w-full @max-case-table:me-1 @max-xl:w-14 @2xl:@max-case-table:w-16',
+				values: SHIFT_VALUES,
 			},
 			false: { layout: 'flex items-baseline gap-2', values: RATE_GRID },
 		},
@@ -45,28 +44,28 @@ export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
  */
 export function Shift({ from, to, change }: ShiftProps) {
 	const { layout, track, values } = shift({ change });
-	const end = to * 80;
-	const start = from * 80;
+	const start = `${from * 100}%`;
+	const end = `${to * 100}%`;
 
 	return (
 		<div class={layout()}>
-			<svg aria-hidden="true" viewBox="0 0 80 12" class={track()}>
-				<line x2="80" y1="6" y2="6" class="stroke-border" />
+			<svg aria-hidden="true" class={track()}>
+				<line x2="100%" y1="50%" y2="50%" class="stroke-border" />
 				<line
 					x1={start}
 					x2={end}
-					y1="6"
-					y2="6"
+					y1="50%"
+					y2="50%"
 					stroke-width="2"
-					class={end >= start ? 'stroke-score-pass' : 'stroke-score-fail'}
+					class={to >= from ? 'stroke-score-pass' : 'stroke-score-fail'}
 				/>
 				<circle
 					cx={start}
-					cy="6"
+					cy="50%"
 					r="4"
 					class="fill-card stroke-muted-foreground stroke-2"
 				/>
-				<circle cx={end} cy="6" r="5" class="fill-foreground" />
+				<circle cx={end} cy="50%" r="5" class="fill-foreground" />
 			</svg>
 			<span class={values()}>
 				<span class="justify-self-end text-muted-foreground">{formatRate(from)}</span>{' '}
