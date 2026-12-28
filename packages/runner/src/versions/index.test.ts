@@ -67,7 +67,7 @@ describe(staleText, () => {
 		);
 
 		expect(text).toBe(
-			'3 of 5 baseline runs have a Version Mismatch (sessions of `claude` `0`, `1`, now `2`).',
+			'3 of 5 baseline runs used another version: sessions of `claude` `0`, `1`, now `2`.',
 		);
 	});
 });

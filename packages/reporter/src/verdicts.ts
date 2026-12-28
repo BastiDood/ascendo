@@ -9,7 +9,7 @@ export function missingVerdictText({ runs }: Pick<Report, 'runs'>) {
 
 /** Why a report with Errored Runs has no Verdict and how to get one. */
 export function erroredText({ errored, total }: ErroredRuns) {
-	return `${errored} of ${total} Runs ended with an error. The report has no Verdict against the Baseline or the Pin. It cannot become a Pin. Fix the cause. Then run the command again without \`--refresh\`. It reuses every valid reply.`;
+	return `${errored} of ${total} runs hit an error. Ascendo needs every run before it can give a verdict. Fix the error and run the same command again without \`--refresh\` to pick up from where it left off.`;
 }
 
 /** The Errored Runs of a report. */

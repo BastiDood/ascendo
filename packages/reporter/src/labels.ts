@@ -39,7 +39,7 @@ export function staleText(
 			);
 		}
 	}
-	return `${stale} of ${finished} ${condition} runs have a Version Mismatch (${parts.join('; ')}).`;
+	return `${stale} of ${finished} ${condition} runs used another version: ${parts.join('; ')}.`;
 }
 
 export function partLabel(part: Part) {
