@@ -101,6 +101,10 @@ Each step changes the last two plugin replies by one detail apiece. Only replies
 
 <PartialCredit client:visible />
 
+In the HTML report, open a role to see how each case changed from baseline to plugin. Select **Cost**, **Tokens**, **Duration**, or **Turns** to compare the mean per attempt against the mean score. A dot in the upper left means the plugin scored higher while spending less, using fewer tokens, finishing faster, or taking fewer turns. Hover over a dot or focus it to see both conditions.
+
+The chart opens on **Cost** when both conditions report it for at least one scored case. Otherwise it opens on **Tokens** when available. The count includes input, cache reads, cache writes, and output across all agent messages. Codex reports tokens and duration but omits dollar amounts and turn counts.
+
 ### Read Single Runs
 
 Inspect violations even on errored runs. They contribute no result but can expose a problem in the plugin, prompt, or grader. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
