@@ -1,11 +1,11 @@
 import { AscendoError } from '@ascendo/core';
-import type { DatabaseProvider, SchemaModule } from '@ascendo/core/database';
+import type { DatabaseProvider } from '@ascendo/core/database';
 
 import type { Insert } from '#database/index.ts';
 import type { FaultedTool } from '#servers/index.ts';
 
 import { MissingAdapterError } from './adapters.ts';
-import type { WorldExport } from './parse/index.ts';
+import type { SchemaExports, ServerWorld, WorldExport } from './parse/index.ts';
 import type { ServerSelection } from './servers.ts';
 
 export interface WorldReference {
@@ -75,11 +75,15 @@ export interface WorldTool {
 
 export interface WorldServer {
 	readonly id: string;
-	readonly schema: SchemaModule;
+	readonly schema: Pick<SchemaExports, 'get'>;
 	readonly tools: readonly WorldTool[];
 }
 
-type ServerWorld = WorldExport[string];
+/** The world of a server that no world names. */
+const EMPTY = {
+	rows: new Map<string, never>(),
+	faults: new Map<string, never>(),
+} satisfies ServerWorld;
 
 export interface ServerStart<Server extends WorldServer> {
 	readonly server: Server;
@@ -100,26 +104,22 @@ export function resolveWorld<Server extends WorldServer>(
 ) {
 	const known = new Set(suite.values().map(({ id }) => id));
 	const own = new Set(set.values().map(({ id }) => id));
-	for (const server of Object.keys(world)) {
+	for (const server of world.keys()) {
 		if (!known.has(server)) {
 			throw new WorldReferenceError({ owner, server, kind: 'server', identifier: server });
 		}
 		if (!own.has(server)) throw new ExcludedServerError(owner, server);
 	}
 
-	return set.map(server => resolveServer(owner, server, world[server.id], database));
+	return set.map(server => resolveServer(owner, server, world.get(server.id) ?? EMPTY, database));
 }
 
 function resolveServer<Server extends WorldServer>(
 	owner: string,
 	server: Server,
-	world: ServerWorld | undefined,
+	{ rows, faults }: ServerWorld,
 	database?: Pick<DatabaseProvider, 'seederOf'>,
 ) {
-	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
-	const { rows = {}, faults: listed = {} } = world ?? {};
-	// A tool can have the name of an inherited property, such as `constructor`.
-	const faults = new Map(Object.entries(listed));
 	const names = new Set(server.tools.values().map(({ name }) => name));
 	for (const tool of faults.keys()) {
 		if (!names.has(tool)) {
@@ -132,12 +132,12 @@ function resolveServer<Server extends WorldServer>(
 		}
 	}
 
-	const inserts = Object.entries(rows).map(([name, values]) => {
+	const inserts = Array.from(rows, ([name, values]) => {
 		if (typeof database === 'undefined') {
 			throw new MissingAdapterError(`${owner} seeds rows of server \`${server.id}\``);
 		}
 
-		const table = server.schema[name];
+		const table = server.schema.get(name);
 		const seed = database.seederOf(table);
 		if (typeof seed !== 'undefined') return { seed, rows: values };
 		throw typeof table === 'undefined'
@@ -156,10 +156,7 @@ function resolveServer<Server extends WorldServer>(
 }
 
 /** A tool that the world names no faults for answers every call. */
-function faultTools<Tool extends WorldTool>(
-	faults: ReadonlyMap<string, NonNullable<ServerWorld['faults']>[string]>,
-	tools: readonly Tool[],
-) {
+function faultTools<Tool extends WorldTool>(faults: ServerWorld['faults'], tools: readonly Tool[]) {
 	return tools.map(
 		tool => ({ tool, faults: faults.get(tool.name) ?? [] }) satisfies FaultedTool<Tool>,
 	);

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { checkOf } from './cases/case.fixture.ts';
 import { startOf, CaseStartStateError, graderSetOf, MissingGraderError } from './cases/shape.ts';
 
-test.for([{ world: {} }, { workspace: '+workspace' }])(
+test.for([{ world: new Map<string, never>() }, { workspace: '+workspace' }])(
 	'a Case with `after` rejects a start state of its own',
 	start => {
 		expect.assertions(2);

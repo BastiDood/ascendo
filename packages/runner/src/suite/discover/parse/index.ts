@@ -1,7 +1,7 @@
+import { dictionary } from '@ascendo/adapter/dictionary';
 import {
 	type Config,
 	type GroupConfig,
-	type PluginReads,
 	type FailureRate,
 	type ResolutionRate,
 	type Grader,
@@ -121,16 +121,9 @@ const Triggers = z.strictObject({
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
-// Keep every authored ID for lookup. A Zod record silently drops `__proto__`. The `overrides` of the
-// harness parse its section.
+// The `overrides` of the harness parse its section.
 export type HarnessOverrides = z.infer<typeof HarnessOverrides>;
-const HarnessOverrides = z.preprocess(
-	value =>
-		typeof value !== 'object' || value === null || Array.isArray(value)
-			? value
-			: new Map(Object.entries(value)),
-	z.map(z.string(), z.record(z.string(), z.unknown())),
-);
+const HarnessOverrides = dictionary(z.record(z.string(), z.unknown()));
 
 // The plugins that a session loads together by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
@@ -379,9 +372,8 @@ const DatabaseExport = z.custom<DatabaseProvider>(
 );
 
 // The programs of one plugin of `dangerouslyDeclaredReads` with the files that running them can read.
-const PluginReads = z
-	.record(z.string().min(1), z.array(z.string().min(1)).readonly())
-	.readonly() satisfies z.ZodType<PluginReads>;
+export type DeclaredReads = z.infer<typeof DeclaredReads>;
+const DeclaredReads = dictionary(z.array(z.string().min(1)).readonly()).readonly();
 
 export type ConfigExport = z.infer<typeof ConfigExport>;
 const ConfigExport = z.strictObject({
@@ -408,8 +400,10 @@ const ConfigExport = z.strictObject({
 	),
 	session: Session.prefault({}),
 	maxRuns: COUNT.default(DEFAULT_MAX_RUNS),
-	dangerouslyDeclaredReads: z.record(z.string(), PluginReads).readonly().default({}),
-}) satisfies z.ZodType<Config>;
+	dangerouslyDeclaredReads: dictionary(DeclaredReads).default(
+		() => new Map<string, DeclaredReads>(),
+	),
+}) satisfies z.ZodType<Except<Config, 'dangerouslyDeclaredReads'>>;
 
 export function inheritGrader<Fields extends GraderSettings>(
 	{
@@ -470,15 +464,20 @@ const Fault = z.strictObject({
 }) satisfies z.ZodType<FaultContract>;
 
 // Rows use the export name of their table in `+schema.ts`, so that a world names the same identifier as the schema code.
-const Rows = z.record(z.string(), z.array(Row));
+const Rows = dictionary(z.array(Row));
 
+export type ServerWorld = Readonly<z.infer<typeof ServerWorld>>;
 const ServerWorld = z.strictObject({
-	rows: Rows.exactOptional(),
-	faults: z.record(z.string(), z.array(Fault)).exactOptional(),
+	rows: Rows.default(() => new Map<string, never>()),
+	faults: dictionary(z.array(Fault)).default(() => new Map<string, never>()),
 });
 
 export type WorldExport = z.infer<typeof WorldExport>;
-const WorldExport = z.record(z.string(), ServerWorld);
+const WorldExport = dictionary(ServerWorld);
+
+/** The exports of `+schema.ts` by name. A module can also export views, relations, and helpers. */
+export type SchemaExports = z.infer<typeof SchemaExports>;
+export const SchemaExports = dictionary(z.unknown());
 
 // Preserve the lazy GradeContext. Only the Suite supplies the result.
 const CONTEXT = z.custom<GradeContext<Database['handle']>>();

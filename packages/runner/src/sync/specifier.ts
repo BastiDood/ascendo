@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 
+import { dictionary } from '@ascendo/adapter/dictionary';
 import { z } from 'zod';
 
 interface Affix {
@@ -31,7 +32,7 @@ export function parseImports(manifest: unknown) {
 	const { imports } = Manifest.parse(manifest);
 	return typeof imports === 'undefined'
 		? []
-		: Object.entries(imports).reduce<SubpathImport[]>((parsed, [key, target]) => {
+		: imports.entries().reduce<SubpathImport[]>((parsed, [key, target]) => {
 				if (typeof target === 'string') {
 					const entry = parseImport({ key, target });
 					if (typeof entry !== 'undefined') parsed.push(entry);
@@ -41,7 +42,9 @@ export function parseImports(manifest: unknown) {
 }
 
 /** A conditional target is no text. */
-const Manifest = z.looseObject({ imports: z.record(z.string(), z.unknown()).exactOptional() });
+const Manifest = z.looseObject({
+	imports: dictionary(z.unknown()).exactOptional(),
+});
 
 interface ImportEntry {
 	readonly key: string;

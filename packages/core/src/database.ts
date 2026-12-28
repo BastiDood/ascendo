@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import type { AdapterSettings } from '#contract/settings.ts';
@@ -8,9 +9,8 @@ export type Row = z.infer<typeof Row>;
 /** A row of a world keyed by the property names of its table, which only the adapter can check. */
 export const Row = z.record(z.string(), z.unknown());
 
-export type SchemaModule = z.infer<typeof SchemaModule>;
-/** The exports of `+schema.ts`. Any export is allowed because a schema module can also export views, relations, and helpers. */
-export const SchemaModule = z.record(z.string(), z.unknown());
+/** The exports of `+schema.ts`. A schema module can also export views, relations, and helpers. */
+export type SchemaModule = UnknownRecord;
 
 /** Inserts the rows of a world into one table of a database. */
 export type Seeder = (client: DatabaseSync, rows: readonly Row[]) => void;

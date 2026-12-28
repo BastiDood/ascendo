@@ -1,9 +1,11 @@
 import { isInert } from '@ascendo/adapter/plugin';
-import type { PluginReads } from '@ascendo/core';
 
 import { matchesOf } from '#plugins/patterns.ts';
 
 import { DeclaredReadsError } from './error.ts';
+
+/** The patterns of the files that each program can read. */
+export type DeclaredReads = ReadonlyMap<string, readonly string[]>;
 
 /** Each declared program with every file that running it can read, itself included. */
 export type Closures = ReadonlyMap<string, ReadonlySet<string>>;
@@ -21,11 +23,11 @@ interface DeclaringPlugin {
  */
 export function closuresOf(
 	{ name: plugin, paths, holders }: DeclaringPlugin,
-	declared: PluginReads,
+	declared: DeclaredReads,
 ) {
 	const listed = new Set(paths);
 	const own = new Map(
-		Object.entries(declared).map(([program, patterns]) => {
+		declared.entries().map(([program, patterns]) => {
 			if (!listed.has(program)) {
 				throw new DeclaredReadsError(
 					plugin,

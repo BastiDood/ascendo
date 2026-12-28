@@ -1,10 +1,9 @@
-import type { PluginReads } from '@ascendo/core';
 import type { Excerpt, PluginFiles, PluginScope } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import { markersOf, pathTrieOf, programOf } from '#mentions/index.ts';
 
-import { closuresOf, type Closures } from './closures.ts';
+import { closuresOf, type Closures, type DeclaredReads } from './closures.ts';
 import { startupReadsOf, type StartupReads } from './startup.ts';
 
 export { DeclaredReadsError } from './error.ts';
@@ -32,7 +31,7 @@ export interface ResolvedScope extends Pick<PluginScope, 'excerpts' | 'roots' | 
 export function resolveScopes(
 	{ name, files }: Pick<PluginFiles, 'name' | 'files'>,
 	scopes: ReadonlyMap<string, PluginScope>,
-	declared?: PluginReads,
+	declared?: DeclaredReads,
 ) {
 	if (typeof declared === 'undefined') {
 		return new Map(scopes.entries().map(([harness, scope]) => [harness, undeclared(scope)]));

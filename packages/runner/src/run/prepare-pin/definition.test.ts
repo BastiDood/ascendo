@@ -360,7 +360,7 @@ function blocking(check: NamedGrader) {
 function serverOf(id: string) {
 	return {
 		id,
-		schema: {},
+		schema: new Map<string, unknown>(),
 		tools: [],
 		listing: [],
 		database: new ServerDatabase(),

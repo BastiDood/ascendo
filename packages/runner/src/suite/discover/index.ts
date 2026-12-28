@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { toPosix } from '@ascendo/adapter/paths';
-import { SchemaModule, type DatabaseProvider } from '@ascendo/core/database';
+import type { DatabaseProvider } from '@ascendo/core/database';
 import type { PluginFiles } from '@ascendo/core/harness';
 import type { UnknownRecord, Writable } from 'type-fest';
 import { z } from 'zod';
@@ -47,6 +47,7 @@ import {
 	type GradingDefaults,
 	parsePrompt,
 	WorldModule,
+	SchemaExports,
 } from './parse/index.ts';
 import {
 	checkCommands,
@@ -123,8 +124,7 @@ export async function discoverSuite<Plugin extends DiscoveredPlugin>(
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
-	// A plugin can have the name of an inherited property, such as `constructor`.
-	const declaredReads = new Map(Object.entries(config.dangerouslyDeclaredReads));
+	const { dangerouslyDeclaredReads: declaredReads } = config;
 	const unknown = declaredReads.keys().find(name => !known.has(name));
 	if (typeof unknown !== 'undefined') {
 		throw new UnknownPluginError('`dangerouslyDeclaredReads` of `+config.ts`', unknown);
@@ -182,7 +182,9 @@ async function loadServer(
 	adapter: DatabaseProvider | undefined,
 ) {
 	const [exports, source, catalog, ...loaded] = await Promise.all([
-		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
+		typeof schema === 'undefined'
+			? new Map<string, unknown>()
+			: importModule(suite, schema, SchemaExports),
 		typeof sql === 'undefined' ? sql : importText(suite, sql),
 		typeof resources === 'undefined'
 			? resources
@@ -211,7 +213,7 @@ async function loadServer(
 		if (typeof adapter === 'undefined') {
 			throw new MissingAdapterError(`Server \`${id}\` has a \`+schema.ts\``);
 		}
-		server.ddl = async () => await adapter.ddl(exports);
+		server.ddl = async () => await adapter.ddl(Object.fromEntries(exports));
 	}
 
 	const statements = source?.trim();

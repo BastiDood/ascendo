@@ -53,7 +53,7 @@ describe(resolveOverrides, () => {
 		},
 	);
 
-	test.for(['typo', '__proto__'])(
+	test.for(['typo', 'constructor'])(
 		'rejects unknown ID %s in each kind of front matter',
 		async id => {
 			expect.assertions(2);

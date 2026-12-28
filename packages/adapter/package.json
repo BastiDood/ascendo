@@ -15,6 +15,7 @@
 		"#*": "./src/*"
 	},
 	"exports": {
+		"./dictionary": "./src/dictionary.ts",
 		"./evidence": "./src/evidence.ts",
 		"./files": "./src/files.ts",
 		"./lines": "./src/lines/index.ts",
@@ -34,6 +35,7 @@
 	"publishConfig": {
 		"access": "public",
 		"exports": {
+			"./dictionary": "./dist/dictionary.mjs",
 			"./evidence": "./dist/evidence.mjs",
 			"./files": "./dist/files.mjs",
 			"./lines": "./dist/lines.mjs",

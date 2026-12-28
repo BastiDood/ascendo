@@ -1,7 +1,7 @@
-import type { PluginReads } from '@ascendo/core';
 import type { PluginScope, StartCommand } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
+import type { DeclaredReads } from './closures.ts';
 import { resolveScopes } from './index.ts';
 
 const ROOT = '$PLUGIN_ROOT';
@@ -10,7 +10,7 @@ const GUARD = 'hooks/guard.py';
 const ORDERS = 'bin/orders.cmd';
 const RULES = 'rules/tone.md';
 const PATHS = [ORDERS, GUARD, HOOKS, RULES];
-const READS = { [GUARD]: [RULES] };
+const READS = new Map([[GUARD, [RULES]]]);
 
 describe(resolveScopes, () => {
 	test('preserves the identity of installation data in both resolution paths', () => {
@@ -75,7 +75,7 @@ describe(resolveScopes, () => {
 		expect.assertions(1);
 
 		const scope = scopeOf([{ source: HOOKS, texts: ['npx some-tool'], event: 'Stop' }]);
-		const reads = { [HOOKS]: [RULES] };
+		const reads = new Map([[HOOKS, [RULES]]]);
 		expect(resolved(scope, reads)).toMatchObject({
 			code: { events: new Map([['Stop', new Set([HOOKS, RULES])]]) },
 		});
@@ -92,7 +92,7 @@ describe(resolveScopes, () => {
 
 		const scope = scopeOf([{ ...command, source: HOOKS }], [ORDERS]);
 		const others = [GUARD, HOOKS, ORDERS].values().filter(program => program !== file);
-		const reads = Object.fromEntries(others.map(program => [program, []]));
+		const reads = new Map(others.map(program => [program, []]));
 		expect(() => resolved(scope, reads)).toThrow(`\n- \`${file}\`: `);
 	});
 
@@ -106,7 +106,7 @@ describe(resolveScopes, () => {
 });
 
 /** The scope of one harness. */
-function resolved(scope: PluginScope, declared?: PluginReads) {
+function resolved(scope: PluginScope, declared?: DeclaredReads) {
 	const files = new Map(PATHS.map(path => [path, new Uint8Array()]));
 	return resolveScopes({ name: 'probe', files }, new Map([['claude', scope]]), declared).get(
 		'claude',

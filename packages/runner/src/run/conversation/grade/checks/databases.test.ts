@@ -22,7 +22,7 @@ test('checks share read-only handles to the stored files in the order of the Ser
 		server: {
 			id,
 			database: new ServerDatabase(),
-			schema: {},
+			schema: new Map<string, unknown>(),
 			tools: [],
 			listing: [],
 			digest: '',

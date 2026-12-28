@@ -1,3 +1,4 @@
+import { dictionary } from '@ascendo/adapter/dictionary';
 import { normalizePath } from '@ascendo/adapter/paths';
 import type { StartCommand } from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
@@ -77,7 +78,7 @@ function* startsOf(events: Events | null, source?: string) {
 		return;
 	}
 
-	for (const [event, groups] of Object.entries(events)) {
+	for (const [event, groups] of events) {
 		const start = isReported(event) ? { ...holder, event } : holder;
 		for (const { hooks } of groups) {
 			for (const hook of hooks) {
@@ -117,7 +118,7 @@ function hidesRoot(text: string) {
 }
 
 type Events = z.infer<typeof Events>;
-const Events = z.record(z.string(), z.array(z.looseObject({ hooks: z.array(z.unknown()) })));
+const Events = dictionary(z.array(z.looseObject({ hooks: z.array(z.unknown()) })));
 
 const HookFile = z.looseObject({
 	hooks: Events,

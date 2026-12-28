@@ -1,6 +1,7 @@
 import { assert, describe, expect, test } from 'vitest';
 
 import { MissingAdapterError } from './adapters.ts';
+import { WorldModule } from './parse/index.ts';
 import { ExcludedServerError, resolveWorld, ViewRowsError, WorldReferenceError } from './worlds.ts';
 
 const ISSUES = { kind: 'table' };
@@ -14,10 +15,13 @@ const database = {
 
 const tracker = {
 	id: 'tracker',
-	schema: { issues: ISSUES, search: SEARCH },
+	schema: new Map([
+		['issues', ISSUES],
+		['search', SEARCH],
+	]),
 	tools: [{ name: 'get_issue' }],
 };
-const MAIL = { id: 'mail', schema: {}, tools: [] };
+const MAIL = { id: 'mail', schema: new Map<string, unknown>(), tools: [] };
 
 const ALL = { suite: [tracker, MAIL], set: [tracker, MAIL] };
 const TRACKER = { suite: [tracker], set: [tracker] };
@@ -28,7 +32,7 @@ describe(resolveWorld, () => {
 
 		const [trackerStart, mailStart] = resolveWorld(
 			'Case a',
-			{ tracker: { rows: { issues: [{ id: 1, title: 'Crash' }] } } },
+			worldOf({ tracker: { rows: { issues: [{ id: 1, title: 'Crash' }] } } }),
 			ALL,
 			database,
 		);
@@ -48,8 +52,17 @@ describe(resolveWorld, () => {
 	test('gives no faults to a tool that is named like an inherited property', () => {
 		expect.assertions(1);
 
-		const server = { id: 'build', schema: {}, tools: [{ name: 'constructor' }] };
-		const [start] = resolveWorld('Case a', {}, { suite: [server], set: [server] }, database);
+		const server = {
+			id: 'build',
+			schema: new Map<string, unknown>(),
+			tools: [{ name: 'constructor' }],
+		};
+		const [start] = resolveWorld(
+			'Case a',
+			worldOf({}),
+			{ suite: [server], set: [server] },
+			database,
+		);
 		expect(start?.tools).toStrictEqual([{ tool: { name: 'constructor' }, faults: [] }]);
 	});
 
@@ -58,7 +71,7 @@ describe(resolveWorld, () => {
 
 		const starts = resolveWorld(
 			'Case a',
-			{},
+			worldOf({}),
 			{ suite: [tracker, MAIL], set: [MAIL] },
 			database,
 		);
@@ -72,7 +85,7 @@ describe(resolveWorld, () => {
 		expect(() =>
 			resolveWorld(
 				'Case a',
-				{ tracker: { faults: { get_issue: [] } } },
+				worldOf({ tracker: { faults: { get_issue: [] } } }),
 				{ suite: [tracker, MAIL], set: [MAIL] },
 				database,
 			),
@@ -82,20 +95,32 @@ describe(resolveWorld, () => {
 	test('rejects an unknown server, tool, or table', () => {
 		expect.assertions(3);
 
-		expect(() => resolveWorld('Case a', { calendar: {} }, TRACKER, database)).toThrow(
+		expect(() => resolveWorld('Case a', worldOf({ calendar: {} }), TRACKER, database)).toThrow(
 			WorldReferenceError,
 		);
 		expect(() =>
 			resolveWorld(
 				'Case a',
-				{ tracker: { faults: { delete_issue: [] } } },
+				worldOf({ tracker: { faults: { delete_issue: [] } } }),
 				TRACKER,
 				database,
 			),
 		).toThrow(WorldReferenceError);
 		expect(() =>
-			resolveWorld('Case a', { tracker: { rows: { labels: [] } } }, TRACKER, database),
+			resolveWorld(
+				'Case a',
+				worldOf({ tracker: { rows: { labels: [] } } }),
+				TRACKER,
+				database,
+			),
 		).toThrow(WorldReferenceError);
+	});
+
+	test('rejects an unknown table with the name of an inherited property', () => {
+		expect.assertions(1);
+
+		const world = worldOf({ tracker: { rows: { constructor: [] } } });
+		expect(() => resolveWorld('Case a', world, TRACKER, database)).toThrow(WorldReferenceError);
 	});
 
 	test('rejects rows for a view, which cannot take them', () => {
@@ -104,7 +129,7 @@ describe(resolveWorld, () => {
 		expect(() =>
 			resolveWorld(
 				'Case a',
-				{ tracker: { rows: { search: [{ id: 1 }] } } },
+				worldOf({ tracker: { rows: { search: [{ id: 1 }] } } }),
 				TRACKER,
 				database,
 			),
@@ -115,10 +140,20 @@ describe(resolveWorld, () => {
 		expect.assertions(1);
 
 		expect(() =>
-			resolveWorld('Case a', { tracker: { rows: { issues: [{ id: 1 }] } } }, TRACKER),
+			resolveWorld(
+				'Case a',
+				worldOf({ tracker: { rows: { issues: [{ id: 1 }] } } }),
+				TRACKER,
+			),
 		).toThrow(MissingAdapterError);
 	});
 });
+
+/** The World as its file exports it. */
+function worldOf(world: unknown) {
+	const { default: parsed } = WorldModule.parse({ default: world });
+	return parsed;
+}
 
 function seedIssues() {
 	throw new TypeError('Discovery inserts no rows.');

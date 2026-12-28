@@ -1,4 +1,3 @@
-import type { SchemaModule } from '@ascendo/core/database';
 import type { ToolServer } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
@@ -26,7 +25,8 @@ export interface Server extends DatabaseDefinition {
 	readonly database: ServerDatabase;
 	/** The MCP server name, which a plugin that declares the server names too. */
 	readonly id: string;
-	readonly schema: SchemaModule;
+	/** The exports of `+schema.ts` by name. */
+	readonly schema: ReadonlyMap<string, unknown>;
 	readonly tools: readonly NamedTool[];
 	readonly resources?: ResourceCatalog;
 }

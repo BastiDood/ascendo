@@ -58,7 +58,10 @@ export function startOf(
 		return { after: prompt.after };
 	}
 
-	const root: Writable<RootState> = { session: prompt.session, world: world ?? {} };
+	const root: Writable<RootState> = {
+		session: prompt.session,
+		world: world ?? new Map<string, never>(),
+	};
 	if (typeof workspace !== 'undefined') root.workspace = workspace;
 	return root;
 }

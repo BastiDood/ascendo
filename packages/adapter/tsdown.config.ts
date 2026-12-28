@@ -2,6 +2,7 @@ import { defineConfig } from 'tsdown';
 
 export default defineConfig({
 	entry: {
+		dictionary: 'src/dictionary.ts',
 		evidence: 'src/evidence.ts',
 		files: 'src/files.ts',
 		lines: 'src/lines/index.ts',

@@ -20,11 +20,14 @@ describe(closuresOf, () => {
 	test('gives a program itself, its files, and the reads of each program that it reaches', () => {
 		expect.assertions(1);
 
-		const reads = closuresOf(PROBE, {
-			'scripts/fetch.py': ['scripts/label.py'],
-			'scripts/label.py': ['data/'],
-			'skills/auto/SKILL.md': [],
-		});
+		const reads = closuresOf(
+			PROBE,
+			new Map([
+				['scripts/fetch.py', ['scripts/label.py']],
+				['scripts/label.py', ['data/']],
+				['skills/auto/SKILL.md', []],
+			]),
+		);
 		expect(sorted(reads)).toStrictEqual({
 			'scripts/fetch.py': [
 				'data/labels.json',
@@ -40,10 +43,13 @@ describe(closuresOf, () => {
 	test('ends for programs that read each other', () => {
 		expect.assertions(1);
 
-		const reads = closuresOf(PROBE, {
-			'scripts/fetch.py': ['scripts/label.py'],
-			'scripts/label.py': ['scripts/fetch.py'],
-		});
+		const reads = closuresOf(
+			PROBE,
+			new Map([
+				['scripts/fetch.py', ['scripts/label.py']],
+				['scripts/label.py', ['scripts/fetch.py']],
+			]),
+		);
 		expect(sorted(reads)).toStrictEqual({
 			'scripts/fetch.py': ['scripts/fetch.py', 'scripts/label.py'],
 			'scripts/label.py': ['scripts/fetch.py', 'scripts/label.py'],
@@ -51,17 +57,18 @@ describe(closuresOf, () => {
 	});
 
 	test.for([
-		['a program that is no file', { 'scripts/*.py': [] }, 'has no file `scripts/*.py`'],
-		['another letter case', { 'Scripts/label.py': [] }, 'has no file `Scripts/label.py`'],
-		['Markdown that holds no code', { 'SKILL.md': [] }, '`SKILL.md` runs nothing'],
+		['a program that is no file', ['scripts/*.py', []], 'has no file `scripts/*.py`'],
+		['another letter case', ['Scripts/label.py', []], 'has no file `Scripts/label.py`'],
+		['Markdown that holds no code', ['SKILL.md', []], '`SKILL.md` runs nothing'],
 		[
 			'a pattern without a file',
-			{ 'scripts/label.py': ['Data/'] },
+			['scripts/label.py', ['Data/']],
 			'The pattern `Data/` matches no file.',
 		],
-	] as const)('rejects %s', ([, declared, problem]) => {
+	] as const)('rejects %s', ([, entry, problem]) => {
 		expect.assertions(2);
 
+		const declared = new Map<string, readonly string[]>([entry]);
 		expect(() => closuresOf(PROBE, declared)).toThrow(DeclaredReadsError);
 		expect(() => closuresOf(PROBE, declared)).toThrow(problem);
 	});
