@@ -22,6 +22,8 @@ See [shell network access](./config.md#shell-network-access) for `allowedDomains
 
 ## Shell Environment
 
+Plugin hooks can inherit `ANTHROPIC_API_KEY` by default. Set `claude({ experimentalEnvScrubbing: true })` in `+config.ts` to strip the credential from subprocess environments for agent Sessions and Votes. Configure a separate Claude Judge on its own `claude()` call. Front matter cannot override this setting. Changing it leaves stored Runs and Votes eligible for reuse. On Linux the scrub can create empty files such as `.env` and `package.json` before the first prompt. Check for them when a Grader reports unexpected Workspace changes.
+
 Check executable discovery in the environment that starts `asc run` or `asc mcp`. Agent Sessions and Votes inherit `PATH` and use private home and temporary directories. Unix also passes through `SHELL` when set. Native Windows passes through `SystemRoot`, `ComSpec`, `PATHEXT`, and `CLAUDE_CODE_GIT_BASH_PATH`.
 
 - On Linux or WSL2, run `command -v bwrap` and `command -v socat` in that environment. The sandbox needs both. If either is missing, check the installation of `bubblewrap` and `socat` and the launcher's `PATH`.
