@@ -70,7 +70,10 @@ export const ComparedRoleSummary = z.strictObject({
 export type ConditionSummary = Readonly<z.infer<typeof ConditionSummary>>;
 const ConditionSummary = z.strictObject({
 	...Summary.shape,
+	/** Every Run that ended. The errored ones are neither completed nor blocked. */
 	finished: Count,
+	completed: Count,
+	blocked: Count,
 	interval: Interval.exactOptional(),
 });
 
@@ -95,8 +98,8 @@ const ConditionResult = z.strictObject({
 });
 
 export type Flag = Readonly<z.infer<typeof Flag>>;
-/** The Baseline mean score leaves the Plugin little room to improve. */
-const Flag = z.strictObject({ kind: z.literal('SATURATED'), baselineMean: Probability });
+/** Every Run of the Target passed in both Conditions. The Plugin has no room to improve it. */
+const Flag = z.strictObject({ kind: z.literal('SATURATED') });
 
 export type CaseSummary = Readonly<z.infer<typeof CaseSummary>>;
 const CaseSummary = z.strictObject({
@@ -118,45 +121,43 @@ export type Verdict = (typeof VERDICTS)[number];
 export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
 
 export type RoleMeasurement = Readonly<z.infer<typeof RoleMeasurement>>;
+/** What the Attempts of a Verdict measured. */
 const RoleMeasurement = z.strictObject({
-	subjectMean: Probability,
-	referenceMean: Probability,
-	estimate: z.number(),
+	/** Absent when no Run received its message. */
+	subjectMean: Probability.exactOptional(),
+	/** Absent when a Case has no Run on this side. A Canary needs no Baseline while it passes. */
+	referenceMean: Probability.exactOptional(),
+	/** Absent without one of the means. */
+	estimate: z.number().exactOptional(),
+	/** Every mean change that the evidence does not rule out. */
 	interval: Interval,
-	detectable: z.number().nonnegative(),
 });
 
-export type RoleVerdict = Readonly<z.infer<typeof RoleVerdict>>;
-export const RoleVerdict = z.strictObject({
-	test: z.enum(['superiority', 'non-inferiority', 'non-regression']),
+const JUDGED = {
 	margin: z.number(),
 	role: z.enum(ROLES),
 	cases: Count,
-	excluded: z.array(z.string()).readonly(),
-	/** Absent when no Case counts. */
+	/** The Attempts of each Case that the Verdict used. Every later one is left out. */
+	attempts: Count,
+	/** Absent without an Attempt. */
 	measured: RoleMeasurement.exactOptional(),
 	verdict: z.enum(VERDICTS),
+};
+
+export type RoleVerdict = Readonly<z.infer<typeof RoleVerdict>>;
+/** The Verdict of a Role against the Baseline Condition. */
+export const RoleVerdict = z.strictObject({
+	...JUDGED,
+	test: z.enum(['superiority', 'non-inferiority']),
+	/** A Canary regressed. Its loss is still proven to be below the margin. */
+	withinMargin: z.literal(true).exactOptional(),
 });
 
-export type WaveStop = Readonly<z.infer<typeof WaveStop>>;
-const WaveStop = z.discriminatedUnion('reason', [
-	z.strictObject({ runs: Count, reason: z.literal('reached') }),
-	z.strictObject({ runs: Count, reason: z.literal('fell-short'), needed: Count.exactOptional() }),
-	z.strictObject({ runs: Count, reason: z.literal('max-runs'), needed: Count }),
-	z.strictObject({ runs: Count, reason: z.literal('needs-cases') }),
-]);
-
-export type SizingReason = WaveStop['reason'];
-
-export type SizedVerdict = Readonly<z.infer<typeof SizedVerdict>>;
-export const SizedVerdict = z.strictObject({
-	...RoleVerdict.shape,
-	waves: WaveStop.exactOptional(),
-});
-
-export type Sizing = Readonly<z.infer<typeof Sizing>>;
-export const Sizing = z.strictObject({
-	firstWave: z.int().positive(),
-	maxRuns: z.int().positive(),
-	target: Probability,
+export type PinVerdict = Readonly<z.infer<typeof PinVerdict>>;
+/** The Verdict of a Role in one Condition against the pinned Runs of that Condition. */
+export const PinVerdict = z.strictObject({
+	...JUDGED,
+	test: z.literal('non-regression'),
+	/** The Cases that have fewer new Attempts since the Pin than the Verdict reads. */
+	excluded: z.array(z.string()).readonly(),
 });

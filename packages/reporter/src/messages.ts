@@ -1,5 +1,6 @@
 import type { NonEmptyTuple } from 'type-fest';
 
+import type { Role } from './role.ts';
 import type { AnsweredMessage, FinishedRun, RunRecord } from './schema.ts';
 import { knownTotal } from './totals.ts';
 
@@ -68,14 +69,16 @@ export function messageResult(run: RunRecord, index: number): MessageResult {
 }
 
 /**
- * An errored Session can have stopped before its Triggers and its Graders. It tells nothing about the
- * Case. A blocked Run is a failure of the agent.
+ * Whether the summaries count a Run. An errored Session can have stopped before its Triggers and its
+ * Graders. It tells nothing about the Case. A Blocked Target failed. A Blocked Canary never received its
+ * message. It tells nothing about what the Plugin did to the Case.
  */
-export function isCounted(status: FinishedRun['status']) {
+export function isCounted(status: FinishedRun['status'], role: Role) {
 	switch (status) {
 		case 'completed':
-		case 'blocked':
 			return true;
+		case 'blocked':
+			return role === 'target';
 		case 'errored':
 			return false;
 	}

@@ -8,9 +8,8 @@ import {
 	ComparedRoleSummary,
 	Count,
 	Probability,
+	PinVerdict,
 	RoleVerdict,
-	SizedVerdict,
-	Sizing,
 	Trigger,
 	TriggerReading,
 } from './summaries.ts';
@@ -34,6 +33,8 @@ export type Settings = Readonly<z.infer<typeof Settings>>;
 const Settings = z.strictObject({
 	concurrency: z.int().positive(),
 	votes: z.int().positive(),
+	/** The most Attempts of each Case in each Condition that `full` runs. */
+	maxRuns: z.int().positive(),
 	run: HarnessSettings,
 	judge: HarnessSettings,
 });
@@ -211,8 +212,8 @@ export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
 const FinishedRun = z.strictObject({
 	...Run,
 	/**
-	 * A failed Grader of an earlier message blocks the Run. It then counts as 0. No summary counts a
-	 * Run whose last Session errored.
+	 * A failed Grader of an earlier message blocks the Run. One of a Target then counts as 0. No summary
+	 * counts one of a Canary or a Run whose last Session errored.
 	 */
 	status: z.enum(['completed', 'blocked', 'errored']),
 	/** From the root Case on. A Run that ended early has no message of its own Case. */
@@ -288,6 +289,8 @@ const DECLARATION = z.strictObject({
 const EVIDENCE = {
 	...DECLARATION.shape,
 	runs: Count,
+	/** The Attempts that a stop or an Errored Run cut off. Any of them could have ended either way. */
+	interrupted: Count,
 	misses: z.array(Count).readonly(),
 	incomplete: z.array(Count).readonly(),
 	unavailable: z.array(Count).readonly(),
@@ -455,11 +458,14 @@ const PinComparison = z.strictObject({
 			.strictObject({
 				...PinTally.shape,
 				details: PluginDetails.exactOptional(),
+				/** The finished Runs of each Condition that did not end with a pinned Session. */
+				fresh: z.record(z.enum(CONDITIONS), Count),
 			})
 			.check(checkTally),
 	),
-	baseline: z.array(RoleVerdict).readonly(),
-	plugin: z.array(RoleVerdict).readonly(),
+	/** A Role is absent when the Pin has no Run of its Cases in the Condition. */
+	baseline: z.array(PinVerdict).readonly(),
+	plugin: z.array(PinVerdict).readonly(),
 });
 export function checkTally({
 	value,
@@ -476,7 +482,7 @@ export function checkTally({
 }
 
 /** The current saved report format. */
-export const REPORT_VERSION = 10;
+export const REPORT_VERSION = 11;
 
 export type Mode = z.infer<typeof Mode>;
 const Mode = z.enum(['lite', 'full']);
@@ -494,14 +500,15 @@ export const ReportSchema = z
 		versions: HarnessVersions,
 		stale: z.array(StaleRuns).readonly(),
 		confidence: Probability,
-		power: Probability,
 		stopped: Stop.exactOptional(),
 		runs: z.array(RunRecord).readonly(),
 		cost: CostTotals,
 		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),
 		roles: z.array(ComparedRoleSummary).readonly(),
-		verdicts: z.array(SizedVerdict).readonly(),
-		sizing: Sizing,
+		/** Empty when a Run errored. */
+		verdicts: z.array(RoleVerdict).readonly(),
+		/** The most Attempts of each Case in each Condition that the Mode allows. */
+		attemptLimit: z.int().positive(),
 		inputs: PinInputs,
 		pin: PinComparison.exactOptional(),
 		pinConflict: PinConflict.exactOptional(),

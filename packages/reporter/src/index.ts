@@ -11,13 +11,20 @@ export {
 export { CONDITIONS, conditionLabel, type Condition } from './condition.ts';
 export {
 	graderComparisons,
-	passDrops,
 	pluginReadings,
 	type GraderChange,
 	type GraderComparison,
-	type PassDrop,
 	type PluginReading,
 } from './diagnostics.ts';
+export { isRepeated, scoreDrops, type Reached, type ScoreDrop, type ScorePair } from './drops.ts';
+export {
+	erroredText,
+	missingVerdictText,
+	progressOf,
+	type ErroredRuns,
+	type VerdictLimits,
+	type VerdictProgress,
+} from './verdicts.ts';
 export {
 	absoluteEvidence,
 	commandOutcome,
@@ -98,16 +105,13 @@ export {
 	type MeasuredSummary,
 	type RoleMeasurement,
 	type RoleSummary,
+	type PinVerdict,
 	type RoleVerdict,
-	type SizedVerdict,
-	type Sizing,
-	type SizingReason,
 	type Summary,
 	type SuiteSummary,
 	type TriggerCount,
 	type TriggerReading,
 	type Verdict,
-	type WaveStop,
 } from './summaries.ts';
 export {
 	disclosureText,

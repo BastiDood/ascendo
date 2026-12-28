@@ -1,6 +1,6 @@
 import type { Merge, Writable } from 'type-fest';
 
-import { type Condition, CONDITIONS } from './condition.ts';
+import { CONDITIONS, type Condition } from './condition.ts';
 import { triggerName } from './labels.ts';
 import { difference, rate, type PassCount } from './rates.ts';
 import {
@@ -61,6 +61,11 @@ export interface GraderComparison extends GraderMetrics {
 	readonly baseline?: MeasuredGrader;
 	readonly plugin?: MeasuredGrader;
 	readonly pinned?: GraderMetrics;
+	/**
+	 * The current samples as a comparison with the Pin reads them. A Condition without a new Run did
+	 * not change. Its pinned sample takes the place.
+	 */
+	readonly compared?: GraderMetrics;
 	readonly sincePin?: Partial<Readonly<Record<Condition, GraderChange>>>;
 	readonly effectChange?: EffectChange;
 }
@@ -72,7 +77,7 @@ interface ComparisonBuilder extends Writable<GraderComparison> {
 /** Match Graders within one Case. Either Condition can lack Counted Runs. */
 export function graderComparisons(
 	entry: Pick<ReportedCase, 'id' | 'baseline' | 'plugin' | 'enforcement'>,
-	pin?: Pick<PinComparison, 'graders'>,
+	pin?: Pick<PinComparison, 'graders' | 'cases'>,
 ) {
 	const rows = new Map<string, ComparisonBuilder>();
 	for (const condition of CONDITIONS) {
@@ -116,7 +121,13 @@ export function graderComparisons(
 				if (typeof unavailable !== 'undefined') sample.unavailable = unavailable;
 				row.pinned = { ...row.pinned, [condition]: sample };
 
-				const change = graderChange(sample, row[condition]);
+				const isHeld = pin?.cases[entry.id]?.fresh[condition] === 0;
+				const current = row[condition];
+				if (typeof current === 'undefined') continue;
+
+				const compared = isHeld ? sample : current;
+				row.compared = { ...row.compared, [condition]: compared };
+				const change = graderChange(sample, compared);
 				if (typeof change !== 'undefined') {
 					row.sincePin = { ...row.sincePin, [condition]: change.metrics };
 				}
@@ -134,14 +145,17 @@ export function graderComparisons(
 		if (typeof previous === 'undefined') continue;
 		row.pinned = { ...row.pinned, change: previous.metrics };
 
-		if (typeof current === 'undefined') continue;
+		const { baseline, plugin } = row.compared ?? {};
+		const compared = graderChange(baseline, plugin);
+		if (typeof compared === 'undefined') continue;
 
-		const { value: passRateChange } = difference(current.exact, previous.exact);
+		row.compared = { ...row.compared, change: compared.metrics };
+		const { value: passRateChange } = difference(compared.exact, previous.exact);
 		row.effectChange = {
 			from: previous.metrics,
-			to: current.metrics,
+			to: compared.metrics,
 			passRateChange,
-			meanChange: current.metrics.meanChange - previous.metrics.meanChange,
+			meanChange: compared.metrics.meanChange - previous.metrics.meanChange,
 		};
 	}
 
@@ -156,55 +170,6 @@ function graderChange(from: GraderSample | undefined, to: GraderSample | undefin
 		exact,
 		metrics: { meanChange: to.mean - from.mean, passRateChange: exact.value },
 	};
-}
-
-export interface PassDrop {
-	readonly id: string;
-	readonly reference: 'Baseline' | 'Pin';
-	readonly from: PassCount;
-	readonly to: PassCount;
-	readonly change: number;
-	readonly lostMajority: boolean;
-}
-
-/** Observed drops among Counted Runs. Losing a passing majority takes priority over size. */
-export function passDrops({
-	cases,
-	pin,
-}: {
-	readonly cases: readonly ComparedCaseSummary[];
-	readonly pin?: Pick<PinComparison, 'cases'>;
-}) {
-	const drops: PassDrop[] = [];
-	for (const { id, baseline, plugin } of cases) {
-		const { passes, runs } = plugin.summary;
-		if (runs === 0) continue;
-
-		const pinned = pin?.cases[id];
-		const references: [PassDrop['reference'], PassCount][] = [];
-		if (typeof pinned?.details !== 'undefined') {
-			references.push(['Pin', { passes: pinned.details.passes, runs: pinned.runs }]);
-		}
-		references.push([
-			'Baseline',
-			{ passes: baseline.summary.passes, runs: baseline.summary.runs },
-		]);
-
-		const rate = passes / runs;
-		const to = { passes, runs };
-		for (const [reference, from] of references) {
-			if (from.runs === 0) continue;
-
-			const change = rate - from.passes / from.runs;
-			if (change >= 0) continue;
-
-			const lostMajority = from.passes * 2 > from.runs && passes * 2 <= runs;
-			drops.push({ id, reference, from, to, change, lostMajority });
-		}
-	}
-	return drops.sort(({ lostMajority: a, change: first }, { lostMajority: b, change: second }) =>
-		a === b ? first - second : Number(b) - Number(a),
-	);
 }
 
 interface LabeledTrigger extends TriggerCount {
@@ -233,7 +198,7 @@ export function pluginReadings(
 			reading(
 				'Pin',
 				// Every Run of a Pin finished without an error.
-				{ runs: pinned.runs, finished: pinned.runs },
+				{ finished: pinned.runs, completed: pinned.runs, blocked: 0 },
 				pinned.details.triggers,
 			),
 		);
@@ -243,7 +208,7 @@ export function pluginReadings(
 
 function reading(
 	source: PluginReading['source'],
-	{ runs, finished }: Pick<ConditionSummary, 'runs' | 'finished'>,
+	{ finished, completed, blocked }: Pick<ConditionSummary, 'finished' | 'completed' | 'blocked'>,
 	counts: TriggerReading,
 ) {
 	const triggers: PluginReading['triggers'][number][] = [];
@@ -260,7 +225,7 @@ function reading(
 		source,
 		runs: counts.runs,
 		finished,
-		errors: finished - runs,
+		errors: finished - completed - blocked,
 		triggers,
 	} satisfies PluginReading;
 }
