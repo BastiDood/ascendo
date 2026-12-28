@@ -10,7 +10,8 @@ description: Use when preparing and shipping an Ascendo release, including packa
 3. Order the bumped packages by depth, deepest first. The depth of a package is the length of its longest chain of `@ascendo/*` entries in `dependencies` and `peerDependencies` across the whole workspace. Break ties by name. This order puts `@ascendo/cli` first. Derive the release names:
    - The versions list each `name@version` in this order, such as `@ascendo/cli@1.0.0` and `@ascendo/core@0.2.0`.
    - The tag drops the `@ascendo/` scope and the `@` of each version. It joins the versions with `+`, such as `cli1.0.0+core0.2.0`.
-   - Use `Ascendo <cli-version>: <summary>` for the title. Use the version of `@ascendo/cli` for `<cli-version>`. Describe the main change in plain language so Users can tell what changed from the title alone.
+   - Use `Ascendo <cli-version>: <headline>` for the title. Use the version of `@ascendo/cli` for `<cli-version>` even when it stays the same.
+   - Write the headline as a short phrase in Title Case, usually two to five words. Name one main feature or benefit for Users. Avoid imperative phrasing and lists of changes.
    - Use `chore: bump versions for <core-version> release` for the version bump commit. Replace `<core-version>` with the version of `@ascendo/core` after the bumps.
 4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Follow its comments. Then finish the draft:
    - Compare it with every commit, public export, command, flag, MCP tool, configuration key, and report field that changed since the previous tag. Check each name against the code of both versions.
