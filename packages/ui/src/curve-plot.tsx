@@ -22,8 +22,6 @@ interface CurvePlotProps {
 	/** The axis of k. */
 	readonly x: Axis;
 	readonly xLabel: JSX.Element;
-	/** What explains the lines, beside the title. */
-	readonly legend?: JSX.Element;
 	readonly curves: readonly ConditionCurve[];
 }
 
@@ -51,7 +49,7 @@ const curve = tv({
  * A rate of each condition by k in one panel. Each line has its dots and its last rate beside its end.
  * A hover or a focus on a k opens a card with the rate of every line at it.
  */
-export function CurvePlot({ title, label, x, xLabel, legend, curves }: CurvePlotProps) {
+export function CurvePlot({ title, label, x, xLabel, curves }: CurvePlotProps) {
 	return (
 		<Panel
 			title={title}
@@ -60,7 +58,6 @@ export function CurvePlot({ title, label, x, xLabel, legend, curves }: CurvePlot
 			y={RATE}
 			xLabel={xLabel}
 			endLabels
-			legend={legend}
 			marks={scales => <CurveMarks scales={scales} curves={curves} />}
 			columns={columnsOf(curves)}
 		/>

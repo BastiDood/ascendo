@@ -7,10 +7,12 @@ import {
 	formatRate,
 } from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
+import { For, Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 
 import { axisOf } from './axis.ts';
 import { changeText } from './charts.tsx';
-import { Panel } from './plot.tsx';
+import { Panel, PANEL_GRID } from './plot.tsx';
 
 /** Leave space for the dot at each horizontal edge and the quadrant labels above and below. */
 const HORIZONTAL_HEADROOM = 1.15;
@@ -21,10 +23,56 @@ const signed = new Intl.NumberFormat('en-US', {
 	maximumFractionDigits: 3,
 });
 
-type Measure = 'Cost' | 'Tokens' | 'Duration' | 'Turns';
+type Measure = (typeof MEASURES)[number];
+export const MEASURES = ['Cost', 'Tokens', 'Duration', 'Turns'] as const;
+
+interface ShiftView {
+	readonly measure: Measure;
+	readonly shifts: readonly CaseShift[];
+}
+
+/** Each Role selects its own measure without a script. */
+export function ShiftPlots({ role, views }: { role: string; views: readonly ShiftView[] }) {
+	const initial = views[0]?.measure;
+	return (
+		<div class={cn(PANEL_GRID, 'group/shift pr-3')}>
+			<Show when={views.length > 1}>
+				<fieldset
+					aria-label="Compare Mean Score by"
+					class="col-start-3 flex min-w-0 flex-wrap justify-center justify-self-center gap-0.5 rounded-md bg-muted p-0.5"
+				>
+					<For each={views}>
+						{view => (
+							<label class="relative cursor-pointer rounded-sm px-2 py-1 text-center text-muted-foreground @max-[18rem]:px-1 has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+								<input
+									type="radio"
+									name={`shift-${role}`}
+									value={view.measure}
+									checked={view.measure === initial}
+									class="absolute inset-0 size-full cursor-pointer opacity-0"
+								/>
+								{view.measure}
+							</label>
+						)}
+					</For>
+				</fieldset>
+			</Show>
+			<For each={views}>
+				{view => (
+					<div
+						data-measure={view.measure}
+						class="contents [&>figure]:col-span-full [&>figure]:grid-cols-subgrid [&>figure]:pr-0 [&>figure]:[container-type:normal] group-has-[input[value=Cost]:checked]/shift:[&:not([data-measure=Cost])]:hidden group-has-[input[value=Tokens]:checked]/shift:[&:not([data-measure=Tokens])]:hidden group-has-[input[value=Duration]:checked]/shift:[&:not([data-measure=Duration])]:hidden group-has-[input[value=Turns]:checked]/shift:[&:not([data-measure=Turns])]:hidden"
+					>
+						<ShiftPlot {...view} />
+					</div>
+				)}
+			</For>
+		</div>
+	);
+}
 
 /** One dot per Case. Right means more per Attempt. Up means a higher Mean Score. */
-export function ShiftPlot({ shifts, measure }: { shifts: readonly CaseShift[]; measure: Measure }) {
+export function ShiftPlot({ shifts, measure }: ShiftView) {
 	const scale = scaleOf(measure);
 	const { minimum, change, less, more } = scale;
 	const changes = shifts.map(shift => ({
@@ -46,7 +94,6 @@ export function ShiftPlot({ shifts, measure }: { shifts: readonly CaseShift[]; m
 	const y = axisOf({ min: -score, max: score, count: 4, format: formatChange });
 	return (
 		<Panel
-			title={`Score and ${measure} by Case`}
 			label={`Change in mean score and mean ${measure.toLowerCase()} per attempt from baseline to plugin for each case.`}
 			x={x}
 			y={y}

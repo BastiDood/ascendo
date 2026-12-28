@@ -10,10 +10,8 @@ export interface Scales {
 	readonly y: (value: number) => number;
 }
 
-const panelStyle = tv({
-	base: '@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs',
-	variants: { endLabels: { true: 'pr-10', false: 'pr-3' } },
-});
+export const PANEL_GRID =
+	'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs';
 
 const gridLine = tv({
 	variants: {
@@ -38,8 +36,6 @@ interface PanelProps {
 	readonly endLabels?: true;
 	/** A tick of either axis that marks no change gets a stronger line. */
 	readonly zero?: true;
-	/** What explains the marks, beside the title. */
-	readonly legend?: JSX.Element;
 	/** The marks, which sit at their values on the scales. */
 	readonly marks: (scales: Scales) => JSX.Element;
 	/** The marks of a scatter plot, each of which a hover or a focus explains in a card of its own. */
@@ -81,7 +77,6 @@ export function Panel({
 	yLabel,
 	endLabels,
 	zero,
-	legend,
 	marks,
 	points,
 	columns,
@@ -93,11 +88,12 @@ export function Panel({
 	} satisfies Scales;
 	const rows = y.ticks.toReversed();
 	return (
-		<figure aria-label={label} class={panelStyle({ endLabels: endLabels === true })}>
+		<figure aria-label={label} class={cn(PANEL_GRID, endLabels === true ? 'pr-10' : 'pr-3')}>
 			<Show when={typeof title !== 'undefined'}>
-				<figcaption class="col-start-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-					<h3 class="flex items-baseline gap-2 text-sm font-medium">{title}</h3>
-					{legend}
+				<figcaption class="col-start-3">
+					<h3 class="flex items-baseline justify-center gap-2 text-sm font-medium">
+						{title}
+					</h3>
 				</figcaption>
 			</Show>
 			<span class="col-start-1 flex rotate-180 items-center justify-center text-muted-foreground [writing-mode:vertical-rl]">

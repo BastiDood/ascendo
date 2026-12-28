@@ -1,8 +1,6 @@
-import type { CaseShift } from '@ascendo/ui/shift-plot.tsx';
+import { MEASURES, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
 
 import type { CaseRow } from './runs.ts';
-
-const MEASURES = ['Cost', 'Tokens', 'Duration', 'Turns'] as const;
 
 export type ShiftViews = ReturnType<typeof shiftsOf>;
 
