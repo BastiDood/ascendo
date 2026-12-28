@@ -130,7 +130,7 @@ export function CaseList({ report }: { report: Report }) {
 
 	const columns = new Set<CaseColumn>();
 	for (const {
-		row: { summary, costs, runs, baseline },
+		row: { summary, means, runs, baseline },
 		findings,
 		requirements,
 		graders,
@@ -140,7 +140,7 @@ export function CaseList({ report }: { report: Report }) {
 		if (summary.plugin.summary.runs > 0 || summary.baseline.summary.runs > 0) {
 			columns.add('measured');
 		}
-		if (costs.from !== null || costs.to !== null) columns.add('cost');
+		if (baseline.means.Cost !== null || means.Cost !== null) columns.add('cost');
 		if (runs.length + baseline.runs.length > 0) columns.add('runs');
 		if (graders.length > 0) columns.add('graders');
 		if (triggerRows.length > 0) columns.add('triggers');
@@ -402,7 +402,7 @@ function CaseLine({
 			<Show when={columns.has('cost')}>
 				<div class={metric({ kind: 'cost' })}>
 					<span class={LABEL}>Cost</span>
-					<CostShift {...row.costs} />
+					<CostShift from={row.baseline.means.Cost} to={row.means.Cost} />
 				</div>
 			</Show>
 			<Show when={columns.has('measured')}>

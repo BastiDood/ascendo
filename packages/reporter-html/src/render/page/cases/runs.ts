@@ -1,13 +1,14 @@
 import { conditionLabel, type Report, type ReportedCase, type RunRecord } from '@ascendo/reporter';
 
-import { meanCostOf } from './cost.ts';
+import { meansOf, type AttemptMeans } from './means.ts';
 
 /** A case with its plugin runs and its baseline. */
 export interface CaseRow {
-	readonly costs: { readonly from: number | null; readonly to: number | null };
+	readonly means: AttemptMeans;
 	readonly summary: ReportedCase;
 	readonly runs: readonly RunRecord[];
 	readonly baseline: {
+		readonly means: AttemptMeans;
 		readonly result: ReportedCase['plugin'];
 		readonly runs: readonly RunRecord[];
 	};
@@ -28,9 +29,9 @@ export function rowsOf({ runs, cases }: Report) {
 
 	return byCase.values().map<CaseRow>(({ summary, plugin, baseline }) => ({
 		summary,
-		costs: { from: meanCostOf(baseline), to: meanCostOf(plugin) },
+		means: meansOf(plugin),
 		runs: plugin,
-		baseline: { result: summary.baseline, runs: baseline },
+		baseline: { result: summary.baseline, means: meansOf(baseline), runs: baseline },
 	}));
 }
 
