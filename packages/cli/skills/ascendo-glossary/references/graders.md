@@ -51,13 +51,13 @@ For `plugin.maxFailureRate`, `failures` must be from zero through `per`. This re
 
 Suppose three of five Attempts pass, one fails, and one lacks evidence. The pass rate can be 60% through 80%. `{ passes: 3, per: 5 }` passes. `{ passes: 4, per: 5 }` is unresolved. `{ passes: 5, per: 5 }` fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a Blocked Run for every Grader of its Case. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
 
-### How often will a limit block the Suite?
+### Probability of a Blocked Suite
 
 Before applying one limit to a whole Suite, consider how often a single breach could stop the command. Even a rare breach has many chances to occur.
 
 Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case has three Plugin Runs and allows one miss. A Role that stops after one Attempt gives each Case a single Run. One miss then breaches the limit. The chance that at least one of the 100 Cases breaches is $1 - 0.95^{100}$ or 99.4%. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
 
-**One Case:** two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three Runs. That gives three possible orders. With three misses, there is only one order.
+Start with one Case. Two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three Runs. That gives three possible orders. With three misses, there is only one order. Write $P$ for the probability of an event.
 
 $$
 \begin{aligned}
@@ -66,13 +66,13 @@ P(\text{three misses}) &= (0.05)^3 = 0.000125
 \end{aligned}
 $$
 
-These outcomes cannot occur together. Add their probabilities to get the chance of a breach in one Case.
+These outcomes cannot occur together. Add their probabilities to get the chance $p$ of a breach in one Case.
 
 $$
 p = 0.007125 + 0.000125 = 0.00725 = 0.725\%
 $$
 
-**The whole Suite:** one Case stays within the limit with probability $1 - p = 0.99275$. For all 100 independent Cases to stay within the limit, multiply that probability by itself 100 times. Subtract the result from 1 to count every outcome with at least one breach.
+Now take the whole Suite. One Case stays within the limit with probability $1 - p = 0.99275$. For all 100 independent Cases to stay within the limit, multiply that probability by itself 100 times. Subtract the result from 1 to count every outcome with at least one breach.
 
 $$
 P(\text{at least one breach}) = 1 - (0.99275)^{100} \approx 51.7\%

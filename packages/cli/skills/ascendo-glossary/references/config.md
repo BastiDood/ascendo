@@ -133,7 +133,7 @@ export default {
 } satisfies Config;
 ```
 
-### Which Cases Rerun
+### Rerun Conditions
 
 An edit to an Always-Loaded File repeats the Plugin Runs of every Case that loads the plugin. Changing the set of files a declaration covers does the same. For other edits, check how a Run could have reached the file.
 

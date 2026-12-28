@@ -10,7 +10,7 @@ A Case with `after` answers the reply of another Case. One Attempt sends each me
 4. **Share a beginning between branches.** Let "Yes" and "No" both name the same Case in `after`. Do not copy the first message into a second Case. Two Cases with the same messages and start state measure the same thing twice. Merge them and put all the Graders on one Case.
 5. **Write follow-ups that fit any reasonable reply.** The next message is fixed text. "Yes, refund it" fits several wordings of the question. A message that must adapt to what the agent wrote cannot be tested this way.
 
-## Decide Which Graders Block
+## Choose the Blocking Graders
 
 `blockOnFailure: true` says that no later message makes sense when the Grader scores below 1. The Attempt then ends there for every later Case. Their Runs are **Blocked**. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run` with exit code 3.
 

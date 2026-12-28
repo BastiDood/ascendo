@@ -1,4 +1,4 @@
-# Map What a Program Reads
+# Map the Reads of a Program
 
 Use `dangerouslyDeclaredReads` in `+config.ts` when frequent edits cause expensive reruns. A declaration takes work to maintain. Ascendo trusts it even when the program changes. If you cannot account for every possible read, keep the default.
 

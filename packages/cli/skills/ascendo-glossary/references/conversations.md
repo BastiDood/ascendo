@@ -16,7 +16,7 @@ A Case can answer the reply of another Case. Set `after` to the ID of that Case:
 
 For when to use `after` and `blockOnFailure`, see `Skill(ascendo-eval-suite-designs)`.
 
-## What an Attempt Does
+## Steps of an Attempt
 
 One Attempt sends each message of the Conversation at most once. Every Case after a reply continues that same reply. Two Attempts never share a reply. With three Attempts, `refund/ask` and `refund/yes` as Targets start up to 12 Sessions: two messages, three Attempts, and two Conditions.
 
@@ -30,7 +30,7 @@ After each earlier reply, Ascendo runs only the Graders of that Case with `block
 
 An Unavailable check blocks too. The Graders of the Case count as Unavailable in a Blocked Run. [Grader requirements](./graders.md) on them can then stay Unresolved. A Blocked Plugin Run also fails `asc run`. A Blocked Baseline Run does not. A failed Grader without `blockOnFailure` never stops a Conversation.
 
-## What an Edit Reruns
+## Reruns after an Edit
 
 Ascendo keeps every reply. After an edit, each Attempt resumes at the first message that the edit affects:
 

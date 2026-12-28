@@ -19,7 +19,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 | `asc pin list`                 | `ascendo:list_pins`       |
 | `asc pin set`                  | `ascendo:set_pin`         |
 | `asc clean <cleanup>`          | `ascendo:clean_artifacts` |
-| None                           | `ascendo:open_report`     |
+|                                | `ascendo:open_report`     |
 
 ## Terms
 

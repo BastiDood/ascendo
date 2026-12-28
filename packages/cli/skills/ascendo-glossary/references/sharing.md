@@ -2,7 +2,7 @@
 
 A Run costs money. A team that shares its stored Runs pays for each one only once. A teammate also sees why a Run failed without repeating it.
 
-## How Sharing Works
+## Sharing
 
 1. `asc sync --share <level>` writes `.ascendo/.gitignore`. The level decides which files Git ignores.
 2. The author commits `.ascendo/` with the change that they evaluated.
@@ -10,7 +10,7 @@ A Run costs money. A team that shares its stored Runs pays for each one only onc
 
 Put the command into the `prepare` script of `package.json`. Every install then writes the same level on every machine. A plain `asc sync` resets the level to `transcripts`.
 
-## What Each Level Adds
+## Levels
 
 Each level also commits the files of the levels above it.
 
@@ -44,7 +44,7 @@ Git keeps every Run that a commit ever held. Deleting a Run later shrinks the ch
 4. Commit `.ascendo/` once with the change.
 5. Prefer a squash merge. It drops the versions of the cache between the first and the last commit.
 
-## What Stays on Each Machine
+## Local Files
 
 These files are useless or incomplete elsewhere:
 

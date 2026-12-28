@@ -14,7 +14,7 @@ Each ratio uses safe integer fields and a positive `per`. The first comparison a
 
 Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. A Role can stop after one Attempt. One failure is then a failure rate of 100%.
 
-These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. Let N be the number of Attempts of the Condition. With P known Passes and U Unresolved outcomes, use the range from P/N through (P+U)/N. U includes the Attempts that a stop or an Errored Run cut off. The finding of a Plugin requirement reports their number in `interrupted`. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, or caching.
+These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. Let $n$ be the number of Attempts of the Condition, $a$ the number of known Passes, and $u$ the number of Unresolved outcomes. The pass rate lies between $a/n$ and $(a+u)/n$. The Unresolved outcomes include the Attempts that a stop or an Errored Run cut off. The finding of a Plugin requirement reports their number in `interrupted`. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, or caching.
 
 Changing only an enforcement value can reuse cached Grader evidence. Regrade cached evidence when the Grader logic or relevant inputs changed. A fresh independent validation may be needed to calibrate a threshold. Reused Runs are not independent evidence.
 
@@ -25,7 +25,7 @@ Ascendo compares each Case with itself: its Run Score with the plugin minus its 
 | Verdict        | Role     | Meaning                                                           |
 | -------------- | -------- | ----------------------------------------------------------------- |
 | `IMPROVED`     | `target` | The plugin raised the mean score.                                 |
-| `SUSTAINED`    | `canary` | The mean loss is below the margin of $\delta = 0.1$.              |
+| `SUSTAINED`    | `canary` | The mean loss is below the margin $\delta$ of 0.1.                |
 | `REGRESSED`    | both     | The plugin lowered the mean score.                                |
 | `INCONCLUSIVE` | both     | The Attempts prove none of these. It is no evidence of no effect. |
 
@@ -35,13 +35,20 @@ A report has no Verdict when a Run errored.
 
 The Runs of one Conversation in one Attempt share replies. They count as one result. For Conversation $g$ with $n_g$ Cases of the Role, let $c_g$ be the mean change of these Cases. Every Case counts equally. A longer Conversation thus weighs more.
 
-The evidence that the mean change lies above a bound $m$ is a weighted mean of products. Each product takes one stake $s$ and one factor for each result:
+The evidence compares the mean change with a bound $m$. These symbols describe it:
 
-$$E = \sum_s q_s \prod_g F_g \qquad F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d}$$
+- $s$ is a stake. It is the part that a product bets on each result.
+- $q_s$ is the share of the evidence that starts on stake $s$.
+- $x_g$ is the result of Conversation $g$. It is $\frac{c_g - m}{1 + m}$ in the evidence $E_{>m}$ that the change lies above $m$. It is $\frac{m - c_g}{1 - m}$ in the evidence $E_{<m}$ that it lies below $m$.
+- $B$ is the mean of the two largest $n_g$ of the Role.
+- $b_g = \max(B, n_g)$ is the base of Conversation $g$.
+- $d$ is the mean of all $b_g$.
+- $F_g$ is the factor of Conversation $g$ for one stake.
+- $E$ is the evidence in one direction.
 
-- $x_g = \frac{c_g - m}{1 + m}$ in $E_{>m}$ and $x_g = \frac{m - c_g}{1 - m}$ in $E_{<m}$
-- $b_g = \max(B, n_g)$, where $B$ is the mean of the two largest $n_g$ of the Role
-- $d$ is the mean of all $b_g$
+$$F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d} \qquad E = \sum_s q_s \prod_g F_g$$
+
+The product runs over every Conversation of every Attempt.
 
 With Conversations of one size, $F_g = 1 + s \, x_g$.
 
@@ -87,7 +94,7 @@ As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37
 
 `SATURATED` marks a Target whose Runs all pass in both Conditions. A Blocked or an Errored Run prevents it. It changes no Verdict and no exit code.
 
-## What Helps an Undecided Role
+## Undecided Roles
 
 More Root Cases help more than more Attempts. An Attempt repeats the same questions. A Root Case adds a new one. A flaky Canary removes more evidence than several passing ones add.
 
@@ -123,18 +130,18 @@ Both Roles use $\delta = 0.1$. The pinned mean is itself a measurement of a few 
 
 Ascendo reuses the stored Plugin Runs of a Case when none of their Sessions used the plugin file that you edited. These Runs say nothing about your edit. A new Run could use it and behave differently. Take a Case whose Sessions use the file with probability $p$ and that has $N$ stored Attempts. None of them used it with probability $(1 - p)^N$. The pass rate of the reused Case is then off by $(1 - p)^N \cdot p \cdot |q_{\text{skip}} - q_{\text{new}}|$. Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the file and $q_{\text{new}}$ that of the Runs that use the edited file. The worst case over $p$:
 
-| N Attempts | 1    | 2    | 3     | 4    | 5    |
-| ---------- | ---- | ---- | ----- | ---- | ---- |
-| max bias   | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 |
+| $N$ Attempts | 1    | 2    | 3     | 4    | 5    |
+| ------------ | ---- | ---- | ----- | ---- | ---- |
+| Max Bias     | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 |
 
 A Role stops at its first Verdict. Many Cases therefore hold only one or two Attempts. A skill, agent, or file that a Case declares in `triggers` has no such bias. Its edit always reruns the Case. Ascendo cannot tell which other file a Run could have read. Declaring it is up to the author of the Case.
 
 ## Judge Votes
 
-Let $n$ be the odd number of votes of a Judge. Let $e$ be the chance that a single vote is wrong. If votes err independently, the majority fails when more than half of them err:
+Let $n$ be the odd number of votes of a Judge, $e$ the chance that a single vote is wrong, and $j$ a number of wrong votes. If votes err independently, the majority fails when more than half of them err:
 
 $$
-P(\text{majority wrong}) = \sum_{k = (n + 1) / 2}^{n} \binom{n}{k} e^k (1 - e)^{n - k}
+\Pr(\text{majority wrong}) = \sum_{j = (n + 1) / 2}^{n} \binom{n}{j} e^j (1 - e)^{n - j}
 $$
 
 For $n = 3$ this is $3e^2 - 2e^3$. For $e = 0.1$ it is 0.028 with 3 votes and 0.0086 with 5 votes.

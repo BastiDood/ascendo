@@ -24,7 +24,7 @@ Repeated edits can overfit a skill to familiar Cases. Its scores can rise while 
 
 If you need fresh Plugin Runs for selected Cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their Case globs. Each Attempt starts over at the first message. Cases that share an earlier message with a selected Case get new Sessions too.
 
-## Keep What a Run Read Visible
+## Keep File Reads Visible
 
 Start with the report. For a Pessimized Run, check the reason and any prompt, tool call, or output that caused it. For a Disclosed Run, check the declaration that Ascendo trusted. A Disclosure can name just the plugin when code can run without a tool call.
 
