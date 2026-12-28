@@ -4,17 +4,21 @@ import {
 	policyLabel,
 	comparisonReason,
 	absoluteEvidence,
+	conditionLabel,
+	CONDITIONS,
+	isRepeated,
 	type ComparisonDecision,
 	type GraderComparison,
 	type RunRecord,
 	triggerName,
 	type PluginReading,
-	type PassDrop,
+	type ScoreDrop,
 	type ReportedCase,
 	type Finding as Requirement,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { FACET_ROW } from '@ascendo/ui/facet.tsx';
+import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, TriggerBadge } from '@ascendo/ui/trigger.tsx';
@@ -38,7 +42,7 @@ import {
 
 import { EvidencePills } from './evidence.tsx';
 import { Metric } from './graders.tsx';
-import { changeSample, passSample, type MetricSample } from './metrics.ts';
+import { changeSample, passSample, scoreSample, type MetricSample } from './metrics.ts';
 
 const CRITICAL_RANK = 0;
 const ELEVATED_RANK = 1;
@@ -66,14 +70,14 @@ const UNRESOLVED_FINDING = {
 	label: 'Unresolved Evidence',
 	icon: UNRESOLVED,
 } as const;
-const MAJORITY_FINDING = {
+const REPEATED_FINDING = {
 	severity: ELEVATED_RANK,
-	label: 'Lost Majority',
+	label: 'Repeated Drop',
 	icon: cn('icon-[lucide--trending-down]', ELEVATED_CAUTION),
 } as const;
 const DROP_FINDING = {
 	severity: WARNING_RANK,
-	label: 'Pass Rate Drop',
+	label: 'Score Drop',
 	icon: 'icon-[lucide--arrow-down-right] text-caution',
 } as const;
 const UNEXPECTED_FINDING = {
@@ -91,7 +95,7 @@ export const DIAGNOSTIC_KEY = [
 	BLOCKED_FINDING,
 	ERRORS_FINDING,
 	UNRESOLVED_FINDING,
-	MAJORITY_FINDING,
+	REPEATED_FINDING,
 	DROP_FINDING,
 	UNEXPECTED_FINDING,
 	SATURATED_FINDING,
@@ -115,6 +119,8 @@ export interface Finding {
 	readonly icon: string;
 	readonly count?: string | number;
 	readonly requirements?: boolean;
+	/** What a hover says besides the label. */
+	readonly title?: string;
 	readonly children?: JSX.Element;
 }
 
@@ -125,14 +131,20 @@ export function diagnosticsOf(
 		flags,
 		triggers,
 		plugin: {
-			summary: { runs },
+			summary: { runs, passes },
 		},
 		baseline: {
-			summary: { finished, runs: counted },
+			summary: {
+				finished,
+				completed,
+				blocked: baselineBlocked,
+				passes: baselinePasses,
+				runs: baselineRuns,
+			},
 		},
 	}: Pick<ReportedCase, 'enforcement' | 'flags' | 'triggers' | 'plugin' | 'baseline'>,
 	readings: readonly PluginReading[],
-	drops?: readonly PassDrop[],
+	drop: ScoreDrop | undefined,
 ) {
 	let failed = enforcement.failed.length > 0;
 	let unresolved = enforcement.unresolved.length > 0;
@@ -171,7 +183,7 @@ export function diagnosticsOf(
 		});
 	}
 	for (const { source, errors, finished: total } of [
-		{ source: 'Baseline', errors: finished - counted, finished },
+		{ source: 'Baseline', errors: finished - completed - baselineBlocked, finished },
 		...readings,
 	]) {
 		if (errors === 0) continue;
@@ -201,40 +213,11 @@ export function diagnosticsOf(
 		});
 	}
 
-	if (typeof drops !== 'undefined') {
-		for (const [lostMajority, group] of Map.groupBy(
-			drops,
-			({ lostMajority }) => lostMajority,
-		)) {
-			findings.push({
-				...(lostMajority ? MAJORITY_FINDING : DROP_FINDING),
-				count: group.length,
-				children: (
-					<For each={group}>
-						{({ reference, from, to, change }) => {
-							const source = reference === 'Pin' ? 'Pinned Plugin' : 'Baseline';
-							return (
-								<tr>
-									<td>{source}</td>
-									<td
-										class="pass-drop"
-										title={`Pass Rate: ${source} → Current Plugin`}
-									>
-										<div class="grid grid-cols-[1fr_0.875em_max-content_8.5ch] items-center gap-x-0.75 whitespace-nowrap">
-											<Metric
-												from={passSample(from)}
-												to={passSample(to)}
-												delta={change}
-											/>
-										</div>
-									</td>
-								</tr>
-							);
-						}}
-					</For>
-				),
-			});
-		}
+	if (typeof drop !== 'undefined') {
+		findings.push({
+			...(isRepeated(drop) ? REPEATED_FINDING : DROP_FINDING),
+			children: <DropRows drop={drop} />,
+		});
 	}
 
 	if (triggers.unexpected.length > 0) {
@@ -261,23 +244,105 @@ export function diagnosticsOf(
 		});
 	}
 
-	for (const { baselineMean } of flags) {
+	if (flags.length > 0) {
 		findings.push({
 			...SATURATED_FINDING,
-			label: `${SATURATED_FINDING.label}: Baseline Mean Score ${formatRate(baselineMean)}. The Plugin has little room to improve.`,
+			title: 'Saturated Target: This target already passes without the plugin.',
+			children: (
+				<tr>
+					<td>
+						This target already passes without the plugin ({baselinePasses}/
+						{baselineRuns}). With it, the score is the same ({passes}/{runs}). Keep it
+						as a canary with <code>role: canary</code> in its <code>+prompt.md</code>.
+						Then write a harder target.
+					</td>
+				</tr>
+			),
 		});
 	}
 
 	return findings.sort(bySeverity);
 }
 
-function bySeverity({ severity: a }: Finding, { severity: b }: Finding) {
+/** The means of one drop, how often each Condition reached the Case, and the scores of each Attempt that both ran. */
+function DropRows({ drop: { to, baseline, pin, reached } }: { drop: ScoreDrop }) {
+	return (
+		<>
+			<Show when={baseline} keyed>
+				{fall => <FallRow source="Baseline" fall={fall} to={to} />}
+			</Show>
+			<Show when={pin} keyed>
+				{fall => <FallRow source="Pinned Plugin" fall={fall} to={to} />}
+			</Show>
+			<tr>
+				<td title="The Attempts that got to the message of the Case">Reached</td>
+				<td aria-label="Reached Attempts">
+					<div class="flex justify-end gap-1.5">
+						<For each={CONDITIONS}>
+							{condition => (
+								<Pill compact kind={conditionLabel(condition)} tone="neutral">
+									<span class="font-semibold tabular-nums">
+										{reached[condition].completed}/{reached[condition].finished}
+									</span>
+								</Pill>
+							)}
+						</For>
+					</div>
+				</td>
+			</tr>
+			<Show when={baseline} keyed>
+				{({ pairs }) => (
+					<For each={pairs}>
+						{({ attempt, baseline, plugin }) => (
+							<tr class="text-muted-foreground">
+								<td>Attempt #{attempt}</td>
+								<td class="text-right whitespace-nowrap">
+									{scoreText(baseline)} {'\u2192'} {scoreText(plugin)}
+								</td>
+							</tr>
+						)}
+					</For>
+				)}
+			</Show>
+		</>
+	);
+}
+
+interface FallRowProps {
+	readonly source: string;
+	readonly fall: NonNullable<ScoreDrop['pin']>;
+	/** The mean score with the Plugin. */
+	readonly to: number;
+}
+
+function FallRow({ source, fall: { from, change }, to }: FallRowProps) {
+	return (
+		<tr>
+			<td>{source}</td>
+			<td class="pass-drop" title={`Mean Score: ${source} \u2192 Current Plugin`}>
+				<div class="grid grid-cols-[1fr_0.875em_max-content_8.5ch] items-center gap-x-0.75 whitespace-nowrap">
+					<Metric from={scoreSample(from)} to={scoreSample(to)} delta={change} />
+				</div>
+			</td>
+		</tr>
+	);
+}
+
+/** A Blocked Run of a Canary has no score. */
+function scoreText(score: number | null) {
+	return score === null ? 'Blocked' : formatRate(score);
+}
+
+function bySeverity(
+	{ severity: a }: Pick<Finding, 'severity'>,
+	{ severity: b }: Pick<Finding, 'severity'>,
+) {
 	return a - b;
 }
 
 export function Diagnostic({
 	id,
-	finding: { label, severity, icon, count, children, requirements },
+	finding: { label, title = label, severity, icon, count, children, requirements },
 }: {
 	id: string;
 	finding: Finding;
@@ -285,7 +350,7 @@ export function Diagnostic({
 	const badge = DIAGNOSTIC.badge({ severity });
 	const mark = count === 1 ? null : count;
 	const trigger = (
-		<Badge class={badge} title={label} icon={icon}>
+		<Badge class={badge} title={title} icon={icon}>
 			{mark}
 		</Badge>
 	);
@@ -450,8 +515,8 @@ function rateLabel(policy: Requirement['policy']) {
 }
 
 function RequirementRate({ finding }: { finding: Requirement }) {
-	const { limit, policy, runs } = finding;
-	const { lower, upper, threshold } = absoluteEvidence(finding);
+	const { limit, policy, interrupted } = finding;
+	const { attempts, lower, upper, threshold } = absoluteEvidence(finding);
 	const { direction, sign } =
 		policy === 'maxFailureRate'
 			? { direction: 'At most', sign: '\u2264' }
@@ -475,18 +540,17 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 			<td
 				class="pl-4"
 				data-label="Possible Rate"
-				aria-label={runs > 0 ? `${possible} of ${runs}` : 'No Runs'}
+				aria-label={`${possible} of ${attempts}`}
+				title={interrupted > 0 ? `${interrupted} of these Attempts were interrupted.` : ''}
 			>
-				<Show when={runs > 0} fallback={<span class="text-muted-foreground">-</span>}>
-					<span class="sm:block">
-						<Show when={lower !== upper}>
-							{lower}
-							<span class="text-muted-foreground">/{runs} to </span>
-						</Show>
-						{upper}
-						<span class="text-muted-foreground">/{runs}</span>
-					</span>
-				</Show>
+				<span class="sm:block">
+					<Show when={lower !== upper}>
+						{lower}
+						<span class="text-muted-foreground">/{attempts} to </span>
+					</Show>
+					{upper}
+					<span class="text-muted-foreground">/{attempts}</span>
+				</span>
 			</td>
 		</>
 	);
@@ -677,7 +741,7 @@ function Observed({
 	}
 	if (typeof sample === 'undefined') return null;
 
-	const { baseline, plugin, pinned, change } = sample;
+	const { baseline, plugin, pinned, compared } = sample;
 	let from: MetricSample;
 	let to: MetricSample;
 	let title: string;
@@ -689,12 +753,12 @@ function Observed({
 			break;
 		case 'maxPassRateDrop':
 			from = passSample(pinned?.plugin);
-			to = passSample(plugin);
+			to = passSample(compared?.plugin);
 			title = 'Pinned Plugin → Current Plugin';
 			break;
 		case 'maxEffectDrop':
 			from = changeSample(pinned?.change?.passRateChange);
-			to = changeSample(change?.passRateChange);
+			to = changeSample(compared?.change?.passRateChange);
 			title = 'Pinned Plugin Effect → Current Plugin Effect';
 			break;
 	}

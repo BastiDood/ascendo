@@ -5,6 +5,7 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { RunCell } from '#render/page/cases/marks.tsx';
+import { Prose } from '#render/page/ui/prose.tsx';
 
 import { appearanceOf } from './marks.ts';
 import { hasSent, stepOf, type Reason, type Step } from './steps.ts';
@@ -263,26 +264,14 @@ function Reasons({ reasons }: { reasons: readonly Reason[] }) {
 	);
 }
 
-/** A rationale marks code with backticks. */
-function Prose({ text }: { text: string }) {
-	const parts = text.split('`').map((part, index) => ({ part, isCode: index % 2 === 1 }));
-	return (
-		<For each={parts}>
-			{({ part, isCode }) => (
-				<Show when={isCode} fallback={part}>
-					<code class="leading-none text-foreground">{part}</code>
-				</Show>
-			)}
-		</For>
-	);
-}
-
 function triggerIcon(kind: Step['triggers'][number]['kind']) {
 	switch (kind) {
 		case 'skill':
 			return 'icon-[lucide--zap]';
 		case 'agent':
 			return 'icon-[lucide--bot]';
+		case 'file':
+			return 'icon-[lucide--file-text]';
 	}
 }
 

@@ -1,12 +1,11 @@
 import { formatChange, formatCount, formatRate, percentChangeSign } from '@ascendo/format';
 import {
 	conditionLabel,
+	progressOf,
 	roleTitle,
-	type Mode,
+	type PinVerdict,
 	type Report,
 	type RoleVerdict,
-	type SizedVerdict,
-	type WaveStop,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { changeText, Shift } from '@ascendo/ui/charts.tsx';
@@ -35,9 +34,10 @@ interface ComparisonGroup {
 	readonly scope: string;
 	/** The reference, then what it compares with the reference. */
 	readonly compares: string;
-	/** Only the verdicts of this run carry the stop of the waves; a comparison with the pin drives none. */
-	readonly verdicts: readonly SizedVerdict[];
+	readonly verdicts: readonly ShownVerdict[];
 }
+
+type ShownVerdict = RoleVerdict | PinVerdict;
 
 /**
  * Every comparison of the report that has a verdict, the reference first in each. Within this run, the
@@ -83,16 +83,10 @@ export function groupsOf({ verdicts, pin }: Report) {
  */
 export function VerdictTable({
 	groups,
-	mode,
-	power,
-	confidence,
+	report,
 }: {
 	groups: readonly ComparisonGroup[];
-	mode: Mode;
-	/** The power of every `detectable` of the report. */
-	power: number;
-	/** The confidence of every interval of the report. */
-	confidence: number;
+	report: Report;
 }) {
 	const domain = domainOfGroups(groups);
 	const showMean = groups.some(({ verdicts }) =>
@@ -102,7 +96,7 @@ export function VerdictTable({
 		<div class="overflow-x-auto">
 			<table class="w-full text-xs whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
 				<caption class="caption-bottom pt-1.5">
-					<IntervalKey confidence={confidence} />
+					<IntervalKey confidence={report.confidence} />
 				</caption>
 				<thead class="text-left text-xs text-muted-foreground">
 					<tr class="align-bottom">
@@ -156,9 +150,7 @@ export function VerdictTable({
 											verdict={verdict}
 											showMean={showMean}
 											domain={domain}
-											mode={mode}
-											power={power}
-											confidence={confidence}
+											report={report}
 										/>
 									</tr>
 								)}
@@ -185,28 +177,20 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 }
 
 /** The cells of a line after the ones that name it. */
-function VerdictCells({
-	id,
-	title,
-	verdict,
-	showMean,
-	domain,
-	mode,
-	power,
-	confidence,
-}: CellsProps) {
-	const { cases, excluded, margin, measured } = verdict;
+function VerdictCells({ id, title, verdict, showMean, domain, report }: CellsProps) {
+	const { cases, margin, measured } = verdict;
+	const { length: excluded } = excludedOf(verdict);
 	return (
 		<>
 			<td class="pr-3 text-right tabular-nums">
 				{cases}
-				<span class="text-muted-foreground">/{cases + excluded.length}</span>
+				<span class="text-muted-foreground">/{cases + excluded}</span>
 			</td>
 			<Show when={showMean}>
 				<td class="pr-3">
 					<Show when={measured} keyed>
 						{({ referenceMean, subjectMean }) => (
-							<Shift from={referenceMean} to={subjectMean} />
+							<Means from={referenceMean} to={subjectMean} />
 						)}
 					</Show>
 				</td>
@@ -217,7 +201,7 @@ function VerdictCells({
 					floor={-margin}
 					change={measured}
 					fill={VERDICT_TONE[verdict.verdict].fill}
-					confidence={confidence}
+					confidence={report.confidence}
 				/>
 			</td>
 			<td>
@@ -227,74 +211,62 @@ function VerdictCells({
 					class={VERDICT_TONE[verdict.verdict].mark}
 					trigger={verdict.verdict}
 				>
-					<VerdictCard verdict={verdict} mode={mode} power={power} />
+					<VerdictCard verdict={verdict} report={report} />
 				</Popover>
 			</td>
 		</>
 	);
 }
 
-/** What the verdict tested beyond what its line shows and how many runs the waves gave the role. */
-function VerdictCard({
-	verdict: { test, margin, excluded, measured, waves },
-	mode,
-	power,
-}: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
-	const needed =
-		typeof waves === 'undefined' || !('needed' in waves) || typeof waves.needed === 'undefined'
-			? null
-			: { runs: waves.runs, needed: waves.needed };
+/** Both means. The canaries can lack a baseline score. */
+function Means({ from, to }: { from: number | undefined; to: number | undefined }) {
+	if (typeof to === 'undefined') return null;
+	return typeof from === 'undefined' ? (
+		<span title="The verdict has no baseline score to compare with. Canaries need none while they pass.">
+			{formatRate(to)}
+		</span>
+	) : (
+		<Shift from={from} to={to} />
+	);
+}
+
+/** What the verdict tested beyond what its line shows and how many attempts it used. */
+function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>) {
+	const { test, margin, cases, attempts } = verdict;
+	const { label, title, tone, icon } = stateOf(verdict, report);
+	const excluded = excludedOf(verdict);
 	return (
 		<div class="flex flex-col gap-3 text-xs">
 			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center justify-between gap-6')}>
 				<span title={testText(test)}>{testName(test)}</span>
-				<Show when={waves} keyed>
-					{waves => {
-						const { label, title, tone, icon } = stopOf(mode, waves);
-						return (
-							<Badge class={tone} icon={icon} title={title}>
-								{label}
-							</Badge>
-						);
-					}}
-				</Show>
+				<Badge class={tone} icon={icon} title={title}>
+					{label}
+				</Badge>
 			</div>
 			<div class="flex flex-wrap gap-1.5">
 				<Pill kind="Floor" tone="neutral">
 					<ChangeValue delta={-margin} />
 				</Pill>
-				<Show when={measured} keyed>
-					{({ detectable }) => (
-						<Pill
-							kind="Estimated Detectable Effect"
-							tone="neutral"
-							title={`From the floor at ${formatRate(power)} power.`}
-						>
-							<ChangeValue delta={detectable} />
-						</Pill>
-					)}
-				</Show>
-				<Show when={needed === null && waves} keyed>
-					{({ runs }) => (
-						<Pill kind="Runs per Case" tone="neutral">
-							<span class="font-semibold">{formatCount(runs)}</span>
-						</Pill>
-					)}
+				<Pill
+					kind="Attempts per Case"
+					tone="neutral"
+					title="The verdict read these attempts of every case."
+				>
+					<span class="font-semibold">{formatCount(attempts)}</span>
+				</Pill>
+				<Show when={'withinMargin' in verdict}>
+					<Pill
+						kind="Loss"
+						tone="caution"
+						title="The plugin lowered the mean score. The loss is proven to be smaller than the floor."
+					>
+						<span class="font-semibold">Below the Margin</span>
+					</Pill>
 				</Show>
 			</div>
-			<div class="grid grid-cols-[auto_minmax(6rem,1fr)_auto] items-center gap-x-3 gap-y-2 empty:hidden">
-				<Show when={needed} keyed>
-					{({ runs, needed }) => (
-						<Meter
-							label="Runs to Target"
-							title={`Each case ran ${formatCount(runs)} times per condition. About ${formatCount(needed)} would reach the precision target.`}
-							value={runs}
-							total={needed}
-							fill="bg-muted-foreground"
-						/>
-					)}
-				</Show>
-			</div>
+			<Show when={cases === 0}>
+				<p>No new Attempts since this Pin.</p>
+			</Show>
 			<Show when={excluded.length > 0}>
 				<div class="flex flex-wrap gap-1.5">
 					<For each={excluded}>
@@ -302,7 +274,7 @@ function VerdictCard({
 							<Pill
 								kind="Excluded"
 								tone="caution"
-								title="The case has no counted run on both sides."
+								title="The case has fewer new attempts since the pin than the verdict reads."
 							>
 								<span class="font-mono font-semibold">{id}</span>
 							</Pill>
@@ -323,79 +295,53 @@ function ChangeValue({ delta }: { delta: number }) {
 	);
 }
 
-interface MeterProps {
-	readonly label: string;
-	readonly title: string;
-	readonly value: number;
-	readonly total: number;
-	/** The color of the bar, such as `bg-gain`. */
-	readonly fill: string;
-}
-
-/** Progress toward a total. A fuller bar is always better. It spans a grid with three columns. */
-function Meter({ label, title, value, total, fill }: MeterProps) {
-	return (
-		<div class="col-span-full grid grid-cols-subgrid items-center" title={title}>
-			<span class="text-muted-foreground">{label}</span>
-			<span aria-hidden="true" class="h-1.5 overflow-hidden rounded-full bg-muted">
-				<span
-					class={cn('block h-full rounded-full', fill)}
-					style={{ width: formatRate(value / total) }}
-				/>
-			</span>
-			<span class="text-right font-semibold tabular-nums">
-				{formatCount(value)}
-				<span class="font-normal text-muted-foreground">/{formatCount(total)}</span>
-			</span>
-		</div>
-	);
-}
-
-/**
- * Why the waves stopped adding runs to the role. `lite` stops at the first wave, which a `full` run
- * continues.
- */
-function stopOf(mode: Mode, { reason }: WaveStop) {
-	switch (reason) {
-		case 'reached':
+/** Whether the attempts settled the role and what would help when they did not. */
+function stateOf(verdict: ShownVerdict, report: Report) {
+	// A comparison with the pin never adds attempts. No advice about them helps.
+	if (verdict.test === 'non-regression') {
+		return verdict.verdict === 'INCONCLUSIVE' ? UNDECIDED : DECIDED;
+	}
+	switch (progressOf(report, verdict)) {
+		case 'decided':
+			return DECIDED;
+		case 'stopped':
+			return { ...UNDECIDED, title: 'The invocation stopped before a verdict.' };
+		case 'lite':
 			return {
-				label: 'Target Reached',
-				title: 'The role reached the precision target.',
-				tone: TONE_POSITIVE,
-				icon: 'icon-[lucide--circle-check]',
+				label: 'Undecided in Lite',
+				title: 'A `full` run can add attempts. More root cases help more.',
+				tone: TONE_NEUTRAL,
+				icon: 'icon-[lucide--circle-pause]',
 			};
-		case 'fell-short':
-			return {
-				label: 'Target Missed',
-				title: 'The planned runs missed the precision target.',
-				tone: TONE_CAUTION,
-				icon: 'icon-[lucide--circle-alert]',
-			};
-		case 'max-runs':
-			return mode === 'lite'
-				? {
-						label: 'First Wave Only',
-						title: 'A `full` run adds the runs that the role needs.',
-						tone: TONE_NEUTRAL,
-						icon: 'icon-[lucide--circle-pause]',
-					}
-				: {
-						label: 'Run Limit Reached',
-						title: 'The role needs more runs than `maxRuns` allows.',
-						tone: TONE_CAUTION,
-						icon: 'icon-[lucide--circle-alert]',
-					};
-		case 'needs-cases':
+		case 'full':
 			return {
 				label: 'Needs More Cases',
-				title: 'More runs cannot reach the target. Add distinct cases.',
+				title: 'Add root cases or raise `maxRuns`.',
 				tone: TONE_CAUTION,
 				icon: 'icon-[lucide--list-plus]',
 			};
 	}
 }
 
-function testName(test: RoleVerdict['test']) {
+const DECIDED = {
+	label: 'Decided',
+	title: 'The attempts prove the verdict.',
+	tone: TONE_POSITIVE,
+	icon: 'icon-[lucide--circle-check]',
+};
+const UNDECIDED = {
+	label: 'Undecided',
+	title: 'The attempts prove no verdict.',
+	tone: TONE_NEUTRAL,
+	icon: 'icon-[lucide--circle-pause]',
+};
+
+/** Only a comparison with the pin can leave out cases. */
+function excludedOf(verdict: ShownVerdict) {
+	return verdict.test === 'non-regression' ? verdict.excluded : [];
+}
+
+function testName(test: ShownVerdict['test']) {
 	switch (test) {
 		case 'superiority':
 			return 'Superiority';
@@ -407,7 +353,7 @@ function testName(test: RoleVerdict['test']) {
 }
 
 /** What the test asks of the interval. The pill of the floor gives the number. */
-function testText(test: RoleVerdict['test']) {
+function testText(test: ShownVerdict['test']) {
 	switch (test) {
 		case 'superiority':
 			return 'The plugin improves on the baseline only when the whole interval lies above the floor.';
@@ -426,11 +372,9 @@ interface CellsProps {
 	readonly id: string;
 	/** What the line compares, such as `Baseline Targets`. */
 	readonly title: string;
-	readonly verdict: SizedVerdict;
+	readonly verdict: ShownVerdict;
 	readonly domain: Domain;
-	readonly mode: Mode;
-	readonly power: number;
-	readonly confidence: number;
+	readonly report: Report;
 }
 
 /** The folded section pairs each Role with its Verdict. */

@@ -164,7 +164,6 @@ export function GraderTable({ id, graders }: GraderProps) {
 								}
 							>
 								<ComparisonLabel
-									compact
 									title="Plugin Effect"
 									scope={view}
 									compares={COMPARED}

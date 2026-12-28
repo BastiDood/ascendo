@@ -1,4 +1,3 @@
-import { formatRate } from '@ascendo/format';
 import type { PinInputs, Report } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
@@ -22,16 +21,14 @@ interface SettingRow {
 }
 
 interface SettingsProps
-	extends
-		Pick<Report, 'settings' | 'versions' | 'mode' | 'power' | 'sizing'>,
-		Pick<PinInputs, 'plugins'> {}
+	extends Pick<Report, 'settings' | 'versions' | 'mode'>, Pick<PinInputs, 'plugins'> {}
 
 /**
  * Every setting of the run and of the judge, one row each. The harness versions, the mode, the
- * concurrency, the sizing of the waves, and the digests of each plugin close the table. The section
+ * concurrency, the most attempts, and the digests of each plugin close the table. The section
  * on the pin shows what changed since it.
  */
-export function SettingsTable({ settings, versions, mode, power, sizing, plugins }: SettingsProps) {
+export function SettingsTable({ settings, versions, mode, plugins }: SettingsProps) {
 	const run = flatten(settings.run.settings);
 	const judge = flatten(settings.judge.settings);
 	const rows = new Set([...run.keys(), ...judge.keys()])
@@ -108,23 +105,9 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 					</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>Power</td>
+					<td class={LABEL}>maxRuns</td>
 					<td class={CELL} colspan={2}>
-						{formatRate(power)}
-					</td>
-				</tr>
-				<tr>
-					<td class={LABEL}>Runs per Case</td>
-					<td class={CELL} colspan={2}>
-						{sizing.firstWave === sizing.maxRuns
-							? sizing.firstWave
-							: `${sizing.firstWave} to ${sizing.maxRuns}`}
-					</td>
-				</tr>
-				<tr>
-					<td class={LABEL}>Detectable Target</td>
-					<td class={CELL} colspan={2}>
-						{formatRate(sizing.target)}
+						{settings.maxRuns}
 					</td>
 				</tr>
 				<For each={Object.entries(plugins)}>
@@ -143,9 +126,12 @@ interface PluginRowProps {
 /** A digest shows as many characters as a report ID. A hover shows all of it. */
 const DIGEST_LENGTH = 8;
 
-/** The digests of a plugin in one row. The number of its excerpts stands in place of their digests. */
-function PluginRow({ name, digests: { full, surface, scope, opaque, excerpts } }: PluginRowProps) {
-	const { length: count } = Object.keys(excerpts);
+/** The digests of a plugin in one row. The number of its dependencies stands in place of their digests. */
+function PluginRow({
+	name,
+	digests: { full, surface, scope, opaque, dependencies },
+}: PluginRowProps) {
+	const { length: count } = Object.keys(dependencies);
 	return (
 		<tr>
 			<td class={LABEL}>
@@ -156,10 +142,10 @@ function PluginRow({ name, digests: { full, surface, scope, opaque, excerpts } }
 					<DigestPill kind="full" digest={full} />
 					<DigestPill kind="surface" digest={surface} />
 					<DigestPill kind="scope" digest={scope} />
-					<Pill kind={<span class="font-mono">opaque</span>} tone="neutral">
+					<Pill compact kind={<span class="font-mono">opaque</span>} tone="neutral">
 						<span class="font-mono">{String(opaque)}</span>
 					</Pill>
-					<Pill kind={<span class="font-mono">excerpts</span>} tone="neutral">
+					<Pill compact kind={<span class="font-mono">dependencies</span>} tone="neutral">
 						<span class="font-mono">{count}</span>
 					</Pill>
 				</span>
@@ -170,7 +156,7 @@ function PluginRow({ name, digests: { full, surface, scope, opaque, excerpts } }
 
 function DigestPill({ kind, digest }: { kind: string; digest: string }) {
 	return (
-		<Pill kind={<span class="font-mono">{kind}</span>} tone="neutral" title={digest}>
+		<Pill compact kind={<span class="font-mono">{kind}</span>} tone="neutral" title={digest}>
 			<span class="font-mono">{digest.slice(0, DIGEST_LENGTH)}</span>
 		</Pill>
 	);

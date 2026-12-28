@@ -2,7 +2,7 @@ import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	graderComparisons,
-	passDrops,
+	scoreDrops,
 	pluginReadings,
 	roleTitle,
 	ROLES,
@@ -25,7 +25,7 @@ import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { COMPARED } from '#render/page/ui/labels.ts';
-import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
+import { PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import { appearanceOf, ConversationButton, TIMELINE_MARKS } from './conversation/index.tsx';
@@ -49,7 +49,7 @@ import {
 	RunCell,
 } from './marks.tsx';
 import { passSample, scoreSample } from './metrics.ts';
-import { AllPassPreview, reliabilityOf, type RoleCurves, type Shortfall } from './reliability.tsx';
+import { AllPassPreview, reliabilityOf, type RoleCurves } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
 import { TriggerPills } from './triggers.tsx';
@@ -107,14 +107,13 @@ const FACETS = cn(
  */
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
-	const dropsByCase = Map.groupBy(passDrops(report), ({ id }) => id);
+	const drops = new Map(scoreDrops(report).map(drop => [drop.id, drop]));
 
 	const lines = rows
 		.map(row => {
 			const { summary } = row;
-			const drops = dropsByCase.get(summary.id);
 			const readings = pluginReadings(summary, report.pin);
-			const findings = diagnosticsOf(summary, readings, drops);
+			const findings = diagnosticsOf(summary, readings, drops.get(summary.id));
 			const [primary] = findings;
 			const severity = primary?.severity ?? UNFLAGGED_RANK;
 
@@ -231,15 +230,10 @@ function RolePanel({ reliability, shifts }: RolePanelProps) {
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
 				<Show when={reliability} keyed>
-					{({ curves, depth, shortfall }) => (
+					{({ curves }) => (
 						<Show when={curves.length > 1}>
 							<span class="flex items-center gap-3 text-xs text-muted-foreground">
 								<ConditionKey />
-								<Show when={shortfall} keyed>
-									{shortfall => (
-										<ErroredKey depth={depth} shortfall={shortfall} />
-									)}
-								</Show>
 							</span>
 						</Show>
 					)}
@@ -273,28 +267,6 @@ function ConditionKey() {
 		</>
 	);
 }
-/** The errored runs that end the reliability curves of a role before its planned runs. */
-function ErroredKey({ depth, shortfall: { errored, planned } }: ErroredKeyProps) {
-	let subject: string;
-	let label: string;
-	if (errored === 1) {
-		subject = 'A run';
-		label = 'Error';
-	} else {
-		subject = `${errored} runs`;
-		label = 'Errors';
-	}
-
-	return (
-		<span
-			class="flex items-center gap-1.5"
-			title={`${subject} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
-		>
-			<span class={cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT)} />
-			{errored} {label}
-		</span>
-	);
-}
 
 /** All Roles share one set of columns to keep their Case rows aligned. */
 type CaseColumn = 'diagnostics' | 'cost' | 'runs' | 'measured' | 'graders' | 'triggers' | 'cache';
@@ -311,7 +283,7 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 				<span class={SCORE}>{COMPARED}</span>
 			</Show>
 			<Show when={columns.has('cost')}>
-				<span class={COST} title="Mean cost per counted Attempt">
+				<span class={COST} title="Mean cost of a Run without an error">
 					Cost
 				</span>
 			</Show>
@@ -621,10 +593,6 @@ interface RolePanelProps {
 	/** Absent when no condition has two attempts in every case. */
 	readonly reliability: RoleCurves | undefined;
 	readonly shifts: readonly CaseShift[];
-}
-
-interface ErroredKeyProps extends Pick<RoleCurves, 'depth'> {
-	readonly shortfall: Shortfall;
 }
 
 /** The score scale and the key to the symbols in the Case rows. */

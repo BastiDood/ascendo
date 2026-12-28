@@ -1,7 +1,7 @@
 import { formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
-	excerptLabel,
+	dependencyLabel,
 	lastMessage,
 	unavailableChecks,
 	type FinishedRun,
@@ -32,7 +32,7 @@ import { attemptLabel } from './runs.ts';
 export const CELL_INTERRUPTED =
 	'bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_2px,transparent_2px_4px)]';
 export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
-/** A bar crosses the color of a failed Run. The score of a blocked Run counts as 0. */
+/** A bar crosses the color of a failed Run. A blocked Run of a Target counts as 0. */
 export const CELL_BLOCKED =
 	'bg-score-fail bg-linear-to-r from-background to-background bg-size-[60%_25%] bg-center bg-no-repeat';
 
@@ -175,7 +175,7 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 
 	switch (reuse.type) {
 		case 'reused':
-			return `${label} reused stored sessions. They still match every file that a session of this case ever read.`;
+			return `${label} reused stored sessions. Every skill, command, agent, and handler that a session of this case ever used is the same.`;
 		case 'new':
 			return `${ran} The store had none for the current inputs of a message.`;
 		case 'forced':
@@ -183,7 +183,7 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 		case 'errored':
 			return `${ran} Every stored one of a message ended with an error.`;
 		case 'changed':
-			return `${ran} These files changed since the closest stored session: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
+			return `${ran} These parts changed since the closest stored session: ${reuse.dependencies.map(id => dependencyLabel(id)).join(', ')}.`;
 		case 'unreadable':
 			return `${ran} The stored ones are unreadable.`;
 		case 'unscored':
@@ -199,7 +199,10 @@ export function Outcome({ run }: { run: RunRecord }) {
 		case 'interrupted':
 			return (
 				<span class={cn('inline-flex items-center align-middle', OUTCOME_INTERRUPTED_TEXT)}>
-					<Icon class={OUTCOME_INTERRUPTED_ICON} label="A stop cut this attempt off." />
+					<Icon
+						class={OUTCOME_INTERRUPTED_ICON}
+						label="A stop or an errored Run cut this attempt off."
+					/>
 				</span>
 			);
 		case 'errored': {
@@ -229,12 +232,12 @@ export function Outcome({ run }: { run: RunRecord }) {
 function cellTitle(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return `A stop cut ${attemptLabel(run)} off.`;
+			return `A stop or an errored Run cut ${attemptLabel(run)} off.`;
 		case 'errored':
 			return `${attemptLabel(run)} errored.`;
 		case 'blocked': {
 			const { case: owner } = lastMessage(run);
-			return `A Grader of \`${owner}\` blocked ${attemptLabel(run)}. It scored 0%.`;
+			return `A Grader of \`${owner}\` blocked ${attemptLabel(run)}.`;
 		}
 		case 'completed':
 			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;

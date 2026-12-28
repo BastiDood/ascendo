@@ -1,15 +1,16 @@
-import { shortReportId, staleText, type Report } from '@ascendo/reporter';
+import { missingVerdictText, shortReportId, staleText, type Report } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { DateTime } from './date-time.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
+import { Prose } from './ui/prose.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
 import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 
@@ -69,27 +70,30 @@ function Header({ report }: ReportProps) {
 				<SummaryStrip report={report} />
 			</div>
 			<Show when={stopped} keyed>
-				{stopped => (
+				{stop => <StopNotice stop={stop} />}
+			</Show>
+			<Show when={missingVerdictText(report)} keyed>
+				{text => (
 					<Notice
-						icon="icon-[lucide--octagon-pause]"
-						label="The invocation stopped early."
-						title={stopped.reason === 'error' ? stopped.message : ''}
+						tone="negative"
+						icon="icon-[lucide--triangle-alert]"
+						label="No Verdict"
+						title={text}
 					>
-						<StopText stop={stopped} /> Only the runs that finished before the stop
-						count.
+						<Prose text={text} />
 					</Notice>
 				)}
 			</Show>
-			<Show when={report.verdicts.length === 0}>
-				<Notice icon="icon-[lucide--triangle-alert]" label="Incomplete Report">
-					No Run finished. This report has no Verdict and cannot be pinned.
-				</Notice>
-			</Show>
 			<For each={stale}>
 				{runs => (
-					<Notice icon="icon-[lucide--history]" label="Harness Version Mismatches">
-						{staleText(runs, report)} A run with <code>--refresh all</code> replaces
-						them.
+					<Notice
+						tone="info"
+						icon="icon-[lucide--history]"
+						label="Harness Version Mismatches"
+					>
+						<Prose
+							text={`${staleText(runs, report)} Run with \`--refresh all\` to replace them.`}
+						/>
 					</Notice>
 				)}
 			</For>
@@ -97,51 +101,7 @@ function Header({ report }: ReportProps) {
 	);
 }
 
-/** A line below the header that limits what the report shows. */
-function Notice({ icon, label, title, children }: NoticeProps) {
-	return (
-		<div class="border-t border-caution/30 bg-caution/10 text-caution">
-			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs @2xl/header:flex-nowrap @2xl/header:whitespace-nowrap">
-				<Icon class={icon} label={label} />
-				<span class="min-w-0 flex-1 wrap-anywhere @2xl/header:truncate" title={title}>
-					{children}
-				</span>
-			</div>
-		</div>
-	);
-}
-
-/** Why the invocation stopped; a usage limit names when it resets in the time of the reader. */
-function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
-	switch (stop.reason) {
-		case 'interrupt':
-			return 'The invocation was interrupted.';
-		case 'rate_limit':
-			return (
-				<>
-					A usage limit stopped the invocation.
-					<Show when={stop.resetsAt} keyed>
-						{reset => (
-							<>
-								{' '}
-								It resets <DateTime value={reset} />.
-							</>
-						)}
-					</Show>
-				</>
-			);
-		case 'error':
-			return (
-				<span class="whitespace-pre-line">
-					{`An error stopped the invocation: ${stop.message}`}
-				</span>
-			);
-	}
-}
-
-function Settings({
-	report: { settings, startedAt, versions, mode, power, sizing, inputs },
-}: ReportProps) {
+function Settings({ report: { settings, startedAt, versions, mode, inputs } }: ReportProps) {
 	return (
 		<>
 			<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
@@ -152,11 +112,61 @@ function Settings({
 				settings={settings}
 				versions={versions}
 				mode={mode}
-				power={power}
-				sizing={sizing}
 				plugins={inputs.plugins}
 			/>
 		</>
+	);
+}
+
+/** Why the invocation stopped. A usage limit names when it resets in the time of the reader. */
+function StopNotice({ stop }: { stop: NonNullable<Report['stopped']> }) {
+	const shared = { icon: 'icon-[lucide--octagon-pause]', label: 'Stopped Early' } as const;
+	const rest = (
+		<Prose text="This report covers only the runs that finished. Run the same command again without `--refresh` to finish the rest." />
+	);
+
+	switch (stop.reason) {
+		case 'interrupt':
+			return (
+				<Notice {...shared} tone="caution">
+					You stopped Ascendo early. {rest}
+				</Notice>
+			);
+		case 'rate_limit':
+			return (
+				<Notice {...shared} tone="caution">
+					You reached your usage limit.{' '}
+					<Show when={stop.resetsAt} keyed>
+						{reset => (
+							<>
+								It resets <DateTime value={reset} />.{' '}
+							</>
+						)}
+					</Show>
+					{rest}
+				</Notice>
+			);
+		case 'error':
+			return (
+				<Notice {...shared} tone="negative" title={stop.message}>
+					<span class="whitespace-pre-line">{`Ascendo hit an error: ${stop.message}`}</span>{' '}
+					{rest}
+				</Notice>
+			);
+	}
+}
+
+/** A line below the header that limits what the report shows. Its color tells how much. */
+function Notice({ tone, icon, label, title, children }: NoticeProps) {
+	return (
+		<div class={notice({ tone })}>
+			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs @2xl/header:flex-nowrap @2xl/header:whitespace-nowrap">
+				<Icon class={icon} label={label} />
+				<span class="min-w-0 flex-1 wrap-anywhere @2xl/header:truncate" title={title}>
+					{children}
+				</span>
+			</div>
+		</div>
 	);
 }
 
@@ -164,7 +174,7 @@ function Verdicts({ report }: ReportProps) {
 	const groups = groupsOf(report);
 	const { pin } = report;
 	return (
-		<Show when={groups.length > 0}>
+		<Show when={groups.length > 0 || typeof pin !== 'undefined'}>
 			<Section
 				title="Verdicts"
 				aside={
@@ -184,12 +194,9 @@ function Verdicts({ report }: ReportProps) {
 					</Show>
 				}
 			>
-				<VerdictTable
-					groups={groups}
-					mode={report.mode}
-					power={report.power}
-					confidence={report.confidence}
-				/>
+				<Show when={groups.length > 0}>
+					<VerdictTable groups={groups} report={report} />
+				</Show>
 			</Section>
 		</Show>
 	);
@@ -226,7 +233,22 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 	);
 }
 
+const notice = tv({
+	base: 'border-t [&_code]:whitespace-nowrap',
+	variants: {
+		tone: {
+			/** Something failed. The User has to act. */
+			negative: 'border-loss/30 bg-loss/10 text-loss',
+			/** The report is incomplete. */
+			caution: 'border-caution/30 bg-caution/10 text-caution',
+			/** The results still count. */
+			info: 'border-info/30 bg-info/10 text-info',
+		},
+	},
+});
+
 interface NoticeProps {
+	readonly tone: keyof typeof notice.variants.tone;
 	/** The icon class, such as `icon-[lucide--timer]`, written out so that Tailwind finds it. */
 	readonly icon: string;
 	/** What the icon stands for. */

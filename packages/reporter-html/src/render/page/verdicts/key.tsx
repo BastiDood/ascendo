@@ -46,23 +46,23 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 	);
 }
 
-/** How the report builds the interval of a change: one range spanning every applicable bound. */
+/** How the report builds the interval of a change. */
 function IntervalMethod({ confidence }: { confidence: number }) {
 	return (
 		<div class="max-w-104 space-y-3 text-sm">
 			<p class={POPOVER_TITLE}>{formatRate(confidence)} Confidence Interval</p>
 			<p class="text-muted-foreground">
-				The bar spans both intervals of the change in Mean Score.
+				The bar spans every change in Mean Score that the attempts do not rule out. It holds
+				after any number of attempts.
 			</p>
 			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-				<dt class="font-medium">
-					Paired <i>t</i>
-				</dt>
-				<dd class="text-muted-foreground">It measures how much the cases disagree.</dd>
-				<dt class="font-medium">Newcombe</dt>
+				<dt class="font-medium">Paired</dt>
 				<dd class="text-muted-foreground">
-					Over the pooled runs of each condition. It measures the sampling of the runs. It
-					stays wide at 0% and 100%.
+					Each attempt compares the plugin with the baseline of the same attempt.
+				</dd>
+				<dt class="font-medium">Shared Replies</dt>
+				<dd class="text-muted-foreground">
+					Cases with one root case share replies. Together they count as one result.
 				</dd>
 			</dl>
 		</div>
