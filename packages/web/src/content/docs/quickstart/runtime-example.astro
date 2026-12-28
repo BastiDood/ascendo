@@ -26,9 +26,7 @@ const example = tv({
 
 {step === 'install' ? (
 	<fieldset class="not-prose mt-5 flex w-fit rounded-lg border bg-muted/40 p-1 text-sm">
-		<legend class="sr-only">
-			Choose the agent runtime for the install command and configuration
-		</legend>
+		<legend class="sr-only">Agent Runtime for Installation and Configuration</legend>
 		{RUNTIMES.map(({ adapter, label }) => (
 			<TabButton
 				class="rounded-md px-3 py-1.5 font-medium has-checked:bg-background has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border"

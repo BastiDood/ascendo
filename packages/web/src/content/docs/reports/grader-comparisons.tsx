@@ -69,8 +69,8 @@ const resultStyle = tv({
 });
 
 export function EffectSincePin() {
-	const [baseline, setBaseline] = createSignal(8);
-	const [plugin, setPlugin] = createSignal(9);
+	const [baseline, setBaseline] = createSignal(3);
+	const [plugin, setPlugin] = createSignal(4);
 
 	return (
 		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm @sm:p-4">
@@ -78,20 +78,20 @@ export function EffectSincePin() {
 				<RangeField
 					label="Baseline Passes"
 					min={0}
-					max={10}
+					max={5}
 					step={1}
 					value={baseline}
 					setValue={setBaseline}
-					format={passes => `${passes}/10`}
+					format={passes => `${passes}/5`}
 				/>
 				<RangeField
 					label="Plugin Passes"
 					min={0}
-					max={10}
+					max={5}
 					step={1}
 					value={plugin}
 					setValue={setPlugin}
-					format={passes => `${passes}/10`}
+					format={passes => `${passes}/5`}
 				/>
 			</div>
 			{() => {
@@ -99,19 +99,19 @@ export function EffectSincePin() {
 				const withPlugin = plugin();
 				const effect = withPlugin - without;
 				let minimum = effect >= 1 ? 'Passed' : 'Failed';
-				if (without === 10) minimum = 'Unattainable';
+				if (without === 5) minimum = 'Unattainable';
 
 				let retention = effect >= 2 ? 'Passed' : 'Failed';
-				if (without > 8) retention = 'Unattainable';
+				if (without > 3) retention = 'Unattainable';
 
 				const requirements = [
-					{ label: 'Minimum Plugin Effect of +10%', result: minimum },
+					{ label: 'Minimum Plugin Effect of +20%', result: minimum },
 					{
 						label: 'Maximum Plugin Pass Rate Drop of 0%',
-						result: withPlugin >= 9 ? 'Passed' : 'Failed',
+						result: withPlugin >= 4 ? 'Passed' : 'Failed',
 					},
 					{
-						label: 'Maximum Plugin Effect Drop of 10%',
+						label: 'Maximum Plugin Effect Drop of 20%',
 						result: retention,
 					},
 				];
@@ -130,26 +130,26 @@ export function EffectSincePin() {
 							<tbody>
 								<tr>
 									<th scope="row">Baseline</th>
-									<td>6/10</td>
-									<td>{without}/10</td>
+									<td>1/5</td>
+									<td>{without}/5</td>
 									<td>
-										<Change delta={(without - 6) / 10} />
+										<Change delta={(without - 1) / 5} />
 									</td>
 								</tr>
 								<tr>
 									<th scope="row">Plugin</th>
-									<td>9/10</td>
-									<td>{withPlugin}/10</td>
+									<td>4/5</td>
+									<td>{withPlugin}/5</td>
 									<td>
-										<Change delta={(withPlugin - 9) / 10} />
+										<Change delta={(withPlugin - 4) / 5} />
 									</td>
 								</tr>
 								<tr>
 									<th scope="row">Plugin Effect</th>
-									<td>{formatChange(0.3)}</td>
-									<td>{formatChange(effect / 10)}</td>
+									<td>{formatChange(0.6)}</td>
+									<td>{formatChange(effect / 5)}</td>
 									<td>
-										<Change delta={(effect - 3) / 10} />
+										<Change delta={(effect - 3) / 5} />
 									</td>
 								</tr>
 							</tbody>

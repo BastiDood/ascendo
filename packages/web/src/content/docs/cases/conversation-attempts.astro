@@ -4,48 +4,62 @@ import { cn } from 'tailwind-variants';
 import DiagramTab from '#features/docs/diagram-tab.astro';
 import DiagramTabs from '#features/docs/diagram-tabs.astro';
 
-/** Each Attempt is one line. It ends at a failed check. */
+/** Each Attempt is a small tree. Its two answers continue one reply to `refund/ask`. */
 const MARKS = {
 	sent: { label: 'Answered', icon: 'icon-[lucide--circle-check]', color: 'text-gain' },
 	reused: { label: 'Reused', icon: 'icon-[lucide--database]', color: 'text-info' },
 	failed: { label: 'Check Failed', icon: 'icon-[lucide--ban]', color: 'text-loss' },
+	unsent: { label: 'Not Sent', icon: 'icon-[lucide--circle-dashed]', color: 'text-loss' },
 } as const;
 
 const TONES = { '100%': 'text-gain', '0%': 'text-loss', Blocked: 'text-loss' } as const;
+
+const PASS = { mark: 'sent', score: '100%' } as const;
+const FAIL = { mark: 'sent', score: '0%' } as const;
+const BLOCKED = { mark: 'unsent', score: 'Blocked' } as const;
+const KEPT = { mark: 'reused', score: '100%' } as const;
 
 const SITUATIONS = [
 	{
 		value: 'passed',
 		label: 'First Evaluation',
-		ask: ['sent', 'sent', 'sent'],
-		yes: ['sent', 'sent', 'sent'],
-		scores: ['100%', '100%', '0%'],
+		attempts: [
+			{ ask: 'sent', yes: PASS, no: PASS },
+			{ ask: 'sent', yes: PASS, no: PASS },
+			{ ask: 'sent', yes: FAIL, no: PASS },
+		],
 		description:
-			'Every attempt asks for the refund itself and gets its own reply. The graders of refund/yes score only the last reply. The third attempt refunded the wrong item.',
+			'Three attempts use nine sessions because both branches share the opening reply in each attempt. On the third attempt, the agent refunded the wrong item.',
 	},
 	{
 		value: 'blocked',
 		label: 'Blocked Run',
-		ask: ['sent', 'failed', 'sent'],
-		yes: ['sent', null, 'sent'],
-		scores: ['100%', 'Blocked', '100%'],
+		attempts: [
+			{ ask: 'sent', yes: PASS, no: PASS },
+			{ ask: 'failed', yes: BLOCKED, no: BLOCKED },
+			{ ask: 'sent', yes: PASS, no: PASS },
+		],
 		description:
-			'In the second plugin attempt, the agent never asked to confirm the refund of order-42. Ascendo does not send "Yes". The run counts as 0% and fails the command.',
+			'On the second plugin attempt, the agent skipped confirmation for `order-42`. Ascendo blocks both follow-ups. Each target scores 0% and the command fails.',
 	},
 	{
 		value: 'edited',
 		label: 'After an Edit',
-		ask: ['reused', 'reused', 'reused'],
-		yes: ['sent', 'sent', 'sent'],
-		scores: ['100%', '100%', '100%'],
+		attempts: [
+			{ ask: 'reused', yes: PASS, no: KEPT },
+			{ ask: 'reused', yes: PASS, no: KEPT },
+			{ ask: 'reused', yes: PASS, no: KEPT },
+		],
 		description:
-			'You edited a file that the agent read only after "Yes". Each attempt continues from its stored first reply. Three sessions run instead of six.',
+			'Only the "Yes" branch used the edited skill. Reusing the opening replies and the "No" branch reduces the cost from nine sessions to three.',
 	},
 ] as const;
+
+const LINE = 'border-muted-foreground/50';
 ---
 
-<DiagramTabs legend="Follow Three Attempts of refund/yes" class="grid-cols-1 @sm:grid-cols-3">
-	{SITUATIONS.map(({ value, label, ask, yes, scores, description }, index) => (
+<DiagramTabs legend="Follow Three Plugin Attempts" class="grid-cols-1 @sm:grid-cols-3">
+	{SITUATIONS.map(({ value, label, attempts, description }, index) => (
 		<DiagramTab
 			name="conversation-attempt"
 			value={value}
@@ -54,80 +68,67 @@ const SITUATIONS = [
 			description={description}
 			class="row-start-4 @sm:row-start-2"
 		>
-			<div class="px-4 py-5">
-				<table class="mx-auto w-full max-w-lg table-fixed text-center">
-					<thead class="text-xs text-muted-foreground">
-						<tr>
-							<th
-								scope="col"
-								class="w-20 pb-3 @xs:w-28 text-left font-medium @md:w-36"
-							>
-								Attempt
-							</th>
-							{scores.map((_, attempt) => (
-								<th scope="col" class="pb-3 font-medium">
-									{attempt + 1}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{[
-							{ name: 'refund/ask', results: ask },
-							{ name: 'refund/yes', results: yes },
-						].map(({ name, results }, row) => (
-							<tr class="border-t align-top">
-								<th
-									scope="row"
-									class="pt-2 text-left text-xs leading-5 font-normal @xs:text-sm"
-								>
-									<code>{name}</code>
-								</th>
-								{results.map(result => (
-									<td>
-										{result !== null ? (
-											<span class="flex h-16 flex-col items-center">
-												<span
-													aria-hidden="true"
-													class={cn('h-2 shrink-0', {
-														'border-l border-muted-foreground/50':
-															row > 0,
-													})}
-												/>
-												<span
-													aria-hidden="true"
-													class={cn(
-														MARKS[result].icon,
-														MARKS[result].color,
-														'size-5 shrink-0',
-													)}
-												/>
-												<span class="sr-only">{MARKS[result].label}</span>
-												{result !== 'failed' ? (
-													<span
-														aria-hidden="true"
-														class="flex-1 border-l border-muted-foreground/50"
-													/>
-												) : null}
-											</span>
-										) : null}
-									</td>
+			<div class="px-2 py-5 @md:px-4">
+				<ol class="mx-auto grid max-w-lg grid-cols-3 gap-2 text-center">
+					{attempts.map(({ ask, yes, no }, attempt) => (
+						<li>
+							<p class="mb-2 text-xs font-medium text-muted-foreground">
+								Attempt {attempt + 1}
+							</p>
+							<span class="grid justify-items-center">
+								<code class="text-xs">ask</code>
+								<span
+									aria-hidden="true"
+									class={cn(MARKS[ask].icon, MARKS[ask].color, 'mt-1 size-5')}
+								/>
+								<span class="sr-only">{MARKS[ask].label}</span>
+								<span aria-hidden="true" class={cn(LINE, 'h-2 border-l')} />
+							</span>
+							<span
+								aria-hidden="true"
+								class={cn(
+									LINE,
+									'mx-auto block h-2 w-1/2 rounded-t-md border-x border-t',
+								)}
+							/>
+							<span class="grid grid-cols-2">
+								{[
+									{ answer: 'yes', ...yes },
+									{ answer: 'no', ...no },
+								].map(({ answer, mark, score }) => (
+									<span class="grid justify-items-center gap-1">
+										<span
+											aria-hidden="true"
+											class={cn(
+												MARKS[mark].icon,
+												MARKS[mark].color,
+												'mt-1 size-5',
+											)}
+										/>
+										<code class="text-xs">{answer}</code>
+										<span class="sr-only">{MARKS[mark].label}</span>
+										<span
+											class={cn(
+												'text-xs font-semibold tabular-nums',
+												TONES[score],
+											)}
+										>
+											{score}
+										</span>
+									</span>
 								))}
-							</tr>
-						))}
-						<tr class="border-t text-xs font-semibold @xs:text-sm">
-							<th scope="row" class="pt-2 text-left">
-								Run Score
-							</th>
-							{scores.map(score => (
-								<td class={cn('pt-2 tabular-nums', TONES[score])}>{score}</td>
-							))}
-						</tr>
-					</tbody>
-				</table>
+							</span>
+						</li>
+					))}
+				</ol>
 				<ul class="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 					{Object.entries(MARKS)
-						.filter(([mark]) => [...ask, ...yes].some(result => result === mark))
+						.filter(([mark]) =>
+							attempts.some(
+								({ ask, yes, no }) =>
+									ask === mark || yes.mark === mark || no.mark === mark,
+							),
+						)
 						.map(([, { label, icon, color }]) => (
 							<li class="flex items-center gap-1.5">
 								<span aria-hidden="true" class={cn(icon, color, 'size-3.5')} />

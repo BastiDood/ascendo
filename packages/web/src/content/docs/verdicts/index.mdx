@@ -1,310 +1,113 @@
 ---
 title: Verdicts
-description: Read a verdict, see what would change it, and decide whether you need more cases or more runs.
+description: Read a verdict, see how the evidence for it grows, and decide whether you need more cases or more attempts.
 section: Reading Results
 order: 1
 ---
 
-import IntervalDecomposition from '#features/demos/interval-decomposition.astro';
-import { PrecisionExplorer } from '#features/demos/precision-explorer.tsx';
 import { VerdictExplorer } from '#features/demos/verdict-explorer.tsx';
 
-import WavePlan from './wave-plan.astro';
+import SchedulerLoop from './scheduler-loop.astro';
 
-A score tells you how well the agent did on one run. A **verdict** tells you what the evidence supports across cases with the same [role](/docs/glossary/#role).
+A **verdict** estimates whether installing the plugin changes performance across cases with the same [role](/docs/glossary/#role). Refund targets test whether the agent refunds only eligible items, such as a damaged mug in an order that also contains an ineligible tea tin. Canaries can check that the agent still answers order-status requests without changing orders.
 
-Consider a support plugin that helps an agent apply a refund policy. One target asks for a refund on a damaged mug. Only the mug qualifies. The tea tin on the same order should stay untouched. Across all the targets, does the plugin help the agent refund only eligible items? The canaries ask a separate question. Can the agent still answer order-status questions without changing any orders?
+## Mean Score Change by Role
 
-## Each Case Is Compared with Itself
+For each case, Ascendo compares scores with and without the plugin across [attempts](/docs/glossary/#attempt). A refund case averaging 60% without the plugin and 80% with it contributes a gain of 20 percentage points.
 
-Suppose the refund case scores 60% on average without the plugin and 80% with it. The gain for that case is 20 percentage points.
+Each case has equal weight in its role's mean change. The report gives targets and canaries separate verdicts and a **95% confidence interval** for each mean change. A wider interval indicates greater uncertainty about the size of the effect.
 
-Ascendo averages those differences within each role. Each case counts equally. The report shows a range around that average called a **95% confidence interval**. A wider range means more uncertainty about the size of the change. Targets and canaries get separate verdicts.
-
-A case needs at least one counted run on each side. Completed and [blocked](/docs/glossary/#blocked-run) runs count. A case with only errored runs on one side appears under `excluded`.
+A [blocked](/docs/glossary/#blocked-run) run of a target scores 0. A blocked canary run has no score because nothing tested it. The report leaves it out of the means. A canary that no plugin attempt reached prevents `SUSTAINED`.
 
 ## Assumptions
 
-Before you act on a verdict, check what the counted cases represent.
-
 - **Does the mix reflect the work you care about?** Each case has equal weight. Six refund branches have six times the weight of one delivery case. Check the mix separately for targets and canaries. A verdict says nothing about tasks you left out.
-- **Do several cases ask the same question?** Six cases that [follow one opening](/docs/cases/#conversations) test that opening six times. Each run gets its own reply to it. A plugin that handles the opening badly still lowers all six. Check that the opening deserves this weight.
+- **Do several cases ask the same question?** Cases that [follow one opening](/docs/cases/#conversations) share its reply in each attempt. Ascendo counts their runs in one attempt as one result. They add far less evidence than six root cases. Check that the opening deserves their weight in the average.
 - **Do the scores measure the intended task?** Check that the same [graders](/docs/graders/) reward correct outcomes in both conditions. A judge that favors one writing style can reward the wrong behavior. More votes cannot remove that bias.
 - **Do the earlier replies support the prompt?** For a case with `after`, [check the premise](/docs/cases/#verify-the-premise) in both conditions. A difference can come from the first message, the last one, or both.
-- **Which results are missing?** Inspect errors and excluded cases. The calculation assumes that completion does not select for the outcome. Check that the same cases count in both waves.
-- **Would the order of the runs matter?** Keep the agent runtime, settings, and grading criteria stable across waves. A change halfway through can turn a difference between batches into an apparent plugin effect.
+- **Would the order of the runs matter?** Keep the agent runtime, settings, and grading criteria stable across attempts. A change halfway through can look like a plugin effect.
 - **Did you choose the winner on these results?** Set the cases and grading rules before the comparison. After trying several edits, confirm the chosen plugin on fresh evidence. Reusing runs adds no independent evidence. A pin chosen for an unusually good score can also skew the comparison.
 
 > [!NOTE] Scope of the Interval
-> The 95% level applies to one comparison under its assumptions. It is approximate for the paired and Newcombe methods. It gives no joint guarantee across roles, agent runtimes, pins, or repeated edits.
+> The 95% level applies to one plugin, one set of cases, and one set of graders. It gives no joint guarantee across roles, agent runtimes, pins, or repeated edits.
 
-### When a Verdict Cannot Answer Your Question
+### Limits of a Verdict
 
 Ascendo evaluates a plugin against the scenarios you model with [fake servers](/docs/fake-servers/). If the question depends on live service behavior such as outages under production load, use a load test or production measurements. A simulated outage can test how the plugin reacts. It cannot tell you how often the service fails.
 
-> [!WARNING] The Failures Disappear from the Score
-> Suppose the hardest refunds time out and Ascendo reports those runs as errors. Their scores leave the comparison. A higher average among the survivors can hide worse service. If you need the probability of success per request including timeouts, divide successes by all requests in a separate analysis.
+> [!WARNING] An Error Is Never a Result
+> A session error or a session that reaches `maxTurns` leaves the report without a verdict. The command exits with 1. The report still shows every run. Fix the cause and repeat the command without `--refresh` to retry the failed message and reuse valid replies.
 
 > [!WARNING] Cases That Fail Together
-> Suppose every case for one customer uses the same unusual account. A single quirk of that account can then decide all of them. Ascendo cannot see this relationship. Vary the accounts. Otherwise, limit your conclusion to that customer.
+> If every case for one customer uses the same unusual account, one account-specific behavior can determine all the results. Ascendo cannot detect that dependence. Vary the accounts or limit your conclusion to that customer.
 
 > [!NOTE] A Passing Average Can Hide a Critical Failure
 > A plugin could refund the wrong customer once and improve enough other cases to earn `IMPROVED`. If a single observed violation must block the command, use [grader enforcement](/docs/graders/#enforcement-recipes). Even a suite with no observed violations cannot certify that a failure is impossible.
 
 ## The Verdict Rules
 
-Each role asks one question. The verdict depends on where the 95% interval lies.
+| Role     | Verdict        | Evidence Required                                   |
+| -------- | -------------- | --------------------------------------------------- |
+| `target` | `IMPROVED`     | A gain above zero                                   |
+| `canary` | `SUSTAINED`    | A loss of 10 percentage points or more is ruled out |
+| Either   | `REGRESSED`    | Any loss                                            |
+| Either   | `INCONCLUSIVE` | Insufficient evidence for the other verdicts        |
 
-| Role     | Question                                          | Verdict When the Answer Is Yes                                       |
-| -------- | ------------------------------------------------- | -------------------------------------------------------------------- |
-| `target` | Does the plugin help at all?                      | `IMPROVED` when the whole interval lies above 0                      |
-| `canary` | Is the score loss less than 10 percentage points? | `SUSTAINED` when the whole interval lies above -10 percentage points |
+Both canary tests can succeed on the same attempt. If the evidence shows that the plugin lowered the mean score and also rules out a loss of 10 points or more, `REGRESSED` takes precedence. The report notes that the loss falls within the margin. An `INCONCLUSIVE` verdict leaves the effect uncertain.
 
-The threshold for each role is called its **floor**. If the whole interval falls below the floor, the verdict is `REGRESSED`. If the interval touches or crosses the floor, the verdict is `INCONCLUSIVE`.
+## Evidence
 
-`INCONCLUSIVE` means the evidence still allows effects on both sides of the floor or an effect right at the floor. A `SUSTAINED` canary can still lose some score. It rules out a loss of 10 percentage points or more.
+Each [conversation](/docs/glossary/#conversation) contributes one result per attempt. Evidence for a gain starts at 1. It can rise or fall as the results come in.
 
-Suppose the refund targets gain 8 percentage points on average. At a **half width** of 12 points, this example interval extends 12 points on either side of the average. It runs from -4 to +20. Lower the half width to 6 points. The range is now +2 to +14 and the verdict is `IMPROVED`. Switch to Canary to see how the floor changes.
+Ascendo checks the evidence after each complete attempt. If the plugin makes no difference, the chance that the evidence for a gain ever reaches **40** is at most 1 in 40 under [these assumptions](/docs/the-math/#assumptions). [The Math](/docs/the-math/) explains why Ascendo can stop at the first verdict.
 
-<VerdictExplorer client:visible role="target" estimate={0.08} half={0.12} />
+The explorer assumes one case per conversation and the same score change on every run. Larger, consistent effects usually require fewer results. Mixed results accumulate evidence more slowly. For canaries that always pass, the explorer skips the baseline. The upper bound then stays at +100%.
 
-## What the Interval Captures
+<VerdictExplorer client:visible role="target" cases={10} attempts={5} change={0.2} />
 
-Ascendo checks uncertainty from two sides and reports the wider result:
+With equal numbers of cases per conversation for the role, about **7** results that pass only with the plugin give targets `IMPROVED`. About **37** passing canary results give `SUSTAINED`. Results can come from different [root cases](/docs/glossary/#root-case) or separate attempts. One [much longer conversation](/docs/the-math/#conversation-sizes) can require several extra attempts.
 
-- **Paired** measures how much the changes differ across cases. It needs at least two cases.
-- **Newcombe** pools the runs of each condition. It accounts for uncertainty when a small number of runs all pass or all fail.
+Plan for about 20 targets and 40 canaries. Prefer new root cases to repeated attempts for broader coverage. One unreliable canary can offset the evidence from several passing ones.
 
-The interval spans both. Each tab below shows a first [wave](/docs/glossary/#wave) of order-status canaries. Each case completes three runs per condition. The average difference stays at zero. The dashed line marks the canary floor of -10 percentage points.
+## Attempts per Role
 
-<IntervalDecomposition />
+The [scheduler](/docs/glossary/#scheduler) advances targets and canaries independently. As soon as all cases of a role finish an attempt, Ascendo checks the evidence for that role. If the role still needs another attempt, it starts without waiting for the other role.
 
-When every run passes in the first wave, 12 canaries provide enough evidence for `SUSTAINED`. Eight canaries return `INCONCLUSIVE` after three runs per side. Five passing runs per side bring those eight to `SUSTAINED`. Mixed results across cases can also leave the verdict inconclusive even with 12 canaries. [The Math](#the-interval) shows how Ascendo calculates each interval.
+<SchedulerLoop />
 
-## Detectable
+- `asc run lite` stops at 3 attempts or at a smaller `maxRuns`.
+- `asc run full` stops at `maxRuns`. It defaults to 5. Only a completed `full` evaluation of the whole suite can become a pin.
+- Targets run both conditions in every attempt.
+- Canaries start with plugin runs alone unless a grader requirement needs the baseline. In that case, the affected canary gets a baseline run alongside each plugin run.
+- A [grader requirement](/docs/graders/#enforcement-recipes) is a rate over the attempts that ran. It asks for none of its own.
+- An errored run ends the loop.
 
-`detectable` estimates the smallest true effect past the floor of the role that the test would catch 80% of the time. For example, if your refund targets have a `detectable` of 0.15, the suite would catch a true gain of 15 percentage points about 80% of the time. If the estimate is larger than the change you care about, check [why the waves stopped](#run-planning) before adding cases or runs.
+The report gives the attempts that each verdict used. An `INCONCLUSIVE` role at the limit names what would help. After `lite`, run `full` or add root cases. After `full`, add root cases or raise `maxRuns`.
 
-## Precision
+### Skipped Baselines
 
-Precision describes how tightly you can estimate the change in score. Adding more refund cases helps the suite measure differences across tasks. Repeating each case better estimates the effect of the plugin on that task by averaging over random variation between runs.
+While every canary passes with the plugin, no baseline can score higher than the plugin's 100%. Both `lite` and `full` skip unnecessary baseline sessions. For each verdict, Ascendo uses the least favorable baseline score for that claim.
 
-- More independent cases reduce uncertainty from differences between cases and from run-to-run noise. More runs reduce only the noise within each case.
-- Cases whose scores rise and fall together supply less evidence than their count suggests. Variants of one scenario can behave this way. So can cases that follow the same opening.
-- Partial credit gives a more detailed picture than a single pass or fail. Every grader still evaluates the same run.
+| Verdict     | Assumed Baseline | Reason                                                        |
+| ----------- | ---------------: | ------------------------------------------------------------- |
+| `SUSTAINED` |             100% | The plugin gets no credit for doing better than the baseline. |
+| `REGRESSED` |               0% | A baseline that never ran cannot count as evidence of harm.   |
 
-Each curve assumes independent cases and independent runs. Raise the runs per case below to see how averaging over more runs reduces the estimated half width.
+For a passing refund canary, a passing baseline would give exactly the assumed change of 0 for `SUSTAINED`. A failing baseline would imply a gain. Neither outcome can weaken the [limit on false verdicts](/docs/the-math/#missing-scores).
 
-<PrecisionExplorer client:visible />
+As soon as one canary loses credit, Ascendo starts the missing baseline runs for all canaries without waiting for the remaining plugin runs to finish. Ascendo checks the evidence again before starting the next canary attempt.
 
-[Suite Design](/docs/suite-design/#plan-the-case-count) turns this into advice on how many cases to write.
-
-## Run Planning
-
-`asc run lite` runs one wave with 3 runs per case on each side. `asc run full` can add one more wave per role. Wave planning uses the comparison of plugin runs with baseline runs. The pin comparison uses the runs that this plan produces.
-
-<WavePlan />
-
-1. After the first wave, Ascendo checks each role once. A new plan stops if fewer than two cases count or if `detectable` is 0.1 or less.
-2. Otherwise, Ascendo splits the spread of the differences into the spread between cases and the noise within them. It predicts the interval for more runs per case. The second wave brings each case up to the smallest number of runs that reaches the target. If the observed spread rules out every prediction, Ascendo still goes to `maxRuns`. The first wave can overestimate that spread.
-3. There is no third wave. The verdict uses each counted run of each case once.
-
-> [!NOTE] Why Ascendo Plans Once
-> The first wave helps size the second. Its completed runs also count toward the verdict. A separate pilot for picking a statistical method would cost extra sessions and delay feedback on each edit. Ascendo fixes the verdict rule up front. Repeatedly checking whether to stop can make false verdicts more likely.
-
-The report says why the waves of each role stopped:
-
-| Reason        | Meaning                                                         |
-| ------------- | --------------------------------------------------------------- |
-| `reached`     | `detectable` is 0.1 or smaller.                                 |
-| `fell-short`  | The plan ended below `maxRuns`. `detectable` still exceeds 0.1. |
-| `max-runs`    | The role hit `maxRuns`. More runs would reach the target.       |
-| `needs-cases` | The role needs more distinct cases to reach the target.         |
-
-When a role misses its target, its `waves` field can show `needed`. That is the smallest number of runs per case predicted to get there. `max-runs` always includes it. `fell-short` includes it when such a number exists. The reporters print it next to the reason.
-
-> [!NOTE]
-> `needed` is only a prediction from the spread of the counted runs. Ascendo does not run it for you.
+Without any baseline runs, the report shows an interval without an estimate. Its lower end tells you which loss is ruled out. Its upper end stays at +100%. To measure a gain, make the case a target.
 
 ## Reused Runs
 
 > [!WARNING] Picking the Best Edit
-> In 20,000 simulated suites, eight edits had no true effect. The first edit earned `IMPROVED` about 1.6% of the time. Choosing the edit with the highest lower endpoint raised that rate to 9.2%. Confirming the chosen edit on fresh runs brought it back to 1.7%. These rates illustrate one setup. If you tuned the plugin to the cases themselves, test unseen cases too.
+> The rate of false verdicts holds for one fixed plugin. Picking the best of several edits raises it. Confirm the edit you chose with `asc run full --refresh all`. If you tuned the plugin to the cases themselves, test unseen cases too.
 
-Ascendo [reuses stored plugin runs](/docs/cache-reuse/) of a case when none of them read the plugin file that you edited. These runs show how the plugin behaved before the edit. A new run could still read the file and behave differently. Once a run of the case reads the file, every later edit to it reruns the case. The bias below therefore does not grow as you keep editing.
+Ascendo [reuses stored runs](/docs/cache-reuse/) of a case when none of them read the file that you edited. These runs show how the plugin behaved before the edit. A new run could still use it and behave differently. A role often stops after one or two attempts. A file that only some runs read can then be missed.
 
 > [!WARNING] Reuse Can Hide a Drop
-> With 3 runs, the worst-case bias from this reuse is 0.105 of the score. In that worst case, a true drop of about 0.2 can still show as `SUSTAINED`.
+> Declare every skill and reference file that a case is meant to exercise in [`triggers`](/docs/cases/#triggers). An edit of a declared one always reruns the case. In a simulation, 40 canaries read a file in 17% of their sessions. After an edit broke the file, 29% of reports still said `SUSTAINED` without the declaration. With the declaration, fewer than 1 in 1,000 did.
 
-## The Math
-
-Start with [the estimate](#the-estimate) and [the interval](#the-interval). For run budgets, see [how Ascendo plans the second wave](#the-second-wave).
-
-### The Estimate
-
-For each case $i$, let $d_i$ be the average run score of its plugin runs minus that of its baseline runs. A blocked run scores 0. Errored runs are left out. Let $N$ be the number of cases left after the exclusions. The estimate is the mean difference $\bar{d}$:
-
-$$
-\bar{d} = \frac{1}{N} \sum_{i=1}^{N} d_i
-$$
-
-Let $[L, U]$ be the 95% interval around $\bar{d}$. Let $\delta$ be the margin of the role: $\delta = 0$ for targets and $\delta = 0.1$ for canaries. The verdict compares the bounds with the floor $-\delta$:
-
-| Role     | Verdict When the Answer Is Yes |
-| -------- | ------------------------------ |
-| `target` | `IMPROVED` when $L > 0$        |
-| `canary` | `SUSTAINED` when $L > -0.1$    |
-
-The verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONCLUSIVE`. The interval then contains the floor. A canary can only show that the cost stays below $\delta$.
-
-### The Interval
-
-$[L, U]$ spans the paired interval and the Newcombe interval. Ascendo applies this rule separately to each role and each comparison with a pin.
-
-The **paired $t$ interval** treats the $d_i$ as a sample of cases. Let $s_d$ be the sample standard deviation of the $d_i$:
-
-$$
-\bar{d} \pm t_{0.975, N-1} \, \frac{s_d}{\sqrt{N}}
-$$
-
-The interval is paired because each $d_i$ compares the two sides of one case. Subtracting the baseline controls for differences in case difficulty that affect both conditions equally. The paired interval needs at least two cases. With one case, the Newcombe interval decides alone.
-
-The paired interval sees the noise of the runs only through the spread of the $d_i$. When every $d_i$ is equal, $s_d = 0$ and the interval collapses to a point. A handful of runs that all pass would then look certain.
-
-The **Newcombe interval** covers that noise directly. It ignores the cases. It pools all plugin runs of the role into one group and all baseline runs into another. Each run score counts as a fraction of a pass. A run that scores 0.6 counts as 0.6 of a pass. Each group then has a pass rate. The Wilson score interval bounds each rate. The Newcombe hybrid score interval combines the two Wilson intervals into one interval for the plugin rate minus the baseline rate.
-
-- **Why Wilson?** The textbook interval $p \pm z \sqrt{p (1 - p) / n}$ collapses to a point at 0% and 100%. Run scores pile up there. The Wilson interval keeps its width at both ends. It also stays inside $[0, 1]$.
-- **Why fractions of a pass?** A run score lies in $[0, 1]$. Its variance is therefore at most $\mu (1 - \mu)$ for a mean $\mu$. That is the variance of a plain pass or fail with the same mean. This bound motivates the approximation. Coverage can vary for fractional scores. Unequal counts of completed runs can also shift the pooled estimate away from the equal-weight case estimate.
-- **Why Newcombe?** It carries the Wilson bounds of each rate over to their difference. The difference keeps the behavior of Wilson at 0% and 100%. The interval can thus be lopsided near those ends.
-
-#### The Newcombe Formula
-
-Take one side with $n$ pooled runs and the mean score $p$. Let $z = z_{0.975} \approx 1.96$. The Wilson interval of its pass rate is:
-
-$$
-w^{\pm}(p, n) = \frac{p + \dfrac{z^2}{2n} \pm z \sqrt{\dfrac{p (1 - p)}{n} + \dfrac{z^2}{4 n^2}}}{1 + \dfrac{z^2}{n}}
-$$
-
-Let $p$ be the rate of the plugin with the bounds $[p^-, p^+]$. Let $q$ be the rate of the baseline with the bounds $[q^-, q^+]$. The Newcombe interval adds the two distances like the sides of a right triangle:
-
-$$
-\begin{aligned}
-\text{lower} &= p - q - \sqrt{(p - p^-)^2 + (q^+ - q)^2} \\
-\text{upper} &= p - q + \sqrt{(p^+ - p)^2 + (q - q^-)^2}
-\end{aligned}
-$$
-
-The lower bound asks how bad it could be. The plugin sits at its low end and the baseline at its high end. The square root reflects that both rarely happen at once.
-
-#### How the Two Intervals Combine
-
-$[L, U]$ spans both intervals. $L$ is the lowest lower bound. $U$ is the highest upper bound. Ascendo clips $[L, U]$ to $[-1, 1]$. A difference of scores cannot leave that range.
-
-In the [example above](#what-the-interval-captures) where every canary passes, every $d_i$ is 0. The paired interval collapses to 0. The Newcombe interval decides. With $p = q = 1$, only the lower Wilson bound of the plugin is left:
-
-$$
-L = w^-(1, n) - 1 = -\frac{z^2}{n + z^2}
-$$
-
-- With 12 such canaries, each side pools 36 runs. $L = -0.096$ and the verdict is `SUSTAINED`.
-- With 8 such canaries, each side pools 24 runs. $L = -0.138$ and the verdict is `INCONCLUSIVE`.
-
-$L$ clears $-0.1$ once $n > 9 z^2 \approx 34.6$. Twelve canaries with three runs each are the fewest that get there in the first wave.
-
-### Why Each Run Sends the Whole Conversation
-
-Suppose the plugin fails the first message in one of ten runs. That is a loss right at the canary floor. The baseline never fails. Twelve canaries follow this message with five runs per side. How often would the verdict wrongly say `SUSTAINED`?
-
-**Each run gets its own reply.** The plugin side then holds 60 independent replies. The formula above gives $L = -0.060$ without a failure, $L = -0.089$ with one, and $L = -0.114$ with two. The verdict is wrong only with at most one failure:
-
-$$
-0.9^{60} + 60 \cdot 0.1 \cdot 0.9^{59} \approx 1.4\%
-$$
-
-The interval promises at most 2.5%.
-
-**All runs of a case continue one stored reply.** The plugin side then holds only 12 independent replies. The five runs of a case pass or fail together. If all 12 replies are good, every run passes:
-
-$$
-0.9^{12} \approx 28\%
-$$
-
-The interval would still count 60 runs. It would promise 2.5% and miss more than ten times as often. This is why each run sends every message itself. In 20,000 simulated suites, the rates were 1.4% and 28%.
-
-### Detectable
-
-`detectable` estimates the smallest true effect past the floor $-\delta$ that the test would catch with 80% power. It uses a normal approximation. Let $h$ be the longer half of the interval before clipping. The longer half covers a lopsided Newcombe interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
-
-$$
-h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
-$$
-
-The factor has two parts:
-
-- **The 1** covers the interval. $L$ lies at most $h$ below $\bar{d}$. $L$ therefore clears the floor once $\bar{d}$ lies $h$ above it.
-- **The ratio** $z_{0.8} / z_{0.975} \approx 0.43$ covers the noise of $\bar{d}$ itself. $\bar{d}$ falls short of the true effect by more than $0.43 \, h$ only 20% of the time.
-
-The paired interval uses $t$ quantiles. The normal approximation gives a planning estimate. Actual power depends on how scores vary across cases and runs. Reused runs can change how often the test detects a difference.
-
-### Precision
-
-Assume independent cases and independent repetitions within each condition. Let $K$ be the number of runs per case on each side. Let $\sigma_b^2$ be the variance of the true $d_i$ across cases. Let $\sigma_w^2$ be the variance that run-to-run noise adds to one $d_i$ when $K = 1$. The variance of $\bar{d}$ is:
-
-$$
-\operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
-$$
-
-More runs shrink only the $\sigma_w^2 / K$ term. More distinct cases shrink both terms. The planner uses this approximation for the paired interval. The verdict recomputes the interval from all counted runs.
-
-### The Second Wave
-
-After the first wave, Ascendo estimates both variances from the scores and predicts the interval for more runs.
-
-**Noise of one run.** For each side, take the variance of the run scores within each case. Average it over the cases. Add the two sides to get $\hat\sigma_w^2$.
-
-**Spread between cases.** The observed variance $s_d^2$ of the $d_i$ holds both the spread and the noise. With $K$ counted runs per case on each side, subtract the noise:
-
-$$
-\hat\sigma_b^2 = \max\left(0, \; s_d^2 - \frac{\hat\sigma_w^2}{K}\right)
-$$
-
-**Prediction.** For each larger run count $K'$, the paired interval would become:
-
-$$
-\bar{d} \pm t_{0.975, N-1} \sqrt{\frac{1}{N} \left(\hat\sigma_b^2 + \frac{\hat\sigma_w^2}{K'}\right)}
-$$
-
-The Newcombe interval would keep its rates and use $N K'$ runs per side. Ascendo spans both and computes [`detectable`](#detectable). The second wave goes to the smallest $K'$ up to `maxRuns` that brings it to 0.1 or less.
-
-**Example.** Ten targets have an average difference of 0.3 after three runs per side. Let $\hat\sigma_w^2 = 0.06$ and $\hat\sigma_b^2 = 0$. The paired half width is $2.26 \sqrt{0.06 / 30} \approx 0.10$. `detectable` is then at least 0.14. More runs shrink it.
-
-**When more runs cannot help.** With endless runs, $\hat\sigma_w^2 / K'$ vanishes and the spread between cases remains. The reason is `needs-cases` at `maxRuns` if even this limit exceeds 0.1. If the rates of both sides match $\bar{d}$, the limit is:
-
-$$
-1.43 \; t_{0.975, N-1} \, \frac{\hat\sigma_b}{\sqrt{N}} > 0.1
-$$
-
-With 10 cases, this happens once $\hat\sigma_b$ exceeds about 0.10. With 40 cases, it takes about 0.22. Otherwise, `needed` names the smallest run count whose prediction reaches 0.1.
-
-### Judge Votes
-
-Let $n$ be the odd number of votes of a [judge](/docs/graders/#judges). Let $e$ be the chance that a single vote is wrong. If votes err independently, the majority fails when more than half of them err:
-
-$$
-P(\text{majority wrong}) = \sum_{k = (n + 1) / 2}^{n} \binom{n}{k} e^k (1 - e)^{n - k}
-$$
-
-For $n = 3$ this is $3e^2 - 2e^3$. For $e = 0.1$ it is 0.028 with 3 votes and 0.0086 with 5 votes.
-
-Additional votes reduce only random mistakes. Every ballot from one model on one rubric shares the same bias. These ballots do not err independently. No number of extra votes removes their bias.
-
-### Pinned Comparisons
-
-The comparison with the pin works the same way. The only difference is that the pinned runs take the place of the baseline runs. Both roles use one test with $\delta = 0.1$:
-
-- `REGRESSED` when $U < -0.1$. A plugin regression against the pin gives exit code 2 unless a stop or [failed grader requirement](/docs/reports/#case-enforcement) takes precedence.
-- `IMPROVED` when $L > 0$.
-- `SUSTAINED` when $L > -0.1$.
-- `INCONCLUSIVE` otherwise.
-
-[Reports](/docs/reports/#compare-with-the-pin) explains what to do with each result.
+> [!WARNING] A Model Alias Can Leave the Baseline out of Date
+> An alias can refer to a newer model by the time the plugin runs. [Set the full model ID and refresh both conditions](/docs/reports/#change-the-model).

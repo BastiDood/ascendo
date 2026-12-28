@@ -43,9 +43,9 @@ const EDITS = [
 		why: 'The new prompt affects only the second message. Each run continues from its stored first reply.',
 	},
 	{
-		label: 'Used Handler',
+		label: 'Used Skill',
 		rerun: 'plugin',
-		why: 'Only one run with the plugin executed this handler. It did so at the second message. Ascendo repeats that message in all three runs of the condition. The baseline and every first reply remain valid.',
+		why: 'One plugin run used this skill at the second message. Editing its body repeats that message in all three plugin attempts. The baseline and all first replies remain valid.',
 	},
 	{
 		label: 'Code Grader',

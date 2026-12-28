@@ -13,22 +13,25 @@ const LANES = [
 		condition: 'Plugin',
 		ask: ['passed', 'passed', 'failed'],
 		scores: [1, 1, null],
-		reason: { attempts: '#3', text: 'It refunded the order before it asked.' },
+		reason: {
+			attempts: '#3',
+			text: 'The agent issued the refund before asking for confirmation.',
+		},
 	},
 ] as const;
 
 const NOTES = [
 	{
-		label: 'One line is one attempt.',
-		text: 'The numbers on top count the attempts of each side.',
+		label: 'Attempt Number',
+		text: 'Each numbered line tracks one attempt in that condition.',
 	},
 	{
-		label: 'A line that stops early ended there.',
-		text: 'Its grader and the reason stand beside it. The run is blocked and scores 0.',
+		label: 'Blocked Run',
+		text: 'The line ends at the failed check. The report identifies the grader and reason. A blocked target scores 0.',
 	},
 	{
-		label: 'A line that reaches the bottom sent every message.',
-		text: 'The square has the color of its score.',
+		label: 'Completed Run',
+		text: 'The final square shows the score by color.',
 	},
 ] as const;
 

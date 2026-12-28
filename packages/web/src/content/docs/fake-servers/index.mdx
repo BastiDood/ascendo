@@ -1,24 +1,24 @@
 ---
 title: Fake Servers
-description: How Ascendo replaces each MCP server of your plugin with an offline stand-in, and how to write one.
+description: Implement MCP tools and resources locally and verify their effects in SQLite.
 section: Writing Suites
 order: 3
 ---
 
 import RefundOutcomes from './refund-outcomes.astro';
 
-Suppose your `support` plugin helps a support agent refund damaged items. The customer wants a refund for the mug in `order-42`. Your case needs to verify that the agent refunded the mug for 1800 cents and left the tea tin untouched. A **fake server** lets its `refund` tool update a local SQLite database without issuing a real payment. A [grader](/docs/graders/) can read the final rows.
+Supply a **fake server** for each Model Context Protocol (MCP) server your plugin declares. Both [conditions](/docs/glossary/#baseline-runs) get the same tools. This isolates the effect of the plugin when the agent already has access to those tools. The agent runtime still needs access to its model.
 
-A Model Context Protocol (MCP) server gives the agent tools it can call. Supply a local stand-in for each server your plugin declares. Both [conditions](/docs/glossary/#baseline-runs) get the same fake servers. That way you can measure what the plugin adds when the agent already has the tools. The [world](/docs/cases/#worlds) sets up the starting data. The agent runtime still needs access to its model.
+For the `support` plugin, the `refund` tool updates a local SQLite database without issuing a real payment. The [world](/docs/cases/#worlds) supplies `order-42`. A [grader](/docs/graders/) can verify that the agent refunded 1800 cents for the damaged mug and left the tea tin untouched.
 
-For each MCP server the agent sees only what its fake server advertises and returns. Copy what the model or agent runtime reads exactly. Invent only the data behind it.
+Match the real server's advertised definitions and response formats exactly. Use synthetic data for the records behind them.
 
 > [!WARNING] Use Synthetic Data
 > Built-in web tools bypass fake servers and can send data outside the run. See the settings for [Claude Code](/docs/claude-code/#settings) and [Codex](/docs/codex/#settings).
 
-## Fake a Server Step by Step
+## Implement a Refund Server
 
-Create `evals/+servers/support/` to match the MCP server named `support` in the plugin. Get the `tools/list` result of the real server and define each tool the agent can call in your cases. Here `refund/` holds the refund tool. The agent sees it as `mcp__support__refund`.
+Create `evals/+servers/support/` to match the MCP server named `support` in the plugin. Get the `tools/list` result of the real server and define each tool the agent can call in your cases. Here, `refund/` holds the refund tool. The agent sees it as `mcp__support__refund`.
 
 ### Layout
 
@@ -118,13 +118,11 @@ export default tool.handler(({ input, db, structured, error }) => {
 });
 ```
 
-The tea tin is a valid input that the handler should reject. Returning `error(...)` lets the agent respond to that rejection. If the handler throws because its database table is missing, Ascendo ends the invocation. An exception signals a problem in the fake server that the suite author needs to fix.
-
-Compare the same refund tool in three situations. The first two tabs change which item the agent requests. The last shows what happens when the server itself cannot process the request.
+The tea tin has valid IDs but is ineligible for a refund. Return `error(...)` so the agent can handle the rejection. An exception such as a missing database table stops the invocation and requires a fix to the fake server.
 
 <RefundOutcomes />
 
-When you adapt this handler to your own server, preserve the contract the agent sees.
+### Tool Contracts
 
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The agent runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
 2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Ascendo advertises `input` as `inputSchema` and the optional `output` as `outputSchema`. Both must produce JSON object schemas. Ascendo validates arguments before calling the handler and checks structured results before it sends them.
@@ -143,7 +141,7 @@ When you adapt this handler to your own server, preserve the contract the agent 
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a run to fail or reuse stale results.
 6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
-   - Editing `+handler.ts` or a private dependency reruns [every attempt](/docs/cache-reuse/#how-ascendo-finds-a-match) of a case in each condition where any attempt ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
+   - Editing `+handler.ts` or a private dependency reruns [every attempt](/docs/cache-reuse/#matching-stored-runs) of a case in each condition where any attempt ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
    - A change to the tool catalog, a manifest, the database schema, or a resource affects both conditions of every case that receives the fake server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
    - Each message of a conversation checks the handlers that its own sessions ran. A pin compares the full fake server.
    - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.
@@ -155,9 +153,9 @@ When you adapt this handler to your own server, preserve the contract the agent 
 
 Add `+resources.ts` to advertise resources from a fake server. Default-export an object that satisfies `Resources` from `@ascendo/core`.
 
-1. **Fixed resources.** Give each entry in `resources` its exact URI as the key. Supply its metadata and either `text` or a base64 `blob`.
-2. **Templates.** Use `resourceTemplate()` from `@ascendo/core`. Set `baseUri` to the scheme and authority. For `template` syntax, see the [Route0 README](https://github.com/1gr14/route0#readme). Start with `/` and URL-encode literal segments. Ascendo requires named path parameters and rejects optional segments, wildcards, and the query name `__proto__`. The first matching template in declaration order receives the inferred `params` and `search`.
-3. **Raw reads.** Add a top-level `read({ uri, db })` if you need to handle other URIs. Ascendo passes the original URI. If a declared path rejects the query and no later template accepts it, the read reports a missing resource.
+1. For a fixed resource, use its exact URI as the key in `resources`. Supply its metadata and either `text` or a base64 `blob`.
+2. For a URI template, use `resourceTemplate()` from `@ascendo/core`. Set `baseUri` to the scheme and authority. For `template` syntax, see the [Route0 README](https://github.com/1gr14/route0#readme). Start with `/` and URL-encode literal segments. Ascendo requires named path parameters and rejects optional segments, wildcards, and the query name `__proto__`. The first matching template in declaration order receives the inferred `params` and `search`.
+3. For raw reads, add a top-level `read({ uri, db })` if you need to handle other URIs. Ascendo passes the original URI. If a declared path rejects the query and no later template accepts it, the read reports a missing resource.
 
 A reader returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing resource. It can provide `mimeType` and `_meta`. If the result of a template omits `mimeType`, Ascendo uses the advertised MIME type.
 

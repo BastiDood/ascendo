@@ -42,7 +42,7 @@ const EXAMPLES = [
 		baseline: STEADY,
 		plugin: { lower: -0.24, estimate: -0.12, upper: 0, verdict: 'INCONCLUSIVE' },
 		description:
-			'The estimated loss exceeds 10 points. The interval still includes smaller losses, so the report cannot establish a regression.',
+			'The estimated loss exceeds 10 points but the interval includes smaller losses. The evidence cannot establish a regression.',
 	},
 ] as const;
 ---

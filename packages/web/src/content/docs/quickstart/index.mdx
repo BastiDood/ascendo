@@ -14,20 +14,20 @@ import RuntimeExample from './runtime-example.astro';
 
 <ExperimentalWarning />
 
-Start in the directory that holds your plugin or marketplace. You will build a [suite](/docs/glossary/#suite) in `evals/`, give the agent one task, and compare its answers with and without your plugin.
+From your plugin or marketplace directory, create a [suite](/docs/glossary/#suite) in `evals/` to compare the agent's answers to one task with and without your plugin.
 
 > [!NOTE] Requirements
 > Use Node.js 26.5.0 or later in the 26.x line. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes in each version.
 
 ## Install the Packages
 
-Choose the [agent runtime](/docs/glossary/#agent-runtime) that will try the task. The configuration calls it `harness`. The install command and [configuration](#write-the-configuration) follow your selection.
+Choose an [agent runtime](/docs/glossary/#agent-runtime) to update both the install command and the `harness` setting in the [configuration](#write-the-configuration).
 
 <div class="group/runtime">
 
 <RuntimeExample step="install" />
 
-The CLI runs your suite. `@ascendo/core` supplies its types. Install one adapter per runtime. This example also includes two optional packages:
+Install the CLI, `@ascendo/core` for the suite types, and one adapter per runtime. The command includes two optional packages.
 
 - `@ascendo/state-drizzle` <OptionalBadge />\
   Stores the state of fake MCP servers in SQLite.
@@ -63,7 +63,7 @@ Add the subpath import and the type generation to `package.json`:
 
 `asc sync` generates the types of your fake servers. Add `.ascendo/+local/+types/**/*.d.ts` to `include` in `tsconfig.json` so that TypeScript finds them.
 
-Working with a team? Commit `.ascendo/`. Teammates then reuse your runs instead of paying for them again. This includes the transcripts. [Cache Reuse](/docs/cache-reuse/#share-the-cache-with-your-team) shows what that reveals and how to share less.
+Committing `.ascendo/` lets teammates reuse runs without paying for them again. By default, this shares transcripts too. Review [Cache Reuse](/docs/cache-reuse/#share-the-cache-with-your-team) before deciding which files to commit.
 
 ## Write the Configuration
 
@@ -82,17 +82,17 @@ Each agent runtime reads its credential from the environment that `asc` runs in:
 - Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for Claude Code.
 - Set `CODEX_API_KEY` for Codex.
 
-`asc` does not load `.env` files on its own. Most tools that start `asc` accept an `--env-file` flag. Pass it the file with the variable. [Troubleshooting](/docs/troubleshooting/#credentials) has the details.
+`asc` does not load `.env` files. If your launcher supports `--env-file`, pass it the file containing the credential. See [Troubleshooting](/docs/troubleshooting/#credentials).
 
 ## Keep Project Files out of the Plugins
 
-Ascendo leaves the suite and `.ascendo/` out of the copy of the plugin that the agent receives. Use [`.ascignore`](/docs/configuration/#project-files) for other project files. For example, if your plugin directory also holds a `design-notes/` folder that the agent should never see in the plugin, add `design-notes/` to `.ascignore`. It uses the syntax of `.gitignore`.
+Ascendo excludes the suite and `.ascendo/` from the plugin copy the agent receives. To exclude other project files, add patterns such as `design-notes/` to [`.ascignore`](/docs/configuration/#project-files) using `.gitignore` syntax.
 
 ## Write the First Cases
 
-A **case** is one task. Its [role](/docs/glossary/#role) says what you expect from the plugin. Here we want the plugin to help diagnose a failing test. Use `target`. For a task the agent already handles well, use `canary` to check that the plugin preserves that ability.
+This **case** tests whether the plugin helps diagnose a failing test. Assign it the [role](/docs/glossary/#role) `target`. Use `canary` for a task the agent already handles reliably.
 
-Each case is a directory below `evals/+cases/`. Its path there is its ID. Save this message in `evals/+cases/tests/triage/+prompt.md`:
+A case's ID is its directory path relative to `evals/+cases/`. Save this prompt for `tests/triage` in `evals/+cases/tests/triage/+prompt.md`.
 
 ```md
 ---
@@ -107,14 +107,12 @@ It got $7. The function returns `quantity + unitPrice`.
 
 The lines between the two `---` markers are settings called **front matter**. The text below them is the prompt the agent receives.
 
-A [grader](/docs/graders/) checks the result of each try. Create `+graders/` beside the prompt. Save this rubric as `names-cause.md` inside it. A Markdown grader is a [judge](/docs/graders/#judges). A model uses the rubric to decide whether the answer passes.
+A Markdown [grader](/docs/graders/) is a [judge](/docs/graders/#judges) that uses a model to assess each answer against a rubric. Create `+graders/` beside `+prompt.md` and save the rubric as `names-cause.md` inside it.
 
 ```md
 PASS if the reply identifies addition as the cause and suggests
 multiplying quantity by unit price. FAIL otherwise.
 ```
-
-The suite now looks like this:
 
 <FileTree>
 	<Entry name="evals/">
@@ -135,39 +133,35 @@ The suite now looks like this:
 	<Entry name="tsconfig.json" />
 </FileTree>
 
-Its path below `+cases/` makes `tests/triage` the ID of the case.
-
-> [!TIP] Start Small
-> Use this first case to check your setup. One case can tell you how the agent handled that task. It cannot tell you how much the effect varies across tasks. Adapt the prompt and rubric to your plugin before measuring it. Write both targets and canaries.
+> [!TIP] Case Coverage
+> One case checks your setup but cannot measure variation across tasks. Adapt the prompt and rubric to your plugin and include both targets and canaries before drawing conclusions.
 
 [Cases](/docs/cases/) walks through every file of a case. [Suite Design](/docs/suite-design/) says how many cases each role needs.
 
-## Run the First Wave
-
-Start with a few runs to check whether the judge rewards a correct diagnosis of the failing test.
+## Run the First Evaluation
 
 ```sh
 asc run lite
 ```
 
-If you set up [Ascendo via MCP](/docs/mcp/) in a client that supports [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks), try this prompt instead. "Run the first wave with Ascendo. Show me which answers identified the wrong operator and how the judge scored them."
+If you set up [Ascendo via MCP](/docs/mcp/) in a client that supports [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks), try this prompt instead. "Run `lite` with Ascendo. Show me which answers identified the wrong operator and how the judge scored them."
 
-One graded try is a [run](/docs/glossary/#run). The first [wave](/docs/glossary/#wave) gives you three runs without the plugin (the baseline) and three with it. For this case, check whether the answers identify the wrong operator. [Inspect the individual runs](/docs/reports/#read-single-runs) to make sure the judge rewards the right answers.
+Each graded answer is a [run](/docs/glossary/#run). `lite` runs the case up to three times without the plugin (the baseline) and three times with it. [Inspect the individual runs](/docs/reports/#read-single-runs) to verify that the judge rewards answers that identify the wrong operator and suggest multiplication.
 
-Then read the [verdict](/docs/verdicts/) for your targets. If you see `INCONCLUSIVE`, the evidence is still too uncertain to decide whether the plugin helps.
+With one case, expect an `INCONCLUSIVE` target [verdict](/docs/verdicts/). The evidence is too weak to establish a gain.
 
 If a score surprises you, give your agent the report ID and case ID. Ask which action or reply explains the score. See [Cache Reuse](/docs/cache-reuse/) to try an edit and see which runs it affects.
 
 ## Run the Full Evaluation
 
-Once the judge rewards the right answers, continue the evaluation to see whether the plugin improves the diagnosis across your cases.
+After verifying the judge, add more cases to measure the effect on diagnosis across tasks.
 
 ```sh
 asc run full
 ```
 
-`asc run full` continues from the stored runs. If the first wave leaves a role short of its [precision target](/docs/verdicts/#run-planning), Ascendo can add a second wave. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default. You can save the scores from a completed `full` evaluation of the whole suite as a reference for future runs. Ascendo calls that reference a [pin](/docs/reports/#pins).
+`asc run full` reuses stored runs and stops each role at its first [verdict](/docs/verdicts/#attempts-per-role) or the `maxRuns` limit in `+config.ts` (5 by default). A [pin](/docs/reports/#pins) saves scores from a completed `full` evaluation of the whole suite for later comparisons.
 
 ## Pin the Report
 
-Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `asc pin set <harness-id> <report-id>` with the accepted ID. Commit the pins in `.ascendo/+pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [failed grader requirement](/docs/reports/#case-enforcement) takes precedence.
+Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `asc pin set <harness-id> <report-id>` with the accepted ID. Commit the pins in `.ascendo/+pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop, an errored run, or a [failed grader requirement](/docs/reports/#case-enforcement) takes precedence.

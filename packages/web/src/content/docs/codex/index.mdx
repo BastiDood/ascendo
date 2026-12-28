@@ -9,7 +9,9 @@ order: 2
 
 ## Settings
 
-Ascendo uses `gpt-6.1-terra` at `medium` effort for agent sessions and `gpt-6-luna` at `low` effort for judge votes. You can override `model` and `effort` for either role. See [Codex models](https://learn.chatgpt.com/docs/models) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
+Ascendo uses `gpt-6.1-terra` at `medium` effort for agent sessions and `gpt-6-luna` at `low` effort for judge votes. You can override `model` and `effort` for agents and judges. See [Codex models](https://learn.chatgpt.com/docs/models) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
+
+[Change the agent model](/docs/reports/#change-the-model) separately from the judge. Keep the plugin fixed until you have reviewed the new scores.
 
 Only agents accept `allowedDomains`, `webSearchMode`, `shellTool`, `viewImage`, and `updatePlan`. Use these names in Ascendo even when the Codex configuration file uses different keys. Ascendo leaves the last three settings at their Codex defaults. It cannot verify which tools Codex exposes.
 
@@ -43,20 +45,20 @@ Each completed web search is one step without `requested`. Its input is `{ query
 
 ## Triggers
 
-Suppose your `support` plugin has a `refund-policy` skill. A prompt like "Refund the damaged mug in order-42" leaves the choice of skill to Codex. If you list the skill as a [trigger](/docs/cases/#triggers), Ascendo looks for a successful shell command that prints its `SKILL.md` with the `name: refund-policy` line.
+To test whether Codex selects `refund-policy` from the `support` plugin, list it as a [trigger](/docs/cases/#triggers) and use a prompt such as "Refund the damaged mug in `order-42`." Ascendo looks for a successful shell command that prints its `SKILL.md` with the `name: refund-policy` line.
 
-A glob or a check for the file tells you only that the skill exists. Neither fires the trigger. A subagent's successful read counts when its own history shows the skill name. Each skill counts once per thread. The model can even solve the task from the description alone without firing the trigger.
+A glob or existence check does not fire the trigger. A subagent's successful read counts if its own history shows the skill name. Each skill counts once per thread. Codex may solve the task from the description alone without firing the trigger.
 
-To test the skill directly, mention `$support:refund-policy` in the prompt. A mention of the form `$<plugin>:<skill>` fires the trigger without a shell command.
+A mention such as `$support:refund-policy` in the prompt fires the trigger without a shell command. It says nothing about whether Codex would have chosen the skill. [Leave the name out](/docs/suite-design/#roles-and-prompts) unless only the user can start the skill.
 
 > [!NOTE] Skill Descriptions Differ from the Codex Default
-> By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
+> By default, Codex lists each skill by name and path only. Ascendo also exposes the `description` to the model as Claude Code does. Trigger rates can therefore differ from those under the Codex defaults.
 
-> [!WARNING] Agent Triggers Fail
-> Codex has no plugin agents. A case whose `triggers` lists agents fails on Codex. Set `harness` on such a case to your Claude Code agent runtime.
+> [!NOTE] Plugin Agents
+> Codex loads no plugin agents. A case can still list them under `triggers` if the suite also configures Claude Code. The Codex report leaves them out. A suite with only Codex stops with an error.
 
-> [!WARNING] Ascendo cannot run plugin hooks on Codex yet!
-> Codex can run plugin hooks once you trust them. The Codex SDK gives Ascendo no way to grant that trust. A Codex result here cannot tell you whether a hook blocked a refund. If the hook also works on Claude Code, you can [select Claude Code for that case](/docs/cases/#front-matter).
+> [!WARNING] Unavailable Plugin Hooks
+> Codex can run plugin hooks once you trust them. The Codex SDK gives Ascendo no way to grant that trust. A Codex result here cannot tell you whether a hook blocked a refund. [Avoid hooks](/docs/plugin-layouts/#avoid-hooks-on-several-agent-runtimes) in a plugin that you evaluate on both agent runtimes.
 
 ## Always-Loaded Files
 
@@ -70,12 +72,13 @@ Changing a skill description can affect which skill Codex chooses on any task. A
 - every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
 - every path below `extensions` in a manifest
 
-Other files load on demand. For example, a skill loads the body of its `SKILL.md` when it runs. Ascendo also tracks files named in prompts, tool calls, tool output, and [declared reads](/docs/configuration/#declared-reads).
+Every other file loads on demand. An edit of one repeats each case that read it. Ascendo tracks files named in prompts, tool calls, tool output, and [declared reads](/docs/configuration/#declared-reads).
 
-## Gotchas
+## Shell Environment and Instructions
 
-- **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
-- **No project instructions.** Codex reads no `AGENTS.md` and no memories in a run.
+Ascendo configures Codex to exclude variables whose names contain `KEY`, `SECRET`, or `TOKEN` from the agent's shell environment. Codex passes those variables through by default. The filter does not cover secrets stored under other names.
+
+During a run, Codex reads neither `AGENTS.md` nor memories.
 
 ## Load Failures
 

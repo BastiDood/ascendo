@@ -12,19 +12,19 @@ const EXAMPLES = [
 		sample: PARTIAL_ORDER,
 		label: 'Refund',
 		prompt: 'Refund just the damaged item on order 1042.',
-		result: 'The mean rose from 42.5% to 85%. Seven of ten runs with the plugin passed.',
+		result: 'The mean rose from 40% to 90%. Four of five runs with the plugin passed.',
 	},
 	{
 		sample: MISSPELLED_SKU,
 		label: 'Typo',
 		prompt: 'Find the item even though I mistyped its SKU.',
-		result: 'Both sides averaged 80%. Compare the third and fifth runs to see how a single pair can mislead.',
+		result: 'The plugin scored higher on run 3 and lower on run 5. Both conditions averaged 80%.',
 	},
 	{
 		sample: DISCONTINUED_ITEM,
 		label: 'Search',
 		prompt: 'Find a replacement for a discontinued item.',
-		result: 'The score fell here. Inspect the failed runs before changing the plugin.',
+		result: 'The mean fell from 80% to 50%. None of the five plugin runs passed.',
 	},
 ];
 ---
@@ -47,7 +47,7 @@ const EXAMPLES = [
 
 				<div class="grid grid-cols-[auto_1fr_5ch] items-center gap-x-3 gap-y-2 px-4 pt-5 pb-4 tabular-nums @xl:px-5 @xl:pb-5">
 					<span></span>
-					<span class="text-xs text-muted-foreground">10 Runs</span>
+					<span class="text-xs text-muted-foreground">5 Runs</span>
 					<span class="text-right text-xs text-muted-foreground">Mean</span>
 					{(['baseline', 'plugin'] as const).map(condition => {
 						const scores = sample[condition].scores;
@@ -55,7 +55,7 @@ const EXAMPLES = [
 						return (
 							<>
 								<span>{condition === 'plugin' ? 'With Plugin' : 'Baseline'}</span>
-								<span class="grid h-8 grid-cols-10 items-end gap-0.5 @xl:gap-1">
+								<span class="grid h-8 grid-cols-5 items-end gap-0.5 @xl:gap-1">
 									{scores.map((score, index) => (
 										<span
 											class="flex h-full items-end rounded-xs bg-muted"

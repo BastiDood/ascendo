@@ -4,9 +4,9 @@ import DiagramTabs from '#features/docs/diagram-tabs.astro';
 import Outcomes from '#features/docs/outcomes.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-const FREE = { tone: 'free', text: 'Still free.' } as const;
-const VOTES = { tone: 'partial', text: 'Costs the votes of a judge at most.' } as const;
-const RUNS = { tone: 'costly', text: 'Costs new runs.' } as const;
+const FREE = { tone: 'free', text: 'No new sessions.' } as const;
+const VOTES = { tone: 'partial', text: 'At most one judge needs new votes.' } as const;
+const RUNS = { tone: 'costly', text: 'Requires new runs.' } as const;
 
 const RERUN = 'Run the Suite Again';
 const REVERT = 'Revert Your Last Edit';
@@ -18,7 +18,7 @@ const PIN = 'Pin an Old Report';
 const CLEANUPS = [
 	{
 		label: 'logs',
-		why: 'Safe. No run is lost.',
+		why: 'Deleting logs and local reports preserves all stored runs and pins.',
 		later: [
 			{ name: RERUN, ...FREE },
 			{ name: REVERT, ...FREE },
@@ -29,7 +29,7 @@ const CLEANUPS = [
 	},
 	{
 		label: 'unused',
-		why: 'Usually safe. Your current suite cannot use these runs but another branch may.',
+		why: 'Runs unused by the current suite may still be needed on another branch.',
 		later: [
 			{ name: RERUN, ...FREE },
 			{ name: REVERT, ...FREE },
@@ -40,7 +40,7 @@ const CLEANUPS = [
 	},
 	{
 		label: 'superseded',
-		why: 'Safe if you keep your last edits. It deletes every run that the next evaluation would not reuse.',
+		why: 'Deleting runs the next evaluation would skip can make a later revert require new sessions.',
 		later: [
 			{ name: RERUN, ...FREE },
 			{ name: REVERT, ...RUNS },
@@ -51,7 +51,7 @@ const CLEANUPS = [
 	},
 	{
 		label: 'transcripts',
-		why: 'Costly to undo. Every score stays but you can no longer read why a run failed.',
+		why: 'Scores remain available. Removing the underlying evidence prevents inspection and can require new runs for regrading.',
 		later: [
 			{ name: RERUN, ...FREE },
 			{ name: REVERT, ...FREE },
@@ -81,7 +81,7 @@ const CLEANUPS = [
 			>
 				<div class="grid gap-6 p-4 @xl:grid-cols-[3fr_2fr] @xl:p-5">
 					<div>
-						<strong class="font-semibold">What It Deletes</strong>
+						<strong class="font-semibold">Files to Delete</strong>
 						<ul class="mt-2">
 							<Entry name=".ascendo/">
 								<Entry name="+pins/" note="Your Reference Reports" />
@@ -116,7 +116,7 @@ const CLEANUPS = [
 									<Entry
 										name="+resume/"
 										deleted={transcripts}
-										note="What Resumes a Conversation"
+										note="Resume Data"
 									/>
 									<Entry name="+logs/" deleted={logs} note="Raw Logs" />
 									<Entry
@@ -129,7 +129,7 @@ const CLEANUPS = [
 							</Entry>
 						</ul>
 					</div>
-					<Outcomes title="What You Can Still Do" items={later} />
+					<Outcomes title="Cost after Cleanup" items={later} />
 				</div>
 			</DiagramTab>
 		);

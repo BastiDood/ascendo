@@ -17,10 +17,10 @@ const TASKS = [
 		},
 	},
 	{
-		name: 'Edit a Skill',
+		name: 'Edit a Skill Body',
 		costs: {
-			transcripts: { text: 'Only the cases that read the skill.', tone: 'partial' },
-			results: { text: 'Only the cases that read the skill.', tone: 'partial' },
+			transcripts: { text: 'Only cases that used or declared the skill.', tone: 'partial' },
+			results: { text: 'Only cases that used or declared the skill.', tone: 'partial' },
 			pins: NOTHING,
 		},
 	},
@@ -46,7 +46,7 @@ const TASKS = [
 const LEVELS = [
 	{
 		label: 'transcripts',
-		why: 'The default. You commit the whole run. A teammate can read it and grade it again.',
+		why: 'By default, you share complete runs so teammates can inspect and regrade them.',
 	},
 	{
 		label: 'results',
@@ -54,7 +54,7 @@ const LEVELS = [
 	},
 	{
 		label: 'pins',
-		why: 'You commit only your reference reports. Every teammate pays for their own runs.',
+		why: 'Sharing only pins requires teammates to pay for their own runs.',
 	},
 ] as const;
 ---
@@ -83,7 +83,7 @@ const LEVELS = [
 									<Entry
 										name="+session.json"
 										shared={results}
-										note="Cost, Time, and a Digest of Each Read File"
+										note="Cost, Time, and a Digest of Each Plugin File"
 									/>
 									<Entry
 										name="+scores/"
@@ -97,11 +97,7 @@ const LEVELS = [
 									/>
 								</Entry>
 								<Entry name="+local/" shared={false}>
-									<Entry
-										name="+resume/"
-										shared={false}
-										note="What Resumes a Conversation"
-									/>
+									<Entry name="+resume/" shared={false} note="Resume Data" />
 									<Entry
 										name="+evidence/"
 										shared={false}
@@ -118,7 +114,7 @@ const LEVELS = [
 						</ul>
 					</div>
 					<Outcomes
-						title="What a Teammate Pays"
+						title="Cost to a Teammate"
 						items={TASKS.map(({ name, costs }) => ({ name, ...costs[label] }))}
 					/>
 				</div>

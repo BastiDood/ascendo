@@ -1,6 +1,6 @@
 ---
 title: Plugin Layouts
-description: How the files you edit determine which cases run again and when Ascendo can reuse earlier results.
+description: Organize skills, hooks, and scripts to avoid rerunning unrelated cases after an edit.
 section: Plugins
 order: 3
 ---
@@ -8,13 +8,11 @@ order: 3
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-Suppose your support plugin handles refunds and replacements. You correct the instructions for refunding one item in a larger order. Should the agent have to repeat the replacement cases too?
-
-That depends on **where you put the instructions**. Ascendo tracks the parts of a plugin that a run can read separately. Each part is an [excerpt](/docs/glossary/#excerpt). A skill description can influence the agent's choice on every task. A separate guide to partial refunds may reach only the runs that need it.
+Ascendo tracks individual plugin files. Keeping partial-refund instructions in a separate reference file lets replacement cases reuse their runs when those instructions change. Editing a skill description can affect every case because the agent uses it to select skills.
 
 ## An Example Layout
 
-In this Claude Code plugin, one skill directs the agent to a separate guide for each task. The notes show which plugin runs an edit can affect when Ascendo can track every file the agent reads.
+In this Claude Code plugin, each job has a skill of its own. The notes show which plugin runs an edit can affect when Ascendo can track every file the agent reads.
 
 <FileTree>
 	<Entry name="support/">
@@ -25,25 +23,32 @@ In this Claude Code plugin, one skill directs the agent to a separate guide for 
 			/>
 		</Entry>
 		<Entry name="skills/">
-			<Entry name="returns/">
+			<Entry name="refunds/">
 				<Entry
 					name="SKILL.md"
-					note="Every case for a description edit. Cases that loaded the skill for an edit to its instructions."
+					note="Every case for a description edit. Cases that used the skill for other edits."
 				/>
-				<Entry name="refunds.md" note="Cases where a run read the refund guide." />
-				<Entry name="replacements.md" note="Cases where a run read the replacement guide." />
+				<Entry name="partial.md" note="Cases that read this file." />
+			</Entry>
+			<Entry name="replacements/">
+				<Entry
+					name="SKILL.md"
+					note="Every case for a description edit. Cases that used the skill for other edits."
+				/>
 			</Entry>
 		</Entry>
 		<Entry
 			name="refund.py"
-			note="A shared script. Its dependencies determine what else a run might have read."
+			note="Cases that ran it. Ascendo assumes that such a run read every loaded plugin."
 		/>
 	</Entry>
 </FileTree>
 
 ## Keep Edits Local
 
-If both procedures live in the body of `SKILL.md`, a run that opens the skill reads both. Moving each procedure into its own Markdown file lets Ascendo [reuse](/docs/cache-reuse/) the replacement runs after an edit to `refunds.md`. Give the agent the full path to each guide so that its tool calls identify the exact file.
+Give each job its own skill and move specialized instructions into reference files. A change to the refunds skill body then allows [reuse](/docs/cache-reuse/) of replacement runs that never used it. Whole-order refunds can likewise skip `partial.md`.
+
+Specify when to read a reference. "For a refund of one item, read `partial.md`" gives the agent a decision rule that "See `partial.md` for details" omits. If the agent skipped the file in every stored run, editing it may leave those runs reusable. [List the file in `triggers`](/docs/cases/#triggers) to force a rerun.
 
 The front matter reaches every run that loads the plugin. Batch edits to descriptions when you can. Omitting a description can make the whole skill load on every run or prevent it from loading at all.
 
@@ -51,18 +56,20 @@ Manifests, hooks, and settings can also reach every run. Keep these files small 
 
 In a manifest or a marketplace entry, Ascendo ignores formatting and these descriptive fields: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Any other change reruns every case that loads the plugin.
 
-> [!WARNING] Your plugin must not read or modify its own manifest!
-> Ascendo relies on this and does not check it. If your plugin does it anyway, run `asc run lite --refresh plugin` after you change a descriptive field.
+A role often has its verdict after one or two attempts. A file that only some runs read can then be missed after an edit. [Declare in `triggers`](/docs/cases/#triggers) every skill and reference file that a case is meant to exercise.
 
-## Check Skill Edits Beyond the Cases You Tuned
+> [!WARNING] Manifest Access
+> Keep the plugin from reading or modifying its own manifest. Ascendo assumes this restriction holds without checking it. If the plugin accesses the manifest, run `asc run lite --refresh plugin` after changing a descriptive field.
+
+## Check Skill Edits beyond the Cases You Tuned
 
 Repeated edits can overfit a skill to familiar cases. Its scores can rise while it gets worse on other inputs. Edit the general rule the skill should follow. Check it occasionally on a prompt or world you did not use to guide the edit. A quick manual check can be enough.
 
-If you need fresh plugin runs for selected cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their case globs. No other case reruns. [Cache Reuse](/docs/cache-reuse/#refresh-or-clean) explains the scope of a refresh.
+If you need fresh plugin runs for selected cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their case globs. Cases that share an earlier message with a selected case get new sessions too. [Cache Reuse](/docs/cache-reuse/#refresh-and-clean) explains the scope of a refresh.
 
-## Keep What a Run Read Visible
+## Keep File Reads Visible
 
-A run that opens `refunds.md` by its full path leaves evidence of exactly what it read. A tool call that names a directory, a glob, or a variable can hide the file name. So can changing into the plugin directory before using a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
+A run that opens `partial.md` by its full path leaves evidence of the file. A tool call that names a directory, a glob, or a variable can hide the file name. So can changing into the plugin directory before using a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
 
 Keep instructions in Markdown when the agent only needs to read them. A script can open files in any loaded plugin. If a prompt, tool call, or tool output names its path, Ascendo assumes the run read all those plugins in full.
 
@@ -70,15 +77,21 @@ On Claude Code, a shell hook or a program in `bin/` can affect every case that l
 
 ## Keep the Plugin Runnable Offline
 
-- **Write no state into the plugin directory.** Ascendo loads a read-only copy of your plugin. Store state in the data directory of your agent runtime instead.
-- **Check MCP tool names.** Ascendo registers fake servers as user servers. If your plugin uses a different name, [check the hook matcher](#match-mcp-tools-in-hooks).
-- **Keep the suite and the plugin apart.** If your suite imports a file from your plugin, every edit to that file changes both at once. Ascendo reports such an edit as a [conflict with the pin](/docs/reports/#conflicts).
+- Ascendo loads a read-only copy of your plugin. Store state in the data directory of your agent runtime.
+- Ascendo registers fake servers as user servers. If your plugin expects a different tool name, [check the hook matcher](#match-mcp-tools-in-hooks).
+- Keep suite imports separate from plugin files. Editing a file used by both can produce a [conflict with the pin](/docs/reports/#conflicts).
+
+## Avoid Hooks on Several Agent Runtimes
+
+Every case runs on every agent runtime in `+config.ts`. Ascendo [cannot run plugin hooks on Codex](/docs/codex/). A refund limit enforced by a hook can pass on Claude Code and fail on Codex solely because the hook never ran.
+
+If your suite configures both, put the rule into a skill. Either agent runtime can follow it. Keep a hook only if nothing else can enforce the rule. Do not write a case that depends on it.
 
 ## Write Hooks That Ascendo Can Follow
 
-Suppose two hooks in `hooks/hooks.json` check different rules. You want to edit the rules for one hook without repeating cases that used only the other.
+Two hooks in `hooks/hooks.json` can use different rule files. To avoid rerunning cases that used only the unchanged rules, make each hook's script path explicit.
 
-Give each command the path to the script it runs. For example, replace `cd "${CLAUDE_PLUGIN_ROOT}" && python3 lint.py` with `python3 "${CLAUDE_PLUGIN_ROOT}/lint.py"` if the script can run from either directory. Ascendo can then use the list of files you declared for `lint.py`.
+Give each command the path to the script it runs. For example, replace `cd "${CLAUDE_PLUGIN_ROOT}" && python3 lint.py` with `python3 "${CLAUDE_PLUGIN_ROOT}/lint.py"` if the script can run from either directory. Ascendo can then use the list of files you declared for `lint.py`. Keep the rules of each hook in a file of their own.
 
 If the command needs the original working directory, keep it. Declare its reads under `hooks/hooks.json` instead. That list applies to every command in the file. This costs extra reruns only when the hooks reach different cases and read different files.
 
@@ -87,19 +100,19 @@ If the command needs the original working directory, keep it. Declare its reads 
 
 ### Split a Program by Its Jobs
 
-Suppose `guard.py shell` checks commands against `rules/shell.json`. The same program checks replies against `rules/tone.json` when called as `guard.py reply`. Ascendo uses one list of files for both calls. Editing either file repeats the cases for both jobs.
+`hooks/guard.py shell` checks commands against `skills/shell-rules/shell.json`. The same program checks replies against `skills/tone-rules/tone.json` when called as `guard.py reply`. Ascendo uses one list of files for both calls. Editing either file repeats the cases for both jobs.
 
 Give each job a script that calls `guard.py` with a fixed argument. Each script gets its own list. In this example, Claude Code reports `PreToolUse` in 4 of 20 cases and `Stop` in all 20. The shell check runs on `PreToolUse`. The reply check runs on `Stop`. No other code reads the rules.
 
-| Edit               | One Entry for `guard.py` | One Script per Job |
-| ------------------ | ------------------------ | ------------------ |
-| `rules/shell.json` | 20 cases rerun           | 4 cases rerun      |
-| `rules/tone.json`  | 20 cases rerun           | 20 cases rerun     |
-| `guard.py`         | 20 cases rerun           | 20 cases rerun     |
+| Edit         | One Entry for `guard.py` | One Script per Job |
+| ------------ | ------------------------ | ------------------ |
+| `shell.json` | 20 cases rerun           | 4 cases rerun      |
+| `tone.json`  | 20 cases rerun           | 20 cases rerun     |
+| `guard.py`   | 20 cases rerun           | 20 cases rerun     |
 
-Each edit to `rules/shell.json` saves you 16 case reruns after the split. The cost is two more scripts to maintain and a shell to start for each check. Keep one entry if you rarely edit the shell rules. The split also saves nothing if the jobs read the same files or run in the same cases.
+The edit of `guard.py` reruns everything because `hooks/` is always loaded. Each edit to `shell.json` saves you 16 case reruns after the split. The cost is two more scripts to maintain and a shell to start for each check. Keep one entry if you rarely edit the shell rules. The split also saves nothing if the jobs read the same files or run in the same cases.
 
-**Check the hook events first.** Claude Code tells Ascendo which event occurred. Ascendo counts every hook for that event across all loaded plugins. Two `PreToolUse` hooks count together even if their matchers differ. Splitting them saves no reruns.
+Check the hook events first. Claude Code tells Ascendo which event occurred. Ascendo counts every hook for that event across all loaded plugins. Two `PreToolUse` hooks count together even if their matchers differ. Splitting them saves no reruns.
 
 To separate the two jobs, put this script in `hooks/guard-shell.sh`. Make a second script in `hooks/guard-reply.sh` that uses `reply` in place of `shell`.
 
@@ -120,8 +133,8 @@ export default {
 	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
-			'hooks/guard-shell.sh': ['hooks/guard.py', 'rules/shell.json'],
-			'hooks/guard-reply.sh': ['hooks/guard.py', 'rules/tone.json'],
+			'hooks/guard-shell.sh': ['hooks/guard.py', 'skills/shell-rules/shell.json'],
+			'hooks/guard-reply.sh': ['hooks/guard.py', 'skills/tone-rules/tone.json'],
 		},
 	},
 } satisfies Config;
@@ -129,7 +142,7 @@ export default {
 
 ## Match MCP Tools in Hooks
 
-Suppose a hook checks every refund before the agent calls the `orders` server. In Claude Code, the name of a tool from a plugin includes the plugin name. Ascendo registers the fake server as a user server. A matcher that expects only the plugin name misses the refund in your test.
+A hook that checks refunds on the `orders` server needs to match two tool names. Claude Code includes the plugin name in a plugin tool's name. Ascendo registers the fake server as a user server. A matcher that requires the plugin name will miss the refund in the evaluation.
 
 | Server                                          | Tool Name                            |
 | ----------------------------------------------- | ------------------------------------ |
@@ -144,14 +157,14 @@ To check every tool on this server in either environment, use this matcher.
 
 A hook of type `mcp_tool` calls a tool itself. Its `server` field takes one exact name. Use `plugin:support:orders` for the plugin server in Claude Code and `orders` for the fake server in Ascendo. Check which server the hook calls before relying on the result. Ascendo [cannot run plugin hooks on Codex](/docs/codex/).
 
-## Map What a Script Reads
+## Map the Reads of a Script
 
-Suppose `refund.py` imports `policy.py`. The helper chooses a file in `policies/` based on the region of the order. If you trace a single refund, you might see only `policies/us.json`. A different order could take a different path. **The declaration must cover every path the script can take**, including branches your suite has never reached.
+A declaration must cover every path a script can take, including branches the suite never reaches. For example, `skills/refunds/refund.py` imports `policy.py` to select a file in `skills/policies/` by region. A trace showing only `us.json` misses the policies for other regions.
 
-In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-reads), list `policy.py` under `refund.py`. Give `policy.py` its own entry for `policies/`. Ascendo follows both entries. An extra file can cost a rerun. A missing file can leave an outdated refund result after a policy change.
+In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-reads), list `policy.py` under `refund.py`. Give `policy.py` its own entry for `skills/policies/`. Ascendo follows both entries. An extra file can cost a rerun. A missing file can leave an outdated refund result after a policy change.
 
 <details class="rounded-lg border px-4">
-<summary class="cursor-pointer py-3 font-medium text-info">How to Check a Script's Dependencies</summary>
+<summary class="cursor-pointer py-3 font-medium text-info">Check a Script's Dependencies</summary>
 
 Start with the non-Markdown files in the plugin. Identify which ones the agent runs and which ones those programs use as data. Follow imports, file opens, directory listings, and calls to other programs through every local module.
 

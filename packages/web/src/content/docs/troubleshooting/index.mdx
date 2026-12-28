@@ -11,7 +11,7 @@ import FailureCard from './failure-card.astro';
 
 If `asc mcp` fails to start, check the server diagnostics for a missing package. Verify the [working directory and credentials](/docs/mcp/) in the host. If you lost the connection during an evaluation, check for saved reports before starting another paid evaluation.
 
-Jump to [Setup](#setup), [Plugins](#plugins), or [Runs](#runs). You can also search this page for part of the error message.
+Search for part of the error message or browse [Setup](#setup), [Plugins](#plugins), and [Runs](#runs).
 
 ### Setup
 
@@ -35,7 +35,7 @@ Another user can write the temporary directory `<path>`.
 
 #### Another user can change Ascendo's temporary files.
 
-Ascendo keeps the working files of an evaluation in the temp folder of your computer. It stopped before the evaluation started because another user of the computer could change those files.
+Ascendo stopped before starting the evaluation because another user could modify its working files in the system temporary directory.
 
 Delete the directory that the message names if it is yours. Ascendo creates a new one that only you can change. Otherwise, set `TMPDIR` to an existing directory that only you can change. Then retry the command in the same terminal.
 
@@ -115,6 +115,18 @@ Create a fake in `+servers/<server>/` for each MCP server your plugin declares. 
 <FailureCard>
 
 ```text
+Plugin `<plugin>` has a command in `<path>`. Commands are obsolete; ...
+```
+
+#### A plugin still has commands.
+
+Claude Code has [merged commands into skills](https://code.claude.com/docs/en/skills). Ascendo does not test them. Move `commands/refund.md` to `skills/refund/SKILL.md` and give it a `description`. If only the user may start it on Claude Code, add `disable-model-invocation: true` to its front matter.
+
+</FailureCard>
+
+<FailureCard>
+
+```text
 ... names plugin `<plugin>`. The plugin source does not provide it.
 ```
 
@@ -153,6 +165,18 @@ Check whether your marketplace uses a reserved name such as `claude-plugins-offi
 <FailureCard>
 
 ```text
+`<harness>`: <n> of <total> runs hit an error. Ascendo needs every run before it can give a verdict.
+```
+
+#### A run ends with an error.
+
+A failed session or one that reached `maxTurns` leaves the report without a verdict. The report still shows every run but cannot become a pin. Read the error, correct the plugin, suite, or setting, and repeat the command without `--refresh`. Ascendo retries the failed message and reuses valid replies.
+
+</FailureCard>
+
+<FailureCard>
+
+```text
 Tool `<server>.<tool>` failed on call `<n>`.
 ```
 
@@ -166,19 +190,19 @@ Return `error(...)` for expected failures. An exception in a tool handler stops 
 
 #### A judge fails to return a verdict.
 
-Check the judge settings or narrow the rubric. A vote crashed or returned no valid verdict. The message identifies the judge and the vote.
+The error identifies the judge and the vote that crashed or returned an invalid verdict. Check the judge settings or narrow the rubric.
 
 </FailureCard>
 
 <FailureCard>
 
 ```text
-Stopped `<harness>` at the usage limit. Run again to finish the suite.
+Stopped `<harness>` at the usage limit; it resets at <time>. Run again without `--refresh` to finish the suite.
 ```
 
 #### The agent runtime hits its usage limit.
 
-Run again when the limit resets. The report shows the reset time if the agent runtime supplies it. Other agent runtimes kept running.
+When the limit resets, run again without `--refresh`. The report shows the reset time if the agent runtime supplies it. Other agent runtimes kept running.
 
 </FailureCard>
 
@@ -190,17 +214,15 @@ The provider dropped the reasoning of the earlier messages.
 
 #### The account changed in the middle of a conversation.
 
-An earlier run stored the first messages. Since then, you signed in to another account or set an API key of another organization. The provider then removed the reasoning behind the stored replies.
+The stored conversation began under another account or organization. The provider retains encrypted reasoning in the message history. For recent models, Anthropic [drops it for any other account](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#account-bound-thinking). OpenAI [removes it when you switch organizations](https://developers.openai.com/api/docs/guides/reasoning#reasoning-item-removal-across-requests) to protect against model copying.
 
-A model reasons before it replies. The provider keeps this reasoning in the history in an encrypted form. Only the account that created it can use it. For its recent models, Anthropic [drops it for any other account](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#account-bound-thinking). OpenAI [removes it when you switch organizations](https://developers.openai.com/api/docs/guides/reasoning#reasoning-item-removal-across-requests) as a safeguard against copying its models.
-
-The agent would still see what it wrote but no longer why. That can change its next reply. Anthropic warns that dropped reasoning [can affect quality and cost](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/fix-bound-to-a-different-conversation#prefix-mismatch-error). OpenAI measured [about 3% better results on SWE-bench](https://developers.openai.com/cookbook/examples/responses_api/reasoning_items) when the reasoning stays. A gap of that size could pass for an effect of your plugin. Ascendo therefore ends the run with an error and leaves it out of the verdict.
+The earlier replies remain visible. Losing the reasoning behind them can change the next reply enough to distort the plugin comparison. Anthropic warns of [changes in quality and cost](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/fix-bound-to-a-different-conversation#prefix-mismatch-error). OpenAI measured [about 3% better results on SWE-bench](https://developers.openai.com/cookbook/examples/responses_api/reasoning_items) with reasoning retained. Ascendo stops the affected run with an error and withholds the verdict.
 
 Run the same command again. Ascendo has deleted the stored history and starts these runs at the first message. Use one account for the whole evaluation.
 
 </FailureCard>
 
-> [!WARNING] Codex Gives No Such Signal
+> [!WARNING] Account Changes on Codex
 > Codex does not tell Ascendo when OpenAI removes the reasoning. After you switch the OpenAI account, run `asc run lite --refresh all` with the globs of the cases that use `after`. Their runs then start at the first message.
 
 <FailureCard>
@@ -211,7 +233,7 @@ The `+workspace/` of case `<case>` changed after Ascendo read the suite.
 
 #### A workspace changed during the run.
 
-You or a program edited the starting files of the case before Ascendo copied them. The agent would then start from other files than the ones that Ascendo filed the run under. Finish the edit and run the same command again. Finished runs stay stored.
+The files changed between suite discovery and the workspace copy. The agent would have started from files that no longer matched the stored inputs. Finish the edit and repeat the command without `--refresh` to reuse unaffected runs.
 
 </FailureCard>
 
@@ -221,19 +243,17 @@ You or a program edited the starting files of the case before Ascendo copied the
 Another Ascendo command is running in this checkout.
 ```
 
-#### You cannot clean the checkout.
+#### The checkout is busy.
 
-Wait for the other command to finish. `asc clean` needs exclusive access to the checkout.
+Wait for the other command to finish. `asc list`, `asc clean`, and `asc pin set` need exclusive access to the checkout.
 
 </FailureCard>
 
-## How `asc` Reports a Failure
+## Command Errors
 
-When `asc` fails, it prints the problem along with its causes. It then exits with 1. A fixable problem names the file, case, tool, grader, or judge at fault. Fix what the message names and run again.
+When `asc` fails, it prints the problem and its causes before exiting with 1. For a fixable problem, the message identifies the file, case, tool, grader, or judge. Correct the problem and repeat the command. For `asc run`, omit `--refresh` to reuse finished runs.
 
-Ascendo validates the whole suite before the agent starts. Mistakes caught by that validation cost nothing.
-
-Finished runs stay stored. The next run repeats only what the error cut off.
+Ascendo validates the entire suite before starting the agent. Errors caught during validation incur no model charges.
 
 ## Credentials
 
@@ -244,12 +264,12 @@ Each agent runtime reads its credential from the environment that `asc` runs in:
 | `claude`      | Either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
 | `codex`       | `CODEX_API_KEY` with an OpenAI API key                                            |
 
-`asc` does not load `.env` files. Most tools that start `asc` accept an `--env-file` flag. Pass it the file with the variable.
+`asc` does not load `.env` files. If your launcher accepts `--env-file`, pass it the file containing the credential.
 
 ## Environment
 
-| Check         | Requirement                                                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node.js       | Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`. |
-| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                               |
-| Agent Runtime | Check the requirements for [Claude Code](/docs/claude-code/#gotchas) or [Codex](/docs/codex/#gotchas). Claude Code has specific sandbox requirements on native Windows.              |
+| Check         | Requirement                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js       | Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`.                                |
+| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                                                              |
+| Agent Runtime | Check the requirements for [Claude Code](/docs/claude-code/#hooks-and-sandbox-limits) or [Codex](/docs/codex/#shell-environment-and-instructions). Claude Code has specific sandbox requirements on native Windows. |

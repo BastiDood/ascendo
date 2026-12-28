@@ -26,8 +26,8 @@ const branch = tv({
 
 <BaseLayout
 	title="Ascendo"
-	description="Test whether your skills, hooks, and MCP servers make Claude Code and Codex better. Ascendo is a harness-agnostic offline evaluation framework that runs each case with and without your plugin."
-	openGraphDescription="A harness-agnostic offline evaluation framework that runs each case with and without your plugin."
+	description="Compare Claude Code and Codex runs with and without your plugin. Test skills, hooks, and MCP tools against local SQLite data."
+	openGraphDescription="Measure the effect of your plugin on Claude Code and Codex with repeatable tasks and local MCP servers."
 >
 	<section class="relative col-span-full grid grid-cols-subgrid overflow-hidden">
 		<div
@@ -37,11 +37,11 @@ const branch = tv({
 		<div class="@container relative col-start-2 pt-9 sm:pt-12">
 			<div class="grid grid-cols-12 text-center">
 				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] @2xl:text-5xl @4xl:text-6xl">
-					Prove Statistically Significant Eval Results
+					Measure the Effect of Your Plugin
 				</h1>
 				<p class="col-span-full mt-4 text-base leading-relaxed text-muted-foreground max-sm:text-balance sm:text-lg xl:col-span-10 xl:col-start-2">
-					Test whether your skills, hooks, and MCP servers make Claude Code and Codex
-					better. Ascendo runs each case with and without your plugin. Run evaluations
+					Compare how Claude Code and Codex handle the same tasks with and without your
+					plugin. Test skills, hooks, and MCP tools against local data. Run evaluations
 					from the CLI or ask your agent to run them and explain the results via MCP.
 				</p>
 				<div class="col-span-full mt-5 flex flex-wrap justify-center gap-2 sm:gap-3">
@@ -62,19 +62,19 @@ const branch = tv({
 	<section class="grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24">
 		<div>
 			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-				How much of the gain is noise?
+				Evidence for a Verdict
 			</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
-				Each case has a <a href="/docs/glossary/#role">role</a>. Targets test what your
-				plugin should improve. Canaries check what already works without it. Move the
-				sliders to see when the evidence supports a <a href="/docs/verdicts/">verdict</a>{' '}
-				for each role.
+				Each <a href="/docs/glossary/#role">role</a> gets a separate{' '}
+				<a href="/docs/verdicts/">verdict</a>. Targets measure gains on tasks the plugin
+				should improve. Canaries check for losses on tasks the agent already handles
+				reliably.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
-				Ascendo starts with three runs per case on each side. A{' '}
-				<a href="/docs/verdicts/#run-planning">full evaluation</a> uses the variation in
-				that first wave to estimate how many more runs each role needs for 80% statistical
-				power. You set the limit.
+				Ascendo checks the evidence after each complete{' '}
+				<a href="/docs/glossary/#attempt">attempt</a> and{' '}
+				<a href="/docs/verdicts/#evidence">stops</a> the role at its first verdict or your
+				limit. A large, consistent effect can require fewer runs.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				<a href="/docs/reports/#pins">Pin a full report</a> to check your next edit. Ascendo
@@ -82,17 +82,15 @@ const branch = tv({
 				model change.
 			</p>
 		</div>
-		<VerdictExplorer client:visible role="target" estimate={0.2} half={0.16} />
+		<VerdictExplorer client:visible role="target" cases={8} attempts={5} change={0.3} />
 	</section>
 
 	<section class="col-span-full grid grid-cols-subgrid border-y bg-muted/25">
 		<div class="col-start-2 grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24">
 			<div>
-				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-					File-Based Routing for Evals
-				</h2>
+				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Suite Layout</h2>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					If you've used SvelteKit or Next.js, the layout will look familiar. Add a{' '}
+					Define a case by adding{' '}
 					<code class="font-mono text-[0.9em] text-foreground">+prompt.md</code> under{' '}
 					<code class="font-mono text-[0.9em] text-foreground">+cases/</code>. The path to
 					its directory becomes the <a href="/docs/cases/#files-of-a-case">case ID</a> in
@@ -104,19 +102,19 @@ const branch = tv({
 				<p class="mt-3 leading-relaxed text-muted-foreground">
 					Implement your MCP tools on a local{' '}
 					<a href="/docs/fake-servers/">fake server</a>. Set the starting data in{' '}
-					<code class="font-mono text-[0.9em] text-foreground">+world.ts</code>. Every run
-					starts with the same rows, so you can test writes without touching production
-					data. SQLite supports joins, FTS5 full-text search, or{' '}
+					<code class="font-mono text-[0.9em] text-foreground">+world.ts</code>. Each
+					attempt starts with the same rows so you can test writes without touching
+					production data. SQLite supports joins, FTS5 full-text search, or{' '}
 					<code class="font-mono text-[0.9em] text-foreground">vec0</code> tables for
 					vector search.
 				</p>
 				<h3 class="mt-7 text-lg font-semibold tracking-tight">Test Follow-Up Messages</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Set <code class="font-mono text-[0.9em] text-foreground">after</code> to let a
-					case <a href="/docs/cases/#conversations">answer the reply of another case</a>.
-					Suppose the customer reported a damaged item in order 1042. Two cases then ask
-					for different remedies. After an edit, each run resumes at the first message
-					that the edit affects.
+					Use <code class="font-mono text-[0.9em] text-foreground">after</code> to{' '}
+					<a href="/docs/cases/#conversations">continue a conversation</a>. In each
+					attempt, the agent replies once to the report of a damaged item in order{' '}
+					<code>1042</code>. Two cases continue from that reply to test a refund and a
+					replacement.
 				</p>
 				<div class="group/branch mt-5 overflow-hidden rounded-lg border bg-card text-sm">
 					<fieldset class="flex border-b">
@@ -193,16 +191,15 @@ const branch = tv({
 
 	<section class="grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24">
 		<div>
-			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Why did a run fail?</h2>
+			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Inspect Every Run</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
-				Check what the agent did and what it said. Write a TypeScript grader to verify file
-				changes or database rows. Give a <a href="/docs/graders/#judges">judge</a> a
-				Markdown rubric to assess the reply.
+				Write a TypeScript grader to verify file changes or database rows. Give a{' '}
+				<a href="/docs/graders/#judges">judge</a> a Markdown rubric to assess the reply.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
-				In the sample report, the customer wanted a refund for just the damaged item. The
-				third plugin attempt passed the tone check but scored only 50%. Open the failed
-				refund score to see what the agent did.
+				On the third plugin attempt, the agent refunded all of order <code>1042</code>{' '}
+				instead of just the damaged item. The tone check passed. With equal weights for the
+				two graders, the run scored 50%.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				The optional <a href="/docs/reports/#read-single-runs">HTML report</a> takes you
@@ -242,22 +239,22 @@ const branch = tv({
 					conversation.
 				</p>
 				<p class="mt-3 text-sm text-muted-foreground">
-					Running suites requires MCP Tasks. The interactive report viewer also requires
+					Running suites over MCP requires MCP Tasks. The interactive report viewer also
+					requires
 					<a href="/docs/mcp/#client-requirements">MCP Apps</a> and{' '}
 					<code>@ascendo/reporter-html</code>.
 				</p>
 				<blockquote class="mt-4 border-l-2 border-info pl-4 leading-relaxed">
-					"Which cases need another run after my edit? Run the first wave for those cases
-					and show me where the plugin made things worse."
+					"List the cases that need another run after my edit. Run <code>lite</code> on
+					those cases and show me where the plugin made things worse."
 				</blockquote>
-				<h3 class="mt-7 text-lg font-semibold tracking-tight">
-					Reuse the Work You Paid For
-				</h3>
+				<h3 class="mt-7 text-lg font-semibold tracking-tight">Reuse Sessions and Grades</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Ascendo tracks which parts of your plugin each session could have read. After a
-					skill edit, only the <a href="/docs/reports/#reruns">affected cases</a> run
-					again. The rest keep their cached sessions and grades. Change a rubric and only
-					that judge votes again.
+					Ascendo tracks which files of your plugin each session read. An edit of a
+					reference file repeats only the
+					<a href="/docs/reports/#reruns">cases that read or declare it</a>. The rest keep
+					their cached sessions and grades. After a rubric edit, only that judge votes
+					again.
 				</p>
 				<div class="mt-7 flex flex-wrap gap-3">
 					<LinkButton href="/docs/quickstart/" variant="primary">
@@ -284,7 +281,7 @@ const branch = tv({
 				</TimelineStep>
 				<TimelineStep
 					index={2}
-					title="Configure the Harness"
+					title="Configure the Agent Runtime"
 					href="/docs/quickstart/#write-the-configuration"
 					code={{ text: CONFIG, lang: 'ts' }}
 				>
@@ -294,14 +291,14 @@ const branch = tv({
 				<TimelineStep
 					index={3}
 					title="Run the Suite"
-					href="/docs/quickstart/#run-the-first-wave"
+					href="/docs/quickstart/#run-the-first-evaluation"
 					code={{
 						text: 'asc run lite\nasc run full\nasc pin set claude <report-id>',
 						lang: 'sh',
 					}}
 				>
-					Check the first wave before you run the full evaluation. Pin the reviewed result
-					for CI with your agent runtime ID and report ID.
+					Check the <code>lite</code> results before you run the full evaluation. Pin the
+					reviewed result for CI with your agent runtime ID and report ID.
 				</TimelineStep>
 			</ol>
 		</div>

@@ -159,7 +159,7 @@ export function GradingCalculator() {
 											</span>
 											<input
 												type="range"
-												aria-label={`${label} weight`}
+												aria-label={`${label} Weight`}
 												class="min-w-0 flex-1 cursor-pointer accent-foreground"
 												min={0}
 												max={4}
@@ -177,7 +177,7 @@ export function GradingCalculator() {
 											<input
 												type="checkbox"
 												class="size-4 cursor-pointer accent-foreground"
-												aria-label={`${label} zero on failure`}
+												aria-label={`${label} Zero on Failure`}
 												checked={zero()}
 												onChange={({ currentTarget }) => {
 													setZero(currentTarget.checked);
@@ -191,7 +191,7 @@ export function GradingCalculator() {
 											<input
 												type="checkbox"
 												class="size-4 cursor-pointer accent-foreground"
-												aria-label={`${label} zero tolerance`}
+												aria-label={`${label} Zero Tolerance`}
 												checked={strict()}
 												onChange={({ currentTarget }) => {
 													setStrict(currentTarget.checked);

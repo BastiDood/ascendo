@@ -33,9 +33,7 @@ const step = tv({
 				<li class="grid gap-2 py-3 first:pt-0 last:pb-0 @sm:grid-cols-[1fr_auto] @sm:items-center">
 					<div>
 						<p class="font-medium">{edit}</p>
-						<p class={result()}>
-							{reused ? 'Reuses 3 runs for free' : 'Pays for 3 new runs'}
-						</p>
+						<p class={result()}>{reused ? '3 Reused Runs' : '3 New Runs'}</p>
 					</div>
 					<div class="@sm:text-right">
 						<div aria-hidden="true" class="flex gap-1 @sm:justify-end">

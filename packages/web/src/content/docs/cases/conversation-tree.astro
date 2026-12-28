@@ -24,7 +24,7 @@ const AGENT =
 ---
 
 <figure class="not-prose my-6 rounded-lg border bg-card px-2 pt-4 pb-4 text-sm text-foreground">
-	<figcaption class="px-2 font-semibold">Two Cases That Share a First Message</figcaption>
+	<figcaption class="px-2 font-semibold">One Attempt of Three Cases</figcaption>
 	<div class="mx-auto mt-4 grid max-w-lg grid-cols-2">
 		<div class={cn(NODE, 'col-span-2 mx-auto w-full max-w-64')}>
 			<p class={HEADING}>
@@ -35,7 +35,7 @@ const AGENT =
 					<span class="sr-only">Customer: </span>Please refund my order.
 				</p>
 				<p class={AGENT}>
-					<span class="sr-only">Agent: </span>Refund order-42?
+					<span class="sr-only">Agent: </span>Refund <code>order-42</code>?
 				</p>
 			</div>
 		</div>
@@ -70,4 +70,7 @@ const AGENT =
 			</div>
 		))}
 	</div>
+	<p class="mt-4 px-2 text-center text-pretty text-muted-foreground">
+		Both branches share the first reply for a total of three sessions.
+	</p>
 </figure>

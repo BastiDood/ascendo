@@ -5,43 +5,42 @@ section: Writing Suites
 order: 5
 ---
 
-import { BudgetExplorer } from '#features/demos/budget-explorer.tsx';
+A refund plugin can improve policy compliance while causing the agent to modify orders during routine status checks. Test both behaviors with separate [cases](/docs/cases/).
 
-What should your plugin improve? What should still work just as well after you install it?
+## Targets and Canaries
 
-For example, a support plugin helps an agent apply a refund policy. A customer asks for a refund on the damaged mug in `order-42`. The mug qualifies for a refund of 1800 cents. The tea tin in the same order is ineligible. A [case](/docs/cases/) gives the agent the customer's request and checks what happens to the order.
+Assign each case a [role](/docs/glossary/#role) before running it. Each role gets its own verdict.
 
-A suite needs cases where that policy should help and cases where installing the plugin should leave an existing ability intact. An agent might get better at processing refunds but start changing orders when a customer only asks for their status.
+- A target tests a task the plugin should improve. For `order-42`, the agent should refund 1800 cents for the damaged mug and leave the ineligible tea tin untouched.
+- A canary tests an existing ability. For an order-status request, check both the answer and the unchanged order.
 
-## Two Roles, Two Questions
+Ascendo averages the difference between plugin and baseline mean scores across cases of each role. Every case has equal weight. The [verdict rules](/docs/verdicts/#the-verdict-rules) require evidence of a gain for targets or a loss smaller than 10 percentage points for canaries.
 
-Ascendo gives each [role](/docs/glossary/#role) its own verdict. Assign a role based on the case's purpose before you run it.
-
-- **Targets** ask whether the plugin helps. The refund case checks whether the agent applies the policy and refunds only the mug.
-- **Canaries** check whether the agent can still do something it already does well. Ask for the status of an order and check both the answer and the unchanged order.
-
-Ascendo compares the mean score with and without the plugin for each case. Each case counts equally toward the average difference for its role. The [verdict rules](/docs/verdicts/#the-verdict-rules) require evidence of a gain for targets or a loss smaller than 10 percentage points for canaries.
-
-Prompts and graders give the suite **discrimination** by letting the plugin's added knowledge or procedure move the score. Enough distinct cases give it **power** to detect a change reliably.
+A suite's **discrimination** depends on whether the prompts and graders let the plugin's knowledge or procedure change the score. Reaching a [verdict](/docs/verdicts/#evidence) also requires enough distinct cases.
 
 ## Roles and Prompts
 
-- **Leave room for the plugin to help.** Ask the agent to solve the task that depends on the policy. If the target already averages 0.9 or higher without the plugin, Ascendo flags it `SATURATED`. It has little room for a gain and can dilute the average gain. A target that fails in both conditions can dilute it too.
-- **Write the request as a customer would.** Use "The mug from order-42 arrived broken. Please refund it." The request tests whether the agent finds the right skill on its own. To exercise the skill directly, invoke it as `/<plugin>:<skill>` on [Claude Code](/docs/claude-code/#triggers) or `$<plugin>:<skill>` on [Codex](/docs/codex/#triggers). Set `harness` to the agent runtime whose spelling the case uses.
-- **Keep canaries close to the plugin's scope.** An order-status request uses the same tools as a refund request. It can reveal whether the refund instructions send the agent down the wrong path. A task that a hook or an always-loaded file could change also makes a canary. A case beyond the reach of the plugin provides little evidence about its cost.
+- **Leave room for the plugin to help.** Choose a task that depends on the policy. Both a [saturated target](#saturated-targets) and a target that scores zero in both conditions dilute the mean gain.
+- **Write the request as a customer would.** A request such as "The mug from `order-42` arrived broken. Please refund it." tests whether the agent finds the skill through its `description`.
+- **Do not name the skill in the prompt.** "Use the `refund-policy` skill" bypasses discovery and can hide a weak `description`. List the skill under [`triggers`](/docs/cases/#triggers) to track how often it fires. Name it in the prompt only if the user must invoke it explicitly. The syntax differs between [Claude Code](/docs/claude-code/#triggers) and [Codex](/docs/codex/#triggers). A prompt written for one cannot test that invocation on the other.
+- **Keep canaries close to the plugin's scope.** An order-status request uses the same tools as a refund and can expose unintended writes. A hook or always-loaded file can also affect otherwise unrelated tasks. Cases outside the plugin's reach provide little evidence of harm.
 
-If you are tuning a skill against the same cases, try an unseen variant when the edit could affect other inputs. See [Check Skill Edits Beyond the Cases You Tuned](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned).
+If you are tuning a skill against the same cases, try an unseen variant when the edit could affect other inputs. See [Check Skill Edits beyond the Cases You Tuned](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned).
 
-### When a Target Is Saturated
+### Saturated Targets
 
-Keep the original roles when you interpret the report. A `SATURATED` target can become a canary for the next evaluation.
+A target is **saturated** when every run passes in both conditions. The report flags it and shows the run counts. The flag changes neither the verdict nor the exit code. The case still costs sessions in both conditions and dilutes any mean gain.
 
-1. Check whether the baseline average stays at or above 0.9 on fresh runs. Run `asc run full --refresh baseline` with the case glob to check again.
-2. If the agent reliably handles the task without your plugin and you want to preserve that behavior, set `role: canary` in the original `+prompt.md`. Add a harder target. For example, keep the simple refund as a canary and ask the new target to apply a policy exception.
-3. Once you have chosen the roles, run `asc run full --refresh all` on the whole revised suite. Use this report to judge the plugin.
+Set `role: canary` in its `+prompt.md`. Then add a harder target. For example, keep the simple refund as a canary and ask the new target to apply a policy exception. The change of role starts new sessions for the case and the cases after it.
 
-> [!NOTE] Why Refresh the Whole Suite?
-> Changing a role [leaves stored sessions valid](/docs/cache-reuse/). Some targets may have stayed in the group because their baseline scores were low by chance. Reusing those runs can make the plugin's gain look larger than it is.
+Choose the role by how the case does in each condition:
+
+| Baseline | Plugin | What to Do                                                                                                             |
+| -------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Passes   | Passes | Make it a canary. Add a harder target.                                                                                 |
+| Fails    | Passes | Keep it as a target. A canary could not show that the plugin stopped helping. A [pin](/docs/reports/#pins) shows that. |
+| Passes   | Fails  | Keep it as a target. Fix the plugin first.                                                                             |
+| Mixed    | Any    | Keep it as a target. A flaky canary hides a real loss.                                                                 |
 
 ## Grade the Final State
 
@@ -64,15 +63,17 @@ const edit = tool({ claude: 'Edit', codex: 'apply_patch' });
 const edited = edit.completed;
 ```
 
-Use `requested` when the request itself matters. A request can be rejected. For sequences, choose between [agent and server order](/docs/graders/#order).
+Use `requested` to count a request even if it was rejected. For sequences, choose between [agent and server order](/docs/graders/#order).
 
-Use separate checks for distinct outcomes so the run score can reflect partial credit. The verdict compares mean run scores. Two graders that check the same fact count it twice. All graders still evaluate one run. Set `weight` to express how much a check matters. Set `zeroOnFailure: true` if a wrong amount should zero that run. Set [`enforcement.plugin.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run if any refund on the ineligible tea tin should block the command. Verify the tea tin is present and unrefunded at the start.
+Separate checks for distinct outcomes allow partial credit. The verdict compares mean run scores. Checking the same fact twice increases its weight within one run without adding evidence.
 
-Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the transcript, workspace, or accessible final databases. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
+Use `weight` to set the relative importance of a check. Set `zeroOnFailure: true` if a wrong amount should zero the run. To block the command for any refund on the ineligible tea tin, set [`enforcement.plugin.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run. Verify that the starting order includes the tea tin and shows no refund for it.
 
-## When a Test Needs Several Messages
+Prefer code graders for facts you can verify directly. A [judge](/docs/graders/#judges) can make random mistakes or systematically favor the plugin's writing style. Limit each rubric to one yes-or-no question answerable from the transcript, workspace, or accessible final databases. More votes can reduce random errors. Use an odd number to avoid ties. A narrower rubric can reduce bias shared by votes from the same model.
 
-A case can [follow another case](/docs/cases/#conversations) with `after`. Each of its runs sends every earlier message again. At the third message, one run costs three sessions. Decide first whether you need them:
+## Tests with Several Messages
+
+A case can [follow another case](/docs/cases/#conversations) with `after`. An attempt sends each message of the [conversation](/docs/glossary/#conversation) at most once. Three consecutive cases require three sessions per condition for each unblocked attempt.
 
 1. **Put known facts in the start state.** If the test only needs an open order or a drafted file, seed it in `+world.ts` or `+workspace/`. If it needs an instruction, write it into the prompt. One message then covers the test.
 2. **Use `after` when the exchange itself is under test.** The agent must have asked, proposed, or done something that the next message answers. "Yes" after "Refund order-42?" is an example. So is a correction of a plan that the agent wrote.
@@ -80,11 +81,9 @@ A case can [follow another case](/docs/cases/#conversations) with `after`. Each 
 4. **Share a beginning between branches.** Let "Yes" and "No" follow the same case. A copy of the first message in a second case measures the same thing twice.
 5. **Write follow-ups that fit any reasonable reply.** The next message is fixed text. "The second one" might select a different template in the two conditions. Name the template if the goal is to test that choice. If a message must adapt to what the agent wrote, use an interactive evaluation.
 
-### Decide Which Graders Block
+### Choose the Blocking Graders
 
-`blockOnFailure: true` on a grader [ends the conversation](/docs/cases/#stop-a-conversation-early) when it scores below 1. The later case gets a score of 0 for that run, with or without your plugin. In a plugin run, `asc run` also fails.
-
-**Use it only when the next message makes no sense after that failure.**
+Set `blockOnFailure: true` only when a failure invalidates the next message. A score below 1 [ends that branch](/docs/cases/#stop-a-conversation-early) in the affected condition. A blocked target scores 0. A blocked canary has no score. A blocked plugin run also fails `asc run`.
 
 | First Message and Its Check                                         | Next Message               | `blockOnFailure`                                                     |
 | ------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- |
@@ -95,12 +94,12 @@ A case can [follow another case](/docs/cases/#conversations) with `after`. Each 
 | "Draft a plan." The plan lists the risks.                           | "Now write the migration." | No. The user can still ask for the migration.                        |
 
 - **Ask whether a user would still send the next message.** If so, leave the setting out. The next case then shows how the agent recovers.
-- **Block only on what must hold every time.** One failure in any plugin run fails the command. With 100 later runs and a 1% chance each, about 63% of the commands fail. For anything that may fail sometimes, set a [requirement](/docs/graders/#enforcement-recipes) with a limit.
+- **Block only on what must hold every time.** One failure in any plugin attempt fails the command. With 100 such attempts and a 1% chance each, about 63% of the commands fail. For anything that may fail sometimes, set a [requirement](/docs/graders/#enforcement-recipes) with a limit.
 - **Block on facts.** Prefer a code grader on a row, a file, or an order ID. A judge that votes wrong ends a good conversation. If only a judge can decide, ask one narrow question and use at least three votes.
 - **Set it on single graders.** Most graders check quality. A default for the whole suite would fail `asc run` over a clumsy sentence.
 
-> [!WARNING] Blocking on What Only Your Plugin Can Do
-> Suppose the reply must cite a policy that only your plugin knows. "Yes" makes sense without the citation. The agent might refund the order correctly without your plugin. Blocking hides that. Every baseline run scores 0 before the agent gets to try. The later case then reports a gain for a refund that the agent could already do. Block on such a check only if the next message depends on it.
+> [!WARNING] Plugin-Specific Checks
+> Requiring a citation that only the plugin can supply can block every baseline attempt before the agent tries to refund the order. The later target then scores 0 without the plugin even if the agent could have issued the refund correctly. If "Yes" still makes sense without the citation, leave the check out of the blocking graders.
 
 If the agent often fails the first message without your plugin, the gain of the later case mostly repeats the gain of the case before it. That is correct because the messages depend on each other. To measure the later message alone, write a case whose world and prompt already hold the outcome of the first one.
 
@@ -110,51 +109,27 @@ Let a canary follow only a case that the agent passes reliably without your plug
 
 Check the [assumptions behind a verdict](/docs/verdicts/#assumptions) before spending the run budget.
 
-> [!WARNING] A Moving Test Set
-> Suppose you write a harder case after every success and stop at the first failure. That is useful for finding bugs. The fraction of failures on that path cannot estimate how often users will see the bug. For that question, set aside a representative suite before tuning the plugin. If the test must adapt to each response, use an evaluation designed for adaptive sampling.
+> [!WARNING] Adaptive Case Selection
+> Making each case harder until the first failure can help locate bugs. The resulting failure rate cannot estimate how often users encounter them. Set aside a representative suite before tuning the plugin. If the test must adapt to each response, use an evaluation designed for adaptive sampling.
 
-### Add Cases before Runs
+Plan for about **20 targets** and **40 canaries**. Prefer independent [root cases](/docs/glossary/#root-case). Ascendo stops each role at its [first verdict](/docs/verdicts/#attempts-per-role). Extra cases still run in the first attempt but can reduce the need for subsequent attempts.
 
-Suppose you can spend 144 [runs](/docs/glossary/#run) on refund targets. Each allocation below spends 72 runs on the baseline and 72 with the plugin. You can test 24 cases three times per side, 12 cases six times, or 8 cases nine times. These are planning examples. Ascendo [chooses the number of runs](/docs/verdicts/#run-planning) from the results of the first wave.
+### Add Root Cases before Attempts
 
-Refund outcomes can vary in two ways. The plugin might help with damaged goods much more than it helps with duplicate charges. That creates spread between cases. The agent might also succeed on one attempt and miss the same rule on the next. That creates run-to-run noise. Adjust each source of variation below to compare the estimated distance from the average to one end of the interval. A smaller half width means a more precise estimate.
+About 7 targets that pass only with the plugin give `IMPROVED`. Partial gains, mixed results, and [conversations of unequal size](/docs/verdicts/#evidence) require more evidence. Additional root cases cover new scenarios. Extra attempts only repeat existing ones.
 
-<BudgetExplorer client:visible />
-
-Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the completed and blocked runs of counted cases.
-
-When the report says `needs-cases`, add distinct cases. More runs can only reduce the noise within them. When it says `max-runs`, `needed` estimates how many runs per case would meet the detection target.
+An `INCONCLUSIVE` role names what would help. After `asc run lite`, run `asc run full` or add root cases. After `full`, add root cases or raise `maxRuns`.
 
 ### Count Distinct Scenarios
 
 Vary the policy decisions and starting states. A damaged mug in one order and an identical mug in another can expose the same behavior. A damaged item, a duplicate charge, and a request outside the refund window put different demands on the plugin.
 
-Cases that follow the same opening ask about that opening again and again. Six cases after one order lookup give it six votes in the average. Check that it deserves them. Two cases with the same messages and the same start state only add cost. Merge them and put all the graders on one case.
+Cases that share an opening reply count as one result per attempt. Six branches after one order lookup still give that scenario six times the weight of a single case in the mean. Merge cases with identical messages and start states by combining their graders.
 
 ### Plan Enough Canaries
 
-A canary verdict can rule out a drop of 10 percentage points or more. Suppose every order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`.
+Ruling out a loss of 10 percentage points or more requires about 37 passing results for `SUSTAINED` when conversations have equal size. With 3 attempts, 13 root cases suffice while 12 remain `INCONCLUSIVE`. Ascendo skips the baseline until a canary loses credit unless a grader requirement needs it earlier.
 
-### Keep Runs from Erroring
+### Session Errors
 
-A run that ends with an error contributes no score. If a case has only errored runs on one side, Ascendo lists it under `excluded` and leaves it out of the verdict.
-
-## The Math
-
-Let $N$ be the number of cases of a role. Let $K$ be the number of runs per case on each side. Let $\sigma_b^2$ be the variance of the true differences across cases. Let $\sigma_w^2$ be the variance that run-to-run noise adds to one difference when $K = 1$. The variance of the mean difference $\bar{d}$ is:
-
-$$
-\operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
-$$
-
-More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. For a fixed budget of $B = 2NK$ runs across both conditions, the variance becomes:
-
-$$
-\operatorname{Var}(\bar{d}) = \frac{\sigma_b^2}{N} + \frac{2\sigma_w^2}{B}
-$$
-
-Moving runs to more cases reduces the first term. The second stays the same. The explorer multiplies the square root of the variance by 1.96 to estimate the half width of a 95% interval.
-
-The formula assumes independent cases and independent repetitions within each condition. Cases whose scores rise and fall together can supply less evidence than their count suggests.
-
-[Verdicts](/docs/verdicts/#the-math) explains the interval, `detectable`, and the canary example of 12 versus 8 cases.
+Allow enough turns for each case to finish. A session error, including reaching `maxTurns`, leaves the report without a verdict and sets the exit code to 1.

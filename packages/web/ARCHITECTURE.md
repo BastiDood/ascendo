@@ -6,7 +6,7 @@ This package is the public site of Ascendo at `https://ascendo.run/`. Astro rend
 
 - `/` is the landing page. A sample report shows the Verdict, Cases, and charts of the selected Role. A file tree and two prompts show how a Case follows another one. A timeline walks through the quickstart.
 - `/docs/` compares the runs of a sample Case with and without the plugin. It lists every page by section.
-- `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder. Headings supply the page outline. Adjacent pages follow the order of the sidebar. The docs grid sits between the site header and the full-width footer. The Quickstart selects the install command and configuration together. Suite Design and Verdicts end with their derivations.
+- `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder. Headings supply the page outline. Adjacent pages follow the order of the sidebar. The docs grid sits between the site header and the full-width footer. The Quickstart selects the install command and configuration together. Verdicts explains how to act on a Verdict. The Math gives the derivations, assumptions, calibration, and sources.
 - `/sitemap-index.xml` and `/robots.txt` let crawlers find every page.
 
 Every route ends in a slash. The site navigates between pages on the client. Each page also loads on its own. The header stays at the top of the viewport. A link to another origin opens in a new tab.
@@ -43,18 +43,16 @@ The typography plugin of Tailwind styles the prose. Its colors read the tokens o
 
 The guides introduce their examples independently. Radio controls and CSS switch between related diagrams without a client script.
 
-- Cases shows which messages each Attempt of a Conversation sends and where a Blocked Run ends. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
-- Verdicts shows how the paired and Newcombe intervals contribute to the final interval. Reports shows how each Condition compares with the Pin.
+- Cases shows the replies that the Cases of one Attempt share and where a Blocked Run ends. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
+- Verdicts shows the loop of the Scheduler. Reports shows how each Condition compares with the Pin. The Math plots the evidence of simulated Suites up to the first crossing of the threshold.
 - Cache Reuse shows how the Store groups evidence by agent runtime, Chain, and Attempt. It lets the reader choose an edit to compare Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover earlier Attempts. Tabs show the committed files of each level of sharing and what a teammate pays. Other tabs show what each cleanup deletes.
 
 ## Islands
 
 A page renders the components of `@ascendo/ui` on the server. A component without a client directive ships as static HTML. Its popovers work without a script. The interactive demos are Solid islands of this package. Each holds its own signals and composes the components of `@ascendo/ui`:
 
-- The Verdict explorer moves the mean difference and the width of an interval. It shows the Verdict of a Target or a Canary and `detectable`.
-- The precision explorer varies the Runs per Case. It plots how the interval narrows as the Cases grow.
+- The Verdict explorer varies the Root Cases, the limit of Attempts, and the score change of a Role. It shows the evidence against its threshold, the interval, the Verdict, and the Attempt that decides it. It repeats the parameters of `@ascendo/runner` because the Runner exports none of them.
 - The partial credit demo shows how a Run Score moves the mean score and the pass rate differently.
-- The budget explorer compares ways to distribute a fixed number of Runs across Cases as the variation between and within Cases changes.
 - The grading calculator shows how weights and `zeroOnFailure` affect the Run Score. Zero Tolerance demonstrates `enforcement.plugin.maxFailureRate` on one Plugin Run.
 - The comparison of Grader pass rates varies the current Baseline and Plugin pass counts against a fixed Pin. It shows which requirements fail as the Plugin Effect changes.
 

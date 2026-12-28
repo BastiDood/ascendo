@@ -7,7 +7,7 @@ order: 3
 
 ## Connect Your Agent
 
-Start with a project from the [quickstart](/docs/quickstart/). Add the optional server alongside the CLI.
+In a project configured with the [quickstart](/docs/quickstart/), install the optional MCP server alongside the CLI.
 
 ```bash
 pnpm add -D @ascendo/mcp
@@ -15,7 +15,7 @@ pnpm add -D @ascendo/mcp
 
 Configure your MCP host to start a stdio server named `ascendo` in the project root. Use `asc` as the command and `mcp` as its argument. If the host cannot find the local executable, use `pnpm` with the arguments `exec`, `asc`, and `mcp`. Supply the [credentials](/docs/quickstart/#supply-the-credential) through the server environment.
 
-This server operates on your project. The [fake servers](/docs/fake-servers/) serve the plugin during an evaluation.
+The `ascendo` server lets your agent operate on the project. During an evaluation, the plugin under test connects to the suite's [fake servers](/docs/fake-servers/).
 
 > [!WARNING]
 > Listing cases, running a suite, and cleaning artifacts execute suite code on your machine. Only use trusted suites. Evaluations can incur charges.
@@ -27,16 +27,16 @@ This server operates on your project. The [fake servers](/docs/fake-servers/) se
 
 ## Choose an Operation
 
-| Goal                             | CLI                             | MCP Tool          | Example Inputs  |
-| -------------------------------- | ------------------------------- | ----------------- | --------------- |
-| Generate Types                   | `asc sync`                      | `sync_suite`      | None            |
-| Check Pending Cases              | `asc list tracker`              | `list_cases`      | `globs`         |
-| Run the First Wave for One Group | `asc run lite tracker`          | `run_suite`       | `mode`, `globs` |
-| Run the Whole Suite              | `asc run full`                  | `run_suite`       | `mode`          |
-| Inspect Pins                     | `asc pin list codex`            | `list_pins`       | `harness`       |
-| Select a Reviewed Report         | `asc pin set codex <report-id>` | `set_pin`         | `harness`, `id` |
-| Show a Saved Report              | None                            | `open_report`     | `harness`       |
-| Clean the Project                | `asc clean`                     | `clean_artifacts` | None            |
+| Goal                     | CLI                             | MCP Tool          | Example Inputs             |
+| ------------------------ | ------------------------------- | ----------------- | -------------------------- |
+| Generate Types           | `asc sync`                      | `sync_suite`      |                            |
+| Check Pending Cases      | `asc list tracker`              | `list_cases`      | `globs`                    |
+| Run `lite` for One Group | `asc run lite tracker`          | `run_suite`       | `mode`, `globs`            |
+| Run the Whole Suite      | `asc run full`                  | `run_suite`       | `mode`                     |
+| Inspect Pins             | `asc pin list codex`            | `list_pins`       | `harness`                  |
+| Select a Reviewed Report | `asc pin set codex <report-id>` | `set_pin`         | `harness`, `id`            |
+| Show a Saved Report      |                                 | `open_report`     | `harness`                  |
+| Clean the Project        | `asc clean logs`                | `clean_artifacts` | `target: { kind: "logs" }` |
 
 To run `asc run lite tracker` via MCP, pass these arguments to `run_suite`.
 
@@ -52,15 +52,15 @@ To select a reviewed report with `set_pin`, replace both IDs in this example.
 
 Omit `id` to select the [latest eligible report](/docs/reports/#promote-an-accepted-report). Review the report before changing a pin.
 
-Pass `suite` and `marketplace` to list or run when your [paths](/docs/configuration/) differ from the defaults. Sync accepts `suite` and `share`.
+For nondefault [paths](/docs/configuration/), pass `suite` and `marketplace` to `list_cases` or `run_suite`. Use `suite` and `share` with `sync_suite`.
 
-The `logs` cleanup deletes the local reports of the whole project. It keeps the pins and the stored runs. Check [what the other cleanups delete](/docs/cache-reuse/#refresh-or-clean) before choosing `unused`, `superseded`, or `transcripts`. Only `unused` and `superseded` accept `suite` and `marketplace`.
+The `logs` cleanup deletes the local reports of the whole project. It keeps the pins and the stored runs. Check [what the other cleanups delete](/docs/cache-reuse/#refresh-and-clean) before choosing `unused`, `superseded`, or `transcripts`. Only `unused` and `superseded` accept `suite` and `marketplace`.
 
 ## Follow an Evaluation
 
 Ask your agent to start `run_suite` once and follow the returned task. Use `lite` to check your cases or `full` for a complete evaluation. Both reuse unchanged evidence. Set `refresh` to `baseline`, `plugin`, or `all` only when you need fresh runs.
 
-Keep the connection open to follow progress. The total grows when a second wave starts. Cancel the task to interrupt the evaluation. Closing the connection also requests cancellation. Wait for active sessions to stop before cleaning the project.
+Keep the connection open for progress updates. The total can grow while a role still needs attempts. Cancelling the task or closing the connection requests cancellation. Wait for active sessions to stop before cleaning the project.
 
 ## Review the Results
 
@@ -68,7 +68,7 @@ A completed task can still have failed requirements or regressions. Check the ou
 
 Open a JSON report from the result or browse the server's resources to reopen saved reports without another evaluation. Add `@ascendo/reporter-html` and restart the server for standalone HTML reports. Hosts that display MCP Apps can also show the report in the conversation. Both views use the saved JSON report.
 
-Ask your agent to show a report to open the viewer without running anything. `open_report` shows one agent runtime at a time. Pass its `harness` to show its current pin. A runtime without a pin shows its newest report. Add `id` to show another report of that runtime. The viewer shows the same page as the standalone HTML report.
+Ask your agent to open a saved report with `open_report`. The viewer displays the standalone HTML report for one agent runtime without starting an evaluation. Pass `harness` for its current pin or its newest report if no pin exists. Add `id` to select another report for that runtime.
 
 ```json
 { "harness": "codex" }

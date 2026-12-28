@@ -1,0 +1,54 @@
+---
+const ARROW = 'icon-[lucide--arrow-down] size-5 text-muted-foreground';
+const STEP = 'w-full max-w-md rounded-md border bg-muted/40 px-3 py-2 text-pretty';
+
+const OUTCOMES = [
+	{
+		when: 'Verdict Reached',
+		result: 'Stop this role at its first verdict.',
+		tone: 'text-gain',
+	},
+	{
+		when: 'Undecided with Attempts Left',
+		result: 'Start the next attempt without waiting for the other role.',
+		tone: 'text-info',
+	},
+	{
+		when: 'Undecided at the Limit',
+		result: 'The verdict is INCONCLUSIVE.',
+		tone: 'text-muted-foreground',
+	},
+] as const;
+---
+
+<figure class="not-prose @container my-6 rounded-lg border bg-card px-4 py-5 text-sm text-foreground">
+	<figcaption class="font-semibold">Independent Schedule for Each Role</figcaption>
+	<ol class="mt-4 grid justify-items-center gap-2 text-center">
+		<li class={STEP}>
+			<strong class="block font-semibold">Run One Attempt for the Role</strong>
+			Include every case in this role.
+		</li>
+		<li aria-hidden="true" class={ARROW}></li>
+		<li class={STEP}>
+			<strong class="block font-semibold">Grade the Runs</strong>
+			As soon as one canary loses credit, start all missing canary baselines.
+		</li>
+		<li aria-hidden="true" class={ARROW}></li>
+		<li class={STEP}>
+			<strong class="block font-semibold">Check the Evidence</strong>
+			After all required runs of this role finish, compare the evidence with the threshold of
+			40.
+		</li>
+		<li aria-hidden="true" class={ARROW}></li>
+		<li class="w-full">
+			<ul class="grid gap-2 @lg:grid-cols-3">
+				{OUTCOMES.map(({ when, result, tone }) => (
+					<li class="rounded-md border px-3 py-2 text-pretty">
+						<strong class:list={['block font-semibold', tone]}>{when}</strong>
+						{result}
+					</li>
+				))}
+			</ul>
+		</li>
+	</ol>
+</figure>

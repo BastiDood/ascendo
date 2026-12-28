@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: See what changes when an agent uses your plugin on the same task.
+description: Compare how Claude Code or Codex handles the same task with and without your plugin.
 section: Getting Started
 order: 1
 ---
@@ -10,55 +10,51 @@ import ExperimentalWarning from '#features/docs/experimental-warning.mdx';
 
 <ExperimentalWarning />
 
-## What Ascendo Measures
+## Baseline and Plugin Runs
 
-Ascendo tests plugins for Claude Code and Codex. A plugin can give the agent extra instructions or tools. How do you tell whether those additions help?
+Ascendo measures the effect of a plugin's instructions and tools by repeating a task under two **conditions**. The agent works without the plugin in baseline runs and with it in plugin runs. This comparison is called **ablation**.
 
-Suppose your plugin helps a support agent issue refunds. A customer asks for a refund on one damaged item. Did the agent return the right amount? Would it have done that without your plugin?
+A **case** defines the task and its starting state. For a partial refund, the prompt might ask for a refund on one damaged item in an order of three. Separate **graders** can check the amount, the item refunded, and whether the other two items stayed untouched.
 
-A **case** describes one task. Give the agent a prompt and a starting state, such as an order with three items. A **grader** checks the outcome. Did the agent refund the damaged item? Did it leave the other two alone?
-
-Each **run** consists of the agent doing the task once and Ascendo grading the result. Ascendo repeats the same case under two **conditions**. The baseline runs leave out your plugin. The plugin runs include it. This comparison is called **ablation**. It shows what changes when you remove the plugin.
-
-Choose a case below. Each bar shows the score of one run. A full bar means the run scored 100% and passed. The mean is the average score across the ten runs on that side.
+A **run** is the graded result of one case in one attempt. Each bar shows one run's score. A full bar marks a pass (100%). The mean covers five runs per condition.
 
 <CaseComparison />
 
 A plugin can use the Model Context Protocol (MCP) to call tools on a server. Ascendo replaces those servers with [fake servers](/docs/fake-servers/) backed by SQLite. You can check which refund the agent issued without charging a real account.
 
-> [!NOTE] What Runs Offline
+> [!NOTE] Offline Evaluation
 > The fake servers run locally. The agent runtime still needs credentials to call a model. Ascendo supports [Claude Code](/docs/claude-code/) through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and [Codex](/docs/codex/) through the [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk).
 
-## Why Pass Counts Are Not Enough
+## Partial Credit and Variation between Runs
 
-Suppose you check the refund amount and the item separately. With two equally weighted checks and the default failure settings, getting one right earns 50%. Getting both wrong earns 0%. Both runs fail. The scores tell you how close the agent came.
+Pass counts treat a wrong amount and a refund on the wrong item alike. With two equally weighted checks and the default failure settings, a run that gets one detail right scores 50%. A run that gets neither right scores 0%. Both fail.
 
-Even with the same prompt, the agent can take different actions. Try **Typo** above. The agent scored higher with the plugin on the third run. On the fifth run it scored lower. Across ten runs the two means match. A single run can make either side look better.
+Even with the same prompt, a single pair of runs can suggest a gain or a loss. In **Typo**, the plugin scores higher on the third run and lower on the fifth. Both conditions average 80% over five runs.
 
-## What Should Your Plugin Change?
+## Targets and Canaries
 
-A **suite** groups your cases, fake servers, and settings. Give each case a [role](/docs/glossary/#role) before you run it. The role says what you expect from the plugin on that task.
+A **suite** groups your cases, fake servers, and settings. Assign each case a [role](/docs/glossary/#role) before running it.
 
-- **Target** (`role: target`). Choose a task the agent struggles with on its own. Can the agent issue a partial refund?
-- **Canary** (`role: canary`). Choose a task the agent already handles well. Can the agent still explain a function with the refund plugin installed?
+- Use `role: target` for a task the agent struggles with on its own, such as issuing a partial refund.
+- Use `role: canary` for a task the agent already handles reliably, such as explaining a function with the refund plugin installed.
 
-Ascendo compares the average scores with and without the plugin for each case. It groups those differences by role. The [verdict](/docs/verdicts/) tells you what the evidence supports for that group. A gain on targets cannot hide a drop on canaries. If the evidence is too uncertain to decide, the verdict is `INCONCLUSIVE`.
+Ascendo averages the differences in case scores separately for each role. A gain on targets cannot offset a drop on canaries. The [verdict](/docs/verdicts/) is `INCONCLUSIVE` if the evidence is too uncertain to decide.
 
-## From a First Run to a Saved Reference
+## Evaluation and Regression Checks
 
-Start with `asc run lite`. It runs each case three times on each side. This batch of runs is the first **wave**. Check that the graders reward the behavior you intended.
+Use `asc run lite` to check that the graders reward the intended behavior. Each [attempt](/docs/glossary/#attempt) sends each message in a conversation at most once. `lite` allows up to three attempts per condition.
 
-When the cases look right, run `asc run full`. If the results vary too much to measure a small change reliably, Ascendo can [plan a second wave](/docs/verdicts/#run-planning). The `maxRuns` setting limits how many runs it can use per case on each side. Sometimes you need more distinct cases instead.
+Run `asc run full` to continue from those results. Both modes check the [evidence](/docs/verdicts/#evidence) after each complete attempt and stop each role at its first verdict or the attempt limit. If a role remains undecided at `maxRuns`, add more cases.
 
 Once you trust the results, [save the scores as a pin](/docs/reports/#pins). Future runs compare against that saved reference so you can catch regressions in CI. If the baseline also drops, investigate the model or runtime before blaming the plugin.
 
-Ascendo records which parts of the plugin each run read. An edit can leave unrelated runs reusable. Changing a grader can rescore stored runs without repeating the task. See [Plugin Layouts](/docs/plugin-layouts/).
+Ascendo records which files of your plugin each run read. An edit can leave unrelated runs reusable. Changing a grader can rescore stored runs without repeating the task. See [Plugin Layouts](/docs/plugin-layouts/).
 
-## The Path through These Docs
+## Guides
 
-1. [Quickstart](/docs/quickstart/) takes you from installation to a first report.
-2. [Cases](/docs/cases/), [Graders](/docs/graders/), [Fake Servers](/docs/fake-servers/), and [Configuration](/docs/configuration/) explain the files of a suite.
-3. [Suite Design](/docs/suite-design/) helps you choose tasks that reveal a difference.
-4. [Reports](/docs/reports/) helps you decide what to change next.
+- [Quickstart](/docs/quickstart/) covers installation through the first report.
+- [Cases](/docs/cases/), [Graders](/docs/graders/), [Fake Servers](/docs/fake-servers/), and [Configuration](/docs/configuration/) describe the files of a suite.
+- [Suite Design](/docs/suite-design/) covers task selection and case counts.
+- [Reports](/docs/reports/) explains how to investigate failures and compare results.
 
 Look up a term in the [Glossary](/docs/glossary/) or a failed command in [Troubleshooting](/docs/troubleshooting/). The [GitHub repository](https://github.com/BastiDood/ascendo) holds the source and the [releases page](https://github.com/BastiDood/ascendo/releases) lists changes by version.

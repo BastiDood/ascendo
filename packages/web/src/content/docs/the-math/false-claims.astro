@@ -1,0 +1,29 @@
+---
+const CHECKS = [
+	{ test: 'Normal Approximation', when: 'After the First Attempt', rate: 3.6 },
+	{ test: 'Normal Approximation', when: 'After Each Attempt', rate: 13.4 },
+	{ test: 'Ascendo', when: 'After Each Attempt', rate: 0.6 },
+];
+---
+
+<figure class="not-prose @container my-6 grid gap-4 rounded-lg border bg-card p-4 text-sm text-foreground">
+	<figcaption class="font-semibold">False Claims of a Gain in 20 Attempts</figcaption>
+	{CHECKS.map(({ test, when, rate }) => (
+		<div class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 @md:grid-cols-[11rem_1fr_3.5rem]">
+			<div>
+				{test}
+				<span class="block text-xs text-muted-foreground">{when}</span>
+			</div>
+			<div
+				aria-hidden="true"
+				class="col-span-full row-start-2 h-2 rounded-xs bg-muted @md:col-span-1 @md:row-auto"
+			>
+				<div
+					class="h-full rounded-xs bg-info"
+					style={{ width: `${(rate / 15) * 100}%` }}
+				></div>
+			</div>
+			<strong class="text-right font-semibold tabular-nums">{rate}%</strong>
+		</div>
+	))}
+</figure>

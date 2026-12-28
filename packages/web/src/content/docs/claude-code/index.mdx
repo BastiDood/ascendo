@@ -11,7 +11,10 @@ order: 1
 
 Ascendo uses `claude-sonnet-5-6` at `medium` effort for agent sessions and `claude-haiku-5-5` at `low` effort for judge votes. See [Claude models](https://platform.claude.com/docs/en/models/overview) to choose a different model.
 
-You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for either role. See the [Claude Agent SDK reference](https://code.claude.com/docs/en/agent-sdk/typescript) for accepted values.
+You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for agents and judges. See the [Claude Agent SDK reference](https://code.claude.com/docs/en/agent-sdk/typescript) for accepted values.
+
+> [!WARNING] Use the Full Model ID
+> Set `model` to a [full ID](https://platform.claude.com/docs/en/models/overview) in `+config.ts` and in any case front matter that overrides it. Never use a [Claude Code alias](https://code.claude.com/docs/en/model-config) such as `opus`, `sonnet`, `haiku`, `best`, or `default`. An alias can move to a newer model while Ascendo still reuses runs from the earlier one. [Refresh both conditions](/docs/reports/#change-the-model) if you used an alias.
 
 Only agents accept `tools` and `allowedDomains`. A judge can use `Read`, `Grep`, `Glob`, `Write`, `Edit`, and `Bash`. It can create and correct analysis scripts only in the private temporary directory of its vote.
 
@@ -48,43 +51,43 @@ Claude Code reads either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `
 
 ## Triggers
 
-Suppose your `support` plugin has a `refund-policy` skill. To find out whether Claude Code chooses it, try a prompt like "Refund the damaged mug in order-42." Add the skill as a [trigger](/docs/cases/#triggers). Ascendo counts a call to the `Skill` tool even when a subagent makes it.
+To test whether Claude Code selects `refund-policy` from the `support` plugin, list it as a [trigger](/docs/cases/#triggers) and use a prompt such as "Refund the damaged mug in `order-42`." A call to `Skill` counts even when a subagent makes it.
 
-A prompt that starts with `/support:refund-policy` invokes the skill directly. This tests what happens once the skill runs. The trigger fires even without a `Skill` call. The same rules apply to commands. An agent trigger fires on a call to the `Agent` tool.
+A prompt that starts with `/support:refund-policy` also fires the trigger. It says nothing about whether Claude Code would have chosen the skill. [Leave the name out](/docs/suite-design/#roles-and-prompts) unless only the user can start the skill. An agent trigger fires on a call to the `Agent` tool.
 
 ## Always-Loaded Files
 
 An edit to a skill description can change which skill Claude Code chooses. Ascendo therefore repeats the plugin runs even for cases that never invoked that skill. The same [reuse rule](/docs/plugin-layouts/#keep-edits-local) applies to all of the following files. Paths match in any letter case. In a manifest, formatting and [descriptive fields](/docs/plugin-layouts/#keep-edits-local) such as `version` do not count.
 
-- the front matter of every skill, command, and agent
+- the front matter of every skill and agent
 - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
 - `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
-- every path that a manifest or marketplace entry names with `./`, except its `source`
+- every path that a manifest or marketplace entry names with `./`, except its `source` and a path that Claude Code loads anyway (e.g., `./skills/` or `./agents/reviewer.md`)
 
-Some skill bodies reach every run too. These become always-loaded files:
+Ascendo also treats the following skill and agent bodies as always loaded.
 
-- the body of a skill or command without a `description`
-- the body of a skill or command with `paths`
+- the body of a skill with neither a `description` nor a `when_to_use`
+- the body of a skill with `paths`
 - the `SKILL.md` at the plugin root when the plugin has no `skills/` directory
 - the body of the agent named by `agent` in the plugin settings
 
-Loading a skill does not automatically load the other files in its directory. For example, a separate guide to refunds can change without repeating cases that used only the replacement guide.
+Every other file loads on demand. An edit of one repeats each case that read it.
 
-## Gotchas
+## Hooks and Sandbox Limits
 
 > [!WARNING] Plugin MCP Tools Keep User-Server Names
 > In Ascendo, the `refund` tool of the `orders` fake server is `mcp__orders__refund`. A hook that expects only `mcp__plugin_support_orders__refund` will miss it. See [Match MCP Tools in Hooks](/docs/plugin-layouts/#match-mcp-tools-in-hooks).
 
-**Code that can run on its own affects reuse.** A shell hook, a command in `bin/`, a JavaScript mod, a language server, or a manifest with `settings` can make an unrelated edit repeat every case that loads the plugin. You can [declare what the code reads](/docs/configuration/#declared-reads) if you know all the files it uses.
+Code that can run on its own affects reuse. A shell hook, a command in `bin/`, a JavaScript mod, a language server, or a manifest with `settings` can make an unrelated edit repeat every case that loads the plugin. You can [declare what the code reads](/docs/configuration/#declared-reads) if you know all the files it uses.
 
-**A skill can run code when it loads.** If the skill defines hooks in its front matter, Ascendo counts every loaded plugin as read in full when the skill runs. For a shell command in the body of a skill or slash command, Ascendo checks the command just like a tool call. Claude Code can run the command even inside a code fence. To show a literal example, write `` \!`command` ``.
+A skill can run code when it loads. If the skill defines hooks in its front matter, Ascendo counts every loaded plugin as read in full when the skill runs. For a shell command in the body of a skill, Ascendo checks the command just like a tool call. Claude Code can run the command even inside a code fence. To show a literal example, write `` \!`command` ``.
 
 > [!WARNING] Native Windows Has No Sandbox
 > On native Windows, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.
 
 ## Load Failures
 
-Ascendo fails the run where Claude Code would tolerate a plugin but read it differently than written. The error names the plugin and the file. Typical causes:
+Ascendo rejects ambiguous plugin files that Claude Code might interpret differently than intended. The error identifies the plugin and file. Check for these causes.
 
 - a manifest, `settings.json`, or front matter that does not parse
 - a front matter value of the wrong shape
@@ -92,6 +95,6 @@ Ascendo fails the run where Claude Code would tolerate a plugin but read it diff
 - any spelling other than `SKILL.md`
 - a component file whose extension is not exactly `.md`
 - a component directory or `settings.json` in another letter case
-- a preload or an `agent` setting that names no single skill, command, or agent of the plugin
-- two skills or commands with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
+- a preload or an `agent` setting that names no single skill or agent of the plugin
+- two skills with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
 - a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry

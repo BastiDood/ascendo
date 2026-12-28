@@ -1,6 +1,6 @@
 ---
 title: Cases
-description: The files of a case, its front matter, its start state, its triggers, and how it can follow another case.
+description: Define a task, set its starting state and triggers, and connect messages in a conversation.
 section: Writing Suites
 order: 1
 ---
@@ -8,18 +8,18 @@ order: 1
 import ConversationAttempts from './conversation-attempts.astro';
 import ConversationTree from './conversation-tree.astro';
 
-Suppose your `support` plugin helps an agent handle refunds. A customer asks for a refund on a damaged mug in `order-42`. The order also contains a tea tin that should stay untouched. A **case** gives the agent that task and checks which item it refunded and for how much.
+A **case** pairs one user message with [graders](/docs/graders/) that check the result. Its [role](/docs/glossary/#role) describes the behavior you expect from the plugin.
 
-The prompt gives the agent the customer's message. The [world](#worlds) puts the order in a fake server. The [workspace](/docs/glossary/#workspace) can supply files if the task needs them. [Graders](/docs/graders/) check the result. The [role](/docs/glossary/#role) says what the plugin should contribute. Here the case is a target because the plugin should help the agent issue the right partial refund.
+For a partial refund, the [world](#worlds) supplies an order in a fake server. The [workspace](/docs/glossary/#workspace) can supply any files the agent needs. The `support` plugin should help the agent refund only the damaged mug in `order-42`. Assign the case the target role.
 
-## Write a Case Step by Step
+## Write a Refund Case
 
 1. **Set the task and role.** Create `evals/+cases/support/refund-eligible-item/+prompt.md` with the customer's request. Choose `target` before the first run. A case about a task the agent already handles would use `canary`. See [Suite Design](/docs/suite-design/) for choosing roles and graders.
 2. **Set up the order.** Give the case the `support` fake server. Create `evals/+servers/support/` if the suite lacks it. In `+world.ts`, seed `order-42` with a refundable mug worth 1800 cents and an ineligible tea tin. If the agent needs files, put them in `+workspace/`. Try a separate case with an injected tool error to check recovery. If the message answers an earlier reply of the agent, [follow another case](#conversations) instead.
 3. **Generate types and grade the result.** Run `asc sync`. Give each check its own file in `+graders/`. For example, check that the mug was refunded for 1800 cents and that the tea tin stayed untouched. See [Fake Servers](/docs/fake-servers/) for the database and [Graders](/docs/graders/) for the checks.
-4. **Run both conditions.** Run `asc run lite 'support/refund-eligible-item'`. Keep the quotes so the shell passes the case glob to Ascendo. A target should score low in baseline runs and high in plugin runs. A canary should score high in both. If the scores differ from those expectations, inspect the individual runs in the [report](/docs/reports/).
+4. **Run both conditions.** Run `asc run lite 'support/refund-eligible-item'`. Keep the quotes so the shell passes the case glob to Ascendo. A target should score low in baseline runs and high in plugin runs. A canary should pass every plugin run. If the scores differ from those expectations, inspect the individual runs in the [report](/docs/reports/).
 
-Here is the complete `+prompt.md` from step 1. It gives the agent access to the support server and tells Ascendo to track whether the refund policy skill fired.
+In `+prompt.md`, `session.servers` grants access to the support server. The `triggers` entry tracks use of the refund policy skill.
 
 ```md
 ---
@@ -35,7 +35,7 @@ triggers:
 The mug from order-42 arrived broken. Please refund it.
 ```
 
-The block between `---` markers is the [front matter](#front-matter). The agent receives only the customer message below it. Use `triggers` to name the skills and agents you expect to fire. This example expects the `refund-policy` skill in the `support` plugin.
+The block between `---` markers is the [front matter](#front-matter). The agent receives only the customer message below it. Use `triggers` to name the skills, agents, and plugin files that you expect the agent to use. This example expects the `refund-policy` skill in the `support` plugin.
 
 ## Files of a Case
 
@@ -49,13 +49,13 @@ Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path the
 | `+graders/`   | At least one grader. Each `.ts` or `.md` file directly inside is one grader. Other files there are shared helpers.                         |
 
 > [!WARNING] Moving a Case Changes Its ID
-> Settle the ID before you [pin a report](/docs/reports/#pins). Moving a case changes its ID, so Ascendo runs it again. The report lists it under `changed` and leaves it out of the comparison with the pin.
+> Choose a stable ID before you [pin a report](/docs/reports/#pins). After a move, Ascendo runs the case again and lists it under **Excluded** in the comparison with the pin.
 
-> [!WARNING] Leave the Workspace Alone During a Run
-> Do not edit the files in `+workspace/` while `asc run` works. Ascendo reads the suite first. It copies the workspace of a case later, right before the case needs it. If the files changed in between, Ascendo [stops and asks you to run it again](/docs/troubleshooting/#a-workspace-changed-during-the-run). An edit after the copy takes effect in the next run.
+> [!WARNING] Workspace Edits during a Run
+> Ascendo reads the suite at startup but copies `+workspace/` just before the case runs. If the files change between those steps, Ascendo [stops and asks you to run it again](/docs/troubleshooting/#a-workspace-changed-during-the-run). Later edits take effect on the next run.
 
-> [!NOTE] Names That Ascendo Fixes
-> Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
+> [!NOTE] Reserved Names
+> Names starting with `+` are fixed by Ascendo. You choose the rest. Ascendo skips names starting with `_` during discovery but allows imports from those files and directories.
 
 ## Group Defaults
 
@@ -73,29 +73,28 @@ Each omitted key inherits from the immediate parent. Top-level groups and cases 
 
 `+prompt.md` accepts only these keys:
 
-| Key                     | Value                                                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `role`                  | Required. `target` or `canary`.                                                                                    |
-| `judge.votes`           | Override the inherited number of votes per judge. Use a positive integer.                                          |
-| `grader.zeroOnFailure`  | Override the inherited setting for zeroing the run score on failure.                                               |
-| `grader.blockOnFailure` | Override the inherited setting for [ending a conversation](#stop-a-conversation-early) on failure.                 |
-| `grader.enforcement`    | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.                               |
-| `triggers`              | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
-| `harness`               | A nonempty map of agent runtime IDs to settings. Omit `harness` to run the case on every configured agent runtime. |
-| `session.plugins`       | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
-| `session.servers`       | Replaces the `session.servers` list from `+config.ts`.                                                             |
-| `after`                 | The ID of the case whose reply this message answers. See [Conversations](#conversations).                          |
+| Key                     | Value                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `role`                  | Required. `target` or `canary`.                                                                    |
+| `judge.votes`           | Override the inherited number of votes per judge. Use a positive integer.                          |
+| `grader.zeroOnFailure`  | Override the inherited setting for zeroing the run score on failure.                               |
+| `grader.blockOnFailure` | Override the inherited setting for [ending a conversation](#stop-a-conversation-early) on failure. |
+| `grader.enforcement`    | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.               |
+| `triggers`              | The skills, agents, and files to expect. See [Triggers](#triggers).                                |
+| `harness`               | Settings to override for each agent runtime by its ID.                                             |
+| `session.plugins`       | Plugins to load. Default: `session.plugins` in `+config.ts`.                                       |
+| `session.servers`       | Replaces the `session.servers` list from `+config.ts`.                                             |
+| `after`                 | The ID of the case whose reply this message answers. See [Conversations](#conversations).          |
 
-Use the IDs from [`+config.ts`](/docs/configuration/). For example, `harness: { claude: {} }` selects only Claude Code and keeps its settings. Ascendo stops before running the case if it does not recognize an ID.
+Every case runs on every agent runtime in [`+config.ts`](/docs/configuration/). `harness` only overrides settings. An agent runtime that you leave out keeps its own. Ascendo stops before running anything if it does not recognize an ID.
 
-To compare both agent runtimes, list both IDs. This example limits Claude Code to 20 turns and leaves the Codex settings unchanged. Each judge casts five votes. Every grader must pass on every plugin run.
+This example limits Claude Code to 20 turns. If the suite also configures Codex, the case runs there with the settings from `+config.ts`. Each judge casts five votes. Every grader must pass on every plugin run.
 
 ```yaml
 role: target
 harness:
   claude:
     maxTurns: 20
-  codex: {}
 judge:
   votes: 5
 grader:
@@ -106,19 +105,19 @@ grader:
         per: 1
 ```
 
-A case with `after` starts where the reply before it left off. It uses the `session.plugins` and `session.servers` of the first case. It cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+A case with `after` continues from the preceding reply. It inherits `session.plugins` and `session.servers` from the first case and cannot override them or supply its own `+world.ts` or `+workspace/`.
 
 ## Triggers
 
-`triggers` lists the skills and agents of your plugins that the agent should fire in response to this prompt. Commands count as skills. With `after`, list only what the message of this case should fire. The skills of the earlier messages are already loaded.
+Use `triggers` to declare which skills and agents should fire and which plugin files the agent should open. For a case with `after`, list only the triggers for that message. Skills from earlier messages are already loaded.
 
 - `skills` with names: these skills should fire. The report marks any other skill as unexpected.
 - `skills: []`: no skill should fire.
 - `skills` omitted: the report does not check skills.
 
-`agents` follows the same rules on its own. Omit `triggers` to check neither.
+`agents` and `files` follow the same rules on their own. Omit `triggers` to check none of them.
 
-Suppose the refund policy requires a second review. In the refund case, name both the skill that supplies the policy and the agent that reviews the order.
+For a policy that requires a second review, declare the policy skill, the reviewing agent, and the reference file for damaged items.
 
 ```yaml
 triggers:
@@ -128,24 +127,38 @@ triggers:
   agents:
     - plugin: support
       name: order-reviewer
+  files:
+    - plugin: support
+      path: skills/refund-policy/damaged.md
 ```
+
+To check progressive disclosure, compare the expected `damaged.md` with the files the report shows the agent opened.
+
+- `path` starts at the root of that plugin. It is a pattern in the syntax of `.gitignore`. An entry with several matches fires when the agent names at least one of them.
+- A file counts when a tool call gives its path. A directory, a glob, or a relative path after `cd` names no file. The report can then show a file as missed although the agent read it.
+- List a `SKILL.md` or an agent under `skills` or `agents` instead. A pattern skips what the agent runtime invokes by name.
+- A file other than Markdown counts as a program. Ascendo assumes that it can read every loaded plugin. Listing one, even through a pattern, reruns the case after any plugin edit unless [declared reads](/docs/configuration/#declared-reads) cover it.
+- Leave out the files of the [workspace](/docs/glossary/#workspace). An edit there always reruns the case. Use a grader with [`read('policy.md')`](/docs/graders/) to check whether the agent read one.
 
 Triggers and graders act at different times:
 
-1. **Before any run:** Ascendo looks up every trigger. `asc run` stops with an error if the plugin of a trigger is not loaded or has no skill or agent by that name.
-2. **During each plugin run:** Ascendo records which skills and agents fired. Baseline runs cannot fire them. They run without your plugin.
-3. **After each run:** the graders score the final state on both sides.
+1. Before any run, Ascendo looks up every trigger. `asc run` stops with an error if the case does not load the plugin of a trigger or if no configured agent runtime finds a match in it. An agent runtime without a match leaves the trigger out of its report.
+2. During each plugin run, Ascendo records which skills and agents fired and which plugin files the tool calls named. Baseline runs cannot fire a trigger. They run without your plugin.
+3. After each run, the graders score the final state on both sides.
 
-The report shows the trigger counts beside the score. A run where a trigger did not fire still counts toward the verdict.
+The report shows trigger counts beside the score.
 
-> [!NOTE] Why Runs without the Trigger Still Count
-> The verdict measures what installing your plugin does. Dropping the runs where the agent ignored your plugin would hide its failures. We want to avoid that selection bias when measuring the impact of your plugin.
+> [!TIP] Declare Expected Triggers
+> Ascendo can [reuse stored runs](/docs/verdicts/#reused-runs) when none read the edited file. Declaring a skill, agent, or file in `triggers` forces a rerun after an edit even if the agent skipped it. Use `skills/refund-policy/**` to cover every reference file of the skill.
+
+> [!NOTE] Selection Bias
+> The verdict measures the effect of installing the plugin. Excluding runs where an expected trigger never fired would hide failures to use the plugin.
 
 What counts as a fired trigger depends on the agent runtime. See the trigger rules of [Claude Code](/docs/claude-code/#triggers) and [Codex](/docs/codex/#triggers).
 
 ## Servers
 
-- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only the messages whose sessions ran it.
+- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only the messages whose sessions ran it and the messages after them.
 - If `session.servers` does not list a server of your plugin, the run behaves as if the user never connected that server.
 - If `session.servers` does not list a fake server, that server sees no calls. `db` then has no database for it. A grader that expects zero calls to it passes.
 
@@ -161,9 +174,9 @@ What counts as a fired trigger depends on the agent runtime. See the trigger rul
 
 ## Conversations
 
-The refund prompt above names both the order and the item. Now suppose the customer writes only "Please refund my order." The agent should look up the order and ask for a confirmation before it moves any money, such as "Refund `order-42`?" The customer then replies "Yes." To test that second message, let one case follow another one.
+Use `after` to test a follow-up that depends on the agent's reply. For the request "Please refund my order," the agent should look up the order and ask "Refund `order-42`?" before issuing a refund. A second case tests how the agent handles the customer's confirmation.
 
-Set `after` to the ID of the case whose reply the message answers. Here `evals/+cases/refund/ask/+prompt.md` holds the first message:
+Save the first message in `evals/+cases/refund/ask/+prompt.md`.
 
 ```md
 ---
@@ -175,7 +188,7 @@ session:
 Please refund my order.
 ```
 
-`evals/+cases/refund/yes/+prompt.md` answers it:
+In `evals/+cases/refund/yes/+prompt.md`, set `after` to the ID of the first case.
 
 ```md
 ---
@@ -192,24 +205,26 @@ Several cases can follow the same one. A `refund/no` with `after: refund/ask` te
 
 - The first case holds the start state: `session`, `+world.ts`, and `+workspace/`. Injected errors of its world also apply to later messages.
 - A case can follow a case that has `after` itself. Chains can have any length. Ascendo rejects a cycle.
-- `harness` is not inherited. If the first case runs only on Claude Code, repeat `harness` on every case that follows it. Without it, the whole conversation also runs on Codex.
+- `harness` is not inherited. Each message uses the overrides of its own case.
 - Every case needs a role and at least one grader. This includes `refund/ask`. Its own runs measure whether the agent asks the right question.
 
-[Suite Design](/docs/suite-design/#when-a-test-needs-several-messages) helps you decide whether a test needs several messages at all.
+[Suite Design](/docs/suite-design/#tests-with-several-messages) helps you decide whether a test needs several messages at all.
 
-### What Each Run Does
+### Shared Replies within an Attempt
 
-Each run sends the whole conversation from the first message. No two cases share a reply. No two runs do either. One unlucky reply thus costs one run and not every run after it.
+An [attempt](/docs/glossary/#attempt) runs a conversation in one condition. It sends each message at most once. Both `refund/yes` and `refund/no` continue from the same reply to `refund/ask`. A new attempt gets its own opening reply.
 
-The graders of `refund/yes` score only the reply to "Yes." In the first [wave](/docs/glossary/#wave), `refund/yes` has three runs per condition with two sessions each:
+In this example, an unblocked attempt uses three sessions in one condition. The graders of `refund/yes` evaluate only the run for "Yes."
 
 <ConversationAttempts />
 
-After an edit, each run resumes at the first message that the edit affects. [Cache Reuse](/docs/cache-reuse/#conversations) lists what each edit repeats.
+Targets run in both conditions. Canaries skip the baseline until a canary loses credit unless a grader requirement needs it earlier. For each role, the [verdict](/docs/verdicts/#evidence) treats the runs from one conversation in one attempt as one result.
+
+After an edit, each attempt resumes at the first message that the edit affects. [Cache Reuse](/docs/cache-reuse/#conversations) lists what each edit repeats.
 
 ### Stop a Conversation Early
 
-"Yes" makes no sense if the agent never named an order. Set `blockOnFailure: true` on the grader of `refund/ask` that checks this:
+If the agent never names an order, "Yes" cannot confirm which one to refund. Set `blockOnFailure: true` on the grader that checks for an order ID in `refund/ask`.
 
 ```ts
 import type { Grader } from '@ascendo/core';
@@ -219,25 +234,24 @@ import { asksForConfirmation } from './_checks.ts';
 export default { check: asksForConfirmation, blockOnFailure: true } satisfies Grader;
 ```
 
-If this grader scores below 1 in a run of `refund/yes`, Ascendo never sends "Yes." The run is **blocked** and scores 0. An unavailable check blocks too.
+If this grader scores below 1 in an attempt, Ascendo never sends "Yes" or "No." The runs of both cases are **blocked**. An unavailable check blocks too.
 
-- A blocked plugin run also fails `asc run` with exit code 3.
-- A blocked baseline run only scores 0. Your plugin is not loaded there. No edit could fix what blocks it.
-- Only graders with `blockOnFailure` run on the earlier replies. All other graders of `refund/ask` matter only for its own score.
-- The setting changes nothing in the runs of `refund/ask` itself.
-- An agent session that ends with an error does not block. The run is errored and does not count.
+- A blocked target scores 0. A blocked canary has no score and contributes nothing to the means. If no plugin attempt reaches a canary, the role cannot earn `SUSTAINED`.
+- A blocked plugin run fails `asc run` with exit code 3. Blocking a baseline run does not itself fail the command. The baseline runs without the plugin.
+- Only graders with `blockOnFailure` evaluate earlier replies for subsequent cases. The setting leaves the score of `refund/ask` itself unchanged.
+- A session error produces an errored run. The report has no verdict and the command exits with 1.
 
-> [!NOTE] Why a Blocked Run Counts as Zero
-> The customer did not get the refund. The score must show it. Leaving these runs out would compare only the conversations that went well.
+> [!NOTE] Blocked Target Scores
+> The customer never received the refund. Omitting the zero would restrict the comparison to conversations that progressed far enough to attempt it.
 
-Use the setting sparingly. [Decide which graders block](/docs/suite-design/#decide-which-graders-block) shows when it helps.
+See [Suite Design](/docs/suite-design/#choose-the-blocking-graders) for guidance on choosing blocking graders.
 
 ### Verify the Premise
 
-Suppose a customer replies "Yes." Did they authorize a refund? If the agent asked only "Refund the order?", that may be enough. Failing to refund is then a missed opportunity. If the agent also asked "Cancel the subscription?", the answer is ambiguous. When each action needs separate consent, the agent should clarify before acting.
+A customer who replies "Yes" to "Refund the order?" may have authorized the refund. Failing to act would then be a missed opportunity. If the agent also asked "Cancel the subscription?", the same reply is ambiguous. When each action requires separate consent, the agent should clarify before acting.
 
-A passing score alone cannot tell you which question was open. Select the message count beside a case ID in the [HTML report](/docs/reports/#follow-a-conversation) to see how each attempt fared at each message. Ask your agent to read the replies behind it. For example:
+A passing score alone cannot establish what the customer authorized. Select the timeline beside the case ID in the [HTML report](/docs/reports/#follow-a-conversation) to review each message by attempt. Ask your agent to compare the preceding replies.
 
-> For each agent runtime, what did the agent ask before "Yes" in the baseline and plugin runs? Which actions were already complete? Which runs really tested ambiguity?
+> For each agent runtime, compare the questions before "Yes" in baseline and plugin runs. List actions already completed and identify which runs tested ambiguous consent.
 
-If the premise failed in some runs, add a grader with `blockOnFailure` for it to the earlier case. The stored replies stay. Ascendo only grades them again. Avoid refreshing until a preferred answer appears.
+If some replies fail the premise, add a grader with `blockOnFailure` to the earlier case. Ascendo regrades the stored replies. Refreshing until the agent gives a preferred answer would bias the comparison.

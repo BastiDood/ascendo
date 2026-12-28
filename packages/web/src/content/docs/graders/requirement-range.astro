@@ -6,12 +6,7 @@ import { cn } from 'tailwind-variants';
 import DiagramTab from '#features/docs/diagram-tab.astro';
 import DiagramTabs from '#features/docs/diagram-tabs.astro';
 
-const ATTEMPTS = [
-	...Array.from({ length: 7 }, () => 'passed' as const),
-	'unknown',
-	'unknown',
-	'failed',
-] as const;
+const ATTEMPTS = ['passed', 'passed', 'passed', 'unknown', 'failed'] as const;
 
 const FILLS = {
 	passed: 'bg-score-pass',
@@ -21,20 +16,20 @@ const FILLS = {
 } as const;
 
 const KEY = [
-	{ outcome: 'passed', label: '7 Passed' },
-	{ outcome: 'unknown', label: '2 Lack Evidence' },
+	{ outcome: 'passed', label: '3 Passed' },
+	{ outcome: 'unknown', label: '1 Lacks Evidence' },
 	{ outcome: 'failed', label: '1 Failed' },
 ] as const;
 
-/** The bar has 20 columns of 5% each. The marker of a limit spans the two columns around it. */
+/** The bar has 20 columns of 5% each. The marker of a limit sits at its right share of the bar. */
 const LIMITS = [
 	{
-		minimum: 0.7,
-		column: 'col-[14/span_2]',
+		minimum: 0.4,
+		column: 'col-[8/span_2]',
 		decision: 'Passed',
 		tone: 'positive',
 		description:
-			'Seven passes already reach the minimum. The two attempts without evidence cannot change that.',
+			'Three confirmed passes exceed the minimum even if the unknown attempt failed.',
 	},
 	{
 		minimum: 0.8,
@@ -42,20 +37,19 @@ const LIMITS = [
 		decision: 'Unresolved',
 		tone: 'caution',
 		description:
-			'The answer depends on the two attempts without evidence. If one of them passed, the rule holds. Fix the missing evidence and run again.',
+			'The minimum requires a fourth pass. Recover the missing evidence and run again.',
 	},
 	{
-		minimum: 0.95,
-		column: 'col-[19/span_2]',
+		minimum: 1,
+		column: 'col-[20/span_1] justify-self-end',
 		decision: 'Failed',
 		tone: 'negative',
-		description:
-			'Even if both attempts without evidence had passed, the rate would stop at 90%.',
+		description: 'Even if the attempt without evidence had passed, the rate would stop at 80%.',
 	},
 ] as const;
 ---
 
-<DiagramTabs legend="Compare Ten Attempts with a Minimum Pass Rate" class="grid-cols-3">
+<DiagramTabs legend="Compare Five Attempts with a Minimum Pass Rate" class="grid-cols-3">
 	{LIMITS.map(({ minimum, column, decision, tone, description }, index) => (
 		<DiagramTab
 			name="requirement-range"
@@ -67,14 +61,14 @@ const LIMITS = [
 		>
 			<div class="px-4 pt-5 pb-4 @md:px-8">
 				<div class="flex items-center justify-between gap-3">
-					<span class="font-medium">Possible Pass Rate: 70% to 90%</span>
+					<span class="font-medium">Possible Pass Rate: 60% to 80%</span>
 					<strong class={badge({ tone })}>{decision}</strong>
 				</div>
 				<div
 					aria-hidden="true"
 					class="mt-4 grid grid-cols-20 grid-rows-[auto_0.5rem_2rem_0.5rem]"
 				>
-					<span class="col-[1/-1] row-start-3 grid grid-cols-10">
+					<span class="col-[1/-1] row-start-3 grid grid-cols-5">
 						{ATTEMPTS.map(outcome => (
 							<span class="grid px-px">
 								<span class={cn('rounded-xs', FILLS[outcome])} />

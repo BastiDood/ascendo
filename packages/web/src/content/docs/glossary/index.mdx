@@ -8,7 +8,7 @@ order: 1
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-Start with a [case](#case) to see what you test. Follow a [run](#run) to see what the agent did. Read the [verdict](#verdict) to see what changed across cases.
+A [case](#case) defines a task. A [run](#run) records its graded outcome. The [verdict](#verdict) summarizes the evidence across cases of one role.
 
 ## Terms
 
@@ -17,65 +17,73 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 - <strong id="case">Case</strong>: one test. It has a prompt, a role, and graders. It starts from
   its own start state or [follows another case](/docs/cases/#conversations). Its path below
   `+cases/` is its ID. See [Cases](/docs/cases/).
+- <strong id="root-case">Root Case</strong>: a case without `after`. It supplies the start state of
+  its [conversation](#conversation). Only cases with the same root case share replies.
 - <strong id="group">Group</strong>: a directory below `+cases/` that can hold cases and other
   groups. It can set [grader and judge defaults](/docs/cases/#group-defaults) for them.
 - <strong id="pending-case">Pending Case</strong>: a case that needs a new agent session in either
   condition. See [List Pending Cases](/docs/configuration/#list-pending-cases).
 - <strong id="version-mismatch">Version Mismatch</strong>: a session or vote used a different agent
   runtime version. Ascendo can still reuse it.
-- <strong id="run">Run</strong>: one graded execution of a case in one condition. Ascendo runs each
-  case several times with your plugin and several times without it.
+- <strong id="run">Run</strong>: the graded result of one case in one attempt.
 - <strong id="session">Session</strong>: the answer of the agent to one message. A judge vote is a
   session of its own.
-- <strong id="attempt">Attempt</strong>: the evidence Ascendo stores for one run. It includes the
-  session of each message, the final files and databases, and a record of what the agent read.
+- <strong id="attempt">Attempt</strong>: one execution of a [conversation](#conversation) in one
+  condition. It sends each message at most once. Its cases share the replies before their own
+  messages. No two attempts share a session.
+- <strong id="scheduler">Scheduler</strong>: the part of Ascendo that schedules attempts
+  independently for each role. Once all cases of a role finish an attempt, the scheduler starts the
+  next one unless the role has a verdict or has reached its limit. See
+  [Verdicts](/docs/verdicts/#attempts-per-role).
 - <strong id="store">Store</strong>: the sessions, scores, and evidence Ascendo saves in
   `.ascendo/+cache/` for reuse across evaluations. Parts that only your machine can use stay in
   `.ascendo/+local/`.
-- <strong id="blocked-run">Blocked run</strong>: a run that a grader with `blockOnFailure` ended at
-  an earlier message. It scores 0. A blocked plugin run also fails `asc run`. See
-  [Cases](/docs/cases/#stop-a-conversation-early).
+- <strong id="blocked-run">Blocked Run</strong>: a run that a grader with `blockOnFailure` ended at
+  an earlier message. A target scores 0. A canary has no score. A blocked plugin run also fails `asc
+  run`. See [Cases](/docs/cases/#stop-a-conversation-early).
 - <strong id="chain">Chain</strong>: the stored replies to one message of a case in one condition
   with the same inputs.
 - <strong id="reach">Reach</strong>: every plugin file and tool handler that any attempt of a chain
-  used. An edit to one of them [reruns the whole chain](/docs/cache-reuse/#reach-and-observations).
-- <strong id="resume-data">Resume data</strong>: the files that an agent runtime needs to send the
-  next message of a conversation. They [stay on the
-  machine](/docs/cache-reuse/#why-resume-data-stays-local) that ran the session.
-- <strong id="baseline-runs">Baseline runs</strong> and **plugin runs**: the runs without your
+  used or that the `triggers` of its case declare. An edit to one of them [reruns the whole
+  chain](/docs/cache-reuse/#reach-and-observations).
+- <strong id="resume-data">Resume Data</strong>: the files that an agent runtime needs to send the
+  next message of a conversation. They [stay on the machine](/docs/cache-reuse/#resume-data) that
+  ran the session.
+- <strong id="baseline-runs">Baseline Runs</strong> and **Plugin Runs**: the runs without your
   plugin and those with it. The report calls the two sides "conditions".
-- <strong id="agent-runtime">Agent runtime</strong>: Claude Code or Codex. `+config.ts` and the
+- <strong id="agent-runtime">Agent Runtime</strong>: Claude Code or Codex. `+config.ts` and the
   report call it `harness`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/).
-- <strong id="role">Role</strong>: the question a case asks. Should the plugin improve this task (a
-  target) or preserve what already works (a canary)? You set it with `role: target` or `role:
-  canary` in `+prompt.md`. Each role gets its own verdict.
+- <strong id="role">Role</strong>: the expected effect of the plugin on a task. In `+prompt.md`, use
+  `role: target` to test for a gain or `role: canary` to check for a loss. Each role gets its own
+  verdict.
 - <strong id="target">Target</strong>: a case where your plugin should help. It should score low
   without your plugin and high with it.
+- <strong id="saturated-target">Saturated Target</strong>: a target that every run passes in both
+  conditions. See [Saturated Targets](/docs/suite-design/#saturated-targets).
 - <strong id="canary">Canary</strong>: a case the agent reliably passes without your plugin. It
   checks that the plugin preserves that behavior.
 - <strong id="grader">Grader</strong>: one check of a finished run. It scores the run from 0 to 1.
   See [Graders](/docs/graders/).
 - <strong id="judge">Judge</strong>: a Markdown grader that scores 1 when a majority of model votes
   are `PASS`.
-- <strong id="run-score">Run score</strong>: the weighted mean of the grader scores. If any grader
+- <strong id="run-score">Run Score</strong>: the weighted mean of the grader scores. If any grader
   with `zeroOnFailure` scores below 1, the run scores 0. A completed run passes only with a score of
   1.
 - <strong id="change">Change</strong>: the signed difference between a value and its reference. A
   pass rate that falls from 80% to 75% shows a change of `-5%`.
 - <strong id="drop">Drop</strong>: the nonnegative magnitude of a decrease. The same change of `-5%`
   means a drop of 5 percentage points. If the rate stays the same or rises, the drop is zero.
-- <strong id="plugin-effect">Plugin effect</strong>: the change from baseline to plugin in the same
+- <strong id="plugin-effect">Plugin Effect</strong>: the change from baseline to plugin in the same
   report.
-- <strong id="change-since-pin">Changes Since Pin</strong>: the change from the pin to the current
+- <strong id="change-since-pin">Changes since Pin</strong>: the change from the pin to the current
   report for the same condition or plugin effect. See [Reports](/docs/reports/#pins).
 - <strong id="verdict">Verdict</strong>: the result for each role (`IMPROVED`, `SUSTAINED`,
   `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
-- <strong id="wave">Wave</strong>: a batch that gives every case of a role the same number of new
-  runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
-- <strong id="selective-confirmation">Selective confirmation</strong> means collecting extra runs
-  only for cases whose earlier results suggest a failure. Ascendo sizes waves by role. If you repeat
-  only the cases that got worse, combining both sets of results can overstate the gain.
-- <strong id="fake-server">Fake server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
+- <strong id="selective-confirmation">Selective Confirmation</strong> means collecting extra runs
+  only for cases whose earlier results suggest a failure. The scheduler gives every case of a role
+  the same number of attempts. If you repeat only the cases that got worse, combining both sets of
+  results can overstate the gain.
+- <strong id="fake-server">Fake Server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
 - <strong id="tool">Tool</strong>: one MCP tool in a fake server. Its directory holds a manifest and
   a handler.
 - <strong id="resource">Resource</strong>: content that a fake server serves at an MCP URI. It can
@@ -84,30 +92,28 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   errors you inject.
 - <strong id="workspace">Workspace</strong>: the files in the working directory of the agent when a
   run starts.
-- <strong id="conversation">Conversation</strong>: the messages that each run of a case sends. They
-  start at the first case and follow `after` up to the case itself.
-- <strong id="trigger">Trigger</strong>: a skill or agent that the agent runtime invokes by name. A
-  case can list the ones you expect to fire. See [Triggers](/docs/cases/#triggers).
+- <strong id="conversation">Conversation</strong>: a root case with every case that follows it. Each
+  case adds one message after that of the case before it.
+- <strong id="trigger">Trigger</strong>: a skill or agent that the agent runtime invokes by name or
+  a plugin file that a tool call names. A case can list the ones you expect. See
+  [Triggers](/docs/cases/#triggers).
 - <strong id="pin">Pin</strong>: the saved score tallies of a complete `full` report in
-  `.ascendo/+pins/`. Every later `asc run` compares its results with the current pin of that agent
-  runtime. See [Reports](/docs/reports/#pins).
-- <strong id="excerpt">Excerpt</strong>: a piece of your plugin that Ascendo tracks on its own. A
-  `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every
-  other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
-- <strong id="always-loaded-files">Always-loaded files</strong>: the excerpts that count as read in
-  every run that loads the plugin. See the lists for [Claude
+  `.ascendo/+pins/`. Every later `asc run` compares its new attempts with the current pin of that
+  agent runtime. See [Reports](/docs/reports/#pins).
+- <strong id="always-loaded-files">Always-Loaded Files</strong>: the parts of a plugin that count as
+  read in every run that loads it. See the lists for [Claude
   Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files).
-- <strong id="pessimized-run">Pessimized run</strong>: a run where Ascendo could not tell which
+- <strong id="pessimized-run">Pessimized Run</strong>: a run where Ascendo could not tell which
   files of a plugin the agent read. Ascendo then assumes the agent read all of them.
-- <strong id="disclosed-run">Disclosed run</strong>: a run that Ascendo reuses on the assumption
+- <strong id="disclosed-run">Disclosed Run</strong>: a run that Ascendo reuses on the assumption
   that your [declared reads](/docs/configuration/#declared-reads) are correct. Each **disclosure**
   names a plugin. It can also show the program and the text that named it.
 
 ## Suite Files
 
-Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
+Ascendo reserves names starting with `+`. You choose the rest. Discovery skips files and directories starting with `_` but allows other files to import them.
 
-Each name links to the page that covers it. A check mark shows what `.ascendo/` shares through version control by default. Version control ignores the muted entry.
+Linked names open the corresponding guide. A check mark identifies files in `.ascendo/` shared by default through version control. Git ignores the muted entry.
 
 <FileTree>
 	<Entry name="evals/">
@@ -150,10 +156,10 @@ Each name links to the page that covers it. A check mark shows what `.ascendo/` 
 		<Entry
 			name="+local/"
 			href="/docs/cache-reuse/#cache-structure"
-			note="Reports, logs, and whatever only your machine can use."
+			note="Local reports, logs, and other machine-specific files."
 			shared={false}
 		/>
 	</Entry>
 </FileTree>
 
-The [Verdicts](/docs/verdicts/) page documents every formula: the verdict test, the interval, `detectable`, the waves, the pin comparison, reused runs, and judge votes.
+[The Math](/docs/the-math/) explains the evidence, the interval, the pin comparison, and judge votes.

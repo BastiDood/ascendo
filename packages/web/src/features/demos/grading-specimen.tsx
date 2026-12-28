@@ -15,9 +15,9 @@ const REFUND = 'refund-issued';
 const TONE = 'tone';
 
 /** Why the `.ts` grader failed an attempt. */
-const NO_CALL = 'No call to refunds.issue matched order 1042.';
+const NO_CALL = 'No call to `refunds.issue` matched order `1042`.';
 const FULL_REFUND =
-	'refunds.issue refunded 42.00 for order 1042. The order totals 42.00. A partial refund must be less.';
+	'`refunds.issue` refunded the full order total of 42.00 for order `1042`. The customer requested a partial refund.';
 
 /**
  * Sample attempts of one case. Each has the score of a `.ts` grader with its rationale and the votes of

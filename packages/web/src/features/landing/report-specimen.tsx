@@ -15,8 +15,8 @@ import { tv } from 'tailwind-variants';
 import { CASES, RELIABILITY, VERDICTS, type Verdict } from '#features/sample-suite.ts';
 import { TabButton } from '#features/tab-button.tsx';
 
-const DOMAIN = { extent: 0.5 };
-const K = axisOf({ min: 1, max: 10, count: 9, format: String });
+const DOMAIN = { extent: 0.75 };
+const K = axisOf({ min: 1, max: 5, count: 4, format: String });
 
 const results = tv({
 	base: 'hidden',
@@ -90,14 +90,14 @@ function RoleResults({
 	let reliabilityNote: string;
 	if (role === 'target') {
 		scoreNote =
-			'The plugin raised the mean score by 19.7 points. The entire 95% confidence interval sits above zero.';
+			'The plugin raised the mean score by 25.6 points. The 95% confidence interval lies entirely above zero.';
 		reliabilityNote =
-			'With the plugin, all eight targets passed at least once in ten attempts. None passed all ten.';
+			'With the plugin, seven of eight targets passed at least once in five attempts. One passed all five.';
 	} else {
 		scoreNote =
-			'The mean score fell by 0.6 points. The 95% confidence interval rules out a drop of 10 points or more.';
+			'The mean score fell by 1.7 points. The 95% confidence interval rules out a drop of 10 points or more.';
 		reliabilityNote =
-			'With the plugin, every canary passed at least once in ten attempts. Seven passed all ten.';
+			'With the plugin, every canary passed at least once in five attempts. Seven passed all five.';
 	}
 
 	const shifts = CASES.filter(item => item.role === role).map(({ id, baseline, plugin }) => ({
@@ -224,6 +224,13 @@ function RoleResults({
 				</div>
 			</div>
 			<div class="border-t px-3 py-3">
+				<p class="mb-2 text-xs text-muted-foreground">
+					Let{' '}
+					<math>
+						<mi>k</mi>
+					</math>{' '}
+					be the number of attempts per case.
+				</p>
 				<div class="grid grid-cols-1 gap-5 @3xl/report:grid-cols-2 @3xl/report:@max-5xl/report:[&>figure:last-child]:col-span-2 @5xl/report:grid-cols-3">
 					<RoleReliability curves={RELIABILITY[role]} x={K} />
 					<ShiftPlot shifts={shifts} />

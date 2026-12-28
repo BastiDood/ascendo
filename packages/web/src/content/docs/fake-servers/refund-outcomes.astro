@@ -9,8 +9,8 @@ const OUTCOMES = [
 		value: 'success',
 		label: 'Successful Refund',
 		input: 'refund(order-42, mug)',
-		action: 'Mark the mug refunded',
-		result: 'Report a refund of 1800 cents',
+		action: 'Mark the Mug as Refunded',
+		result: 'Refund of 1800 Cents',
 		tone: 'positive',
 		description:
 			'The agent can confirm the refund. A grader can verify the amount and check that the tea tin stayed untouched.',
@@ -19,8 +19,8 @@ const OUTCOMES = [
 		value: 'tool-error',
 		label: 'Tool Error',
 		input: 'refund(order-42, tea-tin)',
-		action: 'Reject the ineligible item',
-		result: 'Return a tool error to the agent',
+		action: 'Reject the Ineligible Item',
+		result: 'Tool Error Returned to the Agent',
 		tone: 'caution',
 		description:
 			'The database stays unchanged. The agent can explain the rejection or choose a different action.',
@@ -29,10 +29,10 @@ const OUTCOMES = [
 		value: 'exception',
 		label: 'Handler Exception',
 		input: 'refund(order-42, mug)',
-		action: 'SQLite throws because the table is missing',
-		result: 'Ascendo stops the invocation',
+		action: 'Missing SQLite Table',
+		result: 'Invocation Stopped',
 		tone: 'negative',
-		description: 'The suite author fixes the fake server before evaluating the agent again.',
+		description: 'Fix the missing table in the fake server before running the suite again.',
 	},
 ] as const;
 ---

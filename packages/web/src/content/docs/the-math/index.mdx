@@ -1,0 +1,289 @@
+---
+title: The Math
+description: Derive the evidence threshold and confidence interval for a verdict and check the assumptions behind them.
+section: Reading Results
+order: 4
+---
+
+import FalseClaims from './false-claims.astro';
+
+Ascendo checks the evidence after each complete [attempt](/docs/glossary/#attempt) and stops each role at its first verdict. Repeated testing can inflate the false positive rate of a fixed-sample test. Ascendo bounds the probability of a false claim across all attempts.
+
+Evidence for a target gain starts at 1. At 40, the verdict is `IMPROVED`. Under [these assumptions](#assumptions), a plugin with no effect has at most a 1 in 40 chance of ever reaching that threshold.
+
+## Mean Score Change
+
+A verdict concerns the mean change in score attributable to the plugin across equally weighted cases of one [role](/docs/glossary/#role).
+
+Let $K$ be the number of cases in the role and $i$ the case index. Let $P_i$ and $A_i$ be the scores of case $i$ with and without the plugin, respectively. For a random score $X$, write $\mathbb E[X]$ for its expectation over repeated runs. Let $\mu$ be the mean change across cases.
+
+$$
+\mu = \frac{1}{K}\sum_{i=1}^K \left(\mathbb E[P_i]-\mathbb E[A_i]\right).
+$$
+
+Scores lie between 0 and 1. The change therefore lies between $-1$ and $1$. A gain of $0.2$ means 20 percentage points.
+
+For targets, Ascendo tests superiority ($\mu > 0$). For canaries, it tests non-inferiority ($\mu > -0.1$) to rule out a loss of 10 percentage points or more. The use of a margin follows [FDA guidance on non-inferiority](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/non-inferiority-clinical-trials). Ascendo sets that margin at 10 points.
+
+An attempt gives every case of the role one run in each condition that the role needs. [Gao et al. (2026)](https://arxiv.org/abs/2609.32248) call a full pass over a fixed benchmark a complete replicate. More attempts sharpen the estimate for these cases. They say nothing about tasks that the suite does not cover.
+
+## False Positives under Repeated Testing
+
+A fixed-sample test controls the probability of a false claim at one predetermined sample size. Stopping as soon as the test detects a gain requires controlling that probability over every opportunity to stop.
+
+We simulated 20,000 suites per method over 20 attempts. Each suite had 20 independent targets with a 50% pass probability in either condition and no plugin effect.
+
+<FalseClaims />
+
+For the normal approximation, we divided the mean of all paired score changes to date by its estimated standard error. We counted a gain when this paired $t$ statistic exceeded the fixed normal cutoff of $1.96$. Testing only after the first attempt gave a false gain in 3.6% of suites. Testing after each attempt raised that rate to 13.4%. Ascendo's evidence reached 40 in 0.6% of suites.
+
+[Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028) repeated a $t$-test after each result in their own simulations. At a nominal 5%, they admitted skills that did not help 20.0% to 34.5% of the time.
+
+## Betting against the Null Hypothesis
+
+The test for a target gain starts from the null hypothesis that the plugin does no better than the baseline. In the betting formulation, evidence is the wealth of a bettor starting with 1. Each result multiplies that wealth by a factor. Under the null hypothesis, the expected wealth cannot increase over a complete attempt.
+
+For independent single-case targets at a 90% stake, a plugin score of 1 against a baseline of 0 multiplies wealth by 1.9. Reversing the scores gives a factor of 0.1. A tie leaves wealth unchanged. Partial credit scales the gain or loss.
+
+Ascendo splits the initial wealth among several stakes. The evidence is their sum. Seven targets that pass only with the plugin raise it to 1.8, 3.2, 5.8, 10.6, 19.6, 36.4, and 67.9.
+
+For evidence of `SUSTAINED`, a passing canary without a baseline counts as a tie. A tie lies 10 points above the canary margin. It raises the evidence far less than a gain of a full point. The evidence is 37.1 after 36 such results and 41.1 after 37. The [verdict explorer](/docs/verdicts/#evidence) computes other combinations.
+
+The expectation bound applies to a whole attempt. One case may consistently favor the plugin even when losses on other cases offset its gain.
+
+## Evidence by Conversation
+
+Six cases in one [conversation](/docs/glossary/#conversation) can all fail because of a shared opening reply. They carry six times the weight of one case in the mean but contribute only one result per attempt.
+
+To test a bound on the mean change, measure the distance from the bound in the direction of the claim. Normalize by the greatest possible distance in the opposite direction.
+
+Let $m$ be the bound under test, strictly between $-1$ and $1$. Use $0$ for a gain or loss and $-0.1$ for the canary margin. Let $G$ be the number of conversations containing cases of the role. Index conversations by $g$ and attempts by $r$. Let $n_g$ count the cases of this role in conversation $g$ and $c_{rg}$ denote their mean score change in attempt $r$. Define the normalized result $x_{rg}$ by
+
+$$
+x_{rg} =
+\begin{cases}
+(c_{rg}-m)/(1+m) & \text{for evidence above }m, \\
+(m-c_{rg})/(1-m) & \text{for evidence below }m.
+\end{cases}
+$$
+
+Either way, $x_{rg}\ge -1$. Let $s$ be the stake, the fraction of wealth bet on each result. When the conversations all have the same size, each result multiplies the wealth by $1+s x_{rg}$. For unequal sizes, the factor also depends on the number of cases.
+
+### Conversation Sizes
+
+Within a role, conversation size is the number of cases $n_g$.
+
+Let $B$ be the mean of the two largest conversation sizes or the size of the only conversation. Define the base $b_g$ as the larger of $B$ and $n_g$. Let $d$ be the mean of all bases.
+
+$$
+b_g = \max(B,n_g)
+\qquad
+d = \frac{1}{G}\sum_{g=1}^G b_g
+$$
+
+The weight $n_g/d$ makes a six-case conversation count six times as much as a single case in the part of the bet that depends on the score. For 40 conversations with one canary each, adding a longer conversation changes the weights as follows.
+
+| Extra Conversation | Base $B$ | Mean $d$ | Each Single | Extra Conversation's Weight |
+| ------------------ | -------: | -------: | ----------: | --------------------------: |
+| None               |        1 |        1 |           1 |                             |
+| Two Cases          |      1.5 |    1.512 |       0.661 |                       1.323 |
+| Six Cases          |      3.5 |    3.561 |       0.281 |                       1.685 |
+
+Using the largest size as the base for every conversation would give each single just $1/6$ in the last row. Using the two largest lets the singles contribute more. A weight of 1.685 on a full loss would make the factor negative. A second term in the factor prevents this.
+
+### From a Result to a Verdict
+
+Each result multiplies the wealth on stake $s$ by a factor $F_{rg}(s)$.
+
+$$
+F_{rg}(s) = 1 + \frac{s\,n_g x_{rg}}{d} + \frac{s^2(b_g-d)}{d}.
+$$
+
+The last term raises the factor when the base exceeds the mean base. It lowers the factor when the base falls below that mean. The adjustments sum to zero over an attempt. In the six-case example, a full stake on a full loss gives $1 - 1.685 + 0.685 = 0$.
+
+For each stake, multiply its factors across conversations and attempts. Weight each product by its share of the initial wealth.
+
+Let $R$ be the number of complete attempts so far. Let $q_s$ be the share of the initial wealth on stake $s$. The evidence $E_R$ after these attempts is
+
+$$
+E_R = \sum_s q_s \prod_{r=1}^R \prod_{g=1}^G F_{rg}(s)
+$$
+
+The claim decides which definition of $x_{rg}$ applies. $E_{>m}$ is the evidence that the mean change lies above $m$. $E_{<m}$ is the evidence that it lies below $m$. Both count every complete attempt so far.
+
+| Verdict     | Role   | Evidence Required  |
+| ----------- | ------ | ------------------ |
+| `IMPROVED`  | Target | $E_{>0} \ge 40$    |
+| `SUSTAINED` | Canary | $E_{>-0.1} \ge 40$ |
+| `REGRESSED` | Either | $E_{<0} \ge 40$    |
+
+Ascendo checks only after every case of the role has a result for the attempt. The first verdict against the baseline stands. If both canary tests succeed together, `REGRESSED` takes precedence. A loss of 3 points is still smaller than the margin. The report says when the evidence establishes both.
+
+### Stakes and Shares
+
+A large stake grows quickly on consistent gains. It can also lose nearly everything on one bad result. A small stake gives up less on each loss. It can accumulate evidence for a small gain among many mixed results.
+
+| Role and Direction        | Stakes           | Shares within the First 99% |
+| ------------------------- | ---------------- | --------------------------- |
+| Targets, Either Direction | 0.3, 0.6, 0.9    | 10%, 20%, 70%               |
+| Canaries, Above           | 0.4, 0.7, 0.9, 1 | 5%, 10%, 15%, 70%           |
+| Canaries, Below           | 0.25, 0.6, 0.95  | 10%, 20%, 70%               |
+
+Multiply the shares in the table by $0.99$. The remaining 1% goes to six smaller stakes. Start at half the smallest stake in the row and halve it five more times. Their shares of the whole are 0.5%, 0.25%, 0.125%, 0.0625%, 0.03125%, and 0.03125%. Together, all the shares sum to 1.
+
+## Proof
+
+Under $\mu\le m$, we bound the probability that $E_{>m}$ ever reaches 40. For $E_{<m}$, assume $\mu\ge m$ and use the other definition of $x_{rg}$. Begin with complete scores. For a fixed attempt $r$ and stake $0 < s \le 1$, write $x_g$ for $x_{rg}$, $c_g$ for $c_{rg}$, and $F_g$ for $F_{rg}(s)$.
+
+Every factor is nonnegative. Let $N$ be the largest conversation size. Since $x_g\ge -1$ and $n_g\le b_g$,
+
+$$
+\begin{aligned}
+d F_g &\ge d - s n_g + s^2(b_g-d)\\
+      &\ge d - s b_g + s^2(b_g-d)\\
+      &= (1-s)\,[d(1+s)-s b_g].
+\end{aligned}
+$$
+
+The two largest sizes have mean at least $N/2$. Thus $d\ge B\ge N/2$ and $b_g\le N\le 2d$. The bracket is at least $d(1-s)\ge 0$. This is the constraint on how far we can lower the base. A smaller base could allow a negative factor.
+
+The expected factors average at most one. Each case counts once in $\sum_g n_g c_g$. For the claim above $m$, this gives
+
+$$
+\sum_g n_g \mathbb E[x_g] = \frac{K(\mu-m)}{1+m}\le 0.
+$$
+
+For the claim below $m$, the right side becomes $K(m-\mu)/(1-m)\le 0$. The adjustment sums to zero since $\sum_g(b_g-d)=0$. In either direction,
+
+$$
+\frac{1}{G}\sum_g \mathbb E[F_g]
+= 1 + \frac{s}{Gd}\sum_g n_g \mathbb E[x_g] \le 1.
+$$
+
+Independence across conversations makes the expected product equal to the product of expectations. The geometric mean of these nonnegative expectations cannot exceed their arithmetic mean.
+
+$$
+\mathbb E\left[\prod_g F_g\right]
+= \prod_g \mathbb E[F_g]
+\le \left(\frac{1}{G}\sum_g\mathbb E[F_g]\right)^G
+\le 1.
+$$
+
+Finally, the bound holds across attempts. Under [independent attempts](#assumptions), the same argument applies conditional on all previous attempts. For each stake, the expected value of the next product given the past is at most the current product. This makes the running product a nonnegative supermartingale starting at 1. Its fixed mixture $E_R$ is one too. Write $\Pr$ for a probability and $\sup_{R\ge 1} E_R$ for the highest evidence that any number of attempts ever reaches. By [Ville's inequality (1939)](https://www.numdam.org/item/THESE_1939__218__1_0/),
+
+$$
+\Pr\left(\sup_{R\ge 1} E_R \ge 40\right) \le \frac{1}{40}=2.5\%.
+$$
+
+The bound holds simultaneously for all complete attempts regardless of the stopping rule. This is the **anytime-valid** guarantee of [Ramdas et al. (2023)](https://arxiv.org/abs/2210.01948). It does not cover a verdict halfway through an attempt.
+
+## Confidence Interval
+
+The confidence interval contains all candidate changes $m$ for which neither direction reaches 40. A value is too low if $E_{>m} \ge 40$ and too high if $E_{<m} \ge 40$.
+
+As $m$ rises, the evidence above it can only fall and the evidence below it can only rise. Ascendo finds each endpoint by bisecting the range from $-1$ to $1$ twenty times. For targets, `IMPROVED` means the interval lies above zero. Ascendo tests zero directly. Use the verdict if the displayed endpoint rounds to zero.
+
+At the true mean, each direction has at most a 2.5% chance of ever excluding it. Adding the two upper bounds gives at most 5% for either error at any attempt. The intervals together form a **95% confidence sequence** for this one comparison.
+
+## Missing Scores
+
+An errored run supplies no result and prevents a verdict.
+
+A blocked run ends before the case's message because an earlier reply failed a blocking check. A blocked target scores 0 to avoid restricting the comparison to attempts that continued. A blocked canary has no observed score. The report excludes it from the mean.
+
+For the verdict, a blocked canary's score can range from 0 to 1. Evidence for a gain uses the lowest possible plugin score and the highest possible baseline score. Evidence for a loss reverses those choices.
+
+The same rule covers a canary without a baseline run. Its baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. With no baseline runs, the interval has no upper limit tighter than 1.
+
+For each direction, the worst allowed score can only reduce its factor. All factors are nonnegative. At every attempt, the evidence is therefore at most what it would have been for any completion of the missing scores. A crossing still requires a crossing in that complete sequence. Ascendo also withholds `SUSTAINED` until every canary has been reached in a plugin run at least once.
+
+## Assumptions
+
+**Choose the plugin, cases, and graders before inspecting scores.** In 1,500 simulated suites where no edit helped, the first edit earned `IMPROVED` 0.53% of the time. The best of eight earned it 2.60% of the time. Fresh confirmation brought the rate back to 0.53%. [Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028) found that a skill with no benefit passed at least once in 42.4% of simulations over 20 submissions. Confirm the final edit with `asc run full --refresh all`. If you tuned it to the cases, try [unseen cases](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned) too.
+
+**Keep conversations independent.** Cases that share a reply belong in [one conversation](/docs/cases/#conversations). Cases within a conversation may be dependent. An outage or a rate limit can affect many conversations together. Ascendo cannot detect that dependence. Check the run history and repeat the comparison under stable conditions.
+
+**Attempts must be independent with fixed settings and expected change.** Ascendo starts each attempt at the first message to prevent one failed reply from determining the outcome of multiple attempts.
+
+**Use one model on both sides.** A model alias can leave you comparing new plugin runs with a baseline from an older model. In the stale baseline simulations of [Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028), every rule they tried admitted useless skills between 65% and 99% of the time. [Set the full model ID and refresh both conditions](/docs/reports/#change-the-model) if you used an alias.
+
+**Generalizing beyond the suite depends on the mix of cases.** A hundred attempts on refunds provide no evidence about cancellations. [Choose cases](/docs/suite-design/) in the proportions you want the mean to reflect.
+
+**The 2.5% bound covers one direction of one baseline comparison for one role and one agent runtime.** Ascendo makes no adjustment across roles, runtimes, edits, or pins. [Gao et al. (2026)](https://arxiv.org/abs/2609.32248) adjust across model pairs in a leaderboard. The [pin comparison](#pinned-comparisons) has a further limitation even on its own.
+
+## Calibration
+
+We used `simulate:calibration` to run the scheduler and verdict calculation on 1,500 synthetic suites per scenario. The highest observed false verdict rate in the calibration scenarios was 1.73%. It occurred for `SUSTAINED` at exactly the canary margin. The 95% confidence interval for that simulated rate was 1.19% to 2.53%.
+
+At the default limit of five attempts, the mean includes suites that stopped without a decisive verdict.
+
+| Scenario                                               | Mean Attempts | `INCONCLUSIVE` |
+| ------------------------------------------------------ | ------------: | -------------: |
+| 8 of 40 canaries fall from 100% to 20%                 |          1.20 |             0% |
+| 40 canaries pass 99% of the time in both conditions    |          1.58 |             0% |
+| 20 targets gain 40 points from baselines of 10% to 40% |          1.95 |          0.47% |
+| 40 canaries pass 90% of the time in both conditions    |          4.40 |         62.40% |
+| 20 targets have no gain at pass rates of 20% to 80%    |          4.98 |         99.33% |
+
+### One Long Conversation
+
+In the [conversation size comparison](#conversation-sizes), each canary had a 99% chance of passing. Adding a conversation of two canaries to the 40 singles raised the mean from about 1.6 attempts to 2.1. Nearly every suite reached `SUSTAINED` in both designs. Adding a conversation of six instead raised the mean to 4.0. About 96% reached `SUSTAINED`. Using the largest size as the base for every conversation reduced that last rate to 76%.
+
+### A Small Gain
+
+We also simulated a gain from 50% to 55% on targets. Each setting used 150 suites. The table shows how often the evidence reached `IMPROVED` within 20 attempts. The extra stakes help most when enough results are available to distinguish a small gain from chance.
+
+| Targets | Without the Six Small Stakes | With the Six Small Stakes |
+| ------: | ---------------------------: | ------------------------: |
+|      40 |                           5% |                        5% |
+|     100 |                           7% |                       29% |
+|     200 |                           7% |                       99% |
+
+## Comparisons outside the Proof
+
+### Pinned Comparisons
+
+The [comparison with the pin](/docs/reports/#comparisons) substitutes the pinned mean of each case for its baseline. It uses all comparable new attempts. The comparison stops no runs. Both roles use a margin of 10 percentage points. Ascendo checks these rules in order.
+
+| Evidence                                  | Verdict        |
+| ----------------------------------------- | -------------- |
+| $E_{<-0.1} \ge 40$                        | `REGRESSED`    |
+| $E_{>0} \ge 40$                           | `IMPROVED`     |
+| $E_{>-0.1} \ge 40$ and every case reached | `SUSTAINED`    |
+| Otherwise                                 | `INCONCLUSIVE` |
+
+The comparison treats the pinned mean as exact. A pin based on one unusually poor attempt can make even an unchanged plugin look better as the new scores accumulate. The 2.5% bound does not cover that uncertainty.
+
+With one pinned attempt and five new attempts per case, an unchanged plugin earned `REGRESSED` in at most 2.4% of the simulated reports. With twenty new attempts, it earned `IMPROVED` in up to 11%. Check a gain against the current baseline.
+
+### Reused Runs
+
+A [reused run](/docs/verdicts/#reused-runs) tells you what happened before your edit. It supplies no new evidence about the edit. A fresh run might read the changed file for the first time.
+
+### Pass Rates
+
+Let $k$ be the number of runs of a case. The probability of at least one pass is $\mathrm{pass}@k$. The probability that all runs pass is $\mathrm{pass}^k$. These measures come from [Chen et al. (2021)](https://arxiv.org/abs/2107.03374) and [Yao et al. (2024)](https://arxiv.org/abs/2406.12045). Like the [Wilson (1927)](https://doi.org/10.1080/01621459.1927.10502953) interval for a pass rate, they describe runs. They do not decide a verdict.
+
+### Judge Votes
+
+With an odd number of votes, a [judge](/docs/graders/#judges) makes the wrong decision when a majority of votes are wrong. This calculation assumes independent errors.
+
+Let $n$ be the odd vote count and $e$ the probability of an incorrect vote. Let $j$ count incorrect votes in a majority. There are $\binom{n}{j}$ ways to choose those votes.
+
+$$
+\Pr(\text{majority wrong}) = \sum_{j = (n + 1) / 2}^{n} \binom{n}{j} e^j (1 - e)^{n - j}
+$$
+
+For $n = 3$, this is $3e^2 - 2e^3$. For $e = 0.1$, the chance is 0.028 with three votes and about 0.0086 with five.
+
+More independent votes help when each vote is more likely right than wrong. A model can make the same mistake on every reading of a rubric. Additional votes cannot remove that systematic bias.
+
+## Related Work
+
+[Waudby-Smith and Ramdas (2024)](https://doi.org/10.1093/jrsssb/qkad009) develop bets for bounded means and invert the tests to form confidence sequences. Their section 2.1 credits Robbins for the method of mixtures. They also study bets that adapt to the variance. Ascendo fixes the stakes and shares in advance because a suite often offers only a few attempts to learn from. We chose them on simulated suites before running real ones. We have no proof that they are optimal.
+
+[Miller (2024)](https://arxiv.org/abs/2411.00640) explains why evaluations should pair scores and account for clusters of related questions. [Spertus et al. (2024)](https://arxiv.org/abs/2409.06680) study sequential inference for a weighted mean over independent strata.
+
+The closest result is Proposition 1 of [Gao et al. (2026)](https://arxiv.org/abs/2609.32248). Their `BB-EDGE` groups dependent questions into blocks. For the full null hypothesis about the benchmark mean, stakes proportional to block weights are necessary and sufficient for the expected linear term to be nonpositive. Ascendo's $s n_g x_{rg}/d$ has exactly those proportions.
+
+Ascendo's choice is the base $b_g$ and the adjustment $s^2(b_g-d)/d$. They let one long conversation take a larger stake while keeping every factor nonnegative. We know of no published source for this adjustment. The [proof](#proof) and [simulations](#calibration) above are the support for it. It has not been peer reviewed.

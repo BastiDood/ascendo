@@ -5,13 +5,13 @@ section: Writing Suites
 order: 4
 ---
 
-[Cases](/docs/cases/), [Graders](/docs/graders/), and [Fake Servers](/docs/fake-servers/) make up the content of a suite. `+config.ts` says which [agent runtimes](/docs/glossary/#agent-runtime) run it and how. A runtime is the program that receives the prompt and uses the tools. Choose Claude Code or Codex, or run the suite separately on both.
+Use `+config.ts` to run your [cases](/docs/cases/), [graders](/docs/graders/), and [fake servers](/docs/fake-servers/) on Claude Code, Codex, or both. Each [agent runtime](/docs/glossary/#agent-runtime) receives prompts and calls tools in a separate evaluation.
 
 ## Global Options
 
 `asc run` evaluates the plugins in the current directory. That directory holds either a marketplace with `.claude-plugin/marketplace.json` or a single plugin. `--marketplace <dir>` points it elsewhere. The suite lives in `evals/` unless `--suite <dir>` says otherwise.
 
-You can use both with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. For [MCP](/docs/mcp/), supply paths when calling the tool. Put command options after the command and its mode.
+You can use both with `list`, `run`, `clean list`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. For [MCP](/docs/mcp/), supply paths when calling the tool. Put command options after the command and its mode.
 
 ```sh
 asc list --suite checks --marketplace plugins tracker
@@ -22,35 +22,40 @@ asc run lite --suite checks --marketplace plugins --refresh plugin tracker
 
 Run `asc list [globs...]` while the checkout is idle. It prints each pending case ID once on its own line. If no cases are pending, it prints nothing.
 
-A case is pending when any selected runtime needs a new agent session in either condition. This includes cases you have never run. A version mismatch or regrading alone does not put a case on the list.
+A case is pending when any configured agent runtime needs a new agent session in either condition. This includes cases you have never run. A version mismatch or regrading alone does not put a case on the list.
 
-The list covers the first wave of your selection. It cannot predict a second wave.
+The list reflects the sessions `asc run lite` needs given the stored runs. New replies can require further sessions. `asc run full` can also schedule more attempts.
 
 ## `+config.ts`
 
 `evals/+config.ts` default-exports a `Config` from `@ascendo/core`.
 
-| Key                        | Value                                                                                                                                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `harness`                  | Required. List at least one agent runtime. Use `claude` from `@ascendo/adapter-claude` for [Claude Code](/docs/claude-code/) or `codex` from `@ascendo/adapter-codex` for [Codex](/docs/codex/).                              |
-| `database`                 | The database adapter for the fake servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a world with rows.                                                                               |
-| `concurrency`              | How many sessions run at once. Default: 1.                                                                                                                                                                                    |
-| `maxRuns`                  | The most runs per case and side that `asc run full` plans for a [role](/docs/glossary/#role). Defaults to 5. Minimum 3.                                                                                                       |
-| `judge.votes`              | Default votes per judge. Use a positive integer. Defaults to 1. Each group, case, or judge can override it.                                                                                                                   |
-| `grader.zeroOnFailure`     | Set the run score to zero when a grader fails in either condition. Defaults to `false`.                                                                                                                                       |
-| `grader.blockOnFailure`    | [End a run](/docs/cases/#stop-a-conversation-early) with a score of 0 when a grader of an earlier message fails. A plugin run also fails `asc run`. Defaults to `false`. Set it on single graders instead of the whole suite. |
-| `grader.enforcement`       | Set [requirements](/docs/graders/#enforcement-recipes) per grader. Each rule defaults to `null`.                                                                                                                              |
-| `session.servers`          | Fake servers for the cases. Defaults to all. Use `[]` for none.                                                                                                                                                               |
-| `session.plugins`          | The plugins every case loads. Default: every plugin in the directory.                                                                                                                                                         |
-| `dangerouslyDeclaredReads` | Optional. List the files each program can read. See [Declared Reads](#declared-reads).                                                                                                                                        |
+| Key                        | Value                                                                                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness`                  | Required. List at least one agent runtime. Use `claude` from `@ascendo/adapter-claude` for [Claude Code](/docs/claude-code/) or `codex` from `@ascendo/adapter-codex` for [Codex](/docs/codex/).                                    |
+| `database`                 | The database adapter for the fake servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a world with rows.                                                                                     |
+| `concurrency`              | How many sessions run at once. Default: 1.                                                                                                                                                                                          |
+| `maxRuns`                  | The most [attempts](/docs/glossary/#attempt) of each case in each condition that `asc run full` runs. Defaults to 5. Minimum 1. `lite` stops at 3 or at a smaller value.                                                            |
+| `judge.votes`              | Default votes per judge. Use a positive integer. Defaults to 1. Each group, case, or judge can override it.                                                                                                                         |
+| `grader.zeroOnFailure`     | Set the run score to zero when a grader fails in either condition. Defaults to `false`.                                                                                                                                             |
+| `grader.blockOnFailure`    | [End a run](/docs/cases/#stop-a-conversation-early) when a grader of an earlier message fails. A target then scores 0. A plugin run also fails `asc run`. Defaults to `false`. Set it on single graders instead of the whole suite. |
+| `grader.enforcement`       | Set [requirements](/docs/graders/#enforcement-recipes) per grader. Each rule defaults to `null`.                                                                                                                                    |
+| `session.servers`          | Fake servers for the cases. Defaults to all. Use `[]` for none.                                                                                                                                                                     |
+| `session.plugins`          | The plugins every case loads. Default: every plugin in the directory.                                                                                                                                                               |
+| `dangerouslyDeclaredReads` | Optional. List the files each program can read. See [Declared Reads](#declared-reads).                                                                                                                                              |
 
-`concurrency` counts agent sessions and judge votes alike. On Claude Code, the first message of one run per case and side goes alone. The other runs start when it ends, so that they can read its prompt cache. Codex starts all of them at once.
+`concurrency` limits simultaneous agent sessions and judge votes across both roles. The [scheduler](/docs/verdicts/#attempts-per-role) decides when each role can start another attempt.
 
-In `+config.ts`, `harness` is a list even if you use only one agent runtime. Each entry needs a unique ID. Claude Code defaults to `claude`. Codex defaults to `codex`. Set `id` yourself if you want to compare two configurations of the same runtime. Each ID has its own reports and [pin](/docs/reports/#pins).
+When several attempts of one conversation are ready in the same condition, Claude Code sends the first message of one attempt before starting the others so they can reuse its prompt cache. Codex can start those attempts concurrently.
 
-In [case front matter](/docs/cases/#front-matter), `harness` maps the IDs you want to run to the settings you want to change. The settings apply to both conditions.
+`harness` is always a list. Each entry requires a unique ID (default `claude` or `codex`). To compare two configurations of one runtime, assign distinct `id` values. Each ID has its own reports and [pin](/docs/reports/#pins).
 
-If you provide a custom database adapter, give it a stable `id` and include any resolved options that affect the database in its optional `settings` object. Ascendo includes these values in the digests of the fake servers that use the adapter. See [Cache Reuse](/docs/cache-reuse/#refresh-or-clean) for implementation edits that require a refresh.
+> [!WARNING] Use the Full Model ID
+> Always set `model` to the full ID in `+config.ts` and in any case front matter that overrides it. Never use an alias. Ascendo can reuse runs after the alias changes meaning. If you omit `model`, Ascendo uses a full ID that can change when you upgrade. [Check the pinned plugin first](/docs/reports/#change-the-model) whenever you change models.
+
+In [case front matter](/docs/cases/#front-matter), `harness` maps an ID to the settings you want to change for that case. They apply to both conditions. Every case runs on every agent runtime in the list.
+
+If you provide a custom database adapter, give it a stable `id` and include any resolved options that affect the database in its optional `settings` object. Ascendo includes these values in the digests of the fake servers that use the adapter. See [Cache Reuse](/docs/cache-reuse/#refresh-and-clean) for implementation edits that require a refresh.
 
 Use `judge.votes` to choose how many votes each judge casts. To choose which runtime casts them or override its defaults, [configure the judge](/docs/graders/#judges).
 
@@ -71,14 +76,14 @@ export default {
 
 ## Declared Reads
 
-Your `support` plugin calculates refunds with `scripts/refund.py`. The script imports `scripts/policy.py` to look up the customer's regional policy. You expect a policy change to repeat the refund case. Why does editing the shipping guide repeat it too?
+Ascendo can see a script path in a tool call but cannot observe the files the script opens. By default, Ascendo assumes the script could read any file in any loaded plugin. An unrelated edit to a shipping skill can therefore rerun a refund case.
 
-Ascendo sees the script path in the tool call. It cannot see which files the script opens. By default, it assumes the script could read any file in any loaded plugin.
+In the `support` plugin, `skills/refunds/refund.py` imports `skills/refunds/policy.py` to select the customer's regional policy. Declaring those dependencies lets Ascendo distinguish a policy change from a shipping edit.
 
 Use `dangerouslyDeclaredReads` if those reruns are expensive and you know which files each program can read. This example also covers a hook that checks rules and a command that looks up orders.
 
 > [!WARNING] A Missing File Can Leave You with an Outdated Result
-> Ascendo trusts your list. If you leave out the policy files, Ascendo can reuse a result from before the policy changed. [Check what the program reads](/docs/plugin-layouts/#map-what-a-script-reads) before you add an entry. If you are unsure, keep the default.
+> Ascendo trusts your list. If you leave out the policy files, Ascendo can reuse a result from before the policy changed. [Check what the program reads](/docs/plugin-layouts/#map-the-reads-of-a-script) before you add an entry. If you are unsure, keep the default.
 
 ```ts
 import { claude } from '@ascendo/adapter-claude';
@@ -88,10 +93,10 @@ export default {
 	harness: [claude()],
 	dangerouslyDeclaredReads: {
 		support: {
-			'scripts/refund.py': ['scripts/policy.py'],
-			'scripts/policy.py': ['policies/'],
-			'hooks/guard.py': ['rules/'],
-			'bin/orders': ['data/orders.json'],
+			'skills/refunds/refund.py': ['skills/refunds/policy.py'],
+			'skills/refunds/policy.py': ['skills/policies/'],
+			'hooks/guard.py': ['skills/rules/'],
+			'bin/orders': ['skills/orders/orders.json'],
 		},
 	},
 } satisfies Config;
@@ -99,17 +104,17 @@ export default {
 
 Under the plugin name, use each program's exact path from the plugin root. The list beside it covers every other file it can read. Use `[]` if the program reads only itself.
 
-Ascendo follows the entry for `scripts/refund.py` to `scripts/policy.py` and then to `policies/`. The refund case repeats if you edit either Python file or any policy. An edit to the shipping guide alone no longer repeats it.
+Ascendo follows the entry for `refund.py` to `policy.py` and then to `skills/policies/`. The refund case repeats if you edit either script or any file below `skills/policies/`. An edit to the shipping skill alone leaves the refund runs reusable.
 
 Use `.gitignore` patterns relative to the plugin root. Letter case matters on every system. Each pattern must match at least one file. If a program reads another plugin, leave the plugin that runs the program out of `dangerouslyDeclaredReads`.
 
-### What to Declare for Claude Code
+### Declarations for Claude Code
 
 A shell hook or a command in `bin/` can run without a tool call that names its path. Ascendo therefore assumes it could run in every case that loads your plugin. By default, an edit to any plugin in that case repeats the plugin runs.
 
 If you list the plugin, include every file directly in `bin/` except Markdown files. Check each shell hook too. Ascendo looks for plugin paths and program names anywhere in the command or its arguments.
 
-| Hook Command                                     | What to Declare                                                 |
+| Hook Command                                     | Required Declaration                                            |
 | ------------------------------------------------ | --------------------------------------------------------------- |
 | `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"` | List the files that `hooks/guard.py` can read.                  |
 | `orders lookup`                                  | List the files that `bin/orders` can read.                      |
@@ -142,13 +147,13 @@ Hooks of type `prompt`, `http`, and `mcp_tool` need no entry. For an `agent` hoo
 
 Ascendo checks the plugin names, paths, and patterns before the first run. It stops if any match nothing or a required entry is missing. Check the other plugins in the case too. One undeclared shell hook can still cause the case to repeat after any plugin edit.
 
-### When a Case Runs Again
+### Rerun Conditions
 
 An edit to an [always-loaded file](/docs/glossary/#always-loaded-files) repeats the plugin runs for every case that loads the plugin. Changing which files a declaration covers does the same. For other files, the answer depends on how the program can run.
 
 | Program                           | When Its Files Count                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Script                            | A prompt, tool call, or tool output named its path.                                                                |
+| Script                            | A prompt, tool call, or tool output named its path or the case lists it in `triggers`.                             |
 | Command in `bin/` on Claude Code  | A tool call contained its name. For `bin/orders.cmd`, even `orders` in `list-orders` counts.                       |
 | Shell Hook on Claude Code         | Claude Code reported a hook for the same event in any loaded plugin. Different matchers do not separate the hooks. |
 | Hook without a Reported Event     | Every run that loads the plugin. One example is `SessionEnd`.                                                      |
@@ -157,7 +162,7 @@ An edit to an [always-loaded file](/docs/glossary/#always-loaded-files) repeats 
 Ascendo uses the same list of files for every call to a program. If the arguments determine which files it opens, [separate scripts](/docs/plugin-layouts/#split-a-program-by-its-jobs) can save reruns.
 
 > [!WARNING] Reads That Ascendo Can Miss
-> Ascendo can miss a command name assembled at run time or code that starts from a field it does not recognize. If you suspect a missed read, [refresh the affected plugin runs](/docs/cache-reuse/#refresh-or-clean).
+> Ascendo can miss a command name assembled at run time or code that starts from a field it does not recognize. If you suspect a missed read, [refresh the affected plugin runs](/docs/cache-reuse/#refresh-and-clean).
 
 On [Codex](/docs/codex/), Ascendo cannot run plugin hooks. Codex does not add `bin/` to `PATH`. Files in `hooks/` still count as always loaded. A program named by its full path still counts as a script.
 
