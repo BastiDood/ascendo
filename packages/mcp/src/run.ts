@@ -21,7 +21,9 @@ const RunInput = z
 		...selection,
 		mode: z
 			.enum(['lite', 'full'])
-			.describe('Run the first Wave with `lite` or evaluate all required Waves with `full`.'),
+			.describe(
+				'Run at most 3 Attempts of each Case with `lite` or up to `maxRuns` with `full`. Both stop at the first Verdict of each Role.',
+			),
 		refresh: z
 			.enum(['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES)
 			.exactOptional()
@@ -41,6 +43,7 @@ const RunOutput = z
 				'success',
 				'stopped',
 				'interrupt',
+				'errored',
 				'failed',
 				'regressed',
 				'unresolved',
@@ -70,6 +73,12 @@ const RunOutput = z
 							.optional()
 							.describe(
 								'Standalone HTML Resource URI when the HTML Reporter is installed.',
+							),
+						errored: z
+							.int()
+							.nonnegative()
+							.describe(
+								'Runs that ended with an error. The report then has no Verdict.',
 							),
 						failed: z
 							.int()
@@ -190,7 +199,7 @@ interface ReportInput extends Pick<Detail['input'], 'harness' | 'file'> {
 	readonly report: Pick<Detail['input']['report'], 'id' | 'stopped' | 'pinConflict'>;
 }
 
-interface HarnessOutcome extends Pick<Detail, 'failed' | 'unresolved' | 'regressed'> {
+interface HarnessOutcome extends Pick<Detail, 'errored' | 'failed' | 'unresolved' | 'regressed'> {
 	readonly input: ReportInput;
 }
 
@@ -209,6 +218,7 @@ export function summarize({ details, reason }: Evaluation, html?: UriTemplate) {
 					file,
 					report: { id, stopped, pinConflict },
 				},
+				errored,
 				failed,
 				unresolved,
 				regressed,
@@ -220,6 +230,7 @@ export function summarize({ details, reason }: Evaluation, html?: UriTemplate) {
 					json: JSON_REPORT.uri.expand(address),
 					html: html?.expand(address),
 					file,
+					errored: errored?.errored ?? 0,
 					failed,
 					unresolved,
 					regressions: regressed?.roles ?? [],

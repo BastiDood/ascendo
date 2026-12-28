@@ -15,6 +15,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 				file: 'first.json',
 				report: {
 					id,
+					runs: [],
 					cases: [
 						{
 							id: 'refund',
@@ -34,7 +35,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 			{
 				harness: 'second',
 				file: 'second.json',
-				report: { id, cases: [], stopped: { reason: 'rate_limit' } },
+				report: { id, runs: [], cases: [], stopped: { reason: 'rate_limit' } },
 			},
 		]),
 		HTML_REPORT.uri,
