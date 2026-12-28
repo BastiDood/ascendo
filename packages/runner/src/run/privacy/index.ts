@@ -1,7 +1,8 @@
 import {
+	HiddenLocations,
 	locationsOf,
-	replacingLocations,
 	restoringMachine,
+	unescapePrefixes,
 	type Locations,
 	type Machine,
 	type PathMap,
@@ -19,16 +20,22 @@ export { machineNames } from './names.ts';
  * contain the name of the user. The locations thus go first.
  */
 export class Redaction {
+	/** For a text as the session wrote it. Use it once for each text. */
 	readonly directories: PathMap;
+	readonly #remaining: PathMap;
 	readonly #searches: readonly NameSearch[];
 
 	constructor(locations: Locations, machine: Machine, names: MachineNames) {
-		this.directories = replacingLocations(locations, machine);
+		const { encode, replace } = new HiddenLocations(locations, machine);
+		this.directories = encode;
+		this.#remaining = replace;
 		this.#searches = searchesOf(names);
 	}
 
 	readonly identifiers = (text: string) => withoutNames(text, this.#searches);
 	readonly scrub = (text: string) => this.identifiers(this.directories(text));
+	/** For a text that `scrub` or `directories` has already read. */
+	readonly rescrub = (text: string) => this.identifiers(this.#remaining(text));
 }
 
 /** What the Sessions of one harness must hide of this machine and its user. */
@@ -73,9 +80,11 @@ export function restoring(machine: Machine, names: MachineNames) {
 	);
 	return (text =>
 		text.includes(OPEN)
-			? forms.reduce(
-					(read, { placeholder, json }) => read.replaceAll(placeholder, json),
-					restore(text),
+			? unescapePrefixes(
+					forms.reduce(
+						(read, { placeholder, json }) => read.replaceAll(placeholder, json),
+						restore(text),
+					),
 				)
 			: text) satisfies PathMap;
 }

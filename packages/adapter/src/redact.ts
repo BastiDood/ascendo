@@ -7,7 +7,7 @@ import { piecesOf } from './lines/index.ts';
 const Wrapped = z.strictObject({ value: z.unknown() });
 
 /** Stands for the credential of a harness in every text that Ascendo writes. */
-const PLACEHOLDER = '{{ascendo:credential}}';
+export const CREDENTIAL = '{{ascendo:credential}}';
 
 /**
  * Redacts every string of a JSON value. A value without the credential stays the same object. A
@@ -39,5 +39,5 @@ async function* redactedPieces(file: string, credential: string) {
 
 /** A credential is a header value without quotes or backslashes. JSON text thus holds it as it is. */
 export function redact(text: string, credential: string) {
-	return text.replaceAll(credential, PLACEHOLDER);
+	return text.replaceAll(credential, CREDENTIAL);
 }

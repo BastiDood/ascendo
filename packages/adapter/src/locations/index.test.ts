@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { replacingLocations, restoringMachine } from './index.ts';
+import { HiddenLocations, restoringMachine } from './index.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
 const HOME = String.raw`${INVOCATION}\claude\+agents\0fb5`;
@@ -21,18 +21,20 @@ const recorded = {
 
 const machine = { host: '/home/ana', project: '/home/ana/app', spell: () => ({}) };
 
-describe(replacingLocations, () => {
+describe(HiddenLocations, () => {
 	test('scrubs a Windows location inside serialized function arguments', () => {
 		expect.assertions(1);
 		const nested = ESCAPED_HOME.replaceAll('\\', String.raw`\\`);
-		expect(replacingLocations(recorded, machine)(nested)).toBe('{{ascendo:home}}');
+		expect(new HiddenLocations(recorded, machine).replace(nested)).toBe('{{ascendo:home}}');
 	});
 
-	test('keeps literal prefixes readable in stored evidence', () => {
+	test('leaves the placeholders of an encoded text alone', () => {
 		expect.assertions(1);
 
 		expect(
-			replacingLocations(recorded, machine)(`{{ascendo:home}} {{ascendo::cwd}} ${HOME}`),
+			new HiddenLocations(recorded, machine).replace(
+				`{{ascendo:home}} {{ascendo::cwd}} ${HOME}`,
+			),
 		).toBe('{{ascendo:home}} {{ascendo::cwd}} {{ascendo:home}}');
 	});
 });
@@ -59,7 +61,7 @@ describe(restoringMachine, () => {
 			drive: '/c/Users/Ana/notes.md',
 			nested: JSON.stringify({ path: ana.host }),
 		});
-		const scrubbed = replacingLocations(session, ana)(stored);
+		const scrubbed = new HiddenLocations(session, ana).replace(stored);
 		expect(scrubbed).not.toContain('Ana');
 		expect(restoringMachine(ana)(scrubbed)).toBe(stored);
 	});
@@ -67,7 +69,7 @@ describe(restoringMachine, () => {
 	test('gives another user the directories of that user', () => {
 		expect.assertions(1);
 
-		const scrubbed = replacingLocations(session, ana)('"C:/Users/Ana/work/app/a.md"');
+		const scrubbed = new HiddenLocations(session, ana).replace('"C:/Users/Ana/work/app/a.md"');
 		const lee = { host: '/home/lee', project: '/home/lee/app', spell: () => ({}) };
 		expect(restoringMachine(lee)(scrubbed)).toBe('"/home/lee/app/a.md"');
 	});
@@ -76,7 +78,7 @@ describe(restoringMachine, () => {
 		expect.assertions(1);
 
 		const container = { host: '/root', project: '/app', spell: () => ({}) };
-		expect(replacingLocations(session, container)('/app/a.md /root/b.md')).toBe(
+		expect(new HiddenLocations(session, container).replace('/app/a.md /root/b.md')).toBe(
 			'{{ascendo:project}}/a.md {{ascendo:host}}/b.md',
 		);
 	});
@@ -95,7 +97,7 @@ describe('the spellings of a location', () => {
 		];
 
 		expect(
-			spellings.map(spelling => replacingLocations(recorded, machine)(spelling)),
+			spellings.map(spelling => new HiddenLocations(recorded, machine).replace(spelling)),
 		).toStrictEqual([
 			'{{ascendo:cwd}}',
 			String.raw`{{ascendo:cwd}}\notes.md`,
@@ -108,9 +110,9 @@ describe('the spellings of a location', () => {
 	test('replaces each alias with a placeholder of its kind', () => {
 		expect.assertions(1);
 
-		expect(replacingLocations(recorded, machine)(`cd ${recorded.cwd.aliases.drive}`)).toBe(
-			'cd {{ascendo:cwd:drive}}',
-		);
+		expect(
+			new HiddenLocations(recorded, machine).replace(`cd ${recorded.cwd.aliases.drive}`),
+		).toBe('cd {{ascendo:cwd:drive}}');
 	});
 
 	test('names a path by its native placeholder when an alias spells it the same', () => {
@@ -124,7 +126,9 @@ describe('the spellings of a location', () => {
 			plugins: {},
 		};
 
-		expect(replacingLocations(locations, machine)('/tmp/run/a')).toBe('{{ascendo:cwd}}/a');
+		expect(new HiddenLocations(locations, machine).replace('/tmp/run/a')).toBe(
+			'{{ascendo:cwd}}/a',
+		);
 	});
 
 	test('does not split a location that contains another one', () => {
@@ -138,10 +142,10 @@ describe('the spellings of a location', () => {
 			session: 's',
 		};
 
-		expect(replacingLocations(nested, machine)('/tmp/home/+workspace/a')).toBe(
+		expect(new HiddenLocations(nested, machine).replace('/tmp/home/+workspace/a')).toBe(
 			'{{ascendo:cwd}}/a',
 		);
-		expect(replacingLocations(nested, machine)('/tmp/home/.claude/a')).toBe(
+		expect(new HiddenLocations(nested, machine).replace('/tmp/home/.claude/a')).toBe(
 			'{{ascendo:home}}/.claude/a',
 		);
 	});
@@ -157,7 +161,7 @@ describe('the spellings of a location', () => {
 			plugins: {},
 		};
 		const text = '/tmp/+agents/+state/0fb5/plugins/a file:///tmp/s/sessions';
-		const scrubbed = replacingLocations(outside, machine)(text);
+		const scrubbed = new HiddenLocations(outside, machine).replace(text);
 		expect(scrubbed).toBe('{{ascendo:state}}/plugins/a {{ascendo:state:url}}/sessions');
 	});
 
@@ -165,7 +169,7 @@ describe('the spellings of a location', () => {
 		expect.assertions(1);
 
 		const baseline = { ...recorded, plugins: {} };
-		expect(replacingLocations(baseline, machine)('X:/projects/plugin')).toBe(
+		expect(new HiddenLocations(baseline, machine).replace('X:/projects/plugin')).toBe(
 			'X:/projects/plugin',
 		);
 	});

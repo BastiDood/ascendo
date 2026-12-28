@@ -3,6 +3,8 @@ import { dirname } from 'node:path';
 import type { Aliases, PluginRoot, Spell } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
+import { CREDENTIAL } from '#redact.ts';
+
 /** A directory that a stored session names and its aliases. */
 export interface Location {
 	readonly path: string;
@@ -45,9 +47,40 @@ export type PathMap = (text: string) => string;
 const MACHINE = ['project', 'host'] as const;
 
 const PREFIX = '{{ascendo:';
+/** Stands for a prefix that the text itself spells. No placeholder of Ascendo starts with it. */
+const ESCAPED_PREFIX = `${PREFIX}:`;
 
-/** Stored evidence keeps literal placeholders as written. */
-export function replacingLocations(locations: Locations, machine: Machine) {
+/** Puts a placeholder in the place of each location. */
+export class HiddenLocations {
+	readonly #searches: readonly Search[];
+	/** Also escapes each prefix that a text spells. */
+	readonly #escaping: readonly Search[];
+
+	constructor(locations: Locations, machine: Machine) {
+		this.#searches = searchesOf(locations, machine);
+		this.#escaping = [
+			...this.#searches,
+			// The harness puts this placeholder into its own log. It wins over the prefix that it starts with.
+			{ search: CREDENTIAL, replacement: CREDENTIAL },
+			{ search: PREFIX, replacement: ESCAPED_PREFIX },
+		];
+	}
+
+	/**
+	 * For a text as the session wrote it. A reader would otherwise take a prefix in it for a placeholder of
+	 * Ascendo. Use it once for each text.
+	 */
+	readonly encode = (text: string) => replaceAll(text, this.#escaping);
+	/** For an encoded text that still spells a location, such as a path within an escaped string. */
+	readonly replace = (text: string) => replaceAll(text, this.#searches);
+}
+
+/** Gives back each prefix that the text itself spelled. Every placeholder of Ascendo must be resolved before. */
+export function unescapePrefixes(text: string) {
+	return text.replaceAll(ESCAPED_PREFIX, PREFIX);
+}
+
+function searchesOf(locations: Locations, machine: Machine) {
 	const placeholders = placeholdersOf(locations);
 	// A function call can carry JSON argument text inside a JSONL entry.
 	for (const [placeholder, path] of entriesOf(locations)) {
@@ -62,8 +95,7 @@ export function replacingLocations(locations: Locations, machine: Machine) {
 		}
 	}
 
-	const searches = longestFirst(placeholders);
-	return (text: string) => replaceAll(text, searches);
+	return longestFirst(placeholders);
 }
 
 /**

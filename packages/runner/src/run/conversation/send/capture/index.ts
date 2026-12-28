@@ -4,7 +4,7 @@ import { writeJson } from '#files/index.ts';
 import { digestObserved } from '#reuse/index.ts';
 import type { Launch, Launched } from '#run/conversation/send/launch/index.ts';
 import { triggersOf } from '#run/conversation/triggers.ts';
-import type { Privacy } from '#run/privacy/index.ts';
+import type { Privacy, Redaction } from '#run/privacy/index.ts';
 import type { StartedHarness } from '#run/usage.ts';
 import { statusOf } from '#session/index.ts';
 import {
@@ -35,7 +35,7 @@ interface FinishedSession extends Launch {
 export async function capture(
 	{ evidence, resume: resumeDirectory, logs }: StagedSession,
 	{ sessions: { normalize, credential } }: Pick<StartedHarness, 'sessions'>,
-	privacy: Privacy,
+	privacy: Pick<Privacy, 'redaction' | 'restore'>,
 	finished: FinishedSession,
 ): Promise<FilledSession> {
 	const {
@@ -64,7 +64,7 @@ export async function capture(
 	const { session, details } = describe(
 		finished,
 		observer.finish({ ...agent.outcome, gaps }),
-		redaction.scrub,
+		redaction,
 	);
 	await writeJson(detailsFile, details);
 
@@ -102,7 +102,7 @@ function describe(
 		context: { version },
 	}: FinishedSession,
 	observed: Observed,
-	scrub: (text: string) => string,
+	{ scrub, rescrub }: Pick<Redaction, 'scrub' | 'rescrub'>,
 ) {
 	const described: Writable<StoredSession> = {
 		startedAt,
@@ -120,7 +120,8 @@ function describe(
 		ddl,
 		changes,
 		errors: session.errors.map(error => scrub(error)),
-		...scrubbedCauses(observed, scrub),
+		// Each cause quotes a record that is already encoded.
+		...scrubbedCauses(observed, rescrub),
 	};
 	return { session: described, details };
 }

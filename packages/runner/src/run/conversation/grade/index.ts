@@ -229,7 +229,7 @@ class ScoreFiles {
 	readonly #chains: ScoreWriter;
 	readonly #reply: LocalReply;
 	readonly #restore: PathMap;
-	readonly #redaction: Redaction;
+	readonly #redaction: Pick<Redaction, 'scrub'>;
 
 	constructor(chains: ScoreWriter, reply: LocalReply, privacy: Privacy, paths: SessionPaths) {
 		this.#chains = chains;

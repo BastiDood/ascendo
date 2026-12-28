@@ -35,7 +35,7 @@ interface CapturedSession
 }
 
 interface Capture extends Pick<HarnessSessions, 'normalize'> {
-	readonly redaction: Redaction;
+	readonly redaction: Pick<Redaction, 'directories' | 'identifiers' | 'scrub'>;
 	/** Sees each record of the Harness. */
 	readonly observe: (record: SessionRecord) => void;
 }

@@ -1,4 +1,4 @@
-import { locationsOf, replacingLocations } from '@ascendo/adapter/locations';
+import { locationsOf, HiddenLocations } from '@ascendo/adapter/locations';
 import { describe, expect, test } from 'vitest';
 
 import { scrubbedCauses } from './causes.ts';
@@ -112,5 +112,5 @@ describe(scrubbedCauses, () => {
 
 function scrub(text: string) {
 	const machine = { host: '/home/ana', project: '/home/ana/app', spell: () => ({}) };
-	return replacingLocations(locations, machine)(text);
+	return new HiddenLocations(locations, machine).replace(text);
 }
