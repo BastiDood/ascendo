@@ -11,7 +11,7 @@ This subsystem turns the Grader scores of the Runs into scores and Verdicts. The
 - An Errored Run is reported. No summary counts it.
 - A Blocked Run of a Target counts with a score of 0 from every Grader of its Case. No Grader of the Case saw a reply. Each Assertion and Metric is Unavailable. A requirement on such a Grader can therefore stay Unresolved. A Blocked Plugin Run itself already fails the command.
 - A Blocked Run of a Canary counts in no summary. An earlier message failed. The Run says nothing about what the Plugin did to the Canary.
-- The report gives the mean score, pass@k, and pass^k of each Grader, each Case, and each Role. pass^k measures reliability: the chance that $k$ Runs all pass.
+- The report gives the mean score, `pass@k`, and `pass^k` of each Grader, each Case, and each Role. `pass^k` measures reliability: the chance that $k$ Runs all pass.
 - The report gives the Wilson interval of the pass rate of each Condition of each Case.
 - The aggregates of a Role count only the Cases with at least one Counted Run. The report lists the left-out Cases in `excluded`. A summary without a Counted Run has no `mean`.
 
@@ -22,7 +22,7 @@ The report of either Mode gives one Verdict for each Role that has a Case. It gi
 | Verdict        | Role     | Meaning                                                           |
 | -------------- | -------- | ----------------------------------------------------------------- |
 | `IMPROVED`     | `target` | The Plugin raised the mean score.                                 |
-| `SUSTAINED`    | `canary` | The mean loss is below the margin of $\delta = 0.1$.              |
+| `SUSTAINED`    | `canary` | The mean loss is below the margin $\delta$ of 0.1.                |
 | `REGRESSED`    | both     | The Plugin lowered the mean score.                                |
 | `INCONCLUSIVE` | both     | The Attempts prove none of these. It is no evidence of no effect. |
 
@@ -32,13 +32,20 @@ A Verdict describes the Cases of the Suite. More Attempts can reduce uncertainty
 
 Each Attempt compares the Plugin score of a Case with its Baseline score of the same Attempt number. The Runs of one Conversation in one Attempt share replies. They therefore count as one result. For Conversation $g$ with $n_g$ Cases of the Role, let $c_g$ be the mean change of these Cases. The Verdict asks about the mean change over all Cases. Every Case thus counts equally. A longer Conversation weighs more.
 
-The evidence that the mean change lies above a bound $m$ is a weighted mean of products. Each product takes one stake $s$ and one factor for each result:
+The evidence compares the mean change with a bound $m$. These symbols describe it:
 
-$$E = \sum_s q_s \prod_g F_g \qquad F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d}$$
-
-- $x_g = \frac{c_g - m}{1 + m}$ in $E_{>m}$ and $x_g = \frac{m - c_g}{1 - m}$ in $E_{<m}$. It is never below -1.
-- $b_g = \max(B, n_g)$ is the base of the Conversation. $B$ is the mean of the two largest $n_g$ of the Role.
+- $s$ is a stake. It is the part that a product bets on each result.
+- $q_s$ is the share of the evidence that starts on stake $s$.
+- $x_g$ is the result of Conversation $g$. It is $\frac{c_g - m}{1 + m}$ in the evidence $E_{>m}$ that the change lies above $m$. It is $\frac{m - c_g}{1 - m}$ in the evidence $E_{<m}$ that it lies below $m$. It is never below -1.
+- $B$ is the mean of the two largest $n_g$ of the Role.
+- $b_g = \max(B, n_g)$ is the base of Conversation $g$.
 - $d$ is the mean of all $b_g$.
+- $F_g$ is the factor of Conversation $g$ for one stake.
+- $E$ is the evidence in one direction.
+
+$$F_g = 1 + \frac{s \, n_g x_g + s^2 (b_g - d)}{d} \qquad E = \sum_s q_s \prod_g F_g$$
+
+The product runs over every Conversation of every Attempt.
 
 With Conversations of one size, $b_g = d = n_g$ and $F_g = 1 + s \, x_g$.
 
@@ -109,7 +116,7 @@ The pinned mean is itself a measurement. A smaller loss can be chance. Both Role
 
 `SATURATED` marks a Target whose Runs all pass in both Conditions. A Blocked or an Errored Run prevents it. The Plugin has no room to improve such a Case. A change of 0 leaves the evidence as it is. The Case still lowers the reported mean gain and needs Sessions in both Conditions. As a Canary, it adds evidence for `SUSTAINED` and usually needs no Baseline Run.
 
-## What Helps an Undecided Role
+## Undecided Roles
 
 More Root Cases help more than more Attempts. An Attempt repeats the same questions. A Root Case adds a new one. Both add results to the evidence. A flaky Canary removes more evidence than several passing ones add.
 

@@ -148,7 +148,7 @@ See [Ascendo via MCP](https://ascendo.run/docs/mcp/) for the CLI equivalents, ta
 
 Start with the Suite. Measure the current skill and its revision against the same Cases.
 
-1. Add or revise Targets for the behavior you want. If the report marks a Target as [saturated](https://ascendo.run/docs/suite-design/#when-a-target-is-saturated), set `role: canary` when the behavior is worth preserving. Then add a harder Target. Decide what improvement would justify the change.
+1. Add or revise Targets for the behavior you want. If the report marks a Target as [saturated](https://ascendo.run/docs/suite-design/#saturated-targets), set `role: canary` when the behavior is worth preserving. Then add a harder Target. Decide what improvement would justify the change.
 2. Run `asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
 3. Run `asc run full` on the unchanged skill. A Case with a new Role gets new Sessions by itself. Review the report and run `asc pin set <harness-id> <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
 4. Edit the skill and repeat `asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.

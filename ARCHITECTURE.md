@@ -122,7 +122,7 @@ These consequences are intended:
 
 A new rule must fit this table. Do not add a search for patterns that look private, a list of names that look public, or a rewrite of a file.
 
-### What Reuse Trusts
+### Trusted Inputs of Reuse
 
 **Ascendo trusts that no skill, hook, or script of a Plugin reads or modifies the manifest of the Plugin.** It does not check this. The digests therefore leave out the formatting and the descriptive fields of a manifest and of a marketplace entry: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Every other field counts. This includes a field that Ascendo does not know.
 
@@ -138,7 +138,7 @@ No Harness passes a descriptive field to the model. Verify this again before an 
 
 > **No tolerance for a broken Suite.** An error is never a result. This includes a Session that reaches `maxTurns`. Either the Plugin is bad or the Suite is misconfigured. Ascendo does not score, excuse, or pin an error.
 
-1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exceptions are the descriptive fields of a manifest and the fields that Ascendo does not know (see [What Reuse Trusts](#what-reuse-trusts)).
+1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exceptions are the descriptive fields of a manifest and the fields that Ascendo does not know (see [What Reuse Trusts](#trusted-inputs-of-reuse)).
 2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured records of the Harness. It matches only exact strings that it computed itself.
 3. **Whole-case invalidation.** When any Session of a Chain read a changed file of a Plugin or ran a changed Tool handler, no Session of that Chain from before the change counts. The messages after it run again too. The messages before it stay. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/runner/ARCHITECTURE.md#whole-case-invalidation).
 4. **Harness specifics live in the adapter.** The Runner sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.
@@ -276,7 +276,7 @@ Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the 
 
 A new file goes to `.ascendo/+cache/` only when rebuilding it costs money and when it names neither a machine nor its user. Every other file goes to `.ascendo/+local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the Runner architecture](./packages/runner/ARCHITECTURE.md#results).
 
-### What a Team Shares
+### Shared Files of a Team
 
 `asc sync` writes the ignore file of `.ascendo/`. Its flag `--share` decides what a teammate gets after a pull. The `prepare` script of the project holds the command. Every checkout thus shares the same.
 
@@ -348,7 +348,7 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - **Opaque Codex subagents.** Every Session that spawns a subagent would observe the whole Plugin. The rollouts that Codex writes recover the calls of each subagent. It would revive when the rollout format changes so often that its reader costs more than the precision that it buys.
 - **Matching absolute Roots exactly.** A call would observe a file only when its absolute path appears in full with its letter case. Many reads escape that without a warning: a spelling that only ends with the Root, such as `~/.codex/...` or `../../../+plugins/...`, another letter case on Windows or macOS, mixed separators, and a glob after a full file name. Nothing revives it. The Roots, the normalization, and the matching of Observation catch every read that it caught.
 - **Numbered groups of Attempts within a Chain.** A Chain would sort its Attempts into numbered groups that each started at one state of the Plugins. Two machines would give the same number to different groups. A group that no Session of its own has yet ruled out would also keep the choices of the past. A simulated Case drifted by 0.24 after six edits. The Reach of the whole Chain keeps the bound of a single edit at any number of edits. Nothing revives it.
-- **Sharing Resume Data between machines.** Both providers drop the reasoning of a history for another account. OpenAI [removes reasoning items](https://developers.openai.com/api/docs/guides/reasoning) of another organization. For some models, Anthropic [drops thinking blocks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking) of another account. A Session that continues shared Resume Data would start without the earlier reasoning. Its score would not be comparable with that of a Session that had it. It would revive when a provider lets a team share reasoning. See [What a Team Shares](#what-a-team-shares).
+- **Sharing Resume Data between machines.** Both providers drop the reasoning of a history for another account. OpenAI [removes reasoning items](https://developers.openai.com/api/docs/guides/reasoning) of another organization. For some models, Anthropic [drops thinking blocks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking) of another account. A Session that continues shared Resume Data would start without the earlier reasoning. Its score would not be comparable with that of a Session that had it. It would revive when a provider lets a team share reasoning. See [What a Team Shares](#shared-files-of-a-team).
 
 ## Not in Scope Yet
 

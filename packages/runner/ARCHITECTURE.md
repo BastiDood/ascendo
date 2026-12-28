@@ -225,7 +225,7 @@ A Session starts as soon as its dependencies finish and the two cache rules belo
 - A message waits for the reply before it in the same Attempt and for the Blocking Graders of that reply. The messages of several Cases after one reply go out side by side.
 - A Vote waits for the reply that it judges. The Judges among the Blocking Graders go first.
 
-Each step of the Scheduler starts all its Conversations together. Only ready Sessions enter the shared priority queue. A stored reply can be graded immediately. A new one can be graded as soon as its Session is stored. Grading can overlap the next Attempt. Each Conversation releases its own resources without waiting for the others.
+The Scheduler starts every Conversation that lacks an Attempt at once. Only ready Sessions enter the shared priority queue. A stored reply can be graded immediately. A new one can be graded as soon as its Session is stored. Grading can overlap the next Attempt. Each Conversation releases its own resources without waiting for the others.
 
 The Harness that runs the Case controls when the Attempts of one Conversation can start. The Harness that casts the Votes controls when Votes of one Judge can start. These choices are independent. They do not affect the Store keys or Pins.
 
