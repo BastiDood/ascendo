@@ -41,7 +41,15 @@ test('sums every model and message before averaging Attempts with complete token
 		run('blocked', [single]),
 		run('completed', [multi, {}]),
 	]);
-	expect(Tokens).toBe(43);
+	expect(Tokens).toStrictEqual({
+		total: 43,
+		categories: {
+			inputTokens: 25,
+			outputTokens: 8,
+			cacheReadInputTokens: 6,
+			cacheCreationInputTokens: 4,
+		},
+	});
 });
 
 type Usage = Pick<

@@ -1,5 +1,7 @@
 import { MEASURES, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
 
+import { TOKENS } from '#render/page/ui/tokens.ts';
+
 import type { CaseRow } from './runs.ts';
 
 export type ShiftViews = ReturnType<typeof shiftsOf>;
@@ -12,6 +14,22 @@ export function shiftsOf(rows: Iterable<CaseRow>) {
 		const to = summary.plugin.summary.mean;
 		if (typeof from !== 'number' || typeof to !== 'number') continue;
 		for (const { measure, shifts } of views) {
+			if (measure === 'Tokens') {
+				const before = baseline.means.Tokens;
+				const after = means.Tokens;
+				if (before === null || after === null) continue;
+				shifts.push({
+					id: summary.id,
+					baseline: { score: from, value: before.total },
+					plugin: { score: to, value: after.total },
+					breakdown: TOKENS.map(({ key, label }) => ({
+						label,
+						change: after.categories[key] - before.categories[key],
+					})),
+				});
+				continue;
+			}
+
 			const before = baseline.means[measure];
 			const after = means[measure];
 			if (before === null || after === null) continue;

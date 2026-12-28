@@ -1,7 +1,7 @@
 import { sessionTotal, type FinishedRun, type RunRecord } from '@ascendo/reporter';
-import { mean, fsum } from 'd3-array';
+import { mean } from 'd3-array';
 
-import { tokenCount } from '#render/page/ui/tokens.ts';
+import { TOKENS, tokenCount } from '#render/page/ui/tokens.ts';
 
 export type AttemptMeans = ReturnType<typeof meansOf>;
 
@@ -25,19 +25,36 @@ export function meansOf(runs: readonly RunRecord[]) {
 	return {
 		// Equal displayed costs must land on the same point.
 		Cost: typeof cost === 'number' ? Math.round(cost * 100) / 100 : null,
-		Tokens: mean(counted, attemptTokens) ?? null,
+		Tokens: meanTokens(counted),
 		Turns: mean(counted, run => sessionTotal(run, 'turns')) ?? null,
 		Duration: typeof duration === 'number' ? Math.round(duration) / 1000 : null,
 	};
 }
 
-function attemptTokens({ messages }: FinishedRun) {
-	let total = 0;
-	for (const {
-		session: { usage },
-	} of messages) {
-		if (typeof usage === 'undefined') return;
-		total += fsum(Object.values(usage), tokenCount);
+/** All categories share a denominator so their means add up to the plotted total. */
+function meanTokens(runs: readonly FinishedRun[]) {
+	const totals = {
+		inputTokens: 0,
+		cacheReadInputTokens: 0,
+		cacheCreationInputTokens: 0,
+		outputTokens: 0,
+	};
+	let count = 0;
+	for (const { messages } of runs) {
+		const usage = messages.map(({ session }) => session.usage);
+		if (!usage.every(item => typeof item !== 'undefined')) continue;
+		++count;
+		for (const models of usage) {
+			for (const model of Object.values(models)) {
+				for (const { key } of TOKENS) totals[key] += model[key];
+			}
+		}
 	}
-	return total;
+
+	if (count === 0) return null;
+
+	const total = tokenCount(totals) / count;
+
+	for (const { key } of TOKENS) totals[key] /= count;
+	return { total, categories: totals };
 }

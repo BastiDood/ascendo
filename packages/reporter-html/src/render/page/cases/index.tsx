@@ -230,7 +230,7 @@ export function CaseList({ report }: { report: Report }) {
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
 function RolePanel({ role, reliability, shifts }: RolePanelProps) {
 	return (
-		<div class="col-span-full overflow-clip border-b">
+		<div class="col-span-full overflow-x-clip border-b focus-within:z-10 hover:z-10">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
 				<Show when={reliability} keyed>

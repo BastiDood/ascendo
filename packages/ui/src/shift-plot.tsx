@@ -101,12 +101,20 @@ export function ShiftPlot({ shifts, measure }: ShiftView) {
 			yLabel="Change in Mean Score"
 			zero
 			marks={() => <Corners less={less} more={more} />}
-			points={changes.map(({ shift, score, value }) => ({
-				x: value,
-				y: score,
-				label: `${shift.id}: ${formatChange(score)} score, ${measure.toLowerCase()} ${change(value)} per attempt.`,
-				card: <ShiftCard shift={shift} measure={measure} scale={scale} />,
-			}))}
+			points={changes.map(({ shift, score, value }) => {
+				let label = `${shift.id}: ${formatChange(score)} score, ${measure.toLowerCase()} ${change(value)} per attempt.`;
+				if (typeof shift.breakdown !== 'undefined') {
+					for (const { label: category, change } of shift.breakdown) {
+						label += ` ${category} ${signed.format(change)}.`;
+					}
+				}
+				return {
+					x: value,
+					y: score,
+					label,
+					card: <ShiftCard shift={shift} measure={measure} scale={scale} />,
+				};
+			})}
 		/>
 	);
 }
@@ -161,7 +169,7 @@ function Corners({ less, more }: { less: string; more: string }) {
 
 /** A case in its card: both means of each condition and how the plugin changed them. */
 function ShiftCard({
-	shift: { id, baseline, plugin },
+	shift: { id, baseline, plugin, breakdown },
 	measure,
 	scale: { format, change },
 }: {
@@ -194,6 +202,22 @@ function ShiftCard({
 					}
 				/>
 			</span>
+			<Show when={breakdown} keyed>
+				{rows => (
+					<span class="grid grid-cols-[1fr_auto] gap-x-3 border-t pt-1">
+						<For each={rows}>
+							{({ label, change }) => (
+								<>
+									<span class="text-muted-foreground">{label}</span>
+									<span class="text-right font-medium">
+										{signed.format(change)}
+									</span>
+								</>
+							)}
+						</For>
+					</span>
+				)}
+			</Show>
 		</span>
 	);
 }
@@ -223,6 +247,7 @@ function CardRow({
 /** A case by the mean score and the selected mean per Attempt of each condition. */
 export interface CaseShift {
 	readonly id: string;
+	readonly breakdown?: readonly { readonly label: string; readonly change: number }[];
 	readonly baseline: ConditionMeans;
 	readonly plugin: ConditionMeans;
 }
