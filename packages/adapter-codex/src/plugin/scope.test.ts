@@ -75,12 +75,14 @@ describe(scopeOf, () => {
 		).toStrictEqual([{ 'skills/a/SKILL.md': 'surface body' }, { 'skills/a/SKILL.md': 'body' }]);
 	});
 
-	test('keeps every file that a declaration names outside its skills surface', () => {
+	test('keeps every file that a declaration names outside its skills and agents surface', () => {
 		expect.assertions(1);
 
 		const manifest = {
 			name: 'probe',
 			skills: './skills/',
+			// Codex ignores the key.
+			agents: './agents/',
 			apps: './skills/a/app.json',
 			interface: { logo: String.raw`.\skills\a\assets`, description: 'skills/a/run.py' },
 			extensions: { 'com.openai': { onboardingSkill: 'skills/b' } },
@@ -88,6 +90,7 @@ describe(scopeOf, () => {
 		const plugin = {
 			...pluginOf({
 				'.codex-plugin/plugin.json': manifest,
+				'agents/reviewer.md': '# Reviewer\n',
 				'skills/a/SKILL.md': '---\nname: a\ndescription: A.\n---\nBody.\n',
 				'skills/a/app.json': '{}\n',
 				'skills/a/assets/logo.png': 'png',
@@ -99,6 +102,7 @@ describe(scopeOf, () => {
 		};
 
 		expect(partsOf(plugin)).toStrictEqual({
+			'agents/reviewer.md': 'file',
 			'skills/a/SKILL.md': 'body',
 			'skills/a/run.py': 'file',
 			'skills/b/SKILL.md': 'surface body',

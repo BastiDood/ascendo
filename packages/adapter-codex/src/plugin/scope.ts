@@ -239,9 +239,10 @@ function* declaredPathsOf(declaration: UnknownRecord) {
 	}
 }
 
-/** Whether the paths of the declaration `key` enter the context only on demand, or place the plugin itself. */
+/** Whether the paths of the declaration `key` enter the context only on demand, or place the plugin itself. Codex ignores `agents`. */
 function isOnDemand(key: string) {
 	switch (key) {
+		case 'agents':
 		case 'skills':
 		case 'source':
 			return true;
