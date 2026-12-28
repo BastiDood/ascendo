@@ -41,7 +41,7 @@ interface RolloutEntries {
 
 /** SDK item IDs are local display IDs. Only native histories retain model call IDs across threads. */
 export async function normalize(
-	{ main, histories }: SessionLogs,
+	{ main, histories }: Pick<SessionLogs, 'main' | 'histories'>,
 	_: readonly ServerTool[],
 	sink: EvidenceSink,
 ) {
@@ -447,7 +447,10 @@ interface ToolOperation {
 }
 
 /** An operation without a reported output gives no part. */
-function operationOutput(item: Extract<Operation, ToolOperation>, blobs: Blobs): OutputPart[] {
+function operationOutput(
+	item: Extract<Operation, ToolOperation>,
+	blobs: Pick<Blobs, 'add'>,
+): OutputPart[] {
 	switch (item.type) {
 		case 'CommandExecution':
 			return texts(item.aggregated_output);
@@ -697,7 +700,7 @@ type MessagePart = NonNullable<
 function contentOf(
 	part: MessagePart,
 	type: 'reasoning_summary' | 'text' | 'thinking',
-	blobs: Blobs,
+	blobs: Pick<Blobs, 'add'>,
 ): Content {
 	switch (part.type) {
 		case 'input_image':
@@ -721,7 +724,7 @@ type CallOutput = Extract<Response, CallOutputType>['output'];
 
 function outputOf(
 	part: Exclude<CallOutput, string>[number],
-	blobs: Blobs,
+	blobs: Pick<Blobs, 'add'>,
 	file: string | undefined,
 ): OutputPart {
 	switch (part.type) {

@@ -33,7 +33,11 @@ interface FinishedSession extends Launch {
 
 /** Writes everything that a later reader needs of a Session before its home goes away. */
 export async function capture(
-	{ evidence, resume: resumeDirectory, logs }: StagedSession,
+	{
+		evidence,
+		resume: resumeDirectory,
+		logs,
+	}: Pick<StagedSession, 'evidence' | 'resume' | 'logs'>,
 	{ sessions: { normalize, credential } }: Pick<StartedHarness, 'sessions'>,
 	privacy: Pick<Privacy, 'redaction' | 'restore'>,
 	finished: FinishedSession,
@@ -100,7 +104,7 @@ function describe(
 		startedAt,
 		previous,
 		context: { version },
-	}: FinishedSession,
+	}: Pick<FinishedSession, 'conversation' | 'launched' | 'startedAt' | 'previous' | 'context'>,
 	observed: Observed,
 	{ scrub, rescrub }: Pick<Redaction, 'scrub' | 'rescrub'>,
 ) {

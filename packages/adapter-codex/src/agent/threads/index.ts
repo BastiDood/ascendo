@@ -183,7 +183,10 @@ export async function readRollout(
 	return facts;
 }
 
-function recordSkills(skills: SkillRuns, item: Operation | Response) {
+function recordSkills(
+	skills: Pick<SkillRuns, 'addCommand' | 'addInjected'>,
+	item: Operation | Response,
+) {
 	switch (item.type) {
 		case 'CommandExecution':
 			skills.addCommand(item);

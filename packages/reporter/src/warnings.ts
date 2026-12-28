@@ -51,7 +51,10 @@ export function disclosureWarnings(disclosed: Iterable<Disclosure>) {
 }
 
 /** Why a session observed a plugin whole. Every reporter shows this text. Each reporter adds the causes themselves. */
-export function pessimizationText({ plugin, reason }: PessimizationWarning) {
+export function pessimizationText({
+	plugin,
+	reason,
+}: Pick<PessimizationWarning, 'plugin' | 'reason'>) {
 	return `${reasonText(plugin, reason)} Any edit of \`${plugin}\` now invalidates this session.`;
 }
 
@@ -78,7 +81,7 @@ export function dependencyLabel(id: string) {
 }
 
 /** Why a session trusts `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
-export function disclosureText({ plugin, files }: DisclosureWarning) {
+export function disclosureText({ plugin, files }: Pick<DisclosureWarning, 'plugin' | 'files'>) {
 	const [reason, readers] =
 		files.length === 0
 			? [

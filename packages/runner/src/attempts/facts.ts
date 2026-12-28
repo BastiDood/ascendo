@@ -114,7 +114,13 @@ export interface CaseFacts<Reply extends ReplyFacts> extends KnownFacts {
 
 /** The view of the Case whose message is at `index`. */
 export function caseFacts<Reply extends ReplyFacts>(
-	{ messages, digests, gates, resumable, own }: ConversationFacts<Reply>,
+	{
+		messages,
+		digests,
+		gates,
+		resumable,
+		own,
+	}: Pick<ConversationFacts<Reply>, 'messages' | 'digests' | 'gates' | 'resumable' | 'own'>,
 	index: number,
 ) {
 	const { path, blocked } = messageAt(messages, index);

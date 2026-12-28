@@ -113,7 +113,10 @@ export class ReplyGrader {
 	}
 
 	/** Only as many Sessions as the machine runs in parallel hold their Transcript in memory. */
-	async #runChecks(plans: readonly PlannedCheck[], target: GradeTarget) {
+	async #runChecks(
+		plans: readonly PlannedCheck[],
+		target: Pick<GradeTarget, 'session' | 'run' | 'scores' | 'downstream'>,
+	) {
 		if (plans.length === 0) return NONE;
 
 		const { session, run, scores, downstream } = target;
@@ -231,7 +234,12 @@ class ScoreFiles {
 	readonly #restore: PathMap;
 	readonly #redaction: Pick<Redaction, 'scrub'>;
 
-	constructor(chains: ScoreWriter, reply: LocalReply, privacy: Privacy, paths: SessionPaths) {
+	constructor(
+		chains: ScoreWriter,
+		reply: LocalReply,
+		privacy: Pick<Privacy, 'restore' | 'redaction'>,
+		paths: SessionPaths,
+	) {
 		this.#chains = chains;
 		this.#reply = reply;
 		this.#restore = privacy.restore;

@@ -398,7 +398,11 @@ function repeatsScan(layout: Layout, paths: readonly string[], { key, path }: Na
 }
 
 /** Whether the scan loads the directory as one skill. A `SKILL.md` below it that the scan skips could load through the key. */
-function loadsWholeSkill({ loaded, origins }: Layout, paths: readonly string[], directory: string) {
+function loadsWholeSkill(
+	{ loaded, origins }: Pick<Layout, 'loaded' | 'origins'>,
+	paths: readonly string[],
+	directory: string,
+) {
 	return (
 		loaded.has(directory) &&
 		paths.every(
@@ -505,7 +509,7 @@ function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: read
 }
 
 /** How Claude Code loads a Markdown file. */
-function kindOf(layout: Layout, path: string) {
+function kindOf(layout: Pick<Layout, 'loaded' | 'origins'>, path: string) {
 	if (layout.origins.has(path)) return 'skill';
 	if (ancestorsOf(path).some(parent => layout.loaded.has(parent))) return 'doc';
 	return path.startsWith(`${AGENTS}/`) ? 'agent' : 'surface';
@@ -564,7 +568,10 @@ function isKept(unit: string) {
 	}
 }
 
-function promptOf(plugin: string, { anchor, leaf, attributes: { name, hooks } }: Prompt) {
+function promptOf(
+	plugin: string,
+	{ anchor, leaf, attributes: { name, hooks } }: Pick<Prompt, 'anchor' | 'leaf' | 'attributes'>,
+) {
 	const alias = ownNameOf(name, plugin);
 	return {
 		anchor,

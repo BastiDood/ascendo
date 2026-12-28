@@ -55,7 +55,7 @@ export function describeSession(
 }
 
 /** Some harnesses report the totals of the main thread only. */
-export function withDelegated(own: Totals, { usage: delegated }: Totals) {
+export function withDelegated(own: Totals, { usage: delegated }: Pick<Totals, 'usage'>) {
 	const usage = new Map(own.usage);
 	for (const [model, tokens] of delegated) addUsage(usage, model, tokens);
 	return { ...own, usage } satisfies Totals;

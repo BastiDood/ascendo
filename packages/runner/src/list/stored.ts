@@ -70,7 +70,7 @@ export class StoredConversation {
 
 	private constructor(
 		planned: PlannedConversation,
-		{ store, version }: StoredParts,
+		{ store, version }: Pick<StoredParts, 'store' | 'version'>,
 		{ scores, messages }: ReadMessages,
 	) {
 		const gates = new Map<string, Gate>();

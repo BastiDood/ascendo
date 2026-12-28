@@ -22,7 +22,11 @@ interface Listing {
  */
 export async function pendingCases(
 	{ root, cases, limit }: Listing,
-	{ harness, graders, conversations }: PreparedHarness,
+	{
+		harness,
+		graders,
+		conversations,
+	}: Pick<PreparedHarness, 'harness' | 'graders' | 'conversations'>,
 ) {
 	const store = new Store(root, harness.id);
 	const version = await harness.version();

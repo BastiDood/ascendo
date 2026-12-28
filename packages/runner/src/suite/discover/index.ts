@@ -358,7 +358,7 @@ type LoadedStart = LoadedCases[number];
 function beginCase(
 	{ known, fallback, servers: available, database, resolver }: Links,
 	{ start: _start, ...loaded }: LoadedStart,
-	{ session, world, workspace }: RootState,
+	{ session, world, workspace }: Pick<RootState, 'session' | 'world' | 'workspace'>,
 ) {
 	const owner = `Case \`${loaded.id}\``;
 	const set = pluginSetOf(owner, fallback, known, session.plugins);
