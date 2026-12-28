@@ -187,7 +187,32 @@ describe('steps', () => {
 			{ name: 'get', mcp: { server: 'tracker', tool: 'get' }, call: { dispatch: 3 } },
 		]);
 	});
+
+	test('keeps unlinked calls of several tools in the order of their dispatch', () => {
+		expect.assertions(1);
+
+		const { transcript } = build([], {
+			calls: { orders: { lookup: [callAt(3)], refund: [callAt(1), callAt(5)] } },
+		});
+		expect(transcript).toMatchObject([
+			{ name: 'refund', call: { dispatch: 1 } },
+			{ name: 'lookup', call: { dispatch: 3 } },
+			{ name: 'refund', call: { dispatch: 5 } },
+		]);
+	});
 });
+
+function callAt(dispatch: number) {
+	return {
+		attempt: 1,
+		dispatch,
+		returned: dispatch + 1,
+		dispatchedAt: at(dispatch),
+		returnedAt: at(dispatch + 1),
+		input: {},
+		result: { type: 'text', text: 'ok' },
+	} as const;
+}
 
 /** The report of the operation itself. */
 function ran(threadId: string, toolUseId: string, start: number, end: number) {

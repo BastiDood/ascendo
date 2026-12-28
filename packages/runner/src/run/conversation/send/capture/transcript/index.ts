@@ -9,6 +9,7 @@ import type {
 	ToolCompletion,
 	ToolRequest,
 } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { Causality } from './causality.ts';
@@ -20,6 +21,12 @@ const NONE: readonly Thread[] = [];
 type Calls = Readonly<
 	Record<string, Readonly<Record<string, readonly CallRecord<unknown, unknown>[]>>>
 >;
+
+/** A Fake Server call without the tool call that it came from. */
+interface UnlinkedCall {
+	readonly mcp: NonNullable<ToolStep['mcp']>;
+	readonly call: ServerCall;
+}
 
 /** What only the end of the session tells. */
 interface FinishedSession {
@@ -308,6 +315,7 @@ export class TranscriptBuilder {
 
 	/** Every Fake Server call names the tool call that it came from. */
 	#attach(calls: Calls) {
+		const unlinked: UnlinkedCall[] = [];
 		for (const [server, listing] of Object.entries(calls)) {
 			for (const [tool, records] of Object.entries(listing)) {
 				for (const { threadId, toolUseId = '', ...call } of records) {
@@ -316,14 +324,20 @@ export class TranscriptBuilder {
 							? this.#tools.get(toolUseId)
 							: this.#timelines.get(threadId)?.tools.get(toolUseId);
 					if (typeof step === 'undefined') {
-						this.#time = call.dispatchedAt;
-						this.#push(unlinkedCall({ server, tool }, call));
+						unlinked.push({ mcp: { server, tool }, call });
 						continue;
 					}
 					step.call = call;
 					step.mcp ??= { server, tool };
 				}
 			}
+		}
+
+		// The calls lie by server and by tool. The agent mixed them.
+		unlinked.sort(({ call: { dispatch: a } }, { call: { dispatch: b } }) => ascending(a, b));
+		for (const { mcp, call } of unlinked) {
+			this.#time = call.dispatchedAt;
+			this.#push(unlinkedStep(mcp, call));
 		}
 	}
 
@@ -477,7 +491,7 @@ function report(
 }
 
 /** Without the tool call, the agent and the place of the call stay unknown. */
-function unlinkedCall(mcp: NonNullable<ToolStep['mcp']>, call: ServerCall) {
+function unlinkedStep(mcp: NonNullable<ToolStep['mcp']>, call: ServerCall) {
 	const { tool: name } = mcp;
 	const { dispatch, input } = call;
 	return {
