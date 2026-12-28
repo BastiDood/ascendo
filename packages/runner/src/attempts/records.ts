@@ -4,10 +4,10 @@ import {
 	covers,
 	isAvailable,
 	type BlockedFacts,
-	type ConversationFacts,
+	type CaseFacts,
 	type ReplyFacts,
 } from './facts.ts';
-import type { Attempt } from './link.ts';
+import type { Replies } from './link.ts';
 
 /**
  * The part of an Attempt up to the Session with a valid record. A stricter Grader can block an Attempt
@@ -17,18 +17,18 @@ import type { Attempt } from './link.ts';
  * their place.
  */
 export function recordedPart<Reply extends ReplyFacts>(
-	facts: ConversationFacts<Reply>,
-	attempt: Attempt<Reply>,
-): Attempt<Reply> | undefined {
-	const [first, ...others] = attempt;
-	for (const [index, { id }] of attempt.entries()) {
+	facts: CaseFacts<Reply>,
+	replies: Replies<Reply>,
+): Replies<Reply> | undefined {
+	const [first, ...others] = replies;
+	for (const [index, { id }] of replies.entries()) {
 		// Its own scores decide whether a Grader still blocks it.
-		if (!covers(facts.messages, attempt, index)) return;
+		if (!covers(facts.messages, replies, index)) return;
 
 		const missed = missedScores(facts, index);
 		const isRecorded = heldRecords(facts, id, index).some(({ scores }) => {
 			const known = new Set(scores);
-			return missed.every(score => isAvailable(score, known, attempt, index));
+			return missed.every(score => isAvailable(score, known, replies, index));
 		});
 		if (isRecorded) return [first, ...others.slice(0, index)];
 	}
@@ -39,11 +39,11 @@ export function recordedPart<Reply extends ReplyFacts>(
  * continue it. The record tells that machine that the Attempt belongs to this conversation.
  */
 export function missingRecord<Reply extends ReplyFacts>(
-	facts: ConversationFacts<Reply>,
-	attempt: Attempt<Reply>,
+	facts: CaseFacts<Reply>,
+	replies: Replies<Reply>,
 	index: number,
 ) {
-	const id = attempt[index]?.id;
+	const id = replies[index]?.id;
 	if (typeof id === 'undefined') throw new TypeError(`No Session \`${index}\`.`);
 
 	const scores = missedScores(facts, index).reduce<string[]>((digests, { digest }) => {
@@ -58,7 +58,7 @@ export function missingRecord<Reply extends ReplyFacts>(
 
 	// An edit that no reply has read yet must still rule out the Attempt with the others later.
 	const [known] = held;
-	const next = attempt[index + 1];
+	const next = replies[index + 1];
 	return {
 		session: id,
 		state: known?.state ?? next?.state ?? Object.fromEntries(facts.digests),
@@ -68,7 +68,7 @@ export function missingRecord<Reply extends ReplyFacts>(
 
 /** The records of a Session that no edit of a missed message rules out. */
 function heldRecords<Reply extends ReplyFacts>(
-	{ messages, blocked, digests }: ConversationFacts<Reply>,
+	{ messages, blocked, digests }: Pick<CaseFacts<Reply>, 'messages' | 'blocked' | 'digests'>,
 	session: string,
 	index: number,
 ) {
@@ -83,7 +83,7 @@ function heldRecords<Reply extends ReplyFacts>(
 }
 
 function missedScores<Reply extends ReplyFacts>(
-	{ messages }: ConversationFacts<Reply>,
+	{ messages }: Pick<CaseFacts<Reply>, 'messages'>,
 	index: number,
 ) {
 	return messages.slice(index + 1).flatMap(({ scores }) => scores);

@@ -1,17 +1,18 @@
 import type { EvidenceSource } from '@ascendo/core';
 import type { NonEmptyTuple } from 'type-fest';
-import type { z } from 'zod';
 
-import type { Case, CaseGraders, Judge, NamedGrader } from '#suite/discover/index.ts';
+import type { Case, CaseGraders } from '#suite/discover/index.ts';
 
 import type { CodeDigests } from './digest.ts';
-import { StoredJudgement, type DigestedJudge, type JudgeDigests } from './judge.ts';
-import { SCORE, type Score } from './score.ts';
+import type { JudgeDigests } from './judge.ts';
+import type { PlannedCheck, PlannedScore } from './plan.ts';
+import { SCORE } from './score.ts';
 
 export { codeDigests, graderSources } from './digest.ts';
 export {
 	judgeDigests,
 	scrubJudgement,
+	StoredJudgement,
 	SYSTEM_PROMPT,
 	tally,
 	type Ballot,
@@ -19,9 +20,18 @@ export {
 	type JudgeSession,
 	type Vote,
 } from './judge.ts';
+export {
+	blockedGrades,
+	gradesOf,
+	readScored,
+	type Scored,
+	type SessionGrades,
+} from './outcomes.ts';
 export { renderSession } from './reference/index.ts';
 export { scrubScore } from './score.ts';
-export { StoredJudgement, type CodeDigests, type JudgeDigests, type Score };
+export type { CodeDigests, JudgeDigests, PlannedCheck, PlannedScore };
+export type { Score } from './score.ts';
+export type { PlannedJudge } from './plan.ts';
 
 /** The digests of the Graders for one Harness. The Votes come from its judge harness. */
 export interface GraderDigests {
@@ -29,50 +39,32 @@ export interface GraderDigests {
 	readonly judgeDigests: JudgeDigests;
 }
 
-/** One score of a Session: where the Store keeps it and what a fresh one needs. */
-interface PlannedValue<Value> {
-	readonly schema: z.ZodType<Value>;
-	/** A fresh one reads a Workspace that the Evidence of the earlier messages rebuilds. */
-	readonly needsPriorWorkspace: boolean;
-}
-
-export interface PlannedCheck extends PlannedValue<Score> {
-	readonly kind: 'check';
-	/** Null for a Code Grader that runs on every Invocation. */
-	readonly digest: string | null;
-	readonly named: NamedGrader;
-}
-
-export interface PlannedJudge extends PlannedValue<StoredJudgement> {
-	readonly kind: 'judge';
-	readonly digest: string;
-	readonly judge: Judge;
-	readonly ballot: DigestedJudge['ballot'];
-}
-
-export type PlannedScore = PlannedCheck | PlannedJudge;
-
 interface GradedMessage {
 	readonly case: Case;
 }
 
-/** The scores that each message of a conversation needs from its reply. */
+/** The scores that the replies to one message need. */
+export interface MessageScores {
+	/** Every Grader of the Case. They score its Runs. */
+	readonly scores: readonly PlannedScore[];
+	/** Those that decide whether another message follows. */
+	readonly blocking: readonly PlannedScore[];
+}
+
+/** The scores that each message of a conversation needs from its replies. */
 export async function planScores(
 	{ codeDigests, judgeDigests }: GraderDigests,
-	messages: Readonly<NonEmptyTuple<GradedMessage>>,
+	[first, ...others]: Readonly<NonEmptyTuple<GradedMessage>>,
 ) {
-	const [first, ...others] = messages;
-	const subjects = messages.map(({ case: subject }) => subject);
 	return await Promise.all([
 		scoresOf(first),
 		...others.map(async message => await scoresOf(message)),
 	]);
 
-	async function scoresOf({ case: subject }: GradedMessage): Promise<readonly PlannedScore[]> {
-		const { graders, judges } = gradingOf(subjects, subject);
+	async function scoresOf({ case: subject }: GradedMessage): Promise<MessageScores> {
 		const digests = codeDigests.get(subject);
-		const checks = await Promise.all(
-			graders.map(async named => {
+		const scores: PlannedScore[] = await Promise.all(
+			subject.graders.map(async named => {
 				const digested = named.grader.cache ? await digests.get(named) : null;
 				return {
 					kind: 'check',
@@ -83,20 +75,27 @@ export async function planScores(
 				} satisfies PlannedCheck;
 			}),
 		);
-		return [
-			...checks,
-			...judges.map(judge => {
-				const { digest, ballot, schema } = judgeDigests.get(judge);
-				return {
-					kind: 'judge',
-					digest,
-					ballot,
-					schema,
-					needsPriorWorkspace: true,
-					judge,
-				} satisfies PlannedJudge;
-			}),
-		];
+		for (const judge of subject.judges) {
+			const { digest, ballot, schema } = judgeDigests.get(judge);
+			scores.push({
+				kind: 'judge',
+				digest,
+				ballot,
+				schema,
+				needsPriorWorkspace: true,
+				judge,
+			});
+		}
+		return { scores, blocking: scores.filter(score => blocks(score)) };
+	}
+}
+
+function blocks(score: PlannedScore) {
+	switch (score.kind) {
+		case 'check':
+			return score.named.grader.blockOnFailure;
+		case 'judge':
+			return score.judge.frontMatter.blockOnFailure;
 	}
 }
 

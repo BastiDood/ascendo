@@ -1,14 +1,11 @@
 import type { GraderOutcome } from '@ascendo/reporter';
 
-import {
-	tally,
-	type JudgeSession,
-	type PlannedCheck,
-	type PlannedJudge,
-	type Score,
-	type StoredJudgement,
-} from '#grading/index.ts';
+import type { Store, StoredRecord } from '#store/index.ts';
 import { gradersOf, type CaseGraders } from '#suite/discover/index.ts';
+
+import { tally, type JudgeSession, type StoredJudgement } from './judge.ts';
+import type { PlannedCheck, PlannedJudge, PlannedScore } from './plan.ts';
+import type { Score } from './score.ts';
 
 /** A planned score with its value. */
 export type Scored = ScoredCheck | ScoredJudge;
@@ -33,6 +30,25 @@ export interface SessionGrades {
 	readonly graders: readonly GraderOutcome[];
 	readonly judgeSessions: readonly JudgeSession[];
 	readonly judgeVersions: readonly string[];
+}
+
+/** Absent when the Store lacks the score. */
+export async function readScored(
+	store: Pick<Store, 'readScore'>,
+	reply: StoredRecord,
+	plan: PlannedScore,
+): Promise<Scored | undefined> {
+	switch (plan.kind) {
+		case 'check': {
+			const value = await store.readScore(reply, plan);
+			if (typeof value !== 'undefined') return { kind: 'check', plan, value, reused: true };
+			break;
+		}
+		case 'judge': {
+			const value = await store.readScore(reply, plan);
+			if (typeof value !== 'undefined') return { kind: 'judge', plan, value, reused: true };
+		}
+	}
 }
 
 /** The current settings of the Case apply even when the Store supplied the value. */
