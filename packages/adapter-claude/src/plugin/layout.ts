@@ -6,10 +6,9 @@ export const MANIFEST = '.claude-plugin/plugin.json';
 export const SETTINGS = 'settings.json';
 
 export const SKILLS = 'skills';
-export const COMMANDS = 'commands';
 export const AGENTS = 'agents';
 export const MARKDOWN = '.md';
-/** The file of a skill directory. Below `commands/`, Claude Code matches it in any letter case. */
+/** The file of a skill directory. */
 export const SKILL_FILE = 'SKILL.md';
 /** The most distinct names that Claude Code preloads into an agent. */
 export const PRELOAD_LIMIT = 32;
@@ -34,8 +33,7 @@ export const STARTING_KEYS = ['lspServers', 'settings'];
 
 /**
  * Files at or below these paths Claude Code reads on its own into every session. `bin/` and
- * the components of `skills/`, `commands/`, and `agents/` are not among them. The paths match in
- * any letter case. Every path that a manifest names joins them.
+ * the components of `skills/` and `agents/` are not among them. The paths match in any letter case. Every path that a manifest names joins them.
  */
 export const LOADED_PATHS = [
 	'.claude-plugin',

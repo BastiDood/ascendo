@@ -11,7 +11,7 @@ export interface Attributes {
 	readonly paths: boolean;
 	/** A truthy `hooks`. */
 	readonly hooks: boolean;
-	/** No `disable-model-invocation: true`. Only such a skill or command can be preloaded. */
+	/** No `disable-model-invocation: true`. Only such a skill can be preloaded. */
 	readonly invocable: boolean;
 }
 

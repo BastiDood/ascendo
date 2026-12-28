@@ -98,27 +98,7 @@ describe(scopeOf, () => {
 		});
 	});
 
-	test('names a command by its stem below its namespace and a skill below `commands/` by its directory', () => {
-		expect.assertions(1);
-
-		const { excerpts } = scopeOf(
-			pluginOf({
-				documents: {
-					'commands/hello.md': DESCRIBED,
-					'commands/git/commit.md': markdown({ name: 'ci', described: true }),
-					'commands/git/release.v1/SKILL.md': DESCRIBED,
-				},
-			}),
-		);
-
-		expect(activationsOf(excerpts, 'names')).toStrictEqual({
-			'commands/git/commit.md': ['git:commit', 'git:ci'],
-			'commands/git/release.v1/SKILL.md': ['git:release.v1'],
-			'commands/hello.md': ['hello'],
-		});
-	});
-
-	test('splits each skill and command into its body and keeps every other file whole', () => {
+	test('splits each skill into its body and keeps every other file whole', () => {
 		expect.assertions(1);
 
 		const { excerpts } = scopeOf(
@@ -128,30 +108,26 @@ describe(scopeOf, () => {
 					'skills/triage/references/labels.md': markdown({}),
 					'skills/triage/deep/SKILL.md': SKILL,
 					'skills/loose/deep/SKILL.md': SKILL,
-					'commands/greet/SKILL.md': DESCRIBED,
-					'commands/greet/notes.md': markdown({}),
 					'README.md': markdown({}),
 				},
 				others: [
 					'skills/triage/labels.json',
 					'skills/triage/scripts/run.sh',
 					'skills/triage/deep/tool.py',
-					'commands/greet/NOTES.MD',
-					'commands/greet/inner/SKILL.MD',
+					'skills/triage/NOTES.MD',
+					'skills/triage/inner/SKILL.MD',
 				],
 			}),
 		);
 
 		expect(partsOf(excerpts)).toStrictEqual({
 			'README.md': 'file',
-			'commands/greet/NOTES.MD': 'file',
-			'commands/greet/SKILL.md': 'body',
-			'commands/greet/inner/SKILL.MD': 'file',
-			'commands/greet/notes.md': 'file',
 			'skills/loose/deep/SKILL.md': 'file',
+			'skills/triage/NOTES.MD': 'file',
 			'skills/triage/SKILL.md': 'body',
 			'skills/triage/deep/SKILL.md': 'file',
 			'skills/triage/deep/tool.py': 'file',
+			'skills/triage/inner/SKILL.MD': 'file',
 			'skills/triage/labels.json': 'file',
 			'skills/triage/references/labels.md': 'file',
 			'skills/triage/scripts/run.sh': 'file',
@@ -189,21 +165,15 @@ describe(scopeOf, () => {
 	);
 	const REJECTED = [
 		{
-			label: 'two spellings below `commands/`',
-			path: 'commands/pair',
+			label: 'two spellings of a skill file',
+			path: 'skills/pair',
 			problem: 'duplicate',
 			files: {
 				documents: {
-					'commands/pair/SKILL.md': DESCRIBED,
-					'commands/pair/skill.md': DESCRIBED,
+					'skills/pair/SKILL.md': DESCRIBED,
+					'skills/pair/skill.md': DESCRIBED,
 				},
 			},
-		},
-		{
-			label: 'upper-case extension below `commands/`',
-			path: 'commands/upper/SKILL.MD',
-			problem: 'extension',
-			files: { others: ['commands/upper/SKILL.MD'] },
 		},
 		{
 			label: 'lower-case skill file',
@@ -224,12 +194,6 @@ describe(scopeOf, () => {
 			path: 'skills/upper/SKILL.MD',
 			problem: 'extension',
 			files: { others: ['skills/upper/SKILL.MD'] },
-		},
-		{
-			label: 'command extension',
-			path: 'commands/deploy.MD',
-			problem: 'extension',
-			files: { others: ['commands/deploy.MD'] },
 		},
 		{
 			label: 'agent extension',
@@ -392,21 +356,19 @@ describe(scopeOf, () => {
 				documents: {
 					'skills/auto/SKILL.md': markdown({ described: true, paths: true }),
 					'skills/bare/SKILL.md': markdown({}),
-					'commands/hello.md': DESCRIBED,
 				},
 				others: ['skills/auto/check.sh'],
 			}),
 		);
 
 		expect(partsOf(excerpts)).toStrictEqual({
-			'commands/hello.md': 'body',
 			'skills/auto/SKILL.md': 'surface body',
 			'skills/auto/check.sh': 'file',
 			'skills/bare/SKILL.md': 'surface body',
 		});
 	});
 
-	test('includes each skill and command that an agent preloads', () => {
+	test('includes each skill that an agent preloads', () => {
 		expect.assertions(1);
 
 		const { excerpts } = scopeOf(
@@ -414,14 +376,11 @@ describe(scopeOf, () => {
 				documents: {
 					'skills/triage.v2/SKILL.md': SKILL,
 					'skills/label/SKILL.md': DESCRIBED,
-					'commands/hello.md': DESCRIBED,
 					'agents/a.md': markdown({
 						described: true,
 						skills: ['triage-issues', 'probe:label'],
 					}),
-					'agents/b.md': markdown({ described: true, skills: ['hello', 'triage-v2'] }),
-					'commands/git/commit.md': DESCRIBED,
-					'agents/c.md': markdown({ described: true, skills: ['commit'] }),
+					'agents/b.md': markdown({ described: true, skills: ['triage-v2'] }),
 				},
 			}),
 		);
@@ -429,8 +388,7 @@ describe(scopeOf, () => {
 
 		expect(activationsOf(agents, 'includes')).toStrictEqual({
 			'agents/a.md': ['body:skills/triage.v2/SKILL.md', 'body:skills/label/SKILL.md'],
-			'agents/b.md': ['body:commands/hello.md', 'body:skills/triage.v2/SKILL.md'],
-			'agents/c.md': ['body:commands/git/commit.md'],
+			'agents/b.md': ['body:skills/triage.v2/SKILL.md'],
 		});
 	});
 
@@ -449,8 +407,6 @@ describe(scopeOf, () => {
 						{ described: true },
 						'Escaped: \\!`git status`\n',
 					),
-					'commands/hook.md': markdown({ described: true, hooks: true }),
-					'commands/run.md': markdown({ described: true }, '```!\nnpm test\n```\n'),
 					'agents/runner.md': markdown({ described: true }, '!`git status`\n'),
 				},
 			}),
@@ -459,8 +415,6 @@ describe(scopeOf, () => {
 		expect({ excerpts: activationsOf(excerpts, 'executes'), startup }).toStrictEqual({
 			excerpts: {
 				'agents/runner.md': false,
-				'commands/hook.md': false,
-				'commands/run.md': false,
 				'skills/hooked/SKILL.md': true,
 				'skills/quiet/SKILL.md': false,
 				'skills/shell/SKILL.md': false,
@@ -543,11 +497,6 @@ describe(scopeOf, () => {
 				plugin: pluginOf({ manifests: { [MANIFEST]: { settings: {} } } }),
 			},
 			{
-				label: 'entry commands',
-				startup: NOTHING,
-				plugin: pluginOf({}, { entry: { name: 'probe', commands: ['./extra/go.md'] } }),
-			},
-			{
 				label: 'named manifest',
 				startup: NOTHING,
 				plugin: pluginOf({ manifests: { [MANIFEST]: { name: 'probe' } } }),
@@ -601,7 +550,7 @@ describe(scopeOf, () => {
 		).toStrictEqual(cases.map(({ label, startup }) => ({ label, startup })));
 	});
 
-	test('lists a skill or a command that Claude Code loads for `paths` and that runs code', () => {
+	test('lists a skill that Claude Code loads for `paths` and that runs code', () => {
 		expect.assertions(1);
 
 		const SHELL = markdown({ described: true }, '!`ls`\n');
@@ -619,15 +568,6 @@ describe(scopeOf, () => {
 				}),
 			},
 			{
-				label: 'command with `paths`',
-				startup: startupOf({ source: 'commands/auto.md', texts: null }),
-				plugin: pluginOf({
-					documents: {
-						'commands/auto.md': markdown({ described: true, paths: true }, '!`ls`\n'),
-					},
-				}),
-			},
-			{
 				label: 'Markdown that Claude Code never loads',
 				startup: NOTHING,
 				plugin: pluginOf({
@@ -641,7 +581,7 @@ describe(scopeOf, () => {
 			{
 				label: 'shell command of the root `SKILL.md`',
 				startup: NOTHING,
-				plugin: pluginOf({ documents: { 'SKILL.md': SHELL, 'commands/a.md': DESCRIBED } }),
+				plugin: pluginOf({ documents: { 'SKILL.md': SHELL } }),
 			},
 			{
 				label: 'hooks of the root `SKILL.md`',
@@ -709,19 +649,17 @@ describe(scopeOf, () => {
 						'skills/a/style.md': markdown({}),
 						'skills/b/SKILL.md': DESCRIBED,
 						'agents/theme.md': DESCRIBED,
-						'commands/flows/go.md': DESCRIBED,
-						'commands/hello.md': DESCRIBED,
+						'agents/flows/go.md': DESCRIBED,
 					},
 					others: ['skills/a/mcp.json', 'skills/a/run.sh'],
 				},
-				{ entry: { name: 'probe', source: './skills/b', themes: './commands/flows/' } },
+				{ entry: { name: 'probe', source: './skills/b', themes: './agents/flows/' } },
 			),
 		);
 
 		expect(partsOf(excerpts)).toStrictEqual({
+			'agents/flows/go.md': 'surface body',
 			'agents/theme.md': 'surface body',
-			'commands/flows/go.md': 'surface body',
-			'commands/hello.md': 'body',
 			'skills/a/SKILL.md': 'body',
 			'skills/a/run.sh': 'file',
 			'skills/b/SKILL.md': 'body',
@@ -744,11 +682,9 @@ describe(scopeOf, () => {
 	);
 
 	test.for([
-		[{ commands: './commands/' }, 'commands/a.md', { 'commands/a.md': 'body' }],
-		[{ commands: ['./commands/a.md'] }, 'commands/a.md', { 'commands/a.md': 'body' }],
 		[{ agents: ['./agents/b.md'] }, 'agents/b.md', { 'agents/b.md': 'body' }],
-		// Claude Code gives the command another name. It stays surface.
-		[{ commands: './commands/git' }, 'commands/git/push.md', {}],
+		// Claude Code gives the agent another name. It stays surface.
+		[{ agents: ['./agents/git/push.md'] }, 'agents/git/push.md', {}],
 	] as const)('%o keeps `%s` as %o', ([keys, path, parts]) => {
 		expect.assertions(1);
 		const { excerpts } = scopeOf(
@@ -780,35 +716,6 @@ describe(scopeOf, () => {
 		);
 		expect(excerpts).toStrictEqual([]);
 	});
-
-	test.for([
-		['the directory', './commands/', ['dir', 'a', 'git:push']],
-		['a file', ['./commands/a.md'], ['a']],
-		['a skill', ['./commands/dir'], ['dir']],
-		['a nested file under a shorter name', ['./commands/git/push.md'], []],
-		['a nested directory under shorter names', './commands/git', []],
-		['a file elsewhere', './extra/x.md', []],
-		['a map of names', { zed: { source: './commands/a.md' } }, []],
-		['nothing', [], []],
-	] as const)(
-		'lists only the commands that a `commands` key loads: %s',
-		([, commands, names]) => {
-			expect.assertions(1);
-
-			const { excerpts } = scopeOf(
-				pluginOf({
-					manifests: { [MANIFEST]: { commands } },
-					documents: {
-						'commands/a.md': DESCRIBED,
-						'commands/dir/SKILL.md': DESCRIBED,
-						'commands/git/push.md': DESCRIBED,
-						'extra/x.md': DESCRIBED,
-					},
-				}),
-			);
-			expect(Object.values(activationsOf(excerpts, 'names')).flat()).toStrictEqual(names);
-		},
-	);
 
 	test('lists every default agent beside the `agents` of a marketplace entry', () => {
 		expect.assertions(2);

@@ -49,6 +49,7 @@ import {
 	WorldModule,
 } from './parse/index.ts';
 import {
+	checkCommands,
 	checkFakes,
 	scopesOf,
 	pluginSetOf,
@@ -163,6 +164,7 @@ export async function discoverSuite<Plugin extends DiscoveredPlugin>(
 		for (const plugin of subject.plugins) used.add(plugin);
 	}
 
+	checkCommands(used, plugins);
 	checkFakes(used, new Set(servers.values().map(({ id }) => id)), plugins);
 
 	return { config, servers, cases: linked, plugins: resolved };

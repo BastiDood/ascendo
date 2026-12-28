@@ -3,11 +3,13 @@ import { describe, expect, test } from 'vitest';
 import { PluginSourceError } from '#plugins/index.ts';
 
 import {
+	checkCommands,
 	checkFakes,
 	scopesOf,
 	MissingFakeServerError,
 	pluginSetOf,
 	UnknownPluginError,
+	UnsupportedCommandError,
 } from './plugins.ts';
 
 const PLUGINS = [
@@ -49,6 +51,20 @@ describe(checkFakes, () => {
 		expect(() => {
 			checkFakes(new Set(['remote']), fakes, PLUGINS);
 		}).toThrow(MissingFakeServerError);
+	});
+});
+
+describe(checkCommands, () => {
+	test('rejects a command of a plugin under test and leaves any other plugin alone', () => {
+		expect.assertions(2);
+
+		const plugins = [...PLUGINS, { name: 'legacy', servers: [], command: 'commands/ship.md' }];
+		expect(() => {
+			checkCommands(new Set(['reviews']), plugins);
+		}).not.toThrow();
+		expect(() => {
+			checkCommands(new Set(['reviews', 'legacy']), plugins);
+		}).toThrow(UnsupportedCommandError);
 	});
 });
 

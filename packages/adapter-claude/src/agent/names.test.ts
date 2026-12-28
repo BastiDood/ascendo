@@ -8,7 +8,6 @@ const PROBE = {
 	scope: {
 		excerpts: [
 			anchor('skills/triage.v2/SKILL.md', 'skill', 'triage-v2', 'triage-issues'),
-			anchor('commands/sub/hello.md', 'skill', 'sub:hello', 'greet'),
 			anchor('skills/review/SKILL.md', 'skill', 'review'),
 			anchor('agents/review.md', 'agent', 'review'),
 		],
@@ -32,7 +31,7 @@ function anchor(path: string, kind: Activation['kind'], ...names: Activation['na
 const LISTED = {
 	skills: ['probe:triage-v2', 'probe:shared', 'doctor'],
 	agents: ['general-purpose', 'Explore', 'probe:review'],
-	slash_commands: ['probe:sub:hello', 'probe:triage-v2', 'probe:shared', 'compact'],
+	slash_commands: ['probe:triage-v2', 'probe:shared', 'compact'],
 };
 
 describe(resolverOf, () => {
@@ -41,8 +40,6 @@ describe(resolverOf, () => {
 	test.for([
 		['skill', 'probe:triage-v2', 'triage-v2', 'probe:body:skills/triage.v2/SKILL.md'],
 		['skill', 'probe:triage-issues', 'triage-issues', 'probe:body:skills/triage.v2/SKILL.md'],
-		['skill', 'probe:sub:hello', 'sub:hello', 'probe:body:commands/sub/hello.md'],
-		['skill', 'probe:greet', 'greet', 'probe:body:commands/sub/hello.md'],
 		['skill', 'probe:review', 'review', 'probe:body:skills/review/SKILL.md'],
 		['agent', 'probe:review', 'review', 'probe:body:agents/review.md'],
 	] as const)('resolves the %s %s by the scope', ([kind, name, own, expected]) => {

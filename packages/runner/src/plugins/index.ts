@@ -6,7 +6,7 @@ import { isAgentManifest, parsePluginFile, PluginSourceError } from '@ascendo/ad
 import { AscendoError } from '@ascendo/core';
 import type { Listing, LoadedPlugin } from '@ascendo/core/harness';
 import { ascending } from 'd3-array';
-import type { Except } from 'type-fest';
+import type { Except, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { ifExists } from '#files/index.ts';
@@ -85,6 +85,8 @@ export function scopeCopy(
 export interface Plugin extends LoadedPlugin {
 	/** The MCP servers that the plugin declares, which the suite fakes, sorted by name. */
 	readonly servers: readonly string[];
+	/** Where it has a command. Absent without one. */
+	readonly command?: string;
 }
 
 export class PluginManifestError extends AscendoError {
@@ -205,11 +207,27 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 		readListed(loaded, '.mcp.json', ClaudeMcpFile),
 		...declarations.values().map(serversOf.bind(null, loaded)),
 	]);
-	const plugin = {
+	const plugin: Writable<Plugin> = {
 		...loaded,
 		servers: new Set([...servers.flat(), ...fromMcpFile]).values().toArray().sort(ascending),
-	} satisfies Plugin;
+	};
+	const command = commandOf(listed.files, declarations);
+	if (typeof command !== 'undefined') plugin.command = command;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
+}
+
+/** The first command file or else the first manifest or marketplace that names commands. */
+export function commandOf(files: Iterable<string>, declarations: Iterable<Declaration>) {
+	const file = Iterator.from(files).find(path => {
+		const lower = path.toLowerCase();
+		return lower.startsWith('commands/') && lower.endsWith('.md');
+	});
+	if (typeof file !== 'undefined') return file;
+
+	const declaring = Iterator.from(declarations).find(
+		declaration => declaration.format !== 'agent' && declaration.namesCommands,
+	);
+	return declaring?.manifest;
 }
 
 interface ManifestFile {
@@ -227,6 +245,7 @@ interface ServerDeclaration extends ManifestFile {
 	readonly inline: readonly string[];
 	/** The MCP files that the manifest names. */
 	readonly named: readonly string[];
+	readonly namesCommands: boolean;
 }
 
 /** What one manifest declares. */
@@ -270,9 +289,16 @@ export function declarationsOf(root: string, manifests: ReadonlyMap<string, unkn
 }
 
 function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: unknown) {
-	const { name, mcpServers } = parseValue(manifest, value, ClaudeManifest);
+	const { name, mcpServers, commands } = parseValue(manifest, value, ClaudeManifest);
 	const { names, files } = manifestServersOf(name, mcpServers);
-	return { format, manifest, name, inline: names, named: files } satisfies ServerDeclaration;
+	return {
+		format,
+		manifest,
+		name,
+		inline: names,
+		named: files,
+		namesCommands: typeof commands !== 'undefined',
+	} satisfies ServerDeclaration;
 }
 
 /**

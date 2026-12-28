@@ -9,6 +9,8 @@ export interface DeclaringPlugin {
 	readonly name: string;
 	/** The MCP servers that the plugin declares. */
 	readonly servers: readonly string[];
+	/** Where it has a command. Absent without one. */
+	readonly command?: string;
 }
 
 export class UnknownPluginError extends AscendoError {
@@ -51,6 +53,21 @@ export class MissingFakeServerError extends AscendoError {
 	}
 }
 
+/** Claude Code has merged commands into skills. Codex converts some of them into skills under other names. */
+export class UnsupportedCommandError extends AscendoError {
+	override readonly name = 'UnsupportedCommandError';
+	readonly plugin: string;
+	readonly path: string;
+
+	constructor(plugin: string, path: string) {
+		super(
+			`Plugin \`${plugin}\` has a command in \`${path}\`. Commands are obsolete; Claude Code has merged them into skills. Move each one to \`skills/<name>/SKILL.md\`.`,
+		);
+		this.plugin = plugin;
+		this.path = path;
+	}
+}
+
 /** The plugins that the sessions of `owner` load, sorted by name; `fallback` applies when it declares none. */
 export function pluginSetOf(
 	owner: string,
@@ -81,6 +98,15 @@ export function checkFakes(
 
 		const missing = servers.find(server => !fakes.has(server));
 		if (typeof missing !== 'undefined') throw new MissingFakeServerError(name, missing);
+	}
+}
+
+/** No plugin under test has a command. Another plugin of the source may keep its own. */
+export function checkCommands(used: ReadonlySet<string>, plugins: Iterable<DeclaringPlugin>) {
+	for (const { name, command } of plugins) {
+		if (used.has(name) && typeof command !== 'undefined') {
+			throw new UnsupportedCommandError(name, command);
+		}
 	}
 }
 

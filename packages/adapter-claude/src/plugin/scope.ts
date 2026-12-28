@@ -24,7 +24,6 @@ import { agentAttributesOf, attributesOf, type AgentAttributes, type Attributes 
 import { hooksOf, type Declaration } from './hooks.ts';
 import {
 	AGENTS,
-	COMMANDS,
 	isManifest,
 	LOADED_PATHS,
 	LSP_FILE,
@@ -94,7 +93,7 @@ function problemOf(problem: Problem) {
 		case 'inexact':
 			return `is no exact \`${SKILL_FILE}\``;
 		case 'preload':
-			return 'preloads a name that resolves to no single skill or command that the model can invoke';
+			return 'preloads a name that resolves to no single skill that the model can invoke';
 		case 'limit':
 			return `preloads more than ${PRELOAD_LIMIT} distinct names`;
 		case 'agent':
@@ -104,13 +103,7 @@ function problemOf(problem: Problem) {
 	}
 }
 
-/** A name as its namespace and its last segment. */
-interface Place {
-	readonly namespace: readonly string[];
-	readonly leaf: string;
-}
-
-/** A skill or a command as its front matter attributes and its body. */
+/** A skill as its front matter attributes and its body. */
 export interface Document {
 	readonly attributes: Attributes;
 	readonly body: string;
@@ -137,19 +130,18 @@ export interface Reader {
 
 interface Prompt extends Document {
 	readonly anchor: string;
-	/** Whether Claude Code loads its `hooks`. It reads them only from a `SKILL.md`. */
-	readonly hooks: boolean;
-	readonly place: Place;
+	/** The name that its directory gives it. */
+	readonly leaf: string;
 }
 
-/** A file whose body a name invokes: a skill, a command, or an agent. Its front matter is surface. */
+/** A file whose body a name invokes: a skill or an agent. Its front matter is surface. */
 interface Anchor {
 	readonly anchor: string;
 	/** Whether its body is also surface depends on every anchor of the plugin. */
 	readonly activation: Except<Activation, 'surface'>;
 }
 
-type Origin = 'root' | 'child' | 'command';
+type Origin = 'root' | 'child';
 
 /** A skill directory that Claude Code scans. It holds the origin and the `SKILL.md` spellings of the directory. */
 interface SkillScan {
@@ -218,9 +210,9 @@ export function scope({ files, ...plugin }: PluginFiles) {
 }
 
 /**
- * How Claude Code consumes a plugin. The body of each skill, command, and agent is an excerpt that
- * its names invoke. Every other file is a whole excerpt that only a mention observes. Claude Code
- * loads the front matter of each of them, the bodies that it describes them by, every file of
+ * How Claude Code consumes a plugin. The body of each skill and agent is an excerpt that its names
+ * invoke. Every other file is a whole excerpt that only a mention observes. Discovery rejects the
+ * commands of a plugin under test. Claude Code loads the front matter of each of them, the bodies that it describes them by, every file of
  * `LOADED_PATHS`, and the `SKILL.md` at the root of a plugin without `skills/` into every session.
  * These are surface.
  */
@@ -243,10 +235,10 @@ export function scopeOf({
 		name,
 		paths.filter(path => !replaced.has(path)),
 	);
-	const { command = [], agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
+	const { agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
 		replaced.has(path) ? 'surface' : kindOf(layout, path),
 	);
-	const skillPrompts = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
+	const sources = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
 		const origin = layout.origins.get(anchor);
 		if (typeof origin === 'undefined') return skills;
 
@@ -255,19 +247,11 @@ export function scopeOf({
 			anchor,
 			attributes,
 			body,
-			hooks: attributes.hooks,
-			place: skillPlaceOf(name, directoryOf(anchor), origin, attributes),
+			leaf: leafOf(name, directoryOf(anchor), origin, attributes),
 		});
 		return skills;
 	}, []);
-	const commandPrompts = command.map(([anchor, read]) => {
-		const { attributes, body } = read.prompt();
-		const namespace = namespaceOf(name, anchor);
-		const place = { namespace, leaf: posix.basename(anchor, MARKDOWN) };
-		return { anchor, attributes, body, hooks: false, place };
-	});
-	const sources = [...skillPrompts, ...commandPrompts];
-	const prompts = sources.map(prompt => promptOf(prompt));
+	const prompts = sources.map(prompt => promptOf(name, prompt));
 	const invocable = new Set<string>();
 	const autoloaded = new Set<string>();
 	const undescribed = new Set<string>();
@@ -370,29 +354,26 @@ function declarationsOf(
 }
 
 /**
- * Whether a manifest keeps Claude Code from loading `path` under the name of its place. A `commands` or
- * an `agents` key replaces the scan of that directory. The names below each path of the key start at
- * that path. Only the directory itself and the files and skills right in it thus keep their names.
- * The same key of a marketplace entry only adds paths.
+ * Whether a manifest keeps Claude Code from loading `path` under the name of its place. An `agents` key
+ * replaces the scan of that directory. The names below each path of the key start at that path. Only
+ * the directory itself and the files right in it thus keep their names. The same key of a marketplace
+ * entry only adds paths.
  */
 function isReplaced(manifests: Iterable<UnknownRecord>, path: string) {
-	const directory = [COMMANDS, AGENTS].find(scanned => path.startsWith(`${scanned}/`));
-	if (typeof directory === 'undefined') return false;
+	return (
+		path.startsWith(`${AGENTS}/`) &&
+		Iterator.from(manifests).some(({ [AGENTS]: value }) => {
+			if (typeof value === 'undefined') return false;
 
-	const parent = directoryOf(path);
-	const skill = posix.basename(path).toLowerCase() === SKILL_FILE.toLowerCase();
-	return Iterator.from(manifests).some(({ [directory]: value }) => {
-		if (typeof value === 'undefined') return false;
+			const named: unknown[] = Array.isArray(value) ? value : [value];
+			return !named.some(own => {
+				if (typeof own !== 'string') return false;
 
-		const named: unknown[] = Array.isArray(value) ? value : [value];
-		return !named.some(own => {
-			if (typeof own !== 'string') return false;
-
-			const source = normalizePath(own);
-			const target = skill ? parent : path;
-			return source === directory || (directoryOf(source) === directory && source === target);
-		});
-	});
+				const source = normalizePath(own);
+				return source === AGENTS || (directoryOf(source) === AGENTS && source === path);
+			});
+		})
+	);
 }
 
 /** A path that a manifest or the marketplace entry gives under a key. */
@@ -409,12 +390,6 @@ function repeatsScan(layout: Layout, paths: readonly string[], { key, path }: Na
 	switch (key) {
 		case SKILLS:
 			return path === SKILLS || loadsWholeSkill(layout, paths, path);
-		case COMMANDS:
-			return (
-				path === COMMANDS ||
-				(directoryOf(path) === COMMANDS &&
-					(paths.includes(path) || loadsWholeSkill(layout, paths, path)))
-			);
 		case AGENTS:
 			return path === AGENTS || (directoryOf(path) === AGENTS && paths.includes(path));
 		default:
@@ -447,7 +422,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 	const scanned = new Map(
 		spellings.entries().reduce<ScannedSkill[]>((scans, [found, skillFiles]) => {
 			const origin = originOf(found);
-			if (origin !== 'none') scans.push([found, { origin, skillFiles }]);
+			if (typeof origin !== 'undefined') scans.push([found, { origin, skillFiles }]);
 			return scans;
 		}, []),
 	);
@@ -472,17 +447,13 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 				),
 		),
 	} satisfies Layout;
-	const {
-		skill = [],
-		command = [],
-		agent = [],
-	} = Object.groupBy(paths, kindOf.bind(null, layout));
-	const extended = [...skill, ...command, ...agent].find(
+	const { skill = [], agent = [] } = Object.groupBy(paths, kindOf.bind(null, layout));
+	const extended = [...skill, ...agent].find(
 		path => !isInert(path) && path.toLowerCase().endsWith(MARKDOWN),
 	);
 	if (typeof extended !== 'undefined') throw new PluginFileError(plugin, extended, 'extension');
-	for (const [path, origin] of layout.origins) {
-		if (origin !== 'command' && posix.basename(path) !== SKILL_FILE) {
+	for (const path of layout.origins.keys()) {
+		if (posix.basename(path) !== SKILL_FILE) {
 			throw new PluginFileError(plugin, path, 'inexact');
 		}
 	}
@@ -501,7 +472,6 @@ function isMiscased(path: string) {
 	switch (lower) {
 		case SETTINGS:
 		case SKILLS:
-		case COMMANDS:
 		case AGENTS:
 			return true;
 		default:
@@ -510,7 +480,7 @@ function isMiscased(path: string) {
 }
 
 /** Whether the root `SKILL.md` that Claude Code loads declares hooks. */
-function rootSkillHooks({ rooted }: Layout, documents: Plugin['documents']) {
+function rootSkillHooks({ rooted }: Pick<Layout, 'rooted'>, documents: Plugin['documents']) {
 	const read = documents.get(SKILL_FILE);
 	if (!rooted || typeof read === 'undefined') return false;
 
@@ -538,37 +508,30 @@ function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: read
 function kindOf(layout: Layout, path: string) {
 	if (layout.origins.has(path)) return 'skill';
 	if (ancestorsOf(path).some(parent => layout.loaded.has(parent))) return 'doc';
-	if (path.startsWith(`${COMMANDS}/`)) return 'command';
 	return path.startsWith(`${AGENTS}/`) ? 'agent' : 'surface';
 }
 
-/** The place of a skill directory: `skills/` by its `name`, a directory in it by its own name, both sanitized, and one below `commands/` by its path. */
-function skillPlaceOf(
+/** The name that a skill directory gives its skill: `skills/` by its `name` and a directory in it by its own name. */
+function leafOf(
 	plugin: string,
 	skillDirectory: string,
 	origin: Origin,
-	{ name }: Attributes,
+	{ name }: Pick<Attributes, 'name'>,
 ) {
 	switch (origin) {
 		case 'root': {
 			const own = ownNameOf(name.trim(), plugin);
-			return { namespace: [plugin], leaf: sanitize(own === '' ? SKILLS : own) };
+			return sanitize(own === '' ? SKILLS : own);
 		}
 		case 'child':
-			return { namespace: [plugin], leaf: sanitize(posix.basename(skillDirectory)) };
-		case 'command':
-			return {
-				namespace: namespaceOf(plugin, skillDirectory),
-				leaf: posix.basename(skillDirectory),
-			};
+			return sanitize(posix.basename(skillDirectory));
 	}
 }
 
-/** Where Claude Code loads a skill directory from. */
-function originOf(skillDirectory: string) {
+/** Where Claude Code loads a skill directory from. Absent for a directory that it does not scan. */
+function originOf(skillDirectory: string): Origin | undefined {
 	if (skillDirectory === SKILLS) return 'root';
 	if (directoryOf(skillDirectory) === SKILLS) return 'child';
-	return isAtOrBelow(COMMANDS, skillDirectory) ? 'command' : 'none';
 }
 
 /** Whether `path` is at or below any of the lower-case `prefixes`. It matches in any letter case. */
@@ -592,12 +555,14 @@ function sanitize(name: string) {
 	return sanitized;
 }
 
-function promptOf({ anchor, place, attributes, hooks }: Prompt) {
+function promptOf(plugin: string, { anchor, leaf, attributes: { name, hooks } }: Prompt) {
+	const alias = ownNameOf(name, plugin);
 	return {
 		anchor,
 		activation: {
 			kind: 'skill',
-			names: namesOf(place, attributes),
+			// The front matter can give it a second name.
+			names: name === '' || alias === leaf ? [leaf] : [leaf, alias],
 			includes: [],
 			// The session reports each shell command that the body embeds.
 			executes: hooks,
@@ -605,23 +570,9 @@ function promptOf({ anchor, place, attributes, hooks }: Prompt) {
 	} satisfies Anchor;
 }
 
-/**
- * The name of the place and the `name` of the front matter within its namespace. A name of an
- * anchor omits the plugin, which leads the namespace.
- */
-function namesOf({ namespace, leaf }: Place, { name }: Attributes): Activation['names'] {
-	const [, ...within] = namespace;
-	const primary = [...within, leaf].join(':');
-
-	if (name === '') return [primary];
-
-	const alias = [...within, ownNameOf(name, namespace.join(':'))].join(':');
-	return alias === primary ? [primary] : [primary, alias];
-}
-
-/** A name without the prefix of its namespace. */
-function ownNameOf(name: string, namespace: string) {
-	const prefix = `${namespace}:`;
+/** A name without the prefix of its plugin. */
+function ownNameOf(name: string, plugin: string) {
+	const prefix = `${plugin}:`;
 	return name.startsWith(prefix) ? name.slice(prefix.length) : name;
 }
 
@@ -654,7 +605,8 @@ function agentOf(
 		return `body:${match.anchor}` as const;
 	});
 	const leaf = name === '' ? posix.basename(anchor, MARKDOWN) : name;
-	const [, ...within] = namespaceOf(plugin, anchor);
+	// Each directory between `agents/` and the file is part of the name.
+	const [, ...within] = directoryOf(anchor).split('/');
 	return {
 		anchor,
 		activation: {
@@ -664,13 +616,4 @@ function agentOf(
 			executes: false,
 		},
 	} satisfies Anchor;
-}
-
-/**
- * The namespace that Claude Code gives a component at `path`. It holds the plugin and then each
- * directory between the component directory and `path`. `commands/git/push.md` of `probe` has the
- * namespace `probe:git`.
- */
-function namespaceOf(plugin: string, path: string) {
-	return [plugin, ...directoryOf(path).split('/').slice(1)];
 }

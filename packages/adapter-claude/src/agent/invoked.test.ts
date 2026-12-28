@@ -7,7 +7,7 @@ import type { Listed } from './names.ts';
 
 /** Claude Code lists a skill by its directory. It leaves out the `name` of its front matter. */
 const INIT = {
-	skills: ['probe:triage-v2'],
+	skills: ['probe:triage-v2', 'probe:hello'],
 	agents: ['general-purpose', 'probe:code-reviewer'],
 	slash_commands: ['compact', 'probe:triage-v2', 'probe:hello'],
 } satisfies Listed;
@@ -20,7 +20,7 @@ const PROBE = {
 		excerpts: [
 			anchor('skills/triage.v2/SKILL.md', 'skill', 'triage-v2', 'triage-issues'),
 			anchor('agents/reviewer.md', 'agent', 'code-reviewer'),
-			anchor('commands/hello.md', 'skill', 'hello'),
+			anchor('skills/hello/SKILL.md', 'skill', 'hello'),
 		],
 		startup: { commands: [], programs: [] },
 		roots: [],
@@ -110,7 +110,7 @@ describe(invokedOf, () => {
 					kind: 'skill',
 					plugin: 'probe',
 					name: 'hello',
-					excerpt: 'probe:body:commands/hello.md',
+					excerpt: 'probe:body:skills/hello/SKILL.md',
 				},
 				{ kind: 'skill', name: 'compact' },
 			],

@@ -7,7 +7,7 @@ type Kind = Invoked['kind'];
 export type Listed = Pick<SDKSystemMessage, 'skills' | 'agents' | 'slash_commands'>;
 
 /**
- * Where the name of a skill, an agent, or a command leads: to an excerpt of a loaded plugin, to Claude
+ * Where the name of a skill or an agent leads: to an excerpt of a loaded plugin, to Claude
  * Code or one of its built-in plugins, or to no known place, which can be any loaded plugin.
  */
 type Resolution = ExcerptResolution | OtherResolution;
