@@ -93,16 +93,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 								<Show when={hasExcluded}>
 									<ListCell>
 										<For each={plugin.excluded}>
-											{id => (
-												<code
-													class={cn(
-														TONE_CAUTION,
-														'max-w-full whitespace-normal',
-													)}
-												>
-													{id}
-												</code>
-											)}
+											{id => <code class={TONE_CAUTION}>{id}</code>}
 										</For>
 									</ListCell>
 								</Show>
@@ -361,7 +352,7 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:wrap-anywhere [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
 			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>

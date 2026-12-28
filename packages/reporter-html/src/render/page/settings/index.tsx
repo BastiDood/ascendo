@@ -41,7 +41,7 @@ export function SettingsTable({ settings, versions, mode, plugins }: SettingsPro
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="border-b">
 					<th class={HEADING}>Setting</th>
-					<th class={cn(CELL, 'w-px font-medium')}>Run</th>
+					<th class={HEADING}>Run</th>
 					<th class={HEADING}>
 						<span class="flex items-center gap-2">
 							Judge

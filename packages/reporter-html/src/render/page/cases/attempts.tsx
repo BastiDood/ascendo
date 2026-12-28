@@ -215,13 +215,13 @@ function Grades({
 							>
 								<th
 									scope="row"
-									class="min-w-28 pr-4 text-left font-normal wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:min-w-0 @max-2xl/detail:p-0 @max-2xl/detail:text-center"
+									class="pr-4 text-left font-normal whitespace-nowrap @max-2xl/detail:whitespace-normal @max-2xl/detail:wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:p-0 @max-2xl/detail:text-center"
 								>
 									<code title={settings}>{grader}</code>
 								</th>
 								<For each={attempts}>
 									{run => (
-										<td class="whitespace-nowrap @max-2xl/detail:flex-[1_0_3.875rem] @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+										<td class="whitespace-nowrap @max-2xl/detail:flex-auto @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
 											<Show when={samples.get(run.attempt)} keyed>
 												{outcome => (
 													<span

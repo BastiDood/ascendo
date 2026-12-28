@@ -59,7 +59,7 @@ export function PinChangesButton({ pin }: { pin: PinComparison }) {
 export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 	return (
 		<Show when={pin.changes.length + pin.changed.length > 0}>
-			<PopoverPanel id={CHANGES} class="max-w-lg">
+			<PopoverPanel id={CHANGES} class="sm:max-w-lg">
 				<div class="flex flex-wrap items-center gap-2 text-xs">
 					<For each={pin.changes}>{change => <ChangeChip change={change} />}</For>
 					<For each={pin.changed}>
@@ -117,7 +117,7 @@ function ListChange({ change: { key, from, to } }: { change: SettingChange }) {
 	const label = key === 'allowedDomains' ? 'Allowed Domains' : setting;
 
 	return (
-		<details class="group/setting order-last min-w-0 basis-full wrap-anywhere only:-mt-3 last-of-type:not-open:-mb-3">
+		<details class="group/setting order-last min-w-0 basis-full only:-mt-3 last-of-type:not-open:-mb-3">
 			<summary
 				class={cn(
 					POPOVER_HEADING,
@@ -128,7 +128,7 @@ function ListChange({ change: { key, from, to } }: { change: SettingChange }) {
 				<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/setting:rotate-90" />
 				{label}
 			</summary>
-			<table class="mt-2 w-full table-fixed text-xs">
+			<table class="mt-2 w-full text-xs whitespace-nowrap">
 				<thead class="border-b">
 					<tr class="h-7 text-center *:font-semibold">
 						<th scope="col">Pin</th>

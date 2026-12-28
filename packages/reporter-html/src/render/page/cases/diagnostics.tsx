@@ -229,7 +229,7 @@ export function diagnosticsOf(
 						{trigger => (
 							<tr>
 								<td>
-									<code class="wrap-anywhere">{triggerName(trigger)}</code>
+									<code class="whitespace-nowrap">{triggerName(trigger)}</code>
 								</td>
 								<td>
 									<TriggerBadge state="unexpected">
@@ -320,7 +320,7 @@ function FallRow({ source, fall: { from, change }, to }: FallRowProps) {
 		<tr>
 			<td>{source}</td>
 			<td class="pass-drop" title={`Mean Score: ${source} \u2192 Current Plugin`}>
-				<div class="grid grid-cols-[1fr_0.875em_max-content_8.5ch] items-center gap-x-0.75 whitespace-nowrap">
+				<div class="grid grid-cols-[1fr_repeat(3,max-content)] items-center gap-x-0.75 whitespace-nowrap">
 					<Metric from={scoreSample(from)} to={scoreSample(to)} delta={change} />
 				</div>
 			</td>
@@ -382,7 +382,7 @@ export function Diagnostic({
 }
 
 const COMPARISON_GRID = cn(
-	'sm:grid sm:grid-cols-[minmax(4rem,1fr)_max-content_max-content_max-content_1em_max-content_max-content_max-content_max-content] sm:gap-x-0.75',
+	'sm:grid sm:grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] sm:gap-x-0.75',
 	'sm:[&_:is(thead,tbody,tr)]:col-span-full sm:[&_:is(thead,tbody,tr)]:grid sm:[&_:is(thead,tbody,tr)]:grid-cols-subgrid sm:[&_tr]:items-center',
 );
 
@@ -402,7 +402,7 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'w-full text-right text-xs tabular-nums max-sm:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle [&:has(.evidence>button~button)_.evidence]:w-15',
+					'w-full text-right text-xs tabular-nums max-sm:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
 				)}
 			>
 				<caption class="sr-only">Grader Requirements</caption>
@@ -455,10 +455,11 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 									scope="rowgroup"
 									aria-label={id}
 									rowspan={allowances.length}
-									class="text-left font-normal whitespace-normal"
+									class="text-left font-normal"
 								>
 									<div class="flex items-center gap-2">
-										<div class="evidence flex w-7 shrink-0 flex-wrap items-center justify-end gap-1">
+										<code class="max-sm:wrap-anywhere">{id}</code>
+										<div class="evidence flex shrink-0 items-center gap-1 empty:hidden">
 											<Show when={active} keyed>
 												{finding => (
 													<EvidencePills
@@ -469,7 +470,6 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 												)}
 											</Show>
 										</div>
-										<code class="wrap-anywhere">{id}</code>
 									</div>
 								</th>
 							</Show>
@@ -622,8 +622,8 @@ export function ComparisonTable({
 							const compared = historical ? PINNED_TO_CURRENT : COMPARED;
 							return (
 								<tr class={cn(FACET_ROW, 'sm:h-auto sm:min-h-8')}>
-									<th scope="row" class="text-left font-normal whitespace-normal">
-										<code class="wrap-anywhere" title={source}>
+									<th scope="row" class="text-left font-normal">
+										<code class="max-sm:wrap-anywhere" title={source}>
 											{grader}
 										</code>
 									</th>
@@ -765,7 +765,7 @@ function Observed({
 
 	return (
 		<span
-			class="grid grid-cols-[max-content_1em_max-content_max-content] items-center justify-end gap-0.75 whitespace-nowrap sm:col-span-full sm:grid-cols-subgrid"
+			class="grid grid-cols-[repeat(4,max-content)] items-center justify-end gap-0.75 whitespace-nowrap sm:col-span-full sm:grid-cols-subgrid"
 			title={title}
 		>
 			<Metric

@@ -204,7 +204,7 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 /** What happened at one message. A narrow panel names the message here. */
 function Details({ step: { checks, triggers, errors }, name }: { step: Step; name: string }) {
 	return (
-		<div class="flex min-w-0 flex-col max-w-72 lg:min-w-36 items-start gap-1.5 min-h-10 pt-1.5 pb-4 pl-3 wrap-anywhere max-lg:max-w-none">
+		<div class="flex min-w-0 flex-col items-start gap-1.5 min-h-10 pt-1.5 pb-4 pl-3 max-lg:wrap-anywhere">
 			<code class="text-muted-foreground lg:hidden">{name}</code>
 			<For each={checks}>
 				{({ id, failures }) => {
@@ -251,7 +251,7 @@ function Reasons({ reasons }: { reasons: readonly Reason[] }) {
 	return (
 		<For each={reasons}>
 			{({ attempts, text }) => (
-				<p class="flex gap-1.5 leading-normal text-muted-foreground">
+				<p class="flex max-w-72 gap-1.5 leading-normal wrap-anywhere text-muted-foreground">
 					<span class="shrink-0 text-loss tabular-nums">
 						{attempts.map(attempt => `#${attempt}`).join(' ')}
 					</span>
@@ -286,14 +286,14 @@ function selectedClass(condition: Condition) {
 }
 
 /** The columns of every row stay aligned. A narrow panel shows the timeline of one Condition. */
-const TABLE = 'block lg:grid lg:grid-cols-[fit-content(11rem)_auto_auto] lg:gap-x-8';
+const TABLE = 'block lg:grid lg:grid-cols-[repeat(3,max-content)] lg:gap-x-8';
 const GROUP = 'block lg:col-span-full lg:grid lg:grid-cols-subgrid';
 const LANE = 'flex min-w-0 items-start';
 /** Separates the messages, so that a name stays with its marks across both Conditions. */
 const ROW = 'border-t border-border/60';
-const NAME = 'pt-1.5 text-left leading-4 wrap-anywhere max-lg:sr-only';
+const NAME = 'pt-1.5 text-left leading-4 whitespace-nowrap max-lg:sr-only';
 /** The column of one Attempt. */
 const TRACK = 'flex w-5 shrink-0 flex-col items-center';
 const LINE = 'border-l border-muted-foreground/50';
-/** A long name wraps within its lane. */
-const PILL = 'max-w-full leading-tight whitespace-normal';
+/** A long name wraps in the single-Condition view. */
+const PILL = 'max-w-full leading-tight max-lg:whitespace-normal';

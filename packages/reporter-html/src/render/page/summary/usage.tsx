@@ -43,7 +43,7 @@ export function Usage({ report }: { report: Report }) {
 							)}
 						</For>
 						<Show when={showCost}>
-							<th class="min-w-20 text-right font-medium">Cost</th>
+							<th class="text-right font-medium">Cost</th>
 						</Show>
 					</tr>
 				</thead>

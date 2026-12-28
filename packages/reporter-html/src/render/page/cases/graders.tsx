@@ -199,7 +199,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 							<div class="overflow-auto overscroll-contain">
 								<table
 									class={cn(
-										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
+										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full min-w-min grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
 										'@max-xl/detail:grid-cols-2 @max-xl/detail:min-w-0 @max-xl/detail:gap-x-4',
 										'@max-xl/detail:[&_td]:col-auto @max-xl/detail:[&_td]:flex @max-xl/detail:[&_td]:flex-wrap @max-xl/detail:[&_td]:p-0 @max-xl/detail:[&_td]:gap-1 @xl/detail:[&_td]:pl-5',
 									)}
@@ -303,7 +303,7 @@ function GraderName({ grader }: { grader: GraderComparison }) {
 	return (
 		<span class="flex items-center gap-1.5">
 			<GraderDot grader={grader} />
-			<code class="max-w-40 @max-xl/detail:max-w-none wrap-anywhere whitespace-normal">
+			<code class="@max-xl/detail:wrap-anywhere @max-xl/detail:whitespace-normal">
 				{grader.id}
 			</code>
 		</span>

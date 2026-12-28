@@ -156,8 +156,8 @@ function TriggerCells({
 
 	return (
 		<>
-			<th scope="row" class="text-left font-normal whitespace-normal">
-				<code class="wrap-anywhere">{label}</code>
+			<th scope="row" class="text-left font-normal">
+				<code class="max-sm:wrap-anywhere">{label}</code>
 			</th>
 			<td class="pl-4" data-label="Fired">
 				{count}
