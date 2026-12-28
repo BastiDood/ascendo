@@ -21,8 +21,9 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#render/page/ui/marks.ts';
+import { tokenCount } from '#render/page/ui/tokens.ts';
 
-import { kindsOf, sumOf, Usage } from './usage.tsx';
+import { kindsOf, Usage } from './usage.tsx';
 
 /**
  * What the invocation ran and spent on one strip: the cases, the runs, and their cost. A mean score
@@ -203,7 +204,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 				>
 					<Show when={harnesses.size === 1}>
 						<div class={POPOVER_TITLE}>
-							Tokens {formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
+							Tokens {formatCompact(fsum(kinds, ({ totals }) => tokenCount(totals)))}
 						</div>
 					</Show>
 					<Usage report={report} />

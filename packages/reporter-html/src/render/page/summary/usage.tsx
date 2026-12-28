@@ -1,18 +1,13 @@
 import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
-import type { KindTotals, Report } from '@ascendo/reporter';
+import type { Report } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import { fsum, max } from 'd3-array';
+import { max } from 'd3-array';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-const TOKENS = [
-	{ key: 'inputTokens', label: 'Input', fill: 'bg-series-1' },
-	{ key: 'cacheReadInputTokens', label: 'Cache Read', fill: 'bg-series-2' },
-	{ key: 'cacheCreationInputTokens', label: 'Cache Write', fill: 'bg-series-3' },
-	{ key: 'outputTokens', label: 'Output', fill: 'bg-series-4' },
-] as const;
+import { TOKENS, tokenCount } from '#render/page/ui/tokens.ts';
 
 /**
  * The tokens and the cost of each kind of session. The length of a bar is its tokens against the kind
@@ -22,7 +17,7 @@ const TOKENS = [
 export function Usage({ report }: { report: Report }) {
 	const kinds = kindsOf(report);
 	const showCost = kinds.some(({ totals }) => typeof totals.costUsd === 'number');
-	const largest = max(kinds, ({ totals }) => sumOf(totals)) ?? 0;
+	const largest = max(kinds, ({ totals }) => tokenCount(totals)) ?? 0;
 	const harnesses = Map.groupBy(kinds, ({ harness }) => harness);
 	const faceted = harnesses.size > 1;
 	return (
@@ -82,11 +77,12 @@ export function Usage({ report }: { report: Report }) {
 														'flex h-3 overflow-hidden rounded-xs',
 														{
 															'gap-px':
-																sumOf(totals) / largest >= 0.05,
+																tokenCount(totals) / largest >=
+																0.05,
 														},
 													)}
 													style={{
-														width: `${(sumOf(totals) / largest) * 100}%`,
+														width: `${(tokenCount(totals) / largest) * 100}%`,
 													}}
 												>
 													<For each={TOKENS}>
@@ -97,7 +93,8 @@ export function Usage({ report }: { report: Report }) {
 																	fill={fill}
 																	tokens={totals[key]}
 																	share={
-																		totals[key] / sumOf(totals)
+																		totals[key] /
+																		tokenCount(totals)
 																	}
 																/>
 															</Show>
@@ -106,7 +103,7 @@ export function Usage({ report }: { report: Report }) {
 												</span>
 											</td>
 											<td class="pr-3 text-right">
-												{formatCompact(sumOf(totals))}
+												{formatCompact(tokenCount(totals))}
 											</td>
 											<For each={TOKENS}>
 												{({ key }) => (
@@ -135,12 +132,7 @@ export function kindsOf({ cost: { agent, judge }, settings }: Report) {
 	return [
 		{ label: 'Agents', harness: settings.run.harness, totals: agent },
 		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
-	].filter(({ totals }) => sumOf(totals) > 0);
-}
-
-/** The tokens of one kind of session, across the kinds of tokens. */
-export function sumOf(totals: KindTotals) {
-	return fsum(TOKENS, ({ key }) => totals[key]);
+	].filter(({ totals }) => tokenCount(totals) > 0);
 }
 
 /**
