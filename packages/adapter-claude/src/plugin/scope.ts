@@ -42,6 +42,7 @@ import {
 } from './layout.ts';
 import { inlineCommands } from './shell.ts';
 
+type Settings = z.infer<typeof Settings>;
 /** The plugin settings that the scope reads. Claude Code runs `subagentStatusLine` only on a terminal. */
 const Settings = z.object({ agent: z.string().optional() });
 
@@ -117,7 +118,7 @@ export interface Plugin extends Pick<PluginFiles, 'name' | 'directory' | 'entry'
 	/** Each manifest that Claude Code reads by its path. */
 	readonly manifests: ReadonlyMap<string, UnknownRecord>;
 	/** `settings.json`, or no keys without one. */
-	readonly settings: z.infer<typeof Settings>;
+	readonly settings: Settings;
 	/** Reads each Markdown file by its path. The scope reads only the front matter that Claude Code reads. */
 	readonly documents: ReadonlyMap<string, Reader>;
 }
