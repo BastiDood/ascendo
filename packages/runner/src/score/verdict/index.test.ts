@@ -1,0 +1,256 @@
+import { assert, describe, expect, test } from 'vitest';
+
+import { judgeAgainstBaseline, judgeAgainstPin, judgeRoles, verdictWithin } from './index.ts';
+import type { JudgedCase } from './readings.ts';
+
+describe('a Verdict against the Baseline', () => {
+	// The evidence of n gains is 0.99 * (0.1 * 1.3^n + 0.2 * 1.6^n + 0.7 * 1.9^n) plus a rest below 0.02.
+	test.for([
+		[6, 'INCONCLUSIVE'],
+		[7, 'IMPROVED'],
+	] as const)('%i Targets that only pass with the Plugin are %s', ([count, verdict]) => {
+		expect.assertions(1);
+		expect(targetVerdict(cases(count, { subject: [1], reference: [0] }))).toBe(verdict);
+	});
+
+	test('a Target regresses on any proven loss', () => {
+		expect.assertions(1);
+		expect(targetVerdict(cases(7, { subject: [0], reference: [1] }))).toBe('REGRESSED');
+	});
+
+	// Without a loss, each Canary multiplies a stake of size s by 1 + s / 9.
+	test.for([
+		[36, 'INCONCLUSIVE'],
+		[37, 'SUSTAINED'],
+	] as const)('%i Canaries that pass need no Baseline and are %s', ([count, verdict]) => {
+		expect.assertions(1);
+		expect(canaryVerdict(cases(count, { subject: [1], reference: [] }))).toBe(verdict);
+	});
+
+	test('a Canary regresses only against a Baseline that ran', () => {
+		expect.assertions(2);
+		const lost = { subject: [0], reference: [] };
+		expect(canaryVerdict(cases(10, lost))).toBe('INCONCLUSIVE');
+		expect(canaryVerdict(cases(10, { ...lost, reference: [1] }))).toBe('REGRESSED');
+	});
+
+	test('a proven loss below the margin is a regression that says so', () => {
+		expect.assertions(1);
+		expect(canaries(cases(120, { subject: [0.95], reference: [1] }))).toMatchObject({
+			verdict: 'REGRESSED',
+			withinMargin: true,
+		});
+	});
+
+	test('cases that share replies count as one result', () => {
+		expect.assertions(1);
+		const shared = cases(7, { root: 'refund', subject: [1], reference: [0] });
+		expect(targetVerdict(shared)).toBe('INCONCLUSIVE');
+	});
+
+	test('a Conversation with fewer Cases weighs less', () => {
+		expect.assertions(2);
+		const alone = cases(7, { subject: [1], reference: [0] });
+		const larger = cases(3, { root: 'refund', subject: [0], reference: [0] });
+		expect(targetVerdict(alone)).toBe('IMPROVED');
+		expect(targetVerdict([...alone, ...larger])).toBe('INCONCLUSIVE');
+	});
+
+	test('one long Conversation leaves the single Cases most of their evidence', () => {
+		expect.assertions(1);
+		const subject = [1, 1, 1, 1, 1];
+		const single = cases(40, { subject, reference: [] });
+		const long = cases(6, { root: 'refund', subject, reference: [] });
+		// With the size of the long one as the base of all others, five Attempts prove nothing.
+		expect(canaries([...single, ...long])).toMatchObject({ verdict: 'SUSTAINED', attempts: 4 });
+	});
+
+	test('a small steady gain beside a long Conversation is proven at last', () => {
+		expect.assertions(1);
+		const gained = {
+			subject: Array.from({ length: 9 }, () => 0.05),
+			reference: Array.from({ length: 9 }, () => 0),
+		};
+		const single = cases(40, gained);
+		const long = cases(6, { root: 'refund', ...gained });
+		expect(targets([...single, ...long])).toMatchObject({ verdict: 'IMPROVED', attempts: 9 });
+	});
+
+	test('a longer Conversation weighs more in a regression too', () => {
+		expect.assertions(1);
+		const lost = { subject: [0, 0], reference: [1, 1] };
+		const members = [...cases(6, lost), ...cases(3, { root: 'refund', ...lost })];
+		// Seven Conversations of one size need a single Attempt.
+		expect(targets(members)).toMatchObject({ verdict: 'REGRESSED', attempts: 2 });
+	});
+
+	test('the Cases of the only Conversation count as one result of an Attempt', () => {
+		expect.assertions(1);
+		const gained = { subject: [1, 1, 1, 1, 1, 1, 1], reference: [0, 0, 0, 0, 0, 0, 0] };
+		expect(targets(cases(3, { root: 'refund', ...gained }))).toMatchObject({
+			verdict: 'IMPROVED',
+			attempts: 7,
+		});
+	});
+
+	test('the first Verdict stands whatever later Attempts show', () => {
+		expect.assertions(2);
+		const turned = cases(7, { subject: [1, 0, 0, 0], reference: [0, 1, 1, 1] });
+		expect(targets(turned)).toMatchObject({
+			verdict: 'IMPROVED',
+			attempts: 1,
+			measured: { subjectMean: 1, referenceMean: 0, estimate: 1 },
+		});
+		const { verdict } = verdictWithin('target', turned, 1);
+		expect(verdict).toBe('IMPROVED');
+	});
+
+	test('an Attempt counts only when every Case of the Role ran it', () => {
+		expect.assertions(1);
+		const others = cases(6, { subject: [0, 1], reference: [0, 0] });
+		const short = { ...caseOf('short'), subject: [0], reference: [0, 0] };
+		const { attempts, verdict } = targets([...others, short]);
+		expect([attempts, verdict]).toStrictEqual([1, 'INCONCLUSIVE']);
+	});
+});
+
+describe('blocked Runs', () => {
+	test('a Canary without a reply holds back SUSTAINED until an Attempt reaches it', () => {
+		expect.assertions(2);
+		const passing = cases(60, { subject: [1, 1], reference: [] });
+		const blocked = { ...caseOf('late'), subject: [null, 1], reference: [] };
+		expect(canaryVerdict([...passing, { ...blocked, subject: [null, null] }])).toBe(
+			'INCONCLUSIVE',
+		);
+		expect(canaries([...passing, blocked])).toMatchObject({
+			verdict: 'SUSTAINED',
+			attempts: 2,
+			// The Blocked Run tells nothing about the Canary.
+			measured: { subjectMean: 1 },
+		});
+	});
+
+	test('a Blocked Baseline of a Canary never proves a regression', () => {
+		expect.assertions(1);
+		const { verdict } = canaries(cases(20, { subject: [0], reference: [null] }));
+		expect(verdict).toBe('INCONCLUSIVE');
+	});
+});
+
+describe('the interval', () => {
+	test.for([
+		[36, -0.1023],
+		[37, -0.0998],
+	] as const)('%i passing Canaries put the lower bound near %f', ([count, lower]) => {
+		expect.assertions(1);
+		const { measured } = canaries(cases(count, { subject: [1], reference: [1] }));
+		expect(measured?.interval.lower).toBeCloseTo(lower, 3);
+	});
+
+	test('weighs a longer Conversation as the Verdict does', () => {
+		expect.assertions(2);
+		const reference = [0, 0];
+		const { measured } = targets([
+			...cases(20, { subject: [0.5, 0.5], reference }),
+			...cases(6, { root: 'refund', subject: reference, reference }),
+		]);
+		assert(typeof measured !== 'undefined');
+		const {
+			interval: { lower, upper },
+		} = measured;
+		expect(lower).toBeCloseTo(0.0411, 3);
+		expect(upper).toBeCloseTo(0.5963, 3);
+	});
+
+	test('has no upper bound and no estimate without a Baseline', () => {
+		expect.assertions(2);
+		const { measured } = canaries(cases(40, { subject: [1], reference: [] }));
+		expect(measured?.interval.upper).toBe(1);
+		expect(measured).not.toHaveProperty('estimate');
+	});
+});
+
+describe('a Verdict against the Pin', () => {
+	test('reads every Attempt and needs a loss beyond the margin to regress', () => {
+		expect.assertions(4);
+		expect(pinned({ subject: [1, 1, 1], reference: [0.5, 0.5, 0.5] })).toBe('IMPROVED');
+		expect(pinned({ subject: [1, 1, 1], reference: [1, 1, 1] })).toBe('SUSTAINED');
+		expect(pinned({ subject: [0.92, 0.92, 0.92], reference: [1, 1, 1] })).not.toBe('REGRESSED');
+		expect(pinned({ subject: [0, 0, 0], reference: [1, 1, 1] })).toBe('REGRESSED');
+	});
+});
+
+test('a broken long Conversation weighs as much against the Pin as its Cases', () => {
+	expect.assertions(1);
+	const reference = [1, 1, 1, 1, 1];
+	const { verdict } = judgeAgainstPin('canary', [
+		...cases(40, { subject: reference, reference }),
+		...cases(6, { root: 'refund', subject: [0, 0, 0, 0, 0], reference }),
+	]);
+	// The mean loss over the Cases is 0.13. Over the Conversations, it is only 0.02.
+	expect(verdict).toBe('INCONCLUSIVE');
+});
+
+test('a Canary that no new Attempt reached holds back SUSTAINED against the Pin', () => {
+	expect.assertions(2);
+	const passing = cases(60, { subject: [1], reference: [1] });
+	const { verdict } = judgeAgainstPin('canary', passing);
+	expect(verdict).toBe('SUSTAINED');
+	const blocked = { ...caseOf('late'), subject: [null], reference: [1] };
+	const { verdict: held } = judgeAgainstPin('canary', [...passing, blocked]);
+	expect(held).toBe('INCONCLUSIVE');
+});
+
+test('judges the Targets before the Canaries and skips a Role without a Case', () => {
+	expect.assertions(2);
+	const canary = { ...caseOf('c'), role: 'canary', subject: [1], reference: [] } as const;
+	const target = { ...caseOf('t'), subject: [1], reference: [0] };
+	expect(rolesOf([canary, target])).toStrictEqual([
+		['target', 'superiority'],
+		['canary', 'non-inferiority'],
+	]);
+	expect(rolesOf([target])).toStrictEqual([['target', 'superiority']]);
+});
+
+function rolesOf(members: readonly JudgedCase[]) {
+	return judgeRoles(members).map(({ role, test }) => [role, test]);
+}
+
+function pinned(readings: Pick<JudgedCase, 'subject' | 'reference'>) {
+	const { verdict } = judgeAgainstPin('target', cases(40, readings));
+	return verdict;
+}
+
+function targetVerdict(members: readonly JudgedCase[]) {
+	const { verdict } = targets(members);
+	return verdict;
+}
+
+function canaryVerdict(members: readonly JudgedCase[]) {
+	const { verdict } = canaries(members);
+	return verdict;
+}
+
+function targets(members: readonly JudgedCase[]) {
+	return judgeAgainstBaseline('target', members);
+}
+
+function canaries(members: readonly JudgedCase[]) {
+	return judgeAgainstBaseline('canary', members);
+}
+
+interface CaseReadings extends Pick<JudgedCase, 'subject' | 'reference'> {
+	/** The Root Case of all of them. Each Case is one by default. */
+	readonly root?: string;
+}
+
+function cases(count: number, { root, ...readings }: CaseReadings) {
+	return Array.from({ length: count }, (_, index): JudgedCase => {
+		const own = caseOf(String(index));
+		return { ...own, ...readings, root: root ?? own.root };
+	});
+}
+
+function caseOf(id: string) {
+	return { id, root: id, role: 'target' as const };
+}
