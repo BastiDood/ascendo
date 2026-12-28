@@ -7,7 +7,7 @@ import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { RoleReliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
-import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
+import { ShiftPlots, MEASURES } from '@ascendo/ui/shift-plot.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { For } from 'solid-js';
 import { tv } from 'tailwind-variants';
@@ -100,10 +100,30 @@ function RoleResults({
 			'With the plugin, every canary passed at least once in five attempts. Seven passed all five.';
 	}
 
-	const shifts = CASES.filter(item => item.role === role).map(({ id, baseline, plugin }) => ({
+	const rows = CASES.filter(item => item.role === role).map(({ id, baseline, plugin }) => ({
 		id,
 		baseline: conditionOf(baseline),
 		plugin: conditionOf(plugin),
+	}));
+	const views = MEASURES.map(measure => ({
+		measure,
+		shifts: rows.map(({ id, baseline, plugin }) => {
+			const point = {
+				id,
+				baseline: { score: baseline.score, value: baseline[measure] },
+				plugin: { score: plugin.score, value: plugin[measure] },
+			};
+
+			if (measure === 'Tokens') {
+				Object.assign(point, {
+					breakdown: CATEGORIES.map(({ key, label }) => ({
+						label,
+						change: plugin.tokens[key] - baseline.tokens[key],
+					})),
+				});
+			}
+			return point;
+		}),
 	}));
 	return (
 		<>
@@ -163,7 +183,7 @@ function RoleResults({
 							</tr>
 						</thead>
 						<tbody class="@max-2xl/report:block">
-							<For each={shifts}>
+							<For each={rows}>
 								{({ id, baseline, plugin }) => (
 									<tr class="border-t hover:bg-muted/40 @max-2xl/report:grid @max-2xl/report:grid-cols-[1fr_auto] @max-2xl/report:gap-y-0.5 @max-2xl/report:py-1">
 										<th scope="row" class="font-normal @2xl/report:py-1">
@@ -179,8 +199,8 @@ function RoleResults({
 												<Shift from={baseline.score} to={plugin.score} />
 												<p class="mt-2 text-muted-foreground">
 													Mean cost per attempt went from{' '}
-													{formatDollars(baseline.value)} to{' '}
-													{formatDollars(plugin.value)}.
+													{formatDollars(baseline.Cost)} to{' '}
+													{formatDollars(plugin.Cost)}.
 												</p>
 												<p>
 													Passes went from {baseline.passes} to{' '}
@@ -201,8 +221,8 @@ function RoleResults({
 											<Change delta={plugin.score - baseline.score} />
 										</td>
 										<td class="hidden text-right @2xl/report:table-cell">
-											<span class={changeText(baseline.value - plugin.value)}>
-												{formatDollarChange(plugin.value - baseline.value)}
+											<span class={changeText(baseline.Cost - plugin.Cost)}>
+												{formatDollarChange(plugin.Cost - baseline.Cost)}
 											</span>
 										</td>
 									</tr>
@@ -231,9 +251,9 @@ function RoleResults({
 					</math>{' '}
 					be the number of attempts per case.
 				</p>
-				<div class="grid grid-cols-1 gap-5 @3xl/report:grid-cols-2 @3xl/report:@max-5xl/report:[&>figure:last-child]:col-span-2 @5xl/report:grid-cols-3">
+				<div class="grid grid-cols-1 gap-5 @3xl/report:grid-cols-2 @3xl/report:@max-5xl/report:*:last:col-span-2 @5xl/report:grid-cols-3">
 					<RoleReliability curves={RELIABILITY[role]} x={K} />
-					<ShiftPlot measure="Cost" shifts={shifts} />
+					<ShiftPlots role={role} views={views} />
 				</div>
 				<p class="mt-2 text-center text-xs text-balance text-muted-foreground">
 					{reliabilityNote}
@@ -243,12 +263,31 @@ function RoleResults({
 	);
 }
 
-function conditionOf({ scores, cost }: { scores: readonly number[]; cost: number }) {
+const CATEGORIES = [
+	{ key: 'input', label: 'Input' },
+	{ key: 'read', label: 'Cache Read' },
+	{ key: 'write', label: 'Cache Write' },
+	{ key: 'output', label: 'Output' },
+] as const;
+
+function conditionOf({
+	scores,
+	tokens,
+	duration,
+	turns,
+}: (typeof CASES)[number]['baseline' | 'plugin']) {
 	const { length: passes } = scores.filter(score => score === 1);
+	// Illustrative dollars per million tokens for the sample Suite only.
+	const dollars =
+		(10 * tokens.input + tokens.read + 12.5 * tokens.write + 50 * tokens.output) / 1_000_000;
 	return {
 		scores,
-		value: cost,
-		score: scores.reduce((sum, score) => sum + score, 0) / scores.length,
+		Cost: Math.round(dollars * 100) / 100,
+		Duration: duration,
+		Turns: turns,
+		Tokens: tokens.input + tokens.read + tokens.write + tokens.output,
+		tokens,
+		score: scores.reduce<number>((sum, score) => sum + score, 0) / scores.length,
 		passes,
 	};
 }
