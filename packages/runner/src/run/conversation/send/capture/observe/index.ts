@@ -387,7 +387,8 @@ class Tally {
 				}
 				break;
 			}
-			// The `..` in the same text already made every plugin whole.
+			// No file has a strayed path. The `..` beside a spelled one already made every plugin whole.
+			case 'strayed':
 			case 'spelled':
 		}
 	}
@@ -397,6 +398,7 @@ class Tally {
 		switch (mention.type) {
 			case 'unexplained':
 			case 'unnamed':
+			case 'strayed':
 				return;
 			case 'named':
 			case 'spelled': {

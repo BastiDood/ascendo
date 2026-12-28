@@ -5,6 +5,7 @@ import decodeUriComponent from 'decode-uri-component';
 import type { NonEmptyTuple } from 'type-fest';
 
 import { normalizeText } from './normalize.ts';
+import { endsPath, straysAt } from './stray.ts';
 
 export { normalizeText };
 
@@ -29,10 +30,10 @@ export interface PathTrie {
 /** A plugin whose root a marker can precede. */
 interface Follower {
 	readonly plugin: string;
-	/** The normalized path of the plugin root after the marker; empty for a token. */
+	/** The normalized text between the marker and the path of a file. It ends with `/` unless the marker does. */
 	readonly path: string;
-	/** The root does not end with `/`. The path of a file thus starts with one. */
-	readonly slash: boolean;
+	/** The marker is a variable of a shell. It can stand for the directory of a skill instead. */
+	readonly token: boolean;
 	readonly trie: PathTrie;
 }
 
@@ -47,14 +48,20 @@ export interface Program {
 /** The followers of each normalized marker. */
 export type Markers = ReadonlyMap<string, readonly Follower[]>;
 
-/** Every loaded plugin: no plugin follows the marker, or a `..` after it can climb into any. */
+/** Every loaded plugin: a `..` after the marker can climb into any. */
 interface Unexplained {
 	readonly type: 'unexplained';
 }
 
-/** A plugin whose root the text spells without a file after it, such as a directory, a glob, or a variable. */
+/** A plugin with files below the place where the text stops, such as a directory, a glob, or a variable. */
 interface Unnamed {
 	readonly type: 'unnamed';
+	readonly plugin: string;
+}
+
+/** A plugin for which the text goes on to a path that no file has, such as one that an agent guessed. */
+interface Strayed {
+	readonly type: 'strayed';
 	readonly plugin: string;
 }
 
@@ -76,7 +83,7 @@ interface Spelled {
 }
 
 /** What one occurrence of a marker names. */
-export type Mention = Unexplained | Unnamed | Named | Spelled;
+export type Mention = Unexplained | Unnamed | Strayed | Named | Spelled;
 
 const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 
@@ -108,11 +115,13 @@ export function markersOf(plugins: Iterable<RootedPlugin>) {
 			const marker = normalizeText(root.marker);
 			if (marker === '') throw new Error(`A root of the plugin \`${name}\` has no marker.`);
 
-			const path = normalizeText(root.path);
-			const follower = { plugin: name, path, slash: !`${marker}${path}`.endsWith('/'), trie };
+			const below = normalizeText(root.path);
+			const path = `${marker}${below}`.endsWith('/') ? below : `${below}/`;
+			const token = root.path === '' && root.marker !== COPY_MARKER;
+			const follower = { plugin: name, path, token, trie };
 			calls.getOrInsertComputed(marker, () => []).push(follower);
 			// Only a command spells a token.
-			if (root.path === '' && root.marker !== COPY_MARKER) continue;
+			if (token) continue;
 			outputs.getOrInsertComputed(marker, () => []).push(follower);
 		}
 	}
@@ -188,74 +197,93 @@ export function* mentionsInCall(
  * The built-in `decodeURIComponent` would throw for a `%` that starts no escape.
  */
 export function* mentionsOf(text: string, markers: Markers) {
-	yield* mentionsIn(normalizeText(text), markers);
+	yield* mentionsIn(text, markers);
 	if (!text.includes('%')) return;
 
 	const decoded = decodeUriComponent(text);
-	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
+	if (decoded !== text) yield* mentionsIn(decoded, markers);
 }
 
-/** Each occurrence of each marker in the normalized text and what follows it. */
-function* mentionsIn(text: string, markers: Markers) {
+/**
+ * Each occurrence of each marker in the text and what follows it. The text spells a path until it leaves the
+ * paths of a plugin. It names the files that it passed. Otherwise, it can still reach the files below the place
+ * where it left. A path that strays from there reaches none.
+ */
+function* mentionsIn(raw: string, markers: Markers) {
+	const text = normalizeText(raw);
+	const escapes = raw.includes('\\');
 	// A `..` at or after an occurrence can climb out of its root.
 	const climb = lastClimb(text);
 	for (const [marker, followers] of markers) {
 		for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
-			const end = at + marker.length;
-			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
+			const climbs = climb >= at;
+			if (climbs) yield UNEXPLAINED;
 
-			if (climb >= at) {
-				yield UNEXPLAINED;
-				for (const candidate of candidates) {
-					const walked = walkFiles(candidate, text, end + candidate.path.length);
-					if (typeof walked === 'undefined') continue;
-
-					const { plugin } = candidate;
-					yield { type: 'spelled', plugin, spelled: walked.spelled } satisfies Spelled;
+			const walks = followers.map(follower => walk(follower, text, at + marker.length));
+			const isNamed = walks.some(({ root }) => root === 'spelled');
+			for (const { plugin, token, root, left, passed } of walks) {
+				if (typeof passed !== 'undefined') {
+					yield climbs
+						? ({ type: 'spelled', plugin, spelled: passed.spelled } satisfies Spelled)
+						: ({ type: 'named', plugin, ...passed } satisfies Named);
+				} else if (!climbs) {
+					yield !token &&
+					straysAt(text, left, { elsewhere: isNamed && root === 'missed', escapes })
+						? ({ type: 'strayed', plugin } satisfies Strayed)
+						: ({ type: 'unnamed', plugin } satisfies Unnamed);
 				}
-				continue;
-			}
-
-			for (const candidate of candidates) {
-				const walked = walkFiles(candidate, text, end + candidate.path.length);
-				const { plugin } = candidate;
-				yield typeof walked === 'undefined'
-					? ({ type: 'unnamed', plugin } satisfies Unnamed)
-					: ({ type: 'named', plugin, ...walked } satisfies Named);
-			}
-
-			if (candidates.length > 0) continue;
-
-			const extended = extendedBy(text, end, followers).toArray();
-			if (extended.length === 0) yield UNEXPLAINED;
-			for (const plugin of extended) {
-				yield { type: 'unnamed', plugin } satisfies Unnamed;
 			}
 		}
 	}
 }
 
-/**
- * The files whose path the text spells from `start` and every file whose path extends one of them
- * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
- * extends the first one. The files below the first one are therefore all of them. Absent when the
- * text spells no file.
- */
-function walkFiles({ slash, trie }: Pick<Follower, 'slash' | 'trie'>, text: string, start: number) {
-	if (slash && text.charAt(start) !== '/') return;
+/** How far the text spells the path of a file of one plugin. */
+interface Walk extends Pick<Follower, 'plugin' | 'token'> {
+	/**
+	 * Whether the text spells the whole path of the root. A root right at the marker has none to spell. Its
+	 * files can include those of any other plugin.
+	 */
+	readonly root: 'spelled' | 'missed' | 'marker';
+	/** The place of the first character that no path of the plugin has there. */
+	readonly left: number;
+	/** Absent when the text spells no file. */
+	readonly passed?: Pick<Named, 'files' | 'spelled'>;
+}
 
-	let walked: Pick<Named, 'files' | 'spelled'> | undefined;
-	let node: PathTrie | undefined = trie;
-	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
-		const { files: spelled, children }: PathTrie = node;
+/**
+ * Follows the text from `start` along the root and the files of a plugin. It collects the first file that it
+ * passes and every file whose path extends that one as a glob or a brace expansion after a full file name
+ * reads it. Each file that the walk passes extends the first one. The files below it are therefore all.
+ */
+function walk({ plugin, token, path, trie }: Follower, text: string, start: number): Walk {
+	let left = start;
+	for (let index = 0; index < path.length; ++index, ++left) {
+		if (path.charAt(index) === text.charAt(left)) continue;
+
+		// The text can name the directory without its separator.
+		const isSpelled = index > 0 && index === path.length - 1 && endsPath(text, left);
+		return { plugin, token, root: isSpelled ? 'spelled' : 'missed', left };
+	}
+
+	let passed: Walk['passed'];
+	let node = trie;
+	while (true) {
+		const { files: spelled, children } = node;
 		const [first] = spelled;
 		if (typeof first !== 'undefined') {
-			const files = walked?.files ?? ([first, ...filesBelow(node).drop(1)] as const);
-			walked = { files, spelled };
+			const files = passed?.files ?? ([first, ...filesBelow(node).drop(1)] as const);
+			passed = { files, spelled };
 		}
-		node = children.get(text.charAt(index));
+
+		const next = children.get(text.charAt(left));
+		if (typeof next === 'undefined') {
+			const root = path === '' ? 'marker' : 'spelled';
+			const walked = { plugin, token, root, left } as const;
+			return typeof passed === 'undefined' ? walked : { ...walked, passed };
+		}
+		node = next;
+		++left;
 	}
-	return walked;
 }
 
 /** Each file with the other files whose normalized path starts with its own. A glob after its name reads them. */
@@ -273,23 +301,6 @@ export function* extensionsIn(node: PathTrie): Generator<readonly [string, reado
 function* filesBelow({ files, children }: PathTrie): Generator<string> {
 	yield* files;
 	for (const child of children.values()) yield* filesBelow(child);
-}
-
-/**
- * Each plugin whose path extends a root that the text spells at `start` without its trailing `/`.
- * The text after the bare name can only extend the name of the directory, such as `tracker*` or
- * `tracker-v2`. A `..` after the marker already made every plugin whole.
- */
-function extendedBy(text: string, start: number, followers: readonly Follower[]) {
-	const names = followers.reduce<string[]>((bares, { path }) => {
-		const bare = path.slice(0, -1);
-		if (path.endsWith('/') && text.startsWith(bare, start)) bares.push(bare);
-		return bares;
-	}, []);
-	return followers
-		.values()
-		.filter(({ path }) => names.some(name => path.startsWith(name)))
-		.map(({ plugin }) => plugin);
 }
 
 /**

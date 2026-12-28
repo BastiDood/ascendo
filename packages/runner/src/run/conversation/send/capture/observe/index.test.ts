@@ -125,26 +125,6 @@ const PROBE = plugin(
 	[{ marker: CODEX, path: 'probe/local/' }],
 );
 
-function plugin(
-	name: string,
-	files: readonly string[],
-	excerpts: readonly Excerpt[],
-	roots: readonly Root[],
-) {
-	const scope = {
-		excerpts,
-		roots,
-		code: NO_CODE,
-	} satisfies ResolvedScope;
-	return {
-		name,
-		copy: name,
-		trie: pathTrieOf(files),
-		scope,
-		dependencies: dependenciesOf(name, scope),
-	} satisfies SessionPlugin;
-}
-
 function body(
 	path: string,
 	{ kind, names, includes = [], executes = false, surface = false }: BodyActivation,
@@ -162,6 +142,7 @@ interface BodyActivation extends Partial<Activation> {
 }
 
 const TRIAGE = 'tracker:body:skills/triage/SKILL.md';
+
 const LABELS = 'tracker:file:skills/triage/references/labels.md';
 const LABELS_V2 = 'tracker:file:skills/triage/references/labels.md.v2.md';
 const SYNC = 'tracker:file:skills/triage/scripts/sync.py';
@@ -170,12 +151,11 @@ const PROBE_TRIAGE = 'probe:body:skills/triage.v2/SKILL.md';
 const PING = 'other:body:skills/ping/SKILL.md';
 const NOTES = 'skills/triage/notes.md';
 const BOTH = ['other', 'tracker'];
-
 /** The temporary directory of the live runs that omits the name of the user. */
 const TEMP = String.raw`C:\Users\me\AppData\Local\Temp\ascendo-JagerV`;
+
 const CODEX_HOME = `${TEMP}\\codex\\agents\\+codex\\d4832163ce0778bb\\.codex`;
 const POWERSHELL = String.raw`"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -Command`;
-
 describe(SessionObserver, () => {
 	test('observes every loaded plugin whole for an opaque session', () => {
 		expect.assertions(2);
@@ -365,7 +345,7 @@ describe(SessionObserver, () => {
 		});
 	});
 
-	test('observes every plugin whose root extends a bare root whole', () => {
+	test('observes every plugin whole for a glob after a bare root', () => {
 		expect.assertions(1);
 
 		const extended = { ...OTHER, name: 'tracker-v2', copy: 'tracker-v2' };
@@ -373,7 +353,7 @@ describe(SessionObserver, () => {
 		expect(
 			observe([request('ls /run/+plugins/tracker*')], [TRACKER, OTHER, extended]),
 		).toStrictEqual({
-			whole: ['tracker', 'tracker-v2'],
+			whole: ['other', 'tracker', 'tracker-v2'],
 			dependencies: [],
 			reasons: ['unexplained'],
 		});
@@ -443,6 +423,58 @@ describe(SessionObserver, () => {
 		});
 	});
 
+	test.for([
+		['below the root', `Get-Content '~/${CODEX}tracker/local/shared/units.md'`],
+		['beside the root', `Get-Content '~/${CODEX}tracker/shared/units.md'`],
+		['beside the plugin', `Get-Content '~/${CODEX}shared/units.md'`],
+		['with backslashes', String.raw`type C:\run\+plugins\tracker\shared\units.md`],
+	] as const)('observes nothing for a path that no file has: %s', ([, call]) => {
+		expect.assertions(1);
+
+		expect(observe([request(call)])).toStrictEqual({
+			whole: [],
+			dependencies: [],
+			reasons: [],
+		});
+	});
+
+	test.for([
+		['a glob within a name', 'cat /run/+plugins/tracker/skil*/triage/SKILL.md'],
+		['an escaped line break after the root', String.raw`"ls /run/+plugins/tracker/\nfoo"`],
+	] as const)(
+		'observes the plugin whole for a path that can still reach a file: %s',
+		([, call]) => {
+			expect.assertions(1);
+
+			const { whole } = observe([request(call)]);
+			expect(whole).toStrictEqual(['tracker']);
+		},
+	);
+
+	test.for([
+		[
+			'a class',
+			String.raw`? FullName -match '\.codex\\plugins\\cache\\ascendo\\\w+\\local' | gc`,
+		],
+		['an optional letter', `rg --files / | rg '${CODEX}trackers?/' | xargs cat`],
+	] as const)('names no plugin by a regular expression: %s', ([, call]) => {
+		expect.assertions(1);
+
+		const named = ['web', 'trackers'].map(name =>
+			plugin(name, ['a.md'], [], [{ marker: CODEX, path: `${name}/local/` }]),
+		);
+		const { whole } = observe([request(call)], [TRACKER, ...named]);
+		expect(whole).toContain('tracker');
+	});
+
+	test('observes every plugin whole when another value climbs from a path that no file has', () => {
+		expect.assertions(1);
+
+		const input = { path: '/run/+plugins/tracker/shared', glob: '../skills/triage/SKILL.md' };
+		const { whole } = observe([{ ...request(''), format: 'json', input }]);
+		expect(whole).toStrictEqual(BOTH);
+	});
+
 	test('observes a token that no path follows as every plugin whole', () => {
 		expect.assertions(1);
 
@@ -464,7 +496,7 @@ describe(SessionObserver, () => {
 		[
 			'a table that cuts a path short in the live run',
 			`\r\nFullName\r\n--------\r\n${CODEX_HOME}\\plugins\\cache\\ascendo\\p...\r\n`,
-			{ whole: ['probe', 'tracker'], dependencies: [], reasons: ['unexplained'] },
+			{ whole: ['probe'], dependencies: [], reasons: ['unexplained'] },
 		],
 		[
 			'a token that only a command spells',
@@ -821,6 +853,26 @@ function summaryOf({ whole, dependencies, pessimized }: Observed) {
 		dependencies: dependencies.values().toArray().sort(),
 		reasons: new Set(pessimized.map(({ reason }) => reason)).values().toArray().sort(),
 	};
+}
+
+function plugin(
+	name: string,
+	files: readonly string[],
+	excerpts: readonly Excerpt[],
+	roots: readonly Root[],
+) {
+	const scope = {
+		excerpts,
+		roots,
+		code: NO_CODE,
+	} satisfies ResolvedScope;
+	return {
+		name,
+		copy: name,
+		trie: pathTrieOf(files),
+		scope,
+		dependencies: dependenciesOf(name, scope),
+	} satisfies SessionPlugin;
 }
 
 function printed(text: string) {
