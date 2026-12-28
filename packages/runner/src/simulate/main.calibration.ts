@@ -1,69 +1,55 @@
-/** Runs the planner and Verdicts without a Harness or paid Runs. */
+/** Runs the Scheduler and the Verdicts without a Harness or paid Runs. */
 import { stdout } from 'node:process';
 
+import { VERDICTS, type Verdict } from '@ascendo/reporter';
 import { Command, InvalidArgumentError } from '@commander-js/extra-typings';
 
-import { VERDICTS, wilson, type Verdict } from '#score/index.ts';
+import { wilson } from '#score/index.ts';
 
-import type { Outcome } from './index.ts';
 import { SCENARIOS } from './scenarios.ts';
+import { DEFAULT_LABEL, type Outcome } from './trial.ts';
 
 const BOUND = 0.025;
 /** Keep only the running totals for a series. Memory stays constant as replications increase. */
 class Series {
 	readonly verdicts = new Map<Verdict, number>();
-	readonly stops = new Map<Outcome['reason'], number>();
 	length = 0;
-	finished = 0;
-	errors = 0;
-	estimates = 0;
-	total = 0;
-	excluded = 0;
-	runs = 0;
+	attempts = 0;
 	paid = 0;
 	withoutTrigger?: number;
 
-	add({ verdict, reason, finished, counted, runs, paid, triggered }: Outcome) {
+	add({ decision: { verdict, attempts }, paid, triggers }: Outcome) {
 		++this.length;
-		const verdictCount = this.verdicts.get(verdict.verdict) ?? 0;
-		this.verdicts.set(verdict.verdict, verdictCount + 1);
-		const stopCount = this.stops.get(reason) ?? 0;
-		this.stops.set(reason, stopCount + 1);
-		this.finished += finished;
-		this.errors += finished - counted;
-		this.excluded += verdict.excluded.length;
-		this.runs += runs;
+		const count = this.verdicts.get(verdict) ?? 0;
+		this.verdicts.set(verdict, count + 1);
+		this.attempts += attempts;
 		this.paid += paid;
-		if (typeof verdict.measured !== 'undefined') {
-			this.total += verdict.measured.estimate;
-			++this.estimates;
-		}
-		if (typeof triggered !== 'undefined') {
+		if (typeof triggers !== 'undefined') {
 			this.withoutTrigger ??= 0;
-			this.withoutTrigger += Number(triggered === 0);
+			this.withoutTrigger += Number(triggers === 0);
 		}
 	}
 }
 
-new Command('simulate:calibration')
+await new Command('simulate:calibration')
 	.description(
-		'Run the planner and Verdicts on synthetic Suites. Exit with 1 when a calibration scenario exceeds the 2.5% false-Verdict bound.',
+		'Run the Scheduler and Verdicts on synthetic Suites. Exit with 1 when a calibration scenario exceeds the 2.5% false-Verdict bound.',
 	)
 	.option(
 		'--replications <count>',
 		'The synthetic Suites for each scenario with random outcomes.',
 		parseCount,
-		// At 2.5%, this many Suites measure a rate to about 0.2 percentage points.
-		20_000,
+		// At 2.5%, this many Suites measure a rate to about 0.7 percentage points in a minute.
+		2000,
 	)
-	.action(({ replications }) => {
+	.action(async ({ replications }) => {
 		const random = generator(20_261_202);
 		let failed = false;
-		for (const { name, falseVerdict, sample, deterministic } of SCENARIOS) {
+		for (const { name, falseVerdict, sample } of SCENARIOS) {
 			const series = new Map<string, Series>();
-			const trials = deterministic ? 1 : replications;
-			for (let replication = 0; replication < trials; ++replication) {
-				for (const [label, outcome] of Object.entries(sample(random))) {
+			for (let replication = 0; replication < replications; ++replication) {
+				// oxlint-disable-next-line no-await-in-loop -- the draws share one random sequence
+				for (const [label, outcome] of Object.entries(await sample(random))) {
 					series.getOrInsertComputed(label, () => new Series()).add(outcome);
 				}
 			}
@@ -72,7 +58,7 @@ new Command('simulate:calibration')
 				`${name} [${typeof falseVerdict === 'undefined' ? 'diagnostic' : 'calibration'}]`,
 			];
 			for (const [label, outcomes] of series) {
-				if (label !== 'full') lines.push(`  ${label}`);
+				if (label !== DEFAULT_LABEL) lines.push(`  ${label}`);
 				if (typeof falseVerdict !== 'undefined') {
 					const successes = outcomes.verdicts.get(falseVerdict) ?? 0;
 					const { lower, upper } = wilson({ successes, runs: outcomes.length });
@@ -89,7 +75,7 @@ new Command('simulate:calibration')
 
 		if (failed) process.exitCode = 1;
 	})
-	.parse();
+	.parseAsync();
 
 function parseCount(text: string) {
 	const count = Number(text);
@@ -106,37 +92,18 @@ function generator(seed: number) {
 	};
 }
 
-function summaryOf({
-	length,
-	verdicts,
-	stops,
-	estimates,
-	total,
-	excluded,
-	runs,
-	paid,
-	errors,
-	finished,
-	withoutTrigger,
-}: Series) {
+function summaryOf({ length, verdicts, attempts, paid, withoutTrigger }: Series) {
 	const rates = VERDICTS.map(verdict => {
 		const count = verdicts.get(verdict) ?? 0;
 		return `${verdict} ${percent(count / length)}`;
 	});
-	const reasons = stops
-		.entries()
-		.map(([reason, count]) => `${reason} ${percent(count / length)}`)
-		.toArray();
-	const estimate = estimates > 0 ? (total / estimates).toFixed(3) : 'unavailable';
 	const lines = [
 		`    Verdicts: ${rates.join(', ')}`,
-		`    Mean score difference: ${estimate}, mean excluded Cases: ${(excluded / length).toFixed(2)}`,
-		`    Mean planned Runs per Case per Condition: ${(runs / length).toFixed(2)}, mean new Runs per Suite: ${(paid / length).toFixed(2)}, errored Runs: ${percent(errors / finished)}`,
-		`    Stops: ${reasons.join(', ')}`,
+		`    Mean Attempts of the Verdict: ${(attempts / length).toFixed(2)}, mean new Runs per Suite: ${(paid / length).toFixed(1)}`,
 	];
 	if (typeof withoutTrigger !== 'undefined') {
 		lines.push(
-			`    Suites with no completed Run that reached the Trigger: ${percent(withoutTrigger / length)}`,
+			`    Suites with no Run that used the skill: ${percent(withoutTrigger / length)}`,
 		);
 	}
 	return lines;

@@ -1,0 +1,115 @@
+import { CONDITIONS, type Condition, type Role } from '@ascendo/reporter';
+
+import { schedule, type ScheduledCase } from '#schedule/index.ts';
+import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
+import {
+	judgedCases,
+	pinVerdictOf,
+	verdictWithin,
+	type Decision,
+	type ReadRun,
+} from '#score/index.ts';
+
+export type Random = () => number;
+
+/** What one synthetic Run gives. Null for a Blocked Run. */
+export interface Draw {
+	readonly score: number | null;
+	/** The Store already had it. */
+	readonly reused?: boolean;
+	readonly triggered?: boolean;
+}
+
+interface Trial<Subject> {
+	readonly role: Role;
+	/** What the draws read of each Case. */
+	readonly cases: readonly Subject[];
+	/** Two Cases with the same Root Case share replies. Each Case is one by default. */
+	readonly rootOf?: (subject: Subject, index: number) => string;
+	readonly limit?: number;
+	/** The pinned Plugin mean of a Case. */
+	readonly pinOf?: (subject: Subject, index: number) => number;
+	/** The Attempts start at 1. */
+	readonly draw: (subject: Subject, condition: Condition, attempt: number) => Draw;
+}
+
+export type Outcome = Awaited<ReturnType<typeof runTrial>>;
+
+/** Runs the schedule and the Verdict of a synthetic Role. */
+export async function runTrial<Subject>({
+	role,
+	cases,
+	rootOf = (_, index) => String(index),
+	limit = DEFAULT_MAX_RUNS,
+	pinOf,
+	draw,
+}: Trial<Subject>) {
+	const runs: ReadRun[] = [];
+	const drawn = { baseline: new Map<string, number>(), plugin: new Map<string, number>() };
+	let paid = 0;
+	let triggers: number | undefined;
+	const scheduled = cases.map((subject, index): ScheduledCase => ({
+		id: String(index),
+		root: rootOf(subject, index),
+		role,
+		needsBaseline: false,
+	}));
+	await schedule<ReadRun>({
+		cases: scheduled,
+		limit,
+		async bring(demand) {
+			for (const condition of CONDITIONS) {
+				const known = drawn[condition];
+				for (const [id, count] of demand[condition]) {
+					const subject = cases[Number(id)];
+					if (typeof subject === 'undefined') throw new TypeError(`No Case \`${id}\`.`);
+
+					const before = known.get(id) ?? 0;
+					for (let attempt = before + 1; attempt <= count; ++attempt) {
+						const { score, reused, triggered } = draw(subject, condition, attempt);
+						if (reused !== true) ++paid;
+						if (typeof triggered !== 'undefined') {
+							triggers ??= 0;
+							triggers += Number(triggered);
+						}
+
+						const run = { case: id, condition, attempt };
+						runs.push(
+							score === null
+								? { ...run, status: 'blocked' }
+								: { ...run, status: 'completed', score },
+						);
+					}
+					known.set(id, count);
+				}
+			}
+			return await Promise.resolve(runs);
+		},
+	});
+
+	const members = judgedCases(scheduled, runs);
+	return { decision: decisionOf(), members, paid, triggers };
+
+	function decisionOf() {
+		if (typeof pinOf === 'undefined') return verdictWithin(role, members, limit);
+
+		const pinned = members.map(({ id, root, subject }, index) => {
+			const own = cases[index];
+			if (typeof own === 'undefined') throw new TypeError('A Case has no subject.');
+
+			const mean = pinOf(own, index);
+			return { id, root, role, subject, reference: subject.map(() => mean) };
+		});
+		return pinVerdictOf(role, pinned);
+	}
+}
+
+/** The only series of a scenario needs no name of its own in the output. */
+export const DEFAULT_LABEL = 'default limit';
+
+export interface Scenario {
+	readonly name: string;
+	/** The false Verdict whose rate the calibration check bounds. Omit it for diagnostic scenarios. */
+	readonly falseVerdict?: Decision['verdict'];
+	readonly sample: (random: Random) => Promise<Readonly<Record<string, Outcome>>>;
+}

@@ -1,166 +1,151 @@
 import type { Role } from '@ascendo/reporter';
 
+import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
 import { scoreRun } from '#score/index.ts';
 
 import { CONVERSATIONS } from './conversations.ts';
 import { selectedEdit, successiveEdits } from './edits.ts';
-import { runTrial, type Random, type Scenario } from './index.ts';
+import { DEFAULT_LABEL, runTrial, type Random, type Scenario } from './trial.ts';
 
 interface Rates {
 	readonly baseline: number;
 	readonly plugin: number;
 }
 
+/** A User can raise `maxRuns`. More Attempts must not raise the rate of false Verdicts. */
+const RAISED = 20;
+
+/** 40 Cases that no draw tells apart. */
+const UNIFORM = Array.from({ length: 40 }, () => null);
+
 const PARTIAL_FAIL = [partialScore(0.5, 0.5), partialScore(0.5, 1)] as const;
 const PARTIAL_PASS = [partialScore(1, 0.5), partialScore(1, 1)] as const;
 
 /** The Grader with zeroOnFailure gates every score. Only four pairs can occur. */
 function partialScore(required: number, optional: number) {
-	const { score } = scoreRun([
-		{
+	const { score } = scoreRun(
+		[required, optional].map((value, index) => ({
 			kind: 'check',
-			id: 'required',
-			zeroOnFailure: true,
-			score: required,
-			value: required,
+			id: String(index),
+			zeroOnFailure: index === 0,
+			score: value,
+			value,
 			weight: 1,
 			reused: false,
-		},
-		{
-			kind: 'check',
-			id: 'optional',
-			zeroOnFailure: false,
-			score: optional,
-			value: optional,
-			weight: 1,
-			reused: false,
-		},
-	]);
+		})),
+	);
 	return score;
 }
 
 export const SCENARIOS: readonly Scenario[] = [
 	{
-		name: 'Canary at the margin (Plugin 0.90, Baseline 1.00)',
+		name: 'Canary at the margin (40 Cases, Plugin 0.90, Baseline 1.00)',
 		falseVerdict: 'SUSTAINED',
-		sample: bernoulli('canary', twelve({ baseline: 1, plugin: 0.9 })),
+		sample: bernoulli('canary', same(40, { baseline: 1, plugin: 0.9 })),
 	},
 	{
-		name: 'Canary regression (Plugin 0.85, Baseline 1.00)',
+		name: 'Canary at the margin (12 Cases, Plugin 0.90, Baseline 1.00)',
 		falseVerdict: 'SUSTAINED',
-		sample: bernoulli('canary', twelve({ baseline: 1, plugin: 0.85 })),
+		sample: bernoulli('canary', same(12, { baseline: 1, plugin: 0.9 })),
 	},
 	{
-		name: 'Canary at the margin (2 of 12 Cases drop from 1.00 to 0.40)',
+		name: 'Canary at the margin (4 of 40 Cases always fail with the Plugin)',
 		falseVerdict: 'SUSTAINED',
 		sample: bernoulli('canary', [
-			...twelve({ baseline: 1, plugin: 1 }).slice(2),
-			{ baseline: 1, plugin: 0.4 },
-			{ baseline: 1, plugin: 0.4 },
+			...same(36, { baseline: 1, plugin: 1 }),
+			...same(4, { baseline: 1, plugin: 0 }),
 		]),
 	},
 	{
-		name: 'No Canary effect (both Conditions 1.00)',
-		deterministic: true,
-		sample: bernoulli('canary', twelve({ baseline: 1, plugin: 1 })),
+		name: 'No Canary effect (40 Cases, both Conditions 0.90)',
+		falseVerdict: 'REGRESSED',
+		sample: bernoulli('canary', same(40, { baseline: 0.9, plugin: 0.9 })),
 	},
 	{
-		name: 'No Canary effect (both Conditions 0.97)',
-		sample: bernoulli('canary', twelve({ baseline: 0.97, plugin: 0.97 })),
+		name: 'No Canary effect (40 Cases, both Conditions 0.99)',
+		sample: bernoulli('canary', same(40, { baseline: 0.99, plugin: 0.99 })),
 	},
 	{
-		name: 'No Target effect (Case pass rates from 0.20 to 0.80)',
+		name: 'Canary regression (8 of 40 Cases drop from 1.00 to 0.20)',
+		sample: bernoulli('canary', [
+			...same(32, { baseline: 1, plugin: 1 }),
+			...same(8, { baseline: 1, plugin: 0.2 }),
+		]),
+	},
+	{
+		name: 'No Target effect (20 Cases, pass rates from 0.20 to 0.80)',
 		falseVerdict: 'IMPROVED',
 		sample: bernoulli('target', spread({ low: 0.2, width: 0.6, gain: 0 })),
 	},
 	{
-		name: 'Target improvement (gain of 0.20 on Case Baselines from 0.20 to 0.60)',
-		sample: bernoulli('target', spread({ low: 0.2, width: 0.4, gain: 0.2 })),
+		name: 'No Target effect (20 Cases, pass rates from 0.20 to 0.80)',
+		falseVerdict: 'REGRESSED',
+		sample: bernoulli('target', spread({ low: 0.2, width: 0.6, gain: 0 })),
 	},
 	{
-		name: 'Sparse regression (one of 18 Canaries always fails with the Plugin, mean loss 0.056)',
-		deterministic: true,
-		sample: bernoulli('canary', [
-			{ baseline: 1, plugin: 0 },
-			...Array.from({ length: 17 }, () => ({ baseline: 1, plugin: 1 })),
-		]),
+		name: 'Target improvement (20 Cases, gain of 0.40 on Baselines from 0.10 to 0.40)',
+		sample: bernoulli('target', spread({ low: 0.1, width: 0.3, gain: 0.4 })),
 	},
 	{
-		name: 'Rare Trigger (one of 18 Canaries reaches the failing Excerpt on 10% of its Plugin Runs)',
-		sample: random => ({
-			full: runTrial({
+		name: 'Rare Trigger (one of 40 Canaries uses the failing skill in 10% of its Plugin Runs)',
+		sample: async random => ({
+			[DEFAULT_LABEL]: await runTrial({
 				role: 'canary',
-				cases: Array.from({ length: 18 }, (_, index) => ({ exposed: index === 0 })),
+				cases: Array.from({ length: 40 }, (_, index) => ({ exposed: index === 0 })),
 				draw({ exposed }, condition) {
-					if (condition === 'baseline') return { status: 'completed', score: 1 };
+					if (condition === 'baseline') return { score: 1 };
 
 					const triggered = exposed && random() < 0.1;
-					return { status: 'completed', score: triggered ? 0 : 1, triggered };
+					return { score: triggered ? 0 : 1, triggered };
 				},
 			}),
 		}),
 	},
 	{
-		name: 'Successive skill body edits (18 Canaries, 12% Trigger exposure, mean loss 0.12)',
+		name: 'Successive skill edits (40 Canaries, 12% of the Runs use the skill, it then fails)',
 		sample: successiveEdits,
 	},
 	{
-		name: 'Unequal counts against a perfect Pin (10 pinned Runs per Case, mean loss 0.10)',
-		falseVerdict: 'SUSTAINED',
-		sample: random => ({
-			full: runTrial({
-				role: 'canary',
-				cases: Array.from({ length: 18 }),
-				pin: { total: 10, runs: 10 },
-				draw: (_, condition) => ({
-					status: 'completed',
-					score: condition === 'baseline' || random() < 0.9 ? 1 : 0,
+		name: 'Unchanged Plugin against a Pin (40 Canaries at 0.95, one pinned Attempt)',
+		falseVerdict: 'REGRESSED',
+		async sample(random) {
+			const pinned = UNIFORM.map(() => (random() < 0.95 ? 1 : 0));
+			return {
+				[DEFAULT_LABEL]: await runTrial({
+					role: 'canary',
+					cases: pinned,
+					pinOf: own => own,
+					draw: () => ({ score: random() < 0.95 ? 1 : 0 }),
 				}),
+			};
+		},
+	},
+	{
+		name: 'Loss at the margin against a perfect Pin (40 Canaries at 0.90)',
+		falseVerdict: 'SUSTAINED',
+		sample: async random => ({
+			[DEFAULT_LABEL]: await runTrial({
+				role: 'canary',
+				cases: UNIFORM,
+				pinOf: () => 1,
+				draw: () => ({ score: random() < 0.9 ? 1 : 0 }),
 			}),
 		}),
 	},
 	{
 		name: 'Partial credit with a Grader with zeroOnFailure (mean scores 0.875 and 0.775 at the Canary margin)',
 		falseVerdict: 'SUSTAINED',
-		sample: random => ({
-			full: runTrial({
+		sample: async random => ({
+			[DEFAULT_LABEL]: await runTrial({
 				role: 'canary',
-				cases: Array.from({ length: 18 }),
+				cases: UNIFORM,
 				draw(_, condition) {
 					const pair =
 						condition === 'plugin' && random() < 0.1 / 0.875
 							? PARTIAL_FAIL
 							: PARTIAL_PASS;
-					const score = pair[random() < 0.5 ? 0 : 1];
-					return { status: 'completed', score };
+					return { score: pair[random() < 0.5 ? 0 : 1] };
 				},
-			}),
-		}),
-	},
-	{
-		name: 'Independent errors (no Target effect, 20% of Runs error in each Condition)',
-		falseVerdict: 'IMPROVED',
-		sample: random => ({
-			full: runTrial({
-				role: 'target',
-				cases: Array.from({ length: 12 }),
-				draw: () => ({
-					status: random() < 0.2 ? 'errored' : 'completed',
-					score: random() < 0.5 ? 1 : 0,
-				}),
-			}),
-		}),
-	},
-	{
-		name: 'Selective errors (15% of Plugin Runs error with score 0, other Runs score 1)',
-		sample: random => ({
-			full: runTrial({
-				role: 'canary',
-				cases: Array.from({ length: 18 }),
-				draw: (_, condition) =>
-					condition === 'plugin' && random() < 0.15
-						? { status: 'errored', score: 0 }
-						: { status: 'completed', score: 1 },
 			}),
 		}),
 	},
@@ -172,26 +157,31 @@ export const SCENARIOS: readonly Scenario[] = [
 ];
 
 function bernoulli(role: Role, rates: readonly Rates[]) {
-	return (random: Random) => ({
-		full: runTrial({
-			role,
-			cases: rates,
-			draw: (own, condition) => ({
-				status: 'completed',
-				score: random() < own[condition] ? 1 : 0,
-			}),
-		}),
-	});
+	return async (random: Random) => {
+		return {
+			[DEFAULT_LABEL]: await trial(DEFAULT_MAX_RUNS),
+			[`maxRuns: ${RAISED}`]: await trial(RAISED),
+		};
+
+		async function trial(limit: number) {
+			return await runTrial({
+				role,
+				cases: rates,
+				limit,
+				draw: (own, condition) => ({ score: random() < own[condition] ? 1 : 0 }),
+			});
+		}
+	};
 }
 
-function twelve(rates: Rates) {
-	return Array.from({ length: 12 }, () => rates);
+function same(count: number, rates: Rates) {
+	return Array.from({ length: count }, () => rates);
 }
 
-/** 12 Cases with evenly spaced Baseline pass rates. */
+/** 20 Cases with evenly spaced Baseline pass rates. */
 function spread({ low, width, gain }: Spread) {
-	return Array.from({ length: 12 }, (_, index) => {
-		const baseline = low + (width * index) / 11;
+	return Array.from({ length: 20 }, (_, index) => {
+		const baseline = low + (width * index) / 19;
 		return { baseline, plugin: baseline + gain } satisfies Rates;
 	});
 }
