@@ -439,14 +439,17 @@ test('counts the owned tokens, names the sender, and keeps the phase of a messag
 	};
 	expect(threads[0]).toStrictEqual({
 		id: 'root',
-		usage: {
-			large: {
-				inputTokens: 2,
-				outputTokens: 4,
-				cacheReadInputTokens: 12,
-				cacheCreationInputTokens: 6,
-			},
-		},
+		usage: new Map([
+			[
+				'large',
+				{
+					inputTokens: 2,
+					outputTokens: 4,
+					cacheReadInputTokens: 12,
+					cacheCreationInputTokens: 6,
+				},
+			],
+		]),
 		replies: [reply, reply],
 		effort: 'high',
 		reasoningTokens: 2,

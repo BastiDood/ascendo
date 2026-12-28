@@ -97,5 +97,5 @@ export class TurnRecord {
  * session also counts what the messages before it spent, which the Runner subtracts.
  */
 function totalsOf(model: string, usage: Usage) {
-	return { usage: { [model]: tokensOf(usage) } } satisfies Totals;
+	return { usage: new Map([[model, tokensOf(usage)]]) } satisfies Totals;
 }

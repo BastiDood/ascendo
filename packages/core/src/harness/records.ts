@@ -21,7 +21,8 @@ export interface Thread {
 	readonly effort?: string;
 	readonly task?: string;
 	readonly model?: string;
-	readonly usage?: Readonly<Record<string, TokenUsage>>;
+	/** By model. */
+	readonly usage?: ReadonlyMap<string, TokenUsage>;
 	readonly reasoningTokens?: number;
 	readonly replies?: readonly Reply[];
 	readonly periods?: readonly Period[];

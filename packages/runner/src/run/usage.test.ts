@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import type { TokenUsage } from '#session/index.ts';
+
 import { Meter } from './usage.ts';
 
 describe(Meter, () => {
@@ -7,8 +9,8 @@ describe(Meter, () => {
 		expect.assertions(1);
 
 		const meter = new Meter();
-		meter.add({ costUsd: 0.5, usage: { opus: tokens(10), haiku: tokens(2) } });
-		meter.add({ costUsd: 0.25, usage: { opus: tokens(1) } });
+		meter.add({ costUsd: 0.5, usage: usageOf({ opus: tokens(10), haiku: tokens(2) }) });
+		meter.add({ costUsd: 0.25, usage: usageOf({ opus: tokens(1) }) });
 
 		expect(meter.totals).toStrictEqual({
 			inputTokens: 13,
@@ -23,9 +25,9 @@ describe(Meter, () => {
 		expect.assertions(1);
 
 		const meter = new Meter();
-		const report = meter.start({ usage: { opus: tokens(10) } });
-		report({ usage: { opus: tokens(15) } });
-		report({ usage: { opus: tokens(18) } });
+		const report = meter.start({ usage: usageOf({ opus: tokens(10) }) });
+		report({ usage: usageOf({ opus: tokens(15) }) });
+		report({ usage: usageOf({ opus: tokens(18) }) });
 		expect(meter.totals).toMatchObject({ inputTokens: 8 });
 	});
 
@@ -33,11 +35,15 @@ describe(Meter, () => {
 		expect.assertions(1);
 
 		const meter = new Meter();
-		meter.add({ costUsd: 0.5, usage: { opus: tokens(1) } });
-		meter.add({ usage: { gpt: tokens(1) } });
+		meter.add({ costUsd: 0.5, usage: usageOf({ opus: tokens(1) }) });
+		meter.add({ usage: usageOf({ gpt: tokens(1) }) });
 		expect(meter.totals).not.toHaveProperty('costUsd');
 	});
 });
+
+function usageOf(usage: Record<string, TokenUsage>) {
+	return new Map(Object.entries(usage));
+}
 
 function tokens(input: number) {
 	return {

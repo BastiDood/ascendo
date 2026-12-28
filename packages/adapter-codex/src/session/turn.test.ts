@@ -22,14 +22,17 @@ describe(TurnRecord, () => {
 		});
 		record.observe({ type: 'turn.completed', usage: USAGE });
 		const totals = {
-			usage: {
-				'gpt-6-luna': {
-					inputTokens: 100,
-					outputTokens: 50,
-					cacheReadInputTokens: 600,
-					cacheCreationInputTokens: 300,
-				},
-			},
+			usage: new Map([
+				[
+					'gpt-6-luna',
+					{
+						inputTokens: 100,
+						outputTokens: 50,
+						cacheReadInputTokens: 600,
+						cacheCreationInputTokens: 300,
+					},
+				],
+			]),
 		};
 
 		expect(reported).toStrictEqual([totals]);

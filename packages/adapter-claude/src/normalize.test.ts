@@ -295,14 +295,17 @@ test('reads the tokens and the phase of a reply from its last line in the histor
 	expect(threads).toStrictEqual([
 		{
 			id: 'root',
-			usage: {
-				large: {
-					inputTokens: 1,
-					outputTokens: 5,
-					cacheReadInputTokens: 0,
-					cacheCreationInputTokens: 0,
-				},
-			},
+			usage: new Map([
+				[
+					'large',
+					{
+						inputTokens: 1,
+						outputTokens: 5,
+						cacheReadInputTokens: 0,
+						cacheCreationInputTokens: 0,
+					},
+				],
+			]),
 			replies: [
 				{
 					id: 'reply',

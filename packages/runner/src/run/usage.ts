@@ -43,7 +43,7 @@ export class Meter {
 			outputTokens,
 			cacheReadInputTokens,
 			cacheCreationInputTokens,
-		} of Object.values(usage)) {
+		} of usage.values()) {
 			this.#inputTokens += inputTokens;
 			this.#outputTokens += outputTokens;
 			this.#cacheReadInputTokens += cacheReadInputTokens;

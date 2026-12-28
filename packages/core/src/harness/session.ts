@@ -35,5 +35,5 @@ export type Totals = z.infer<typeof Totals>;
 /** What a session reports in total: the tokens of each model and its cost when the harness prices it. */
 export const Totals = z.strictObject({
 	costUsd: z.number().exactOptional(),
-	usage: z.record(z.string(), TokenUsage),
+	usage: z.map(z.string(), TokenUsage),
 });

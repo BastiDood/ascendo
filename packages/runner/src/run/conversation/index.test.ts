@@ -39,7 +39,7 @@ const RESUME = new ResumeData('resume', {
 	version: '1',
 	id: 'thread',
 	places: [],
-	carried: { usage: {} },
+	carried: { usage: new Map<string, never>() },
 });
 
 describe(Conversation, () => {

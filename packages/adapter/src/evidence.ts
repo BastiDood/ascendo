@@ -148,10 +148,9 @@ export function readPath(path: string, cwd?: string) {
 	return posix.normalize(target);
 }
 
-type ModelUsage = Readonly<Record<string, TokenUsage>>;
-
 /** A thread that still collects its replies and its periods. */
-export interface ThreadDraft extends Except<Writable<Thread>, 'replies' | 'periods'> {
+export interface ThreadDraft extends Except<Writable<Thread>, 'usage' | 'replies' | 'periods'> {
+	usage?: Map<string, TokenUsage>;
 	replies?: Reply[];
 	periods?: Writable<Period>[];
 }
@@ -199,7 +198,8 @@ export function countReply(
 	reply: Reply,
 ) {
 	const { model, usage, reasoningTokens, effort } = reply;
-	thread.usage = addUsage(thread.usage ?? {}, model, usage);
+	thread.usage ??= new Map<string, TokenUsage>();
+	addUsage(thread.usage, model, usage);
 	thread.replies ??= [];
 	thread.replies.push(reply);
 	if (typeof effort === 'string') thread.effort = effort;
@@ -209,12 +209,9 @@ export function countReply(
 	}
 }
 
-export function addUsage(usage: ModelUsage, model: string, tokens: TokenUsage) {
-	const { [model]: known } = usage;
-	return {
-		...usage,
-		[model]: typeof known === 'undefined' ? tokens : sumOf(known, tokens),
-	} satisfies ModelUsage;
+export function addUsage(usage: Map<string, TokenUsage>, model: string, tokens: TokenUsage) {
+	const known = usage.get(model);
+	usage.set(model, typeof known === 'undefined' ? tokens : sumOf(known, tokens));
 }
 
 function sumOf(

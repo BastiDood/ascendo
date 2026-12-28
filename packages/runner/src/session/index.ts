@@ -45,23 +45,21 @@ export function describeSession(
 	if (typeof reported === 'undefined') return description;
 
 	const own = ownTotals(reported, carried);
+	const { usage, ...cost } =
+		typeof delegated === 'undefined' ? own : withDelegated(own, delegated);
 	return {
 		...description,
-		...(typeof delegated === 'undefined' ? own : withDelegated(own, delegated)),
+		...cost,
+		usage: Object.fromEntries(usage),
 	} satisfies SessionDescription;
 }
 
 /** Some harnesses report the totals of the main thread only. */
 export function withDelegated(own: Totals, { usage: delegated }: Totals) {
-	let { usage } = own;
-	for (const [model, tokens] of Object.entries(delegated)) {
-		usage = addUsage(usage, model, tokens);
-	}
+	const usage = new Map(own.usage);
+	for (const [model, tokens] of delegated) addUsage(usage, model, tokens);
 	return { ...own, usage } satisfies Totals;
 }
-
-/** The tokens that one model spent in a session. */
-type ModelUsage = readonly [model: string, tokens: TokenUsage];
 
 /**
  * A resumed or forked session continues from the totals that its transcript saved, so that its own
@@ -71,11 +69,12 @@ type ModelUsage = readonly [model: string, tokens: TokenUsage];
 export function ownTotals(reported: Totals, carried?: Totals) {
 	if (typeof carried === 'undefined') return reported;
 
-	const usage = Object.entries(reported.usage).reduce<ModelUsage[]>((spends, [model, tokens]) => {
-		const before = carried.usage[model];
+	const own = new Map<string, TokenUsage>();
+	for (const [model, tokens] of reported.usage) {
+		const before = carried.usage.get(model);
 		if (typeof before === 'undefined') {
-			spends.push([model, tokens]);
-			return spends;
+			own.set(model, tokens);
+			continue;
 		}
 
 		const spent = {
@@ -85,10 +84,8 @@ export function ownTotals(reported: Totals, carried?: Totals) {
 			cacheCreationInputTokens:
 				tokens.cacheCreationInputTokens - before.cacheCreationInputTokens,
 		};
-		if (Object.values(spent).some(count => count !== 0)) spends.push([model, spent]);
-		return spends;
-	}, []);
-	const own = Object.fromEntries(usage);
+		if (Object.values(spent).some(count => count !== 0)) own.set(model, spent);
+	}
 	return typeof reported.costUsd === 'undefined' || typeof carried.costUsd === 'undefined'
 		? ({ usage: own } satisfies Totals)
 		: ({ costUsd: reported.costUsd - carried.costUsd, usage: own } satisfies Totals);

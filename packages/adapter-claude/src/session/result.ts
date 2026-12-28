@@ -4,25 +4,24 @@ import type {
 	SDKResultSuccess,
 	SDKSystemMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/harness';
+import type { HarnessDescription, RateLimit, TokenUsage, Totals } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 /** The cost and the tokens of the result, which also cover what a resumed transcript carried. */
 export function reportedTotals({ total_cost_usd: costUsd, modelUsage }: SDKResultMessage) {
-	return {
-		costUsd,
-		usage: Object.fromEntries(
-			Object.entries(modelUsage).map(
-				([
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				]) => [
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				],
-			),
-		),
-	} satisfies Totals;
+	const usage = new Map<string, TokenUsage>();
+	for (const [
+		model,
+		{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
+	] of Object.entries(modelUsage)) {
+		usage.set(model, {
+			inputTokens,
+			outputTokens,
+			cacheReadInputTokens,
+			cacheCreationInputTokens,
+		});
+	}
+	return { costUsd, usage } satisfies Totals;
 }
 
 export function rateLimitOf({ rateLimitType, resetsAt }: SDKRateLimitInfo) {

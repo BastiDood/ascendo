@@ -1,6 +1,7 @@
 import { link, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { dictionary } from '@ascendo/adapter/dictionary';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { ContinuedHistory, ResumableHistory } from '@ascendo/core/harness';
 import { z } from 'zod';
@@ -35,7 +36,10 @@ const Meta = z.strictObject({
 	/** The directories of each session that wrote a part of the history, the latest first. */
 	places: z.array(z.strictObject({ cwd: z.string(), state: z.string() })),
 	/** What the session reported. The next one reports it again. */
-	carried: Totals,
+	carried: z.strictObject({
+		...Totals.shape,
+		usage: dictionary(Totals.shape.usage.valueType),
+	}),
 });
 
 /**
@@ -103,8 +107,8 @@ export async function writeResume(
 			...context,
 			id,
 			places,
-			carried,
-		} satisfies ResumeMeta),
+			carried: { ...carried, usage: Object.fromEntries(carried.usage) },
+		} satisfies z.input<typeof Meta>),
 		// One file on disk. It stays when `asc clean` deletes the raw logs.
 		link(file, join(directory, HISTORY)),
 		copyTree(workspace, join(directory, WORKSPACE)),

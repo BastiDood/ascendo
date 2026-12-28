@@ -517,7 +517,7 @@ interface AgentFacts extends Pick<AgentInfo, 'horizons'> {
 }
 
 function agentOf(
-	{ parentToolUseId, agent: kindOfAgent, ...thread }: Thread,
+	{ parentToolUseId, agent: kindOfAgent, usage, ...thread }: Thread,
 	{ status, invoked, horizons }: AgentFacts,
 ) {
 	const skills: SkillRun[] = [];
@@ -530,5 +530,6 @@ function agentOf(
 	if (typeof kindOfAgent !== 'undefined') agent.name = kindOfAgent;
 	if (typeof parentToolUseId !== 'undefined') agent.startedBy = parentToolUseId;
 	if (typeof status !== 'undefined') agent.status = status;
+	if (typeof usage !== 'undefined') agent.usage = Object.fromEntries(usage);
 	return agent satisfies AgentInfo;
 }

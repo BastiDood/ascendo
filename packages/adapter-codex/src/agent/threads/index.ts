@@ -46,7 +46,7 @@ export class RolloutLineError extends Error {
 
 /** What the owned lines of a rollout tell besides its skills. */
 interface RolloutFacts {
-	readonly usage: Readonly<Record<string, TokenUsage>>;
+	readonly usage: Map<string, TokenUsage>;
 	readonly firstTokenMs?: number;
 	readonly contextWindow?: number;
 }
@@ -67,7 +67,7 @@ export async function readThreads({ rollouts, restored, main, places }: Finished
 	const invoked: Invoked[] = [];
 	let timing: Except<RolloutFacts, 'usage'> = {};
 	// The SDK reports only the tokens of the main thread.
-	let delegated: RolloutFacts['usage'] = {};
+	const delegated = new Map<string, TokenUsage>();
 	for (const rollout of rollouts) {
 		// oxlint-disable-next-line no-await-in-loop -- one thread at a time keeps the order of the runs
 		const log = await openRollout(rollout, main, restored);
@@ -82,9 +82,7 @@ export async function readThreads({ rollouts, restored, main, places }: Finished
 			timing = own;
 			continue;
 		}
-		for (const [model, tokens] of Object.entries(usage)) {
-			delegated = addUsage(delegated, model, tokens);
-		}
+		for (const [model, tokens] of usage) addUsage(delegated, model, tokens);
 	}
 
 	return { histories, invoked, timing, delegated };
@@ -170,7 +168,7 @@ export async function readRollout(
 	skills: SkillRuns,
 	{ name, boundary: { inherited }, entries }: RolloutLog,
 ) {
-	const facts: Writable<RolloutFacts> = { usage: {} };
+	const facts: Writable<RolloutFacts> = { usage: new Map<string, TokenUsage>() };
 
 	// No line of a rollout with an unknown boundary can establish new activity.
 	if (typeof inherited === 'undefined') return facts;
@@ -220,7 +218,7 @@ function recordFacts(facts: Writable<RolloutFacts>, line: RolloutLine) {
 	const fact = decodeFacts(line);
 	if (fact === null) return;
 	if (fact.kind === 'spent') {
-		facts.usage = addUsage(facts.usage, fact.model, tokensOf(fact.usage));
+		addUsage(facts.usage, fact.model, tokensOf(fact.usage));
 		return;
 	}
 
