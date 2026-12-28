@@ -5,6 +5,7 @@ import {
 	messageFacts,
 	requestsFor,
 	Resolver,
+	reusableAttempts,
 	wantedRuns,
 	type Attempt,
 	type ConversationFacts,
@@ -76,6 +77,7 @@ export class StoredConversation {
 		const resumable = new Map<string, boolean>();
 		const facts = {
 			messages,
+			attempts: reusableAttempts(messages, planned.digests),
 			digests: planned.digests,
 			gates,
 			resumable,

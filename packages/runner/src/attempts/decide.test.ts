@@ -1,7 +1,7 @@
 import type { NonEmptyTuple, Writable } from 'type-fest';
 import { assert, describe, expect, test } from 'vitest';
 
-import { decide, endOf } from './decide.ts';
+import { decide, endOf, reusableAttempts } from './decide.ts';
 import {
 	caseFacts,
 	type BlockedFacts,
@@ -154,15 +154,14 @@ describe(decide, () => {
 
 	test('an errored Session keeps its slot in the Invocation that ran it and is sent again later', () => {
 		expect.assertions(2);
-		const facts = factsOf(
-			[
-				message(['gate'], reply('a1')),
-				message(['last'], reply('b1', { after: 'a1', completed: false })),
-			],
-			{ gates: gates('open', 'a1'), resumable: resumable(true, 'a1') },
-		);
-		expect(attemptsOf({ ...facts, own: new Set(['b1']) }, 1)).toStrictEqual(['a1>b1']);
-		expect(attemptsOf(facts, 1)).toStrictEqual(['a1']);
+		const messages = [
+			message(['gate'], reply('a1')),
+			message(['last'], reply('b1', { after: 'a1', completed: false })),
+		];
+		const known = { gates: gates('open', 'a1'), resumable: resumable(true, 'a1') };
+		const own = factsOf(messages, { ...known, own: new Set(['b1']) });
+		expect(attemptsOf(own, 1)).toStrictEqual(['a1>b1']);
+		expect(attemptsOf(factsOf(messages, known), 1)).toStrictEqual(['a1']);
 	});
 
 	test('an Attempt without a score that this machine can compute counts only when a Grader ended it before', () => {
@@ -349,9 +348,12 @@ function factsOf(
 		const { path: before } = messages.at(-1) ?? { path: [0] as const };
 		messages.push({ ...next, path: path ?? [...before, messages.length] });
 	}
+
+	const digests = known.digests ?? new Map(Object.entries(CURRENT));
 	return {
 		messages,
-		digests: new Map(Object.entries(CURRENT)),
+		attempts: reusableAttempts(messages, digests, known.own),
+		digests,
 		gates: new Map<string, Gate>(),
 		resumable: new Map<string, boolean>(),
 		own: new Set<string>(),

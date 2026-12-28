@@ -66,7 +66,6 @@ export function decide<
 	facts: ConversationFacts<Reply>,
 	requests: readonly Wanted[],
 ): Question<Reply, Wanted> | Decided<Reply, Wanted> {
-	const stored = reusableAttempts(facts.messages, facts.digests, facts.own);
 	const resume = new Set<Reply>();
 	const follow: CaseReplies<Reply>[] = [];
 	const reuse = new Map<number, Reuse>();
@@ -75,7 +74,7 @@ export function decide<
 		const views = cases.map(index => [index, caseFacts(facts, index)] as const);
 		const ignored = new Map<number, Set<IgnoredReason>>();
 		const counted: Attempt<Reply>[] = [];
-		for (const attempt of stored) {
+		for (const attempt of facts.attempts) {
 			// Nobody pays for a Grader of an Attempt that no Verdict reads.
 			if (counted.length === attempts) break;
 

@@ -8,7 +8,7 @@ import {
 	type StoredChain,
 } from '#reuse/index.ts';
 
-import type { LinkedSession, Replies } from './link.ts';
+import type { Attempt, LinkedSession, Replies } from './link.ts';
 
 /** What the decision reads of a stored Session: its record and the names of its scores. */
 export interface ReplyFacts extends ReusableSession, LinkedSession {
@@ -95,6 +95,8 @@ interface PlannedFacts extends Pick<MessageFacts<ReplyFacts>, 'path'> {
 export interface ConversationFacts<Reply extends ReplyFacts> extends KnownFacts {
 	/** Each message comes after the one that it follows. */
 	readonly messages: Readonly<NonEmptyTuple<MessageFacts<Reply>>>;
+	/** The stored Attempts whose replies hold. Only a new Session changes them. */
+	readonly attempts: readonly Attempt<Reply>[];
 }
 
 /** One message on the way to that of a Case with the scores that the Case needs of its reply. */

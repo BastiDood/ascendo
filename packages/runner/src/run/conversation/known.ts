@@ -1,6 +1,11 @@
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
-import { messageFacts, type ConversationFacts, type Gate } from '#attempts/index.ts';
+import {
+	messageFacts,
+	reusableAttempts,
+	type ConversationFacts,
+	type Gate,
+} from '#attempts/index.ts';
 import type { MessageScores } from '#grading/index.ts';
 import type { StoredMessage, StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
@@ -25,6 +30,8 @@ export class KnownReplies {
 	readonly #known: Known;
 	/** One entry per message. A decision reads them often. The scan for deleted files is slow. */
 	#messages: Facts['messages'];
+	/** The Attempts that the messages link. The empty Store has none. */
+	#attempts: Facts['attempts'] = [];
 
 	constructor(known: Known) {
 		this.own = this.#own;
@@ -34,7 +41,7 @@ export class KnownReplies {
 
 	/** Everything that the Store holds. It has the Sessions of this Invocation too. */
 	replace(stored: readonly StoredMessage[]) {
-		this.#messages = this.#factsOf(stored);
+		this.#hold(this.#factsOf(stored));
 	}
 
 	/** The next decision counts the Session. */
@@ -50,18 +57,24 @@ export class KnownReplies {
 			chain: { sessions: [...sessions, reply], reached, broken },
 		};
 		this.#own.add(reply.id);
-		this.#messages = messages;
+		this.#hold(messages);
 	}
 
 	get facts() {
 		const { planned, gates, resumable } = this.#known;
 		return {
 			messages: this.#messages,
+			attempts: this.#attempts,
 			digests: planned.digests,
 			gates,
 			resumable,
 			own: this.#own,
 		} satisfies Facts;
+	}
+
+	#hold(messages: Facts['messages']) {
+		this.#messages = messages;
+		this.#attempts = reusableAttempts(messages, this.#known.planned.digests, this.#own);
 	}
 
 	#factsOf(stored: readonly StoredMessage[]): Facts['messages'] {
