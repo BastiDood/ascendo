@@ -13,7 +13,7 @@ describe('steps', () => {
 		expect.assertions(1);
 
 		const { transcript } = build([
-			asked('main', 'read', 1),
+			{ ...asked('main', 'read', 1), relays: true },
 			{ ...returned('main', 'read', 2), success: true },
 		]);
 		expect(transcript).toStrictEqual([

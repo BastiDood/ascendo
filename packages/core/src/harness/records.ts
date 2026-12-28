@@ -74,6 +74,11 @@ interface RequestIdentity extends RecordBase {
 	 * where the harness tells it.
 	 */
 	readonly sends?: true;
+	/**
+	 * The call only runs other calls. Each of them has a record of its own unless the outcome of the agent is
+	 * `unrecorded`. What the input says about a path then matters only in those records.
+	 */
+	readonly relays?: true;
 }
 
 interface JsonRequest extends RequestIdentity, JsonInput {}

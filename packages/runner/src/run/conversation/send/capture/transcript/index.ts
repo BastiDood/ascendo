@@ -191,7 +191,7 @@ export class TranscriptBuilder {
 		return { transcript, causality };
 	}
 
-	#request({ kind: _, threadId, toolUseId: id, sends, ...request }: ToolRequest) {
+	#request({ kind: _, relays: __, threadId, toolUseId: id, sends, ...request }: ToolRequest) {
 		const { messageId, timestamp, ...asked } = request;
 		const step: ToolDraft = {
 			...baseOf({ threadId, messageId }),

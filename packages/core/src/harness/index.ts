@@ -146,6 +146,8 @@ export interface AgentOutcome {
 	readonly lostReasoning?: boolean;
 	/** The session named a skill or an agent that the adapter could not map. It can be any of a loaded plugin. */
 	readonly unmapped?: true;
+	/** A call ran that no record holds, such as a command that never ended. */
+	readonly unrecorded?: true;
 }
 
 /**

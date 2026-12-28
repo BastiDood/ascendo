@@ -11,6 +11,8 @@ export interface TurnResult {
 	readonly threadId?: string;
 	/** Absent when the turn never completed. */
 	readonly totals?: Totals;
+	/** A command started and never ended. No rollout tells what it was. */
+	readonly unfinished: boolean;
 }
 
 /** What the events of one turn reported, observed one event at a time. */
@@ -19,6 +21,8 @@ export class TurnRecord {
 	readonly #onTotals: (totals: Totals) => void;
 	readonly #items: ThreadItem[] = [];
 	readonly #errors: string[] = [];
+	/** The IDs of the commands that run. */
+	readonly #running = new Set<string>();
 	#totals: Totals | undefined;
 
 	/** `onTotals` receives the totals as soon as the turn completes. */
@@ -31,6 +35,10 @@ export class TurnRecord {
 		switch (event.type) {
 			case 'item.completed':
 				this.#items.push(event.item);
+				this.#running.delete(event.item.id);
+				break;
+			case 'item.started':
+				if (event.item.type === 'command_execution') this.#running.add(event.item.id);
 				break;
 			case 'turn.completed': {
 				const totals = totalsOf(this.#model, event.usage);
@@ -46,7 +54,6 @@ export class TurnRecord {
 				break;
 			case 'thread.started':
 			case 'turn.started':
-			case 'item.started':
 			case 'item.updated':
 				break;
 		}
@@ -69,7 +76,11 @@ export class TurnRecord {
 			durationMs,
 			errors: this.#failures(),
 		};
-		const result: Writable<TurnResult> = { items: this.#items, session };
+		const result: Writable<TurnResult> = {
+			items: this.#items,
+			session,
+			unfinished: this.#running.size > 0,
+		};
 		if (threadId !== null) result.threadId = threadId;
 		if (typeof totals !== 'undefined') result.totals = totals;
 		return result;

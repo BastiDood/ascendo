@@ -30,6 +30,8 @@ import { z } from 'zod';
 import { decode, hasKind, type Operation, type Response, type CodexEntry } from '#entries.ts';
 import { tokensOf } from '#tokens.ts';
 
+import { isRecorded } from './script.ts';
+
 interface RolloutEntries {
 	readonly id: string;
 	readonly inherited: number | undefined;
@@ -70,11 +72,12 @@ export async function codexActivity(
 		if (typeof inherited === 'undefined') continue;
 
 		// Only a request names the file whose image its output returns.
-		const files = {
+		const context = {
 			blobs,
 			viewed: new Map<string, string>(),
 			written: new Map<string, string>(),
 			senders: index.paths,
+			isMain: id === main,
 		};
 		const reply = new OpenReply(sink);
 		const thread = index.threads.getOrInsert(id, { id });
@@ -84,7 +87,7 @@ export async function codexActivity(
 			const at = ordinal++;
 			if (at < inherited) continue;
 			recordRow(thread, row);
-			for (const record of rolloutRecords(id, row, files)) {
+			for (const record of rolloutRecords(id, row, context)) {
 				if (record.kind === 'thread' && record.phase === 'started') {
 					index.recordSpawn(id, record);
 				}
@@ -273,7 +276,7 @@ function recordTurn(
 	}
 }
 
-function* rolloutRecords(id: string, row: CodexEntry, files: ViewedFiles) {
+function* rolloutRecords(id: string, row: CodexEntry, context: ThreadContext) {
 	switch (row.kind) {
 		case 'unknown':
 		case 'session_meta':
@@ -292,8 +295,8 @@ function* rolloutRecords(id: string, row: CodexEntry, files: ViewedFiles) {
 	};
 
 	yield* row.kind === 'response_item'
-		? responseRecords(source, row.item, files)
-		: operationRecords(source, row, files);
+		? responseRecords(source, row.item, context)
+		: operationRecords(source, row, context);
 }
 
 interface RecordSource extends Pick<SessionRecord, 'timestamp'> {
@@ -311,7 +314,7 @@ function* operationRecords(
 		event: { started_at_ms: startedAt, completed_at_ms: endedAt },
 		item,
 	}: Pick<CompletedEntry, 'event' | 'item'>,
-	{ blobs, written }: Pick<ViewedFiles, 'blobs' | 'written'>,
+	{ blobs, written }: Pick<ThreadContext, 'blobs' | 'written'>,
 ) {
 	const timed = {
 		...source,
@@ -374,7 +377,10 @@ function* operationRecords(
 			};
 			const output = operationOutput(item, blobs);
 			if (output.length > 0) completion.output = output;
-			if (item.type === 'CommandExecution' && isCut(item.aggregated_output ?? '')) {
+			if (
+				item.type === 'CommandExecution' &&
+				(isCut(item.aggregated_output ?? '') || isRedacted(item))
+			) {
 				completion.truncated = true;
 			}
 			if (typeof item.status === 'string') {
@@ -431,6 +437,11 @@ function filePathOf(url: string) {
 	return path.charAt(2) === ':' || path.charAt(1) === '{' ? path.slice(1) : path;
 }
 
+interface ShellType {
+	readonly type: 'CommandExecution';
+}
+type ShellOperation = Extract<Operation, ShellType>;
+
 interface ToolOperation {
 	readonly type: 'McpToolCall' | 'CommandExecution' | 'FileChange';
 }
@@ -483,6 +494,11 @@ function isCut(output: string) {
 	return Buffer.byteLength(output) >= KEPT_BYTES - LOST_BYTES;
 }
 
+/** Codex hides what looks like a secret in the record of a command that the sandbox seems to have denied. */
+function isRedacted({ command, cwd }: Pick<ShellOperation, 'command' | 'cwd'>) {
+	return [...command, cwd].some(text => text.includes('[REDACTED_SECRET]'));
+}
+
 function texts(...outputs: readonly (string | null | undefined)[]) {
 	const parts: OutputPart[] = [];
 	for (const text of outputs) {
@@ -521,7 +537,7 @@ function* threadRecords(
 }
 
 type FilePaths = Map<string, string>;
-interface ViewedFiles {
+interface ThreadContext {
 	readonly blobs: Blobs;
 	/** When the model began each block by its ID. Codex reports it before the block. */
 	readonly written: FilePaths;
@@ -529,12 +545,14 @@ interface ViewedFiles {
 	readonly viewed: FilePaths;
 	/** The ID of each thread by the path that Codex gives it. */
 	readonly senders: ReadonlyMap<string, string>;
+	/** This is the main thread. The stream of the SDK tells which of its commands never ended. */
+	readonly isMain: boolean;
 }
 
 function* responseRecords(
 	source: RecordSource,
 	item: Response,
-	{ blobs, viewed, written, senders }: ViewedFiles,
+	{ blobs, viewed, written, senders, isMain }: ThreadContext,
 ) {
 	switch (item.type) {
 		case 'reasoning':
@@ -605,17 +623,21 @@ function* responseRecords(
 			yield request;
 			break;
 		}
-		case 'custom_tool_call':
-			yield {
+		case 'custom_tool_call': {
+			const request: Writable<ToolRequest> = {
 				...source,
-				kind: 'request' as const,
+				kind: 'request',
 				toolUseId: id,
 				name: item.name,
 				...metadata({ namespace: item.namespace }),
-				format: 'text' as const,
+				format: 'text',
 				input: item.input,
 			};
+			// Code mode runs a script as `exec`.
+			if (isMain && item.name === 'exec' && isRecorded(item.input)) request.relays = true;
+			yield request;
 			break;
+		}
 		case 'local_shell_call':
 			yield {
 				...source,

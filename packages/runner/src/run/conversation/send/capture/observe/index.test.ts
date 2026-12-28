@@ -229,6 +229,16 @@ describe(SessionObserver, () => {
 		).toMatchObject({ whole: BOTH, reasons: ['executes'] });
 	});
 
+	test('observes every loaded plugin whole after a call that no record holds', () => {
+		expect.assertions(1);
+
+		const { pessimized } = observerOf([]).finish({ invoked: [], unrecorded: true, gaps: [] });
+		expect(pessimized).toStrictEqual([
+			{ plugin: 'tracker', reason: 'opaque' },
+			{ plugin: 'other', reason: 'opaque' },
+		]);
+	});
+
 	test('observes every loaded plugin whole after a name that the adapter could not map', () => {
 		expect.assertions(1);
 
@@ -473,6 +483,22 @@ describe(SessionObserver, () => {
 		const input = { path: '/run/+plugins/tracker/shared', glob: '../skills/triage/SKILL.md' };
 		const { whole } = observe([{ ...request(''), format: 'json', input }]);
 		expect(whole).toStrictEqual(BOTH);
+	});
+
+	test('reads the calls that a script made instead of its text', () => {
+		expect.assertions(2);
+
+		const script = request(
+			'const root = "/run/+plugins/tracker"; await tools.exec_command(root)',
+		);
+		const call = request('cat /run/+plugins/tracker/skills/triage/SKILL.md');
+		expect(observe([{ ...script, relays: true }, call])).toStrictEqual({
+			whole: [],
+			dependencies: [TRIAGE],
+			reasons: [],
+		});
+		const { whole } = observe([script, call]);
+		expect(whole).toStrictEqual(['tracker']);
 	});
 
 	test('observes a token that no path follows as every plugin whole', () => {

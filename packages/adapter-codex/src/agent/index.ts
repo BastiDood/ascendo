@@ -84,6 +84,7 @@ export async function runAgent(
 		invoked,
 		session: { ...turn.session, ...timing },
 	};
+	if (turn.unfinished) outcome.unrecorded = true;
 	if (typeof main === 'string') outcome.main = main;
 	if (typeof turn.totals === 'undefined') return outcome;
 	outcome.totals = turn.totals;

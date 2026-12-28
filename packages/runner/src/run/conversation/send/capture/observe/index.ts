@@ -80,7 +80,7 @@ export interface Observed {
 }
 
 /** What the Harness tells of the session besides its records. */
-interface FinishedSession extends Pick<AgentOutcome, 'invoked' | 'unmapped'> {
+interface FinishedSession extends Pick<AgentOutcome, 'invoked' | 'unmapped' | 'unrecorded'> {
 	readonly gaps: readonly EvidenceGap[];
 }
 
@@ -123,7 +123,7 @@ export class SessionObserver {
 	add(record: SessionRecord) {
 		switch (record.kind) {
 			case 'request':
-				this.#addCall(record.input);
+				if (record.relays !== true) this.#addCall(record.input);
 				return;
 			case 'hidden':
 				this.#addCall(record.input);
@@ -169,8 +169,10 @@ export class SessionObserver {
 		}
 	}
 
-	finish({ invoked, unmapped, gaps }: FinishedSession) {
-		if (this.#opaque || gaps.some(gap => hidesAgent(gap))) return this.#tally.opaque();
+	finish({ invoked, unmapped, unrecorded, gaps }: FinishedSession) {
+		if (this.#opaque || unrecorded === true || gaps.some(gap => hidesAgent(gap))) {
+			return this.#tally.opaque();
+		}
 
 		if (unmapped === true) {
 			this.#tally.pessimizeAll(plugin => ({ plugin, reason: 'unmapped' }));

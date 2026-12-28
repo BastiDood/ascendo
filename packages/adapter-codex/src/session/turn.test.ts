@@ -36,9 +36,30 @@ describe(TurnRecord, () => {
 		expect(record.result('t', 7)).toStrictEqual({
 			items: [{ id: 'a', type: 'agent_message', text: 'Hi.' }],
 			session: { model: 'gpt-6-luna', outcome: 'completed', durationMs: 7, errors: [] },
+			unfinished: false,
 			threadId: 't',
 			totals,
 		});
+	});
+
+	test('tells of a command that never ended', () => {
+		expect.assertions(2);
+
+		const { record } = recordOf('m');
+		const item = {
+			id: 'a',
+			type: 'command_execution',
+			command: 'node serve.js',
+			aggregated_output: '',
+			status: 'in_progress',
+		} as const;
+		record.observe({ type: 'item.started', item });
+		const { unfinished: running } = record.result('t', 1);
+		expect(running).toBe(true);
+
+		record.observe({ type: 'item.completed', item: { ...item, status: 'completed' } });
+		const { unfinished: ended } = record.result('t', 1);
+		expect(ended).toBe(false);
 	});
 
 	test('drops the errors of retries that a completed turn recovered from', () => {

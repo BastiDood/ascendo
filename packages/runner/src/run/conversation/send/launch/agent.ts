@@ -33,6 +33,7 @@ const ReportedAgent = z.strictObject({
 	delegated: Totals.exactOptional(),
 	lostReasoning: z.boolean().exactOptional(),
 	unmapped: z.literal(true).exactOptional(),
+	unrecorded: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<Except<AgentOutcome, 'histories'>>;
 
 export interface AgentRun extends Except<HarnessRun, 'servers' | 'continues' | 'onTotals'> {

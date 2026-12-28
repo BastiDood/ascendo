@@ -582,6 +582,19 @@ test.for([
 	expect(records.map(record => 'truncated' in record)).toStrictEqual([expected]);
 });
 
+test.for([
+	['a script of the main thread', 'root', 'await tools.exec_command({ cmd })', true],
+	['a script that can leave no record', 'root', 'await tools.write_stdin({ chars })', false],
+	['a script of a subagent', 'child', 'await tools.exec_command({ cmd })', false],
+] as const)('tells which script only runs recorded calls: %s', async ([, id, input, expected]) => {
+	expect.assertions(1);
+
+	const payload = { type: 'custom_tool_call', name: 'exec', call_id: 'a', input };
+	const entry = decode({ type: 'response_item', payload });
+	const { records } = await activityOf('root', [{ id, inherited: 0, entries: [entry] }]);
+	expect(records.map(record => 'relays' in record)).toStrictEqual([expected]);
+});
+
 /** Everything that the normalizer hands out one by one. */
 async function activityOf(main: string, rollouts: readonly Rollout[]) {
 	const records: SessionRecord[] = [];
