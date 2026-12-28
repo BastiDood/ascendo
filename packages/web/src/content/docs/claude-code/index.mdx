@@ -51,6 +51,11 @@ See [Claude Code tools](https://code.claude.com/docs/en/tools-reference) and [to
 
 Claude Code reads either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. See [Troubleshooting](/docs/troubleshooting/#credentials).
 
+> [!WARNING] Plugin Hooks Can Inherit Your API Key
+> [Subprocess environment scrubbing](https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes) is off by default. Set `claude({ experimentalEnvScrubbing: true })` in `+config.ts` to strip the credential from subprocess environments for agent sessions and votes. If you configure a separate Claude judge, set the option on its own `claude()` call. Front matter cannot override it. Changing this option alone does not repeat runs or votes.
+>
+> On Linux the scrub can [create empty files](https://github.com/anthropics/claude-code/issues/78072) such as `.env` and `package.json` before the first prompt. These files can affect the agent and appear in workspace changes.
+
 ## Triggers
 
 To test whether Claude Code selects `refund-policy` from the `support` plugin, list it as a [trigger](/docs/cases/#triggers) and use a prompt such as "Refund the damaged mug in `order-42`." A call to `Skill` counts even when a subagent makes it.
