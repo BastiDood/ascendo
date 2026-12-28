@@ -103,7 +103,7 @@ export class ConversationGrades {
 			});
 		}
 		return gradesOf(
-			plans.map(plan => {
+			plans.values().map(plan => {
 				const known = scored.get(plan);
 				if (typeof known === 'undefined') {
 					throw new TypeError('A planned score has no value.');

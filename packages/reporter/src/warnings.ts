@@ -18,7 +18,7 @@ export function pessimizationWarnings(pessimized: Iterable<Pessimization>) {
 	const warnings = new Map<string, PessimizationWarning>();
 	for (const pessimization of pessimized) {
 		const { plugin, reason } = pessimization;
-		const { causes } = warnings.getOrInsertComputed([plugin, reason].join('\0'), () => ({
+		const { causes } = warnings.getOrInsertComputed(`${plugin}\0${reason}`, () => ({
 			plugin,
 			reason,
 			causes: [],

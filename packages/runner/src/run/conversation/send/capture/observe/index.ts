@@ -105,7 +105,7 @@ export class SessionObserver {
 	constructor(plugins: readonly SessionPlugin[], restore: PathMap) {
 		this.#tally = new Tally(plugins);
 		const { calls: markers, outputs } = markersOf(
-			plugins.map(({ name, copy, trie, scope: { roots } }) => ({
+			plugins.values().map(({ name, copy, trie, scope: { roots } }) => ({
 				name,
 				trie,
 				roots: [copyRoot(copy), ...roots],

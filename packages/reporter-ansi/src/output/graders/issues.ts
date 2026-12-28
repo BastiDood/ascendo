@@ -16,13 +16,13 @@ export function* issueSections(cases: Report['cases'], paint: Paint) {
 	if (failed.length > 0) {
 		yield [
 			paint(['bold', 'red'], '\u26A0 Grader Requirements Failed'),
-			...failed.map(issue => issueLine(issue)),
+			...failed.values().map(issue => issueLine(issue)),
 		];
 	}
 	if (unresolved.length > 0) {
 		yield [
 			paint('yellow', 'Unresolved Evidence'),
-			...unresolved.map(issue => issueLine(issue)),
+			...unresolved.values().map(issue => issueLine(issue)),
 		];
 	}
 }

@@ -54,7 +54,7 @@ async function messageDefinition(
 	const definition = {
 		prompt: subject.prompt,
 		overrides: subject.overrides.get(run.harness) ?? {},
-		checks: Object.fromEntries(checks.map(({ id, source }) => [id, source.digest])),
+		checks: Object.fromEntries(checks.values().map(({ id, source }) => [id, source.digest])),
 		judges: judges.map(judge => {
 			const { digest } = judgeDigests.get(judge);
 			return digest;

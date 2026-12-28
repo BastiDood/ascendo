@@ -145,5 +145,5 @@ function rootOf({ root }: Pick<Follower, 'root'>) {
 function sharedDraw<Drawn>(sample: (condition: Condition) => Drawn) {
 	const known = new Map<string, Drawn>();
 	return (root: string, condition: Condition, attempt: number) =>
-		known.getOrInsertComputed([root, condition, attempt].join(':'), () => sample(condition));
+		known.getOrInsertComputed(`${root}:${condition}:${attempt}`, () => sample(condition));
 }

@@ -244,7 +244,7 @@ interface Scale {
  */
 function scaleOf(sizes: Iterable<number>) {
 	const sorted = Array.from(sizes).sort(descending);
-	const leastBase = mean(sorted.slice(0, 2)) ?? 1;
+	const leastBase = mean(sorted.values().take(2)) ?? 1;
 	return {
 		leastBase,
 		divisor: mean(sorted, size => Math.max(leastBase, size)) ?? leastBase,

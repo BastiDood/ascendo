@@ -127,16 +127,13 @@ function planConversation(
 			throw new TypeError(`Case \`${evalCase.id}\` starts another conversation.`);
 		}
 
-		const {
-			key: before,
-			path: [origin, ...between],
-		} = visit(evalCase.after);
+		const { key: before, path } = visit(evalCase.after);
 		const settings = settingsOf(run, evalCase.overrides);
 		const message: PlannedMessage = {
 			case: evalCase,
 			key: keyAfter(before, evalCase, settings),
 			settings: settings.settings,
-			path: [origin, ...between, messages.length],
+			path: [...path, messages.length],
 			isSelected: own.has(evalCase),
 			isFollowed: followed.has(evalCase),
 			declared: declaredBy(evalCase),

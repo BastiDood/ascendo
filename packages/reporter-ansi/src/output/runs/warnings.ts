@@ -54,7 +54,7 @@ export function warnedLines(
 
 export function* pessimizationLines(messages: FinishedRun['messages'], paint: Paint) {
 	// Several messages can cause one warning.
-	const pessimized = messages.flatMap(({ pessimized }) => pessimized);
+	const pessimized = messages.values().flatMap(({ pessimized }) => pessimized);
 	for (const warning of pessimizationWarnings(pessimized)) {
 		yield paint('yellow', pessimizationText(warning));
 		yield* causeLines(warning, paint);
@@ -62,7 +62,7 @@ export function* pessimizationLines(messages: FinishedRun['messages'], paint: Pa
 }
 
 export function* disclosureLines(messages: FinishedRun['messages'], paint: Paint) {
-	const disclosed = messages.flatMap(({ disclosed }) => disclosed);
+	const disclosed = messages.values().flatMap(({ disclosed }) => disclosed);
 	for (const warning of disclosureWarnings(disclosed)) {
 		yield paint('cyan', disclosureText(warning));
 		yield* causeLines(warning, paint);
