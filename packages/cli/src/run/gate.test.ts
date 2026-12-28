@@ -1,4 +1,4 @@
-import { commandOutcome, type GateInput, type RoleVerdict } from '@ascendo/reporter';
+import { commandOutcome, type GateInput, type PinVerdict } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
 import { runGate } from './gate.ts';
@@ -25,6 +25,7 @@ describe(runGate, () => {
 		grader: 'consent.ts',
 		source: '+config.ts',
 		runs: 2,
+		interrupted: 0,
 		misses: [2],
 		incomplete: [],
 		unavailable: [],
@@ -36,6 +37,7 @@ describe(runGate, () => {
 	const failed = {
 		harness: 'a',
 		report: {
+			runs: [],
 			cases: [{ ...evidence, enforcement: { ...ENFORCEMENT, failed: [issue] } }],
 		},
 	};
@@ -43,6 +45,7 @@ describe(runGate, () => {
 	const unresolved = {
 		harness: 'b',
 		report: {
+			runs: [],
 			cases: [
 				{
 					...evidence,
@@ -55,7 +58,7 @@ describe(runGate, () => {
 		},
 	};
 
-	const clean = { harness: 'c', report: { cases: [evidence] } };
+	const clean = { harness: 'c', report: { runs: [], cases: [evidence] } };
 	const regression = {
 		harness: 'd',
 		report: { ...clean.report, pin: pinWith(verdict('target', 'REGRESSED')) },
@@ -74,9 +77,18 @@ describe(runGate, () => {
 	test('a Blocked Plugin Run fails the command', () => {
 		expect.assertions(2);
 		const blocked = { ...evidence, enforcement: { ...evidence.enforcement, blocked: [2] } };
-		const { code, messages } = gate([{ harness: 'a', report: { cases: [blocked] } }]);
+		const { code, messages } = gate([{ harness: 'a', report: { runs: [], cases: [blocked] } }]);
 		expect(code).toBe(3);
 		expect(messages.size).toBe(1);
+	});
+
+	test('an errored Run fails the command before any requirement', () => {
+		expect.assertions(2);
+		const runs = [{ status: 'errored' }, { status: 'completed' }] as const;
+		const errored = { harness: 'b', report: { ...clean.report, runs } };
+		const { code, messages } = gate([failed, errored]);
+		expect(code).toBe(1);
+		expect(messages.size).toBe(2);
 	});
 
 	test('gives a stop precedence over a failed requirement on another Harness', () => {
@@ -121,10 +133,10 @@ describe(runGate, () => {
 			enforcement: { ...evidence.enforcement, comparisons: [gap, breach] },
 		};
 
-		expect(gate([{ harness: 'a', report: { cases: [missing] } }])).toMatchObject({
+		expect(gate([{ harness: 'a', report: { runs: [], cases: [missing] } }])).toMatchObject({
 			code: 4,
 		});
-		const { code, messages } = gate([{ harness: 'a', report: { cases: [both] } }]);
+		const { code, messages } = gate([{ harness: 'a', report: { runs: [], cases: [both] } }]);
 		expect(code).toBe(3);
 		expect(messages.size).toBe(2);
 	});
@@ -133,13 +145,16 @@ describe(runGate, () => {
 test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 	expect.assertions(3);
 	const report = {
+		runs: [],
 		cases: [{ id: 'missing', plugin: { summary: { runs: 0 } }, enforcement: ENFORCEMENT }],
 	};
 	expect(gate([{ harness: 'a', report }])).toMatchObject({ code: 4 });
 	expect(gate([{ harness: 'a', report: { ...report, pinConflict: CONFLICT } }])).toMatchObject({
 		code: 4,
 	});
-	expect(gate([{ harness: 'a', report: { cases: [], pinConflict: CONFLICT } }])).toMatchObject({
+	expect(
+		gate([{ harness: 'a', report: { runs: [], cases: [], pinConflict: CONFLICT } }]),
+	).toMatchObject({
 		code: 5,
 	});
 });
@@ -150,13 +165,13 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 		...pinWith(verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')),
 		baseline: [verdict('canary', 'REGRESSED')],
 	};
-	const report = { cases: [], pin };
+	const report = { runs: [], cases: [], pin };
 	const { messages } = gate([{ harness: 'a', report }]);
 	expect(messages.values().toArray()).toStrictEqual([
 		'The plugin REGRESSED against pin `3f2a9c1e` (Nov 20, 2026) on the targets for `a`.',
 	]);
 	expect(
-		gate([{ harness: 'a', report: { cases: [], pin: { ...pin, plugin: [] } } }]),
+		gate([{ harness: 'a', report: { runs: [], cases: [], pin: { ...pin, plugin: [] } } }]),
 	).toMatchObject({ code: 0 });
 	const { messages: stops } = gate([
 		{ harness: 'a', report: { ...report, stopped: { reason: 'interrupt' } } },
@@ -164,7 +179,7 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 	expect(stops.values().toArray()).toStrictEqual(['Aborted.']);
 });
 
-function pinWith(...plugin: readonly RoleVerdict[]) {
+function pinWith(...plugin: readonly PinVerdict[]) {
 	return {
 		report: '3f2a9c1e0000000000000000000000aa',
 		startedAt: '2026-11-20T00:00:00Z',
@@ -176,15 +191,16 @@ function pinWith(...plugin: readonly RoleVerdict[]) {
 	};
 }
 
-function verdict(role: RoleVerdict['role'], value: RoleVerdict['verdict']) {
+function verdict(role: PinVerdict['role'], value: PinVerdict['verdict']) {
 	return {
 		role,
 		test: 'non-regression',
 		margin: 0.1,
 		cases: 3,
+		attempts: 1,
 		excluded: [],
 		verdict: value,
-	} satisfies RoleVerdict;
+	} satisfies PinVerdict;
 }
 
 function gate(reports: Iterable<GateInput>) {

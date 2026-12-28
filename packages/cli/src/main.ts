@@ -110,13 +110,13 @@ asc.command('run')
 	.addCommand(
 		modeCommand(
 			'lite',
-			'Run the first wave of full: each case with and without the plugin, 3 times each. Give a verdict for each role, and compare both conditions with the pin. A later full reuses these runs and adds only its second wave. Exit with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
+			'Run every case with the plugin and every target without it, one attempt at a time. Stop each role at its first verdict or after at most 3 attempts. Compare the plugin with the pin. A later full reuses these attempts. Exit with 1 when a run errored, with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
 		),
 	)
 	.addCommand(
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin in waves until each role has a verdict of enough power, give a verdict for each role, and compare both conditions with the pin. Only a full report can be pinned. Exit with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
+			'Do the same as lite with up to maxRuns attempts, 5 by default. Only a full report can be pinned. Exit with 1 when a run errored, with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
 		),
 	);
 

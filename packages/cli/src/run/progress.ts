@@ -1,4 +1,4 @@
-/** A second wave, a repeated run, or a blocked case changes the planned total. */
+/** Another Attempt or a repeated Run changes the planned total. */
 export function totalNotice(previous: number, total: number) {
 	if (previous === 0 || total === previous) return;
 
