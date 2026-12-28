@@ -23,27 +23,8 @@ const signed = new Intl.NumberFormat('en-US', {
 
 type Measure = 'Cost' | 'Tokens' | 'Duration' | 'Turns';
 
-interface CostShift {
-	readonly id: string;
-	readonly baseline: { readonly score: number; readonly cost: number };
-	readonly plugin: { readonly score: number; readonly cost: number };
-}
-
-type ShiftPlotProps =
-	| { shifts: readonly CaseShift[]; measure: Measure }
-	| { shifts: readonly CostShift[]; measure?: never };
-
 /** One dot per Case. Right means more per Attempt. Up means a higher Mean Score. */
-export function ShiftPlot(props: ShiftPlotProps) {
-	const measure = props.measure ?? 'Cost';
-	const shifts =
-		typeof props.measure === 'undefined'
-			? props.shifts.map(({ id, baseline, plugin }) => ({
-					id,
-					baseline: { score: baseline.score, value: baseline.cost },
-					plugin: { score: plugin.score, value: plugin.cost },
-				}))
-			: props.shifts;
+export function ShiftPlot({ shifts, measure }: { shifts: readonly CaseShift[]; measure: Measure }) {
 	const scale = scaleOf(measure);
 	const { minimum, change, less, more } = scale;
 	const changes = shifts.map(shift => ({
