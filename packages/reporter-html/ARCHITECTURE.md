@@ -1,12 +1,18 @@
 # HTML Reports
 
-The same saved report must work as a local page, a standalone document, or content inside an existing viewer. All three use server-rendered markup. A host can insert the body without executing scripts from it. Reading a report requires no development server.
+The same saved report must work as a local page, a standalone document, or content inside an existing viewer. Local and standalone documents contain the complete server-rendered page. The MCP App compiles the same page for the browser so a viewer can replace reports without inserting HTML from a Tool result. Reading a report requires no development server.
 
 ## Portability
 
-Pages on disk link relatively to content-addressed assets in `.ascendo/+local/+html/+assets/`. An older report must keep its own styles after an upgrade. The directory travels as a unit. A classic script works directly from disk. A standalone document embeds its stylesheet and script so it can travel alone. A viewer supplies its own shell and stylesheet.
+Pages on disk link relatively to one script and one stylesheet in `.ascendo/+local/+html/+assets/`. The content hash in each filename keeps older pages working after an upgrade. The directory travels as a unit. A standalone document embeds the same two assets so it can travel alone.
 
-Time elements retain UTC when scripts are unavailable. A browser with Temporal can show local time after load or insertion. Filenames and markup use whole seconds. The persisted timestamp keeps full precision.
+Browsers can block relative module imports on `file:` URLs. A single classic script lets a User open any saved page directly from disk. Reports without Reliability charts also load the chart code. Only the charts present on the page acquire pointer bindings. This keeps one copy of Solid across reports and removes any dependency on script load order.
+
+A saved document hydrates only timestamps and the interactive readings of each Role. Solid pairs each island with its own inputs. A timestamp needs one instant. Readings need the rates and the horizontal domain. The rest of the page stays static so the browser needs neither the full report nor the code that builds the tables and plots.
+
+The static page shows the UTC instant as an ISO 8601 string. The trailing `Z` identifies UTC even without scripts. The browser formats the instant in the reader's locale and time zone after hydration. Filenames and saved markup use whole seconds. The persisted timestamp keeps full precision.
+
+The MCP App renders timestamps in local time on the first render. Its shell needs no hydration script. Replacing a report releases its components and pointer bindings. Only the server needs `Temporal` so the App and saved documents also work in viewers that lack it.
 
 ## Reading the Report
 
@@ -16,9 +22,17 @@ Each Role sizes and scrolls its own table. A Canary with many Graders cannot tak
 
 A summary must lead back to the Attempts that support it. A narrow view can switch Conditions without losing individual grades, Votes, or reasons. A Conversation timeline ends at the blocking reply. An interruption supplies no reliable position. A maximum Drop is displayed as a negative minimum Change so the observed and required values have the same direction. Only Graders with both Conditions in both reports support a comparison of Plugin Effects.
 
-Each Condition in a Conversation shares one column across messages. Reasons use the width of that column. Long names wrap so one Trigger cannot push the other Condition out of view.
+The space available to the Role determines whether a Conversation can show both Conditions and whether diagnostics can show headings across a table. A viewer can give the report only part of a wide window. Each Condition in a Conversation shares one column across messages. Reasons use the width of that column. Long names wrap so one Trigger cannot push the other Condition out of view.
+
+Each Conversation preview summarizes the Attempts of one Condition per line. Circles show earlier messages. The final square uses the same priority for the Case outcome. A failed or Blocked Run takes precedence over a pass. An empty outline means no Run was available.
 
 An absent value leaves its cell empty. A measured zero remains visible. A range shows both bounds separately. An Unresolved comparison keeps its Result even when it has no observed Change. On narrow screens both Grader metrics place their Change below the values so the two pairs stay aligned.
+
+## Reliability by Condition
+
+A Role shows a Condition only when every Case has at least two Counted Runs in that Condition. Missing Cases can make the aggregate describe a different set of Cases from the other Condition. Their available Runs still appear in the individual Case Evidence.
+
+Both panels use the same `k` axis. Compare Conditions at the same `k` where both have a measurement. Any Pass and All Pass reduce to the same single-Run pass rate at `k = 1`. Starting at `k = 2`, the difference measures the chance that some Runs pass and some fail.
 
 ## Changes by Case
 

@@ -28,11 +28,11 @@ When the caller supplies an HTML renderer, discovery also includes `ascendo://re
 
 ## Report App
 
-When HTML rendering is available, `open_report` links to `ui://ascendo/report`. The HTML Reporter supplies the document and stylesheet of this App. The App Resource carries no report data. It prefers the fullscreen display mode and also supports inline display. The host decides. `run_suite` does not open the App. Its description points the agent to `open_report`.
+When HTML rendering is available, `open_report` links to `ui://ascendo/report`. The HTML Reporter embeds the App script and stylesheet directly in one HTML document. The host needs no asset URLs or decoding step. The App Resource carries no report data. It prefers the fullscreen display mode and also supports inline display. The host decides. `run_suite` does not open the App. Its description points the agent to `open_report`.
 
 `open_report` shows one report of the Harness that the call names. An `id` selects a report by its full ID or a unique hexadecimal prefix. Without an `id`, the Tool shows the current Pin of the Harness. A Harness without a Pin shows its newest local report. A current Pin whose local report was cleaned up also falls back to the newest local report. The text result names the fallback.
 
-The Tool result carries the markup of the whole report page in its `_meta` under `ascendo/page`. The host passes `_meta` to the App and leaves it out of the model context. The structured content identifies the report and its JSON and HTML Resources. The App shows the page as the standalone HTML report shows it and localizes its timestamps. It reads no Resources. A host may let an App read only the Resources that the Tools of the server declare.
+The Tool result carries the saved report in `_meta` under `ascendo/report`. The host passes the full report to the App and leaves it out of the model context. The structured content identifies the report and its JSON and HTML Resources. The App validates the report before rendering it. The shared page layout travels in the App Resource so each result needs only the data. A host may restrict Resource reads by an App. Opening a report requires no follow-up request.
 
 ## Evaluation Tasks
 
