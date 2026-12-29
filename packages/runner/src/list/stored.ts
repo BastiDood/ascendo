@@ -158,6 +158,8 @@ export class StoredConversation {
 
 		const { standing, replies } = await this.#resolver.endFor(index, stored);
 		switch (standing) {
+			case 'unscored':
+				return { lacks: 'score', run };
 			case 'open':
 				return { lacks: 'session', run };
 			case 'blocked':

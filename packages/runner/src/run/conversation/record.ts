@@ -58,7 +58,8 @@ export interface Subject {
 }
 
 /** A finished Run without its number. An edit can change which Attempts count before it. */
-export type UnnumberedRun = Omit<FinishedRun, 'attempt'>;
+type Finished = Omit<FinishedRun, 'attempt'>;
+export type UnnumberedRun = Finished | Omit<InterruptedRun, 'attempt'>;
 
 export function finishRun(
 	context: RecordContext,
@@ -73,7 +74,7 @@ export function finishRun(
 	} satisfies RunVersions;
 
 	const [first, ...others] = answers;
-	const run: Writable<UnnumberedRun> = {
+	const run: Writable<Finished> = {
 		case: id,
 		condition,
 		status: standing,

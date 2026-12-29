@@ -4,6 +4,7 @@ import {
 	dependencyLabel,
 	lastMessage,
 	unavailableChecks,
+	voteErrorText,
 	type FinishedRun,
 	type Reuse,
 	type RunRecord,
@@ -229,7 +230,9 @@ export function Outcome({ run }: { run: RunRecord }) {
 function cellTitle(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return run.voteError ?? `A stop or an errored Run cut ${attemptLabel(run)} off.`;
+			return typeof run.voteError === 'undefined'
+				? `A stop or an errored Run cut ${attemptLabel(run)} off.`
+				: voteErrorText(run.voteError);
 		case 'errored':
 			return `${attemptLabel(run)} errored.`;
 		case 'blocked': {

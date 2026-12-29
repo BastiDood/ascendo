@@ -1,3 +1,4 @@
+import type { VoteError } from '@ascendo/reporter';
 import type { NonEmptyTuple } from 'type-fest';
 
 import {
@@ -40,7 +41,11 @@ export interface BlockedFacts {
 }
 
 /** Where the Blocking Graders of a reply leave its Attempt. */
-export type Gate = 'open' | 'blocked';
+export type Gate = 'open' | 'blocked' | Unscored;
+
+interface Unscored {
+	readonly voteError: VoteError;
+}
 
 /** What is known of the Sessions of one conversation. */
 interface KnownFacts {

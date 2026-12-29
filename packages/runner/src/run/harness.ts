@@ -100,6 +100,7 @@ export class HarnessRun {
 		const sessions = harness.start(host);
 		const agent = { sessions, version: runVersion, meter: new Meter() };
 		const judges = {
+			maxRetries: judge.voting?.maxRetries ?? 1,
 			sessions: judge === harness ? sessions : judge.start(host),
 			version: judgeVersion,
 			meter: new Meter(),

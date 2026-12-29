@@ -53,6 +53,32 @@ const StaleRuns = z.strictObject({
 	versions: RunVersions,
 });
 
+const VoteIdentity = {
+	judge: z.string(),
+	vote: z.int().positive(),
+	retry: z.int().nonnegative(),
+};
+
+export type GraderFailure = Readonly<z.infer<typeof GraderFailure>>;
+const GraderFailure = z.strictObject({
+	case: z.string(),
+	condition: z.enum(CONDITIONS),
+	grader: z.string(),
+	kind: z.enum(['check', 'judge']),
+	reply: z.discriminatedUnion('kind', [
+		z.strictObject({ kind: z.literal('run'), attempt: z.int().positive() }),
+		z.strictObject({ kind: z.literal('message'), session: z.string() }),
+	]),
+	vote: z
+		.strictObject({
+			...VoteIdentity,
+			reason: z.enum(['missing_result', 'session_error', 'exception']),
+			outcome: z.string().exactOptional(),
+			errors: Strings,
+		})
+		.exactOptional(),
+});
+
 export type Stop = Readonly<z.infer<typeof Stop>>;
 const Stop = z.discriminatedUnion('reason', [
 	z.strictObject({ reason: z.literal('interrupt') }),
@@ -61,7 +87,11 @@ const Stop = z.discriminatedUnion('reason', [
 		limit: z.string().exactOptional(),
 		resetsAt: z.iso.datetime({ offset: true }).exactOptional(),
 	}),
-	z.strictObject({ reason: z.literal('error'), message: z.string() }),
+	z.strictObject({
+		reason: z.literal('error'),
+		message: z.string(),
+		graderErrors: z.array(GraderFailure).readonly().exactOptional(),
+	}),
 ]);
 
 export const TokenUsage = z.strictObject({
@@ -175,11 +205,22 @@ const JudgeGrade = z.strictObject({
 export type GraderOutcome = CheckGrade | JudgeGrade;
 
 const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
+export type VoteError = Readonly<z.infer<typeof VoteError>>;
+const VoteError = z.strictObject({
+	...VoteIdentity,
+	reason: z.enum([
+		'missing_output',
+		'invalid_json',
+		'structured_output_retries',
+		'invalid_verdict',
+	]),
+});
+
 export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
 const InterruptedRun = z.strictObject({
 	...Run,
 	status: z.literal('interrupted'),
-	voteError: z.string().exactOptional(),
+	voteError: VoteError.exactOptional(),
 });
 
 const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();

@@ -1,6 +1,7 @@
 import { AscendoError } from '@ascendo/core';
 import { describe, expect, test } from 'vitest';
 
+import { GraderError, JudgeError } from './conversation/grade/errors.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 
 const RESETS = '2026-12-01T07:00:00Z';
@@ -35,6 +36,36 @@ describe(stopOf, () => {
 			expect(stopOf(signal, interrupt.signal)).toStrictEqual(expected);
 		},
 	);
+
+	test('preserves each Grader and the failed Vote when several Graders throw', () => {
+		expect.assertions(1);
+		const run = {
+			case: 'fruit',
+			condition: 'plugin',
+			reply: { kind: 'run', attempt: 2 },
+		} as const;
+		const check = { ...run, kind: 'check', grader: 'color' } as const;
+		const judge = { ...run, kind: 'judge', grader: 'taste' } as const;
+		const vote = { judge: 'taste', vote: 3, retry: 1 };
+		const session = { outcome: 'error_max_turns', errors: ['Turn limit.'] };
+		const cause = new JudgeError(vote, { reason: 'session_error', session });
+		const error = new AggregateError(
+			[
+				new GraderError(check, { cause: new Error('Check failed.') }),
+				new GraderError(judge, { cause }),
+			],
+			'Two Graders failed.',
+		);
+		const { signal } = new AbortController();
+		const stop = stopOf(AbortSignal.abort(error), signal);
+		expect(stop).toMatchObject({
+			reason: 'error',
+			graderErrors: [
+				check,
+				{ ...judge, vote: { ...vote, reason: 'session_error', ...session } },
+			],
+		});
+	});
 
 	test('a harness that nothing stopped has no stop', () => {
 		expect.assertions(1);

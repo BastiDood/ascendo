@@ -12,7 +12,12 @@ import {
 import type { Store, StoredReply } from '#store/index.ts';
 import type { PlannedConversation, PlannedMessage } from '#suite/index.ts';
 
-import type { GradeRequest, ReplyGrader, ScoreWriter } from './grade/index.ts';
+import {
+	InvalidVoteError,
+	type GradeRequest,
+	type ReplyGrader,
+	type ScoreWriter,
+} from './grade/index.ts';
 import type { StartStates } from './starts.ts';
 
 export interface GradingParts {
@@ -33,7 +38,7 @@ export interface GradedReply {
 
 /** What this Invocation knows of the scores of one reply. */
 interface KnownScores {
-	readonly scored: Map<PlannedScore, Scored>;
+	readonly scored: Map<PlannedScore, Scored | InvalidVoteError>;
 	/** The Votes on one reply share a directory. A second request thus waits for the first one. */
 	readonly requests: PQueue;
 }
@@ -66,8 +71,10 @@ export class ConversationGrades {
 		const known = this.#gates.get(id);
 		if (typeof known !== 'undefined') return known;
 
-		const { graders } = await this.checked(chains, reply);
-		const gate = graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
+		const result = await this.checked(chains, reply);
+		let gate: Gate;
+		if (result instanceof InvalidVoteError) gate = result;
+		else gate = result.graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
 		this.#gates.set(id, gate);
 		return gate;
 	}
@@ -94,7 +101,7 @@ export class ConversationGrades {
 	async #grade(chains: ScoreWriter, request: GradedReply, plans: readonly PlannedScore[]) {
 		const { id } = lastOf(request.replies);
 		const { scored, requests } = this.#known.getOrInsertComputed(id, () => ({
-			scored: new Map<PlannedScore, Scored>(),
+			scored: new Map<PlannedScore, Scored | InvalidVoteError>(),
 			requests: new PQueue({ concurrency: 1 }),
 		}));
 		if (!plans.every(plan => scored.has(plan))) {
@@ -102,15 +109,15 @@ export class ConversationGrades {
 				await this.#complete(chains, request, plans, scored);
 			});
 		}
-		return gradesOf(
-			plans.values().map(plan => {
-				const known = scored.get(plan);
-				if (typeof known === 'undefined') {
-					throw new TypeError('A planned score has no value.');
-				}
-				return known;
-			}),
-		);
+
+		const values: Scored[] = [];
+		for (const plan of plans) {
+			const known = scored.get(plan);
+			if (typeof known === 'undefined') throw new TypeError('A planned score has no value.');
+			if (known instanceof InvalidVoteError) return known;
+			values.push(known);
+		}
+		return gradesOf(values);
 	}
 
 	/** Reads the scores that are not known yet and computes those that the Store lacks. */
@@ -118,7 +125,7 @@ export class ConversationGrades {
 		chains: ScoreWriter,
 		{ message, replies, downstream, label }: GradedReply,
 		plans: Iterable<PlannedScore>,
-		scored: Map<PlannedScore, Scored>,
+		scored: Map<PlannedScore, Scored | InvalidVoteError>,
 	) {
 		const { store, grader, starts } = this.#parts;
 		const reply = lastOf(replies);

@@ -1,11 +1,5 @@
 import { databaseTools, type DatabaseTools } from '@ascendo/adapter/mcp';
-import type {
-	JudgeFailure,
-	JudgeOutcome,
-	JudgeOutput,
-	JudgeRun,
-	JudgeSetup,
-} from '@ascendo/core/harness';
+import type { JudgeOutcome, JudgeRun, JudgeSetup } from '@ascendo/core/harness';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { ThreadItem, TurnOptions } from '@openai/codex-sdk';
 import type { JsonObject, Writable } from 'type-fest';
@@ -90,26 +84,21 @@ async function castVote(
 	return outcome;
 }
 
-function verdictOf(errors: readonly string[], items: readonly ThreadItem[]) {
-	if (errors.length > 0) {
-		const reason = `the session ended with an error: ${errors.join(' ')}`;
-		return { type: 'failure', reason } satisfies JudgeFailure;
-	}
+function verdictOf(
+	{ length }: readonly string[],
+	items: readonly ThreadItem[],
+): JudgeOutcome['result'] {
+	if (length > 0) return { type: 'failure', reason: 'session_error' };
 
 	const answer = items.findLast(item => item.type === 'agent_message');
-	if (typeof answer === 'undefined') {
-		const reason = 'the session ended without an answer.';
-		return { type: 'failure', reason } satisfies JudgeFailure;
-	}
+	if (typeof answer === 'undefined') return { type: 'invalid_output', reason: 'missing_output' };
 
+	let value: unknown;
 	try {
-		const value: unknown = JSON.parse(answer.text);
-		return { type: 'output', value } satisfies JudgeOutput;
+		value = JSON.parse(answer.text);
 	} catch (error) {
-		if (error instanceof SyntaxError) {
-			const reason = `the answer is not JSON (${error.message}): ${answer.text}`;
-			return { type: 'failure', reason } satisfies JudgeFailure;
-		}
-		throw error;
+		if (!(error instanceof SyntaxError)) throw error;
+		return { type: 'invalid_output', reason: 'invalid_json' };
 	}
+	return { type: 'output', value };
 }

@@ -1,15 +1,10 @@
 import type {
 	McpSdkServerConfigWithInstance,
-	SDKResultMessage,
+	SDKResultError,
+	SDKResultSuccess,
 } from '@anthropic-ai/claude-agent-sdk';
 import { databaseTools, type DatabaseTools } from '@ascendo/adapter/mcp';
-import type {
-	JudgeFailure,
-	JudgeOutcome,
-	JudgeOutput,
-	JudgeRun,
-	JudgeSetup,
-} from '@ascendo/core/harness';
+import type { JudgeOutcome, JudgeRun, JudgeSetup } from '@ascendo/core/harness';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { runSession, type Sandbox } from './session/index.ts';
@@ -81,30 +76,35 @@ async function castVote(
 		onTotals,
 	});
 
-	if (typeof result === 'undefined') {
-		const reason = 'the session ended with no result.';
-		return {
-			session: description,
-			result: { type: 'failure', reason },
-		} satisfies JudgeOutcome;
-	}
-
-	return {
-		session: description,
-		totals: reportedTotals(result),
-		result: verdictOf(result),
-	} satisfies JudgeOutcome;
+	return typeof result === 'undefined'
+		? ({
+				session: description,
+				result: { type: 'failure', reason: 'missing_result' },
+			} satisfies JudgeOutcome)
+		: ({
+				session: description,
+				totals: reportedTotals(result),
+				result: verdictOf(result),
+			} satisfies JudgeOutcome);
 }
 
-function verdictOf(result: SDKResultMessage) {
-	if (result.subtype !== 'success') {
-		const reason = `the session ended with \`${result.subtype}\`.`;
-		return { type: 'failure', reason } satisfies JudgeFailure;
+export function verdictOf(
+	result:
+		| Pick<SDKResultError, 'subtype'>
+		| Pick<SDKResultSuccess, 'subtype' | 'is_error' | 'structured_output'>,
+): JudgeOutcome['result'] {
+	switch (result.subtype) {
+		case 'error_max_structured_output_retries':
+			return { type: 'invalid_output', reason: 'structured_output_retries' };
+		case 'success':
+			// A refusal or an API error can set `is_error` on a successful result.
+			if (result.is_error) return { type: 'failure', reason: 'session_error' };
+			return typeof result.structured_output === 'undefined'
+				? { type: 'invalid_output', reason: 'missing_output' }
+				: { type: 'output', value: result.structured_output };
+		case 'error_max_turns':
+		case 'error_max_budget_usd':
+		case 'error_during_execution':
+			return { type: 'failure', reason: 'session_error' };
 	}
-	// A refusal or an API error on the last request ends with `success`. Its output is no verdict.
-	if (result.is_error) {
-		const reason = `the session ended with an error: ${result.result}`;
-		return { type: 'failure', reason } satisfies JudgeFailure;
-	}
-	return { type: 'output', value: result.structured_output } satisfies JudgeOutput;
 }

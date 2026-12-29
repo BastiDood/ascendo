@@ -1,6 +1,6 @@
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Scheduling } from '@ascendo/core/harness';
-import type { RunRecord } from '@ascendo/reporter';
+import type { RunRecord, VoteError } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
 import {
@@ -10,6 +10,7 @@ import {
 	repliesTo,
 	type Attempt,
 	type FinalStanding,
+	type Gate,
 	type Replies,
 } from '#attempts/index.ts';
 import { blockedGrades, type SessionGrades } from '#grading/index.ts';
@@ -128,6 +129,7 @@ function keyOf(facts: Facts, index: number, attempt: StoredAttempt) {
 			break;
 		case 'completed':
 		case 'blocked':
+		case 'unscored':
 		case 'errored':
 			return recordKey(index, lastOf(replies));
 	}
@@ -145,7 +147,7 @@ interface SharedParts extends AttemptParts, AttemptState {
 
 /** Where an Attempt got on the way to the message of a Case. */
 interface Reached {
-	readonly standing: FinalStanding;
+	readonly standing: FinalStanding | Exclude<Gate, string>;
 	/** The last one ended the Attempt or answers the message. */
 	readonly replies: Replies<StoredReply>;
 }
@@ -181,6 +183,9 @@ class OpenAttempt {
 		const { records, planned, grades, priorities } = this.#shared;
 		const message = messageAt(planned, index);
 		const { path } = message;
+
+		if (typeof standing === 'object') return unscored(standing.voteError);
+
 		let graders: SessionGrades['graders'] = [];
 		let votes: Answer['votes'] = NO_VOTES;
 		if (standing === 'blocked') {
@@ -193,12 +198,15 @@ class OpenAttempt {
 				await this.#check(index, replies, downstream);
 			}
 
-			const { graders: own, ...cast } = await grades.grade(this.#chains, {
+			const result = await grades.grade(this.#chains, {
 				message,
 				replies,
 				downstream: 0,
 				label: { kind: 'run', attempt: number },
 			});
+			if ('voteError' in result) return unscored(result.voteError);
+
+			const { graders: own, ...cast } = result;
 			graders = own;
 			votes = cast;
 		}
@@ -213,6 +221,15 @@ class OpenAttempt {
 		]);
 		const subject = subjectAt(planned, index);
 		return finishRun(records, subject, { standing, answers, graders });
+
+		function unscored(voteError: VoteError) {
+			return {
+				case: message.case.id,
+				condition: planned.condition,
+				status: 'interrupted',
+				voteError,
+			} as const;
+		}
 	}
 
 	async #answer(index: number): Promise<Reached> {
@@ -228,7 +245,7 @@ class OpenAttempt {
 		if (standing !== 'completed') return { standing, replies };
 
 		const gate = await this.#check(before, replies, priorities.after(before, this.#wanted));
-		if (gate === 'blocked') return { standing: 'blocked', replies };
+		if (gate !== 'open') return { standing: gate, replies };
 
 		const next = await this.#replyTo(index, lastOf(replies));
 		const [first, ...others] = replies;
@@ -297,12 +314,17 @@ class OpenAttempt {
 			return { message, reply, own, checks: [], votes } satisfies Answer;
 		}
 
-		const { graders: checks, ...cast } = await grades.checked(this.#chains, {
+		const result = await grades.checked(this.#chains, {
 			message,
 			replies,
 			downstream: 0,
 			label: { kind: 'message', session: id },
 		});
+		if ('voteError' in result) {
+			throw new TypeError('A message followed an unscored Blocking Grader.');
+		}
+
+		const { graders: checks, ...cast } = result;
 		return { message, reply, own, checks, votes: cast } satisfies Answer;
 	}
 }

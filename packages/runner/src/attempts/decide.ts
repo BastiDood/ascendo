@@ -200,6 +200,7 @@ function endedWorth<Reply extends ReplyFacts>(
 			return { kind: 'ignored', reason };
 		case 'completed':
 		case 'blocked':
+		case 'unscored':
 		case 'errored':
 			return { kind: 'usable' };
 	}
@@ -243,6 +244,7 @@ function hasEnded({ standing }: Pick<End<unknown>, 'standing'>) {
 	switch (standing) {
 		case 'completed':
 		case 'blocked':
+		case 'unscored':
 		case 'errored':
 			return true;
 		case 'open':
@@ -267,6 +269,7 @@ export function endOf<Reply extends ReplyFacts>(
 		if (messages[index]?.scores.length === 0) continue;
 
 		const gate = gates.get(id);
+		if (typeof gate === 'object') return { standing: 'unscored', replies: reached };
 		if (gate !== 'open') return { standing: gate ?? 'unknown', replies: reached };
 	}
 	return { standing: 'open', replies };
@@ -303,7 +306,7 @@ interface ReusableMessage<Reply extends ReplyFacts> {
 }
 
 /** Where a reply leaves its Attempt. Only an `open` one gets another message. */
-export type Standing = 'open' | FinalStanding;
+export type Standing = 'open' | 'unscored' | FinalStanding;
 
 export type FinalStanding = 'completed' | 'blocked' | 'errored';
 

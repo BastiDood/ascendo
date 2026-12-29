@@ -27,13 +27,9 @@ describe(withFailure, () => {
 	test('names the Session of a reply to an earlier message', () => {
 		expect.assertions(1);
 
-		const { message } = new GraderError(
-			{ ...FAILURE, reply: { kind: 'message', session: 'a1' } },
-			{},
-		);
-		expect(message).toBe(
-			'Code Grader `ripe` failed in case `fruits` for session `a1` of the `plugin` condition.',
-		);
+		const reply = { kind: 'message', session: 'a1' } as const;
+		const error = new GraderError({ ...FAILURE, reply }, {});
+		expect(error).toMatchObject({ ...FAILURE, reply });
 	});
 
 	test('passes the reason of a stop on', async () => {

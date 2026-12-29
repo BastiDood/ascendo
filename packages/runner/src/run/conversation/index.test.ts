@@ -4,10 +4,11 @@ import { describe, expect, test } from 'vitest';
 import { codeDigests, judgeDigests, type PlannedScore, type Scored } from '#grading/index.ts';
 import type { StoredReply } from '#store/index.ts';
 import { ResumeData } from '#store/resume.ts';
-import { caseOf, checkOf } from '#suite/discover/cases/case.fixture.ts';
+import { caseOf, checkOf, judgeOf } from '#suite/discover/cases/case.fixture.ts';
 import type { Case } from '#suite/discover/index.ts';
 import type { PlannedMessage } from '#suite/index.ts';
 
+import { InvalidVoteError } from './grade/index.ts';
 import { Conversation, type ConversationParts } from './index.ts';
 
 const LIMIT = 12;
@@ -74,6 +75,32 @@ describe(Conversation, () => {
 		]);
 		expect(new Set(suite.blocked)).toStrictEqual(new Set([1, 2]));
 	});
+
+	test.for([
+		{ blockOnFailure: true, expected: ['interrupted', 'interrupted'] },
+		{ blockOnFailure: false, expected: ['completed', 'completed'] },
+	])(
+		'an exhausted Vote respects `blockOnFailure` set to $blockOnFailure',
+		async ({ blockOnFailure, expected }) => {
+			expect.assertions(4);
+			const ask = caseOf({ id: 'ask', judges: [judgeOf('answer.md', { blockOnFailure })] });
+			const suite = new StubSuite([
+				ask,
+				caseOf({ id: 'yes', after: ask }),
+				caseOf({ id: 'no', after: ask }),
+			]);
+			const runs = await suite.records({ ask: 1, yes: 1, no: 1 });
+			expect(runs.find(({ case: id }) => id === 'ask')).toMatchObject({
+				status: 'interrupted',
+				voteError: { judge: 'answer.md', vote: 1, retry: 1, reason: 'missing_output' },
+			});
+			expect(
+				runs.filter(({ case: id }) => id !== 'ask').map(({ status }) => status),
+			).toStrictEqual(expected);
+			expect(suite.graded.filter(id => id === 'answer.md')).toHaveLength(1);
+			expect(suite.blocked).toStrictEqual([]);
+		},
+	);
 
 	test('each Grader runs once on a reply that several Cases read', async () => {
 		expect.assertions(1);
@@ -288,9 +315,24 @@ class StubSuite {
 			},
 			grader: {
 				grade: async (_, { missing }) => {
-					const scores = new Map<PlannedScore, Scored>();
+					const scores = new Map<PlannedScore, Scored | InvalidVoteError>();
 					for (const plan of missing) {
-						if (plan.kind === 'judge') continue;
+						if (plan.kind === 'judge') {
+							this.graded.push(plan.judge.id);
+							scores.set(
+								plan,
+								new InvalidVoteError(
+									{
+										judge: plan.judge.id,
+										vote: 1,
+										retry: 1,
+										reason: 'missing_output',
+									},
+									{ errors: [] },
+								),
+							);
+							continue;
+						}
 
 						const { id } = plan.named;
 						this.graded.push(id);

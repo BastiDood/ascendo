@@ -18,7 +18,7 @@ import {
 import { nameOf, sessionPathsOf, type SessionPaths } from '#run/conversation/homes.ts';
 import type { Privacy, Redaction } from '#run/privacy/index.ts';
 import type { Slots } from '#run/slots.ts';
-import type { StartedHarness } from '#run/usage.ts';
+import type { StartedJudge } from '#run/usage.ts';
 import { WITHHELD, type LocalReply, type OpenChains, type StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
@@ -31,8 +31,10 @@ import {
 } from './errors.ts';
 import { EvidencePool } from './evidence.ts';
 import { judge, prepareJudge } from './judge/index.ts';
+import { InvalidVoteError } from './judge/votes.ts';
 import type { GradedSession } from './session.ts';
 
+export { InvalidVoteError };
 export { longestJudge } from './judge/votes.ts';
 export { FinalWorkspaces } from './workspaces/index.ts';
 export { EvidencePool };
@@ -57,7 +59,7 @@ export interface GradeRequest {
 
 /** Computes the scores that the Store lacks with the Code Graders and the Judges of one harness. */
 export class ReplyGrader {
-	readonly #judges: StartedHarness;
+	readonly #judges: StartedJudge;
 	readonly #order: Scheduling['votes'];
 	readonly #slots: Slots;
 	readonly #homes: string;
@@ -107,8 +109,11 @@ export class ReplyGrader {
 		const { values, errors: checkErrors } = settledValue(checked);
 		const { values: votes, errors: judgeErrors } = settledValue(judged);
 		throwFailures([...checkErrors, ...judgeErrors]);
-		return new Map<PlannedScore, Scored>(
-			[...values, ...votes].map(scored => [scored.plan, scored]),
+		return new Map<PlannedScore, Scored | InvalidVoteError>(
+			[...values, ...votes].map(scored => [
+				scored.plan,
+				'invalid' in scored ? scored.invalid : scored,
+			]),
 		);
 	}
 
@@ -171,6 +176,8 @@ export class ReplyGrader {
 						),
 					signal,
 				);
+				if (cast instanceof InvalidVoteError) return { plan, invalid: cast };
+
 				const value = await scores.write(
 					{ digest, schema, scrub: scrubJudgement },
 					{ version: this.#judges.version, ...cast },
@@ -182,7 +189,7 @@ export class ReplyGrader {
 }
 
 interface GraderParts {
-	readonly judges: StartedHarness;
+	readonly judges: StartedJudge;
 	/** How the Votes of one Judge wait for each other. */
 	readonly order: Scheduling['votes'];
 	readonly slots: Slots;

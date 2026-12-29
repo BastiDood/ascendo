@@ -4,7 +4,7 @@ import { basename, join, relative } from 'node:path';
 import { toPosix } from '@ascendo/adapter/paths';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
-import { AscendoError, type AdapterSettings } from '@ascendo/core';
+import type { AdapterSettings } from '@ascendo/core';
 import type { JudgeOutcome, Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import { z } from 'zod';
@@ -19,29 +19,17 @@ import {
 	type JudgeSession,
 	type Vote,
 } from '#grading/index.ts';
-import { EvidenceError } from '#run/conversation/grade/errors.ts';
+import { EvidenceError, JudgeError } from '#run/conversation/grade/errors.ts';
 import type { GradedSession } from '#run/conversation/grade/session.ts';
 import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/conversation/homes.ts';
-import type { StartedHarness } from '#run/usage.ts';
+import type { StartedHarness, StartedJudge } from '#run/usage.ts';
 import { describeSession, ReportedDescription, Totals } from '#session/index.ts';
 import { openStoredDatabase } from '#snapshots/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
 import { judgeDatabases } from './databases/index.ts';
-import { castVotes } from './votes.ts';
-
-export class JudgeError extends AscendoError implements Vote {
-	override readonly name = 'JudgeError';
-	readonly judge: string;
-	readonly vote: number;
-
-	constructor({ judge, vote }: Vote, reason: string, options?: ErrorOptions) {
-		super(`Judge \`${judge}\`, vote \`${vote}\`: ${reason}`, options);
-		this.judge = judge;
-		this.vote = vote;
-	}
-}
+import { castVotes, InvalidVoteError, readVote, type VoteRequest } from './votes.ts';
 
 interface JudgeSource {
 	readonly judges: StartedHarness;
@@ -55,7 +43,14 @@ const ReportedJudge = z.strictObject({
 	totals: Totals.exactOptional(),
 	result: z.discriminatedUnion('type', [
 		z.strictObject({ type: z.literal('output'), value: z.unknown() }),
-		z.strictObject({ type: z.literal('failure'), reason: z.string() }),
+		z.strictObject({
+			type: z.literal('failure'),
+			reason: z.enum(['missing_result', 'session_error']),
+		}),
+		z.strictObject({
+			type: z.literal('invalid_output'),
+			reason: z.enum(['missing_output', 'invalid_json', 'structured_output_retries']),
+		}),
 	]),
 }) satisfies z.ZodType<JudgeOutcome>;
 
@@ -123,7 +118,7 @@ async function stageEvidence(
 }
 
 export interface JudgeContext {
-	readonly judges: StartedHarness;
+	readonly judges: StartedJudge;
 	readonly signal: AbortSignal;
 	readonly prepare: () => Promise<PreparedJudge>;
 	readonly order: Scheduling['votes'];
@@ -134,19 +129,21 @@ export async function judge(context: JudgeContext, ballot: Ballot) {
 	const ballots = await castVotes(
 		ballot.votes,
 		context.order,
-		async (vote, remaining) => await castInSlot(context, ballot, { vote, remaining }),
+		context.judges.maxRetries,
+		async request => await castInSlot(context, ballot, request),
 	);
-
-	return {
-		verdicts: ballots.map(({ verdict }) => verdict),
-		sessions: ballots.map(({ session }) => session),
-	} satisfies Judged;
+	return ballots instanceof InvalidVoteError
+		? ballots
+		: ({
+				verdicts: ballots.map(({ verdict }) => verdict),
+				sessions: ballots.map(({ session }) => session),
+			} satisfies Judged);
 }
 
 async function castInSlot(
 	context: JudgeContext,
 	{ id, rubric, settings, logs }: Ballot,
-	{ vote, remaining }: { vote: number; remaining: number },
+	{ vote, remaining, retry }: VoteRequest,
 ) {
 	return await context.slot(
 		remaining,
@@ -155,16 +152,18 @@ async function castInSlot(
 				judges: context.judges,
 				signal: context.signal,
 				vote: { judge: id, vote },
+				retry,
 				rubric,
 				settings,
 				prepared: await context.prepare(),
-				raw: join(logs, `${vote}.jsonl`),
+				raw: join(logs, `${vote}.retry-${retry}.jsonl`),
 			}),
 	);
 }
 
 async function castVote({
 	vote,
+	retry,
 	rubric,
 	settings,
 	prepared: { cast, cwd, temp: parent },
@@ -174,26 +173,28 @@ async function castVote({
 }: BallotOptions) {
 	await using temp = await TemporaryDirectory.forVote(parent);
 	const scratch = toPosix(relative(cwd, temp.path));
-	const reported = await cast({
-		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>\nPrivate temporary directory (already created): \`${scratch}/\``,
-		settings,
-		temp: temp.path,
-		raw,
-		signal,
-		// Every vote that ends with a result costs, also one whose verdict is invalid.
-		onTotals: meter.start(),
-	});
+	let reported: JudgeOutcome;
+	try {
+		reported = await cast({
+			prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>\nPrivate temporary directory (already created): \`${scratch}/\``,
+			settings,
+			temp: temp.path,
+			raw,
+			signal,
+			// Every vote that ends with a result costs, also one whose verdict is invalid.
+			onTotals: meter.start(),
+		});
+	} catch (error) {
+		throw signal.aborted && error === signal.reason
+			? error
+			: new JudgeError({ ...vote, retry }, { reason: 'exception', cause: error });
+	}
 
 	const { session, totals, result } = redactValue(reported, ReportedJudge, sessions.credential);
-	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
-
-	let verdict: Verdict;
-	try {
-		verdict = Verdict.parse(result.value);
-	} catch (error) {
-		throw error instanceof z.ZodError
-			? new JudgeError(vote, 'the session returned no valid verdict.', { cause: error })
-			: error;
+	const verdict = readVote({ ...vote, retry }, { result, session });
+	if (verdict instanceof InvalidVoteError) {
+		signal.throwIfAborted();
+		return verdict;
 	}
 
 	return {
@@ -207,6 +208,7 @@ async function castVote({
 
 interface BallotOptions extends Pick<JudgeContext, 'judges' | 'signal'> {
 	readonly vote: Vote;
+	readonly retry: number;
 	readonly rubric: string;
 	readonly settings: AdapterSettings;
 	readonly prepared: PreparedJudge;

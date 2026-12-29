@@ -82,7 +82,7 @@ export interface Ballot {
 	/** The effective settings of every Vote for this Judge. */
 	readonly settings: AdapterSettings;
 	readonly votes: number;
-	/** The log directory of the judgement, which receives `<vote>.jsonl`. */
+	/** Each Vote writes `<vote>.retry-<n>.jsonl`. The initial Session uses `0`. */
 	readonly logs: string;
 }
 

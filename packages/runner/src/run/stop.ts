@@ -1,6 +1,8 @@
 import { AscendoError, formatError } from '@ascendo/core';
 import type { RateLimit } from '@ascendo/core/harness';
-import type { Stop } from '@ascendo/reporter';
+import type { GraderFailure, Stop } from '@ascendo/reporter';
+
+import { GraderError } from './conversation/grade/errors.ts';
 
 export class RateLimitedError extends AscendoError {
 	override readonly name = 'RateLimitedError';
@@ -25,7 +27,16 @@ export type { Stop };
 export function stopOf({ aborted, reason }: AbortSignal, interrupt: AbortSignal): Stop | undefined {
 	if (!aborted) return;
 	if (interrupt.aborted && reason === interrupt.reason) return { reason: 'interrupt' };
-	return reason instanceof RateLimitedError
-		? { reason: 'rate_limit', ...reason.limit }
-		: { reason: 'error', message: formatError(reason) };
+	if (reason instanceof RateLimitedError) return { reason: 'rate_limit', ...reason.limit };
+
+	const message = formatError(reason);
+	const failures: readonly unknown[] =
+		reason instanceof AggregateError ? reason.errors : [reason];
+	const graderErrors: GraderFailure[] = [];
+	for (const error of failures) {
+		if (error instanceof GraderError) graderErrors.push(error.diagnostic());
+	}
+	return graderErrors.length === 0
+		? { reason: 'error', message }
+		: { reason: 'error', message, graderErrors };
 }

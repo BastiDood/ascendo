@@ -5,6 +5,7 @@ import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { AdapterSettings } from '#contract/settings.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
+import { AscendoError } from '#errors.ts';
 
 import type { SessionRecord, Thread } from './records.ts';
 import { type HarnessDescription, Totals } from './session.ts';
@@ -191,13 +192,19 @@ export interface JudgeOutput {
 
 export interface JudgeFailure {
 	readonly type: 'failure';
-	readonly reason: string;
+	readonly reason: 'missing_result' | 'session_error';
+}
+
+/** Only this outcome permits a fresh Vote on the same Evidence. */
+export interface InvalidJudgeOutput {
+	readonly type: 'invalid_output';
+	readonly reason: 'missing_output' | 'invalid_json' | 'structured_output_retries';
 }
 
 export interface JudgeOutcome {
 	readonly session: HarnessDescription;
 	readonly totals?: Totals;
-	readonly result: JudgeOutput | JudgeFailure;
+	readonly result: JudgeOutput | JudgeFailure | InvalidJudgeOutput;
 }
 
 /** Each call reads the lines of a JSONL file from its start. No reader holds the whole file. */
@@ -282,7 +289,19 @@ export interface Scheduling {
 
 type OverridesOf<T> = string extends keyof T ? AdapterSettings : Partial<T>;
 
+export class HarnessSettingsError extends AscendoError {
+	override readonly name = 'HarnessSettingsError';
+	readonly harness: string;
+
+	constructor(harness: string, options: ErrorOptions) {
+		super(`Invalid settings for Harness \`${harness}\`.`, options);
+		this.harness = harness;
+	}
+}
+
 interface Voting<Settings> {
+	/** Extra Sessions allowed per Vote after invalid output. Defaults to `1`. */
+	readonly maxRetries?: number;
 	readonly settings: Settings;
 	readonly overrides: StandardSchemaV1<unknown, OverridesOf<Settings>>;
 	/** Independent Vote settings when no Judge Harness is selected. */

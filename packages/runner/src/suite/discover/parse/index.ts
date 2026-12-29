@@ -343,7 +343,13 @@ const HarnessFields = {
 			votes: z.enum(['first-then-parallel', 'parallel']),
 		})
 		.exactOptional(),
-	voting: z.looseObject({ ...SessionFields, defaults: AdapterSettings }).exactOptional(),
+	voting: z
+		.looseObject({
+			...SessionFields,
+			defaults: AdapterSettings,
+			maxRetries: z.int().nonnegative().exactOptional(),
+		})
+		.exactOptional(),
 };
 
 /** A judge harness has the fields of a harness; its own `judge` plays no part. */

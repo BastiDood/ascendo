@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
 
 import { codex } from '#index.ts';
 
@@ -79,11 +80,9 @@ describe(codex, () => {
 		expect.assertions(3);
 		const harness = codex({ allowedDomains: ['EXAMPLE.ORG', 'a.example.org', 'example.org'] });
 		expect(harness.settings.allowedDomains).toStrictEqual(['a.example.org', 'example.org']);
-		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
-			'allowedDomains',
-		);
+		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(z.ZodError);
 		expect(() => harness.overrides.parse({ allowedDomains: ['https://example.org'] })).toThrow(
-			'allowedDomains',
+			z.ZodError,
 		);
 	});
 
@@ -99,7 +98,7 @@ describe(codex, () => {
 			webSearchMode: 'disabled',
 		});
 		expect(voting.settings).toStrictEqual({ model: 'm', effort: 'low' });
-		expect(() => voting.overrides.parse({ webSearchMode: 'live' })).toThrow('webSearchMode');
+		expect(() => voting.overrides.parse({ webSearchMode: 'live' })).toThrow(z.ZodError);
 	});
 
 	test('disables search by default and on explicit request', () => {
@@ -132,12 +131,8 @@ describe(codex, () => {
 		expect.assertions(3);
 
 		const harness = codex({ model: 'm' });
-		expect(() => harness.overrides.parse({ tools: ['WebFetch'] })).toThrow('tools');
-		expect(() => harness.overrides.parse({ webSearchMode: 'enabled' })).toThrow(
-			'webSearchMode',
-		);
-		expect(() => harness.overrides.parse({ networkAccessEnabled: true })).toThrow(
-			'networkAccessEnabled',
-		);
+		expect(() => harness.overrides.parse({ tools: ['WebFetch'] })).toThrow(z.ZodError);
+		expect(() => harness.overrides.parse({ webSearchMode: 'enabled' })).toThrow(z.ZodError);
+		expect(() => harness.overrides.parse({ networkAccessEnabled: true })).toThrow(z.ZodError);
 	});
 });

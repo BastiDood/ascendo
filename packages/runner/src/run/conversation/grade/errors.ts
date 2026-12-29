@@ -1,5 +1,8 @@
 import { AscendoError } from '@ascendo/core';
-import type { Condition } from '@ascendo/reporter';
+import type { JudgeFailure, HarnessDescription } from '@ascendo/core/harness';
+import type { GraderFailure } from '@ascendo/reporter';
+
+import type { Vote } from '#grading/index.ts';
 
 export class EvidenceError extends Error {
 	override readonly name = 'EvidenceError';
@@ -18,40 +21,61 @@ export class UnrecoverableScoreError extends AscendoError {
 }
 
 /** The last reply of a numbered Run or the reply to an earlier message in one Session. */
-export type GradedReply = NumberedRun | EarlierReply;
+export type GradedReply = GraderFailure['reply'];
+export type GradedRun = Pick<GraderFailure, 'case' | 'condition' | 'reply'>;
+type GraderContext = Pick<GraderFailure, 'case' | 'condition' | 'reply' | 'kind' | 'grader'>;
 
-interface NumberedRun {
-	readonly kind: 'run';
-	readonly attempt: number;
+export interface VoteSession extends Vote {
+	readonly retry: number;
 }
 
-interface EarlierReply {
-	readonly kind: 'message';
-	readonly session: string;
+interface FailedSession {
+	readonly reason: JudgeFailure['reason'];
+	readonly session: HarnessDescription;
 }
 
-/** What a grader grades, so that a failure names it. */
-export interface GradedRun {
-	readonly case: string;
-	readonly condition: Condition;
-	readonly reply: GradedReply;
+interface JudgeException {
+	readonly reason: 'exception';
+	readonly cause: unknown;
+	readonly session?: never;
 }
 
-interface GraderFailure extends GradedRun {
-	readonly kind: 'check' | 'judge';
-	readonly grader: string;
+export class JudgeError extends AscendoError implements VoteSession {
+	override readonly name = 'JudgeError';
+	readonly judge: string;
+	readonly vote: number;
+	readonly retry: number;
+	readonly reason: JudgeFailure['reason'] | 'exception';
+	readonly session: HarnessDescription | undefined;
+
+	constructor({ judge, vote, retry }: VoteSession, failure: FailedSession | JudgeException) {
+		const { session } = failure;
+		const outcome = typeof session?.outcome === 'undefined' ? '' : ` (\`${session.outcome}\`)`;
+		const problem = failure.reason === 'missing_result' ? 'returned no result' : 'failed';
+		const message = `Judge \`${judge}\` ${problem} for Vote \`${vote}\` on retry \`${retry}\`${outcome}.`;
+		super(
+			typeof session === 'undefined' ? message : [message, ...session.errors].join('\n'),
+			failure.reason === 'exception' ? { cause: failure.cause } : {},
+		);
+		this.judge = judge;
+		this.vote = vote;
+		this.retry = retry;
+		this.reason = failure.reason;
+		this.session = session;
+	}
 }
 
 /** Any failure of a Grader, an invalid score and a failed Judge included. Its `cause` is the failure. */
 export class GraderError extends AscendoError {
 	override readonly name = 'GraderError';
 	readonly case: string;
-	readonly condition: Condition;
+	readonly condition: GradedRun['condition'];
 	readonly grader: string;
+	readonly reply: GradedReply;
 	readonly kind: GraderFailure['kind'];
 
 	constructor(
-		{ case: evalCase, condition, reply, grader, kind }: GraderFailure,
+		{ case: evalCase, condition, reply, grader, kind }: GraderContext,
 		options: ErrorOptions,
 	) {
 		const graded = replyLabel(condition, reply);
@@ -61,10 +85,25 @@ export class GraderError extends AscendoError {
 		this.condition = condition;
 		this.grader = grader;
 		this.kind = kind;
+		this.reply = reply;
+	}
+
+	/** Save the identity of each failure without copying arbitrary exceptions into reports. */
+	diagnostic(): GraderFailure {
+		const { case: id, condition, reply, kind, grader, cause } = this;
+		const context = { case: id, condition, reply, kind, grader };
+		if (!(cause instanceof JudgeError)) return context;
+
+		const { judge, vote, retry, reason, session } = cause;
+		const { errors = [], outcome } = session ?? {};
+		const failed = { judge, vote, retry, reason, errors };
+		return typeof outcome === 'undefined'
+			? { ...context, vote: failed }
+			: { ...context, vote: { ...failed, outcome } };
 	}
 }
 
-function replyLabel(condition: Condition, reply: GradedReply) {
+function replyLabel(condition: GradedRun['condition'], reply: GradedReply) {
 	switch (reply.kind) {
 		case 'run':
 			return `the \`${condition}\` run \`${reply.attempt}\``;
@@ -75,7 +114,7 @@ function replyLabel(condition: Condition, reply: GradedReply) {
 
 /** A stop rejects `task` with the reason of `signal`. The Grader did not fail then. */
 export async function withFailure<T>(
-	failure: GraderFailure,
+	failure: GraderContext,
 	task: () => Promise<T>,
 	signal?: AbortSignal,
 ) {

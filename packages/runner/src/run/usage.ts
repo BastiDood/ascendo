@@ -11,6 +11,10 @@ export interface StartedHarness {
 	readonly meter: Meter;
 }
 
+export interface StartedJudge extends StartedHarness {
+	readonly maxRetries: number;
+}
+
 /**
  * Every session adds its tokens and its cost as it reports them, so that a session whose run is
  * stopped or reused later still counts toward what this invocation spent.

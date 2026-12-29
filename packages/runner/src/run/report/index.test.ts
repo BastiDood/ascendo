@@ -46,6 +46,22 @@ test('a stop before any Run ends leaves the Verdict open', () => {
 	expect(reason).toBe('interrupt');
 });
 
+test('a saved report identifies the Vote that threw without storing the exception', () => {
+	expect.assertions(1);
+	const vote = { judge: 'refund', vote: 2, retry: 0, reason: 'exception', errors: [] } as const;
+	const grader = {
+		case: 'fruit',
+		condition: 'plugin',
+		grader: 'refund',
+		kind: 'judge',
+		reply: { kind: 'run', attempt: 1 },
+		vote,
+	} as const;
+	const stopped = { reason: 'error', message: 'Judge failed.', graderErrors: [grader] } as const;
+	const { stopped: saved } = ReportSchema.parse(buildReport({ ...fixture(), stopped }));
+	expect(saved).toStrictEqual(stopped);
+});
+
 test('a `full` Verdict includes every Attempt through its minimum even after a decisive first Attempt', () => {
 	expect.assertions(2);
 	const input = fixture();
@@ -185,7 +201,7 @@ test('an exhausted Vote supplies no score and prevents a successful command or P
 	const [first, ...others] = input.runs.map(gradedAttempt);
 	assert(typeof first !== 'undefined');
 	const { case: id, condition, attempt } = first;
-	const voteError = 'No valid Vote.';
+	const voteError = { judge: 'answer.md', vote: 1, retry: 2, reason: 'invalid_verdict' } as const;
 	const runs = [
 		{ case: id, condition, attempt, status: 'interrupted', voteError } as const,
 		...others,

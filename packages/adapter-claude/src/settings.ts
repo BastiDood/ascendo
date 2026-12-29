@@ -49,9 +49,11 @@ export type ClaudeVoteSettings = SetRequired<VoteOverrides, 'model' | 'effort'>;
 
 export type ConfigurationInput = z.input<typeof Configuration>;
 export type Configuration = z.infer<typeof Configuration>;
-/** Only the Harness can enable subprocess environment scrubbing. */
+/** Settings that only the Harness can supply stay out of front matter. */
 export const Configuration = z.strictObject({
 	...Overrides.shape,
+	/** Extra Sessions per Vote after invalid output. Defaults to `1`. Set `0` to disable retries. */
+	maxJudgeVoteRetries: z.int().nonnegative().default(1),
 	/**
 	 * Strip credentials from subprocess environments. Off by default.
 	 * Plugin hooks can inherit `ANTHROPIC_API_KEY` when off.
@@ -73,6 +75,22 @@ export function agentOptions({ tools, allowedDomains: _, ...model }: ClaudeSetti
 	return options;
 }
 
+export class ToolSelectionError extends AscendoError {
+	override readonly name = 'ToolSelectionError';
+	readonly tool: string;
+	readonly reason: 'missing' | 'unlisted' | 'excluded';
+
+	constructor(reason: ToolSelectionError['reason'], tool: string) {
+		super(
+			reason === 'missing'
+				? `Claude Code did not expose the requested tool \`${tool}\`.`
+				: `Claude Code exposed the ${reason} tool \`${tool}\`.`,
+		);
+		this.tool = tool;
+		this.reason = reason;
+	}
+}
+
 /** A listed name can still be unavailable on this platform or model. */
 export function checkTools(
 	{ tools, disallowedTools }: Pick<Options, 'tools' | 'disallowedTools'>,
@@ -81,18 +99,18 @@ export function checkTools(
 	if (Array.isArray(tools)) {
 		const missing = tools.find(name => !hasTool(available, name));
 		if (typeof missing !== 'undefined') {
-			throw new AscendoError(`Claude Code did not expose the requested tool \`${missing}\`.`);
+			throw new ToolSelectionError('missing', missing);
 		}
 
 		const extra = available.find(name => !name.startsWith('mcp__') && !hasTool(tools, name));
 		if (typeof extra !== 'undefined') {
-			throw new AscendoError(`Claude Code exposed the unlisted tool \`${extra}\`.`);
+			throw new ToolSelectionError('unlisted', extra);
 		}
 	}
 
 	const unexpected = disallowedTools?.find(name => hasTool(available, name));
 	if (typeof unexpected !== 'undefined') {
-		throw new AscendoError(`Claude Code exposed the excluded tool \`${unexpected}\`.`);
+		throw new ToolSelectionError('excluded', unexpected);
 	}
 }
 

@@ -1,6 +1,5 @@
 import { packageVersion } from '@ascendo/adapter/version';
-import { AscendoError } from '@ascendo/core';
-import type { Harness, HarnessConfig } from '@ascendo/core/harness';
+import { HarnessSettingsError, type Harness, type HarnessConfig } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 import { runAgent } from './agent/index.ts';
@@ -47,9 +46,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions = {}) {
 	try {
 		configured = Overrides.parse(given);
 	} catch (error) {
-		throw error instanceof z.ZodError
-			? new AscendoError(`Invalid settings for Harness \`${id}\`.`, { cause: error })
-			: error;
+		throw error instanceof z.ZodError ? new HarnessSettingsError(id, { cause: error }) : error;
 	}
 
 	const settings = {

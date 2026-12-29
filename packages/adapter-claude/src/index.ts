@@ -1,8 +1,7 @@
 import { homedir, tmpdir } from 'node:os';
 
 import { packageVersion } from '@ascendo/adapter/version';
-import { AscendoError } from '@ascendo/core';
-import type { Harness, HarnessConfig } from '@ascendo/core/harness';
+import { HarnessSettingsError, type Harness, type HarnessConfig } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 import { runAgent } from './agent/index.ts';
@@ -49,12 +48,10 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 	try {
 		options = Configuration.parse(given);
 	} catch (error) {
-		throw error instanceof z.ZodError
-			? new AscendoError(`Invalid settings for Harness \`${id}\`.`, { cause: error })
-			: error;
+		throw error instanceof z.ZodError ? new HarnessSettingsError(id, { cause: error }) : error;
 	}
 
-	const { experimentalEnvScrubbing, ...configured } = options;
+	const { experimentalEnvScrubbing, maxJudgeVoteRetries, ...configured } = options;
 	const settings = {
 		model: 'claude-sonnet-5-6',
 		effort: 'medium',
@@ -73,7 +70,12 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 			),
 		settings,
 		overrides: Overrides,
-		voting: { settings: voting, defaults: VOTE_DEFAULTS, overrides: VoteOverrides },
+		voting: {
+			maxRetries: maxJudgeVoteRetries,
+			settings: voting,
+			defaults: VOTE_DEFAULTS,
+			overrides: VoteOverrides,
+		},
 		scope,
 		start({ directory, env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
