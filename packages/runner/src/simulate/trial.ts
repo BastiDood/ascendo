@@ -34,7 +34,17 @@ interface Trial<Subject> {
 	readonly draw: (subject: Subject, condition: Condition, attempt: number) => Draw;
 }
 
-export type Outcome = Awaited<ReturnType<typeof runTrial>>;
+export interface Outcome extends TrialResult {
+	/** Per-Case rates for a single binary Plugin Grader with no missing outcomes. */
+	readonly reliability?: {
+		readonly score: number;
+		readonly mixed: number;
+		readonly belowTwoThirds: number;
+		readonly anyMiss: number;
+	};
+}
+
+type TrialResult = Awaited<ReturnType<typeof runTrial>>;
 
 /** Runs the schedule and the Verdict of a synthetic Role. */
 export async function runTrial<Subject>({
@@ -109,9 +119,6 @@ export async function runTrial<Subject>({
 		return pinVerdictOf(role, pinned);
 	}
 }
-
-/** The only series of a scenario needs no name of its own in the output. */
-export const DEFAULT_LABEL = 'default limit';
 
 export interface Scenario {
 	readonly name: string;

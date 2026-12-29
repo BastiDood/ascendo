@@ -1,11 +1,11 @@
-import type { Role } from '@ascendo/reporter';
+import type { Mode, Role } from '@ascendo/reporter';
 
 import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
 import { scoreRun } from '#score/index.ts';
 
 import { CONVERSATIONS } from './conversations.ts';
 import { selectedEdit, successiveEdits } from './edits.ts';
-import { DEFAULT_LABEL, runTrial, type Random, type Scenario } from './trial.ts';
+import { runTrial, type Outcome, type Random, type Scenario } from './trial.ts';
 
 interface Rates {
 	readonly baseline: number;
@@ -89,7 +89,7 @@ export const SCENARIOS: readonly Scenario[] = [
 	{
 		name: 'Rare Trigger (one of 40 Canaries uses the failing skill in 10% of its Plugin Runs)',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await runTrial({
+			full: await runTrial({
 				role: 'canary',
 				cases: Array.from({ length: 40 }, (_, index) => ({ exposed: index === 0 })),
 				draw({ exposed }, condition) {
@@ -111,7 +111,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		async sample(random) {
 			const pinned = UNIFORM.map(() => (random() < 0.95 ? 1 : 0));
 			return {
-				[DEFAULT_LABEL]: await runTrial({
+				full: await runTrial({
 					role: 'canary',
 					cases: pinned,
 					pinOf: own => own,
@@ -124,7 +124,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		name: 'Loss at the margin against a perfect Pin (40 Canaries at 0.90)',
 		falseVerdict: 'SUSTAINED',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await runTrial({
+			full: await runTrial({
 				role: 'canary',
 				cases: UNIFORM,
 				pinOf: () => 1,
@@ -136,7 +136,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		name: 'Partial credit with a Grader with zeroOnFailure (mean scores 0.875 and 0.775 at the Canary margin)',
 		falseVerdict: 'SUSTAINED',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await runTrial({
+			full: await runTrial({
 				role: 'canary',
 				cases: UNIFORM,
 				draw(_, condition) {
@@ -154,24 +154,94 @@ export const SCENARIOS: readonly Scenario[] = [
 		sample: selectedEdit,
 	},
 	...CONVERSATIONS,
+	...[20, 529].map(count => ({
+		name: `Repeatability (${count} independent Targets, Plugin 0.90, Baseline 0.40)`,
+		sample: async (random: Random) => await repeatability(count, random),
+	})),
 ];
 
 function bernoulli(role: Role, rates: readonly Rates[]) {
 	return async (random: Random) => {
 		return {
-			[DEFAULT_LABEL]: await trial(DEFAULT_MAX_RUNS),
-			[`maxRuns: ${RAISED}`]: await trial(RAISED),
+			lite: await trial('lite', DEFAULT_MAX_RUNS),
+			full: await trial('full', DEFAULT_MAX_RUNS),
+			[`full, maxRuns: ${RAISED}`]: await trial('full', RAISED),
 		};
 
-		async function trial(limit: number) {
+		async function trial(mode: Mode, maxRuns: number) {
 			return await runTrial({
 				role,
 				cases: rates,
-				maxRuns: limit,
+				mode,
+				maxRuns,
 				draw: (own, condition) => ({ score: random() < own[condition] ? 1 : 0 }),
 			});
 		}
 	};
+}
+
+/**
+ * Both Modes see the same draws. In the control each Case always repeats its first Plugin
+ * result. The expected Role mean stays the same while the source of variation changes.
+ */
+async function repeatability(count: number, random: Random) {
+	const draws = Array.from({ length: count }, () =>
+		Array.from({ length: DEFAULT_MAX_RUNS }, () => ({
+			plugin: Number(random() < 0.9),
+			baseline: Number(random() < 0.4),
+		})),
+	);
+	const ids = draws.keys().toArray();
+	return {
+		lite: await trial('lite', 'independent'),
+		full: await trial('full', 'independent'),
+		'full, fixed Plugin result per Case': await trial('full', 'fixed'),
+		'full, same pass count with rotating misses': await trial('full', 'rotating'),
+	};
+
+	async function trial(mode: Mode, pattern: 'fixed' | 'independent' | 'rotating') {
+		const outcome = await runTrial({
+			role: 'target',
+			mode,
+			cases: ids,
+			draw(id, condition, attempt) {
+				// Rotate the first column across Cases to keep the exact pass count in every Attempt.
+				let source = id;
+				let index = attempt - 1;
+				if (condition === 'plugin' && pattern !== 'independent') {
+					if (pattern === 'rotating') source = (id + index) % count;
+					index = 0;
+				}
+
+				const pair = draws[source]?.[index];
+				if (typeof pair === 'undefined') throw new RangeError('Missing Attempt.');
+				return { score: pair[condition] };
+			},
+		});
+
+		let score = 0;
+		let mixed = 0;
+		let belowTwoThirds = 0;
+		let anyMiss = 0;
+		for (const { subject } of outcome.members) {
+			let passes = 0;
+			for (const value of subject) if (value === 1) ++passes;
+
+			const rate = passes / subject.length;
+			score += rate;
+			if (rate > 0 && rate < 1) ++mixed;
+			if (rate < 2 / 3) ++belowTwoThirds;
+			if (rate < 1) ++anyMiss;
+		}
+
+		const reliability = {
+			score: score / count,
+			mixed: mixed / count,
+			belowTwoThirds: belowTwoThirds / count,
+			anyMiss: anyMiss / count,
+		};
+		return { ...outcome, reliability } satisfies Outcome;
+	}
 }
 
 function same(count: number, rates: Rates) {

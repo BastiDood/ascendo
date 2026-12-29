@@ -1,6 +1,6 @@
 import type { Condition, Role } from '@ascendo/reporter';
 
-import { DEFAULT_LABEL, runTrial, type Random, type Scenario } from './trial.ts';
+import { runTrial, type Random, type Scenario } from './trial.ts';
 
 const ROOTS = 20;
 /** The messages after each Root Case. */
@@ -36,7 +36,7 @@ export const CONVERSATIONS = [
 				condition === 'plugin' ? random() < 0.1 : false,
 			);
 			return {
-				[DEFAULT_LABEL]: await runTrial({
+				full: await runTrial({
 					role: 'canary',
 					cases: CASES,
 					rootOf,
@@ -53,7 +53,7 @@ export const CONVERSATIONS = [
 		async sample(random) {
 			const failed = sharedDraw(() => random() < 0.5);
 			return {
-				[DEFAULT_LABEL]: await runTrial({
+				full: await runTrial({
 					role: 'target',
 					cases: CASES,
 					rootOf,
@@ -68,7 +68,7 @@ export const CONVERSATIONS = [
 		name: 'Uneven Conversations (Canaries at the margin, only the 6 Cases of one Conversation fail)',
 		falseVerdict: 'SUSTAINED',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await unevenTrial('canary', random, (root, condition) =>
+			full: await unevenTrial('canary', random, (root, condition) =>
 				// The mean loss over all Cases is 0.1.
 				root === LONG_ROOT && condition === 'plugin' ? 1 - (UNEVEN.length * 0.1) / LONG : 1,
 			),
@@ -78,26 +78,24 @@ export const CONVERSATIONS = [
 		name: 'Uneven Conversations (no Target effect, 6 Cases of one Conversation fail at once)',
 		falseVerdict: 'IMPROVED',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await unevenTrial('target', random, () => 0.5),
+			full: await unevenTrial('target', random, () => 0.5),
 		}),
 	},
 	{
 		name: 'Uneven Conversations (40 single Canaries and one Conversation of 6 at 0.99)',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await unevenTrial('canary', random, () => 0.99),
+			full: await unevenTrial('canary', random, () => 0.99),
 		}),
 	},
 	{
 		name: 'Blocked Runs (no Target effect, 40% of the first replies block)',
 		falseVerdict: 'IMPROVED',
-		sample: async random => ({ [DEFAULT_LABEL]: await blockingTrial(random, () => 0.6) }),
+		sample: async random => ({ full: await blockingTrial(random, () => 0.6) }),
 	},
 	{
 		name: 'Blocked Runs (Plugin raises the first reply from 0.40 to 0.95)',
 		sample: async random => ({
-			[DEFAULT_LABEL]: await blockingTrial(random, condition =>
-				condition === 'plugin' ? 0.95 : 0.4,
-			),
+			full: await blockingTrial(random, condition => (condition === 'plugin' ? 0.95 : 0.4)),
 		}),
 	},
 ] satisfies readonly Scenario[];

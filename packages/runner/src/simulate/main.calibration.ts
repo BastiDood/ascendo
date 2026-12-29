@@ -7,7 +7,7 @@ import { Command, InvalidArgumentError } from '@commander-js/extra-typings';
 import { wilson } from '#score/index.ts';
 
 import { SCENARIOS } from './scenarios.ts';
-import { DEFAULT_LABEL, type Outcome } from './trial.ts';
+import type { Outcome } from './trial.ts';
 
 const BOUND = 0.025;
 /** Keep only the running totals for a series. Memory stays constant as replications increase. */
@@ -17,13 +17,23 @@ class Series {
 	attempts = 0;
 	paid = 0;
 	withoutTrigger?: number;
+	first = 0;
+	reliability?: { score: number; mixed: number; belowTwoThirds: number; anyMiss: number };
 
-	add({ decision: { verdict, attempts }, paid, triggers }: Outcome) {
+	add({ decision: { verdict, attempts }, paid, triggers, reliability }: Outcome) {
 		++this.length;
 		const count = this.verdicts.get(verdict) ?? 0;
 		this.verdicts.set(verdict, count + 1);
 		this.attempts += attempts;
 		this.paid += paid;
+		if (attempts === 1) ++this.first;
+		if (typeof reliability !== 'undefined') {
+			this.reliability ??= { score: 0, mixed: 0, belowTwoThirds: 0, anyMiss: 0 };
+			this.reliability.score += reliability.score;
+			this.reliability.mixed += reliability.mixed;
+			this.reliability.belowTwoThirds += reliability.belowTwoThirds;
+			this.reliability.anyMiss += reliability.anyMiss;
+		}
 		if (typeof triggers !== 'undefined') {
 			this.withoutTrigger ??= 0;
 			this.withoutTrigger += Number(triggers === 0);
@@ -58,7 +68,7 @@ await new Command('simulate:calibration')
 				`${name} [${typeof falseVerdict === 'undefined' ? 'diagnostic' : 'calibration'}]`,
 			];
 			for (const [label, outcomes] of series) {
-				if (label !== DEFAULT_LABEL) lines.push(`  ${label}`);
+				lines.push(`  ${label}`);
 				if (typeof falseVerdict !== 'undefined') {
 					const successes = outcomes.verdicts.get(falseVerdict) ?? 0;
 					const { lower, upper } = wilson({ successes, runs: outcomes.length });
@@ -92,15 +102,30 @@ function generator(seed: number) {
 	};
 }
 
-function summaryOf({ length, verdicts, attempts, paid, withoutTrigger }: Series) {
+function summaryOf({
+	length,
+	verdicts,
+	attempts,
+	paid,
+	first,
+	reliability,
+	withoutTrigger,
+}: Series) {
 	const rates = VERDICTS.map(verdict => {
 		const count = verdicts.get(verdict) ?? 0;
 		return `${verdict} ${percent(count / length)}`;
 	});
 	const lines = [
 		`    Verdicts: ${rates.join(', ')}`,
-		`    Mean Attempts of the Verdict: ${(attempts / length).toFixed(2)}, mean new Runs per Suite: ${(paid / length).toFixed(1)}`,
+		`    Mean Attempts of the Verdict: ${(attempts / length).toFixed(2)}, one Attempt: ${percent(first / length)}, mean new Runs per Suite: ${(paid / length).toFixed(1)}`,
 	];
+	if (typeof reliability !== 'undefined') {
+		const { score, mixed, belowTwoThirds, anyMiss } = reliability;
+		lines.push(
+			`    Mean Plugin score: ${percent(score / length)}, Cases with both passes and misses: ${percent(mixed / length)}`,
+			`    Cases below a Plugin pass rate of 2/3: ${percent(belowTwoThirds / length)}, below 100%: ${percent(anyMiss / length)}`,
+		);
+	}
 	if (typeof withoutTrigger !== 'undefined') {
 		lines.push(
 			`    Suites with no Run that used the skill: ${percent(withoutTrigger / length)}`,
