@@ -124,10 +124,13 @@ export class ReplyGrader {
 			const checks = plans.map(async plan => {
 				const { named, digest, schema } = plan;
 				const { id, grader } = named;
-				const score = await withFailure({ ...run, grader: id }, async () => {
-					const { value, rationale } = await grader.check.evaluate(evidence);
-					return { value, score: Number(value), rationale };
-				});
+				const score = await withFailure(
+					{ ...run, kind: plan.kind, grader: id },
+					async () => {
+						const { value, rationale } = await grader.check.evaluate(evidence);
+						return { value, score: Number(value), rationale };
+					},
+				);
 				const value =
 					digest === null
 						? score
@@ -153,7 +156,7 @@ export class ReplyGrader {
 			plans.map(async plan => {
 				const { digest, ballot, schema } = plan;
 				const cast = await withFailure(
-					{ ...run, grader: ballot.id },
+					{ ...run, kind: plan.kind, grader: ballot.id },
 					async () =>
 						await judge(
 							{
@@ -278,7 +281,7 @@ async function collectGrades<T>(tasks: Iterable<Promise<T>>) {
 	return { values, errors };
 }
 
-/** A Grader that could not run correctly stops the Harness. */
+/** A Grader exception stops the Invocation. */
 function throwFailures(errors: readonly GraderError[]) {
 	const [error, ...others] = errors;
 	if (typeof error === 'undefined') return;

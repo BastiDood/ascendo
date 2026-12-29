@@ -38,6 +38,7 @@ export interface GradedRun {
 }
 
 interface GraderFailure extends GradedRun {
+	readonly kind: 'check' | 'judge';
 	readonly grader: string;
 }
 
@@ -47,16 +48,19 @@ export class GraderError extends AscendoError {
 	readonly case: string;
 	readonly condition: Condition;
 	readonly grader: string;
+	readonly kind: GraderFailure['kind'];
 
 	constructor(
-		{ case: evalCase, condition, reply, grader }: GraderFailure,
+		{ case: evalCase, condition, reply, grader, kind }: GraderFailure,
 		options: ErrorOptions,
 	) {
 		const graded = replyLabel(condition, reply);
-		super(`Grader \`${grader}\` failed in case \`${evalCase}\` for ${graded}.`, options);
+		const source = kind === 'check' ? 'Code Grader' : 'Judge';
+		super(`${source} \`${grader}\` failed in case \`${evalCase}\` for ${graded}.`, options);
 		this.case = evalCase;
 		this.condition = condition;
 		this.grader = grader;
+		this.kind = kind;
 	}
 }
 
