@@ -8,6 +8,10 @@ Ascendo defaults to `claude-sonnet-5-6` at `medium` effort for agent Sessions an
 
 Set `model` to a full ID such as `claude-opus-5-6`. Full IDs are pinned. Replace the aliases `opus`, `sonnet`, `haiku`, `best`, and `default` wherever you find them. They [move to newer models](https://code.claude.com/docs/en/model-config). Ascendo sees only the unchanged alias and reuses Runs of the older model. Without `model`, an upgrade of Ascendo can change the default. Before you change the model, follow the recalibration steps of `Skill(ascendo-triage-report)`.
 
+The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs.md). It reports `error_max_structured_output_retries` in that case. Ascendo retries the affected Vote in a fresh Session.
+
+Set `maxJudgeVoteRetries` on the `claude()` that casts Votes in `+config.ts`. It permits `1` extra Session per Vote by default. Set it to `0` to disable retries by Ascendo. It leaves SDK retries and the required number of Votes unchanged.
+
 For both roles, you can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`. Only agents accept `tools` and `allowedDomains`. A Judge can use `Write` and `Edit` only in the private temporary directory of its Vote. Run saved scripts with `Bash`.
 
 `tools` replaces the entire selection. List [built-in tool names](https://code.claude.com/docs/en/tools-reference.md), use `default` to restore the usual tools, or use `{ except: [...] }` to exclude specific ones. Ascendo stops the Run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
