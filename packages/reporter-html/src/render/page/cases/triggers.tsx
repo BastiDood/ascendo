@@ -38,6 +38,7 @@ export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 					<Popover
 						id={`${label}-${name}`}
 						label={`${label} for ${id}`}
+						panelClass="@max-3xl/cases:max-w-[min(100cqw,100dvw-1.5rem)]"
 						class={cn(PILL_BUTTON, 'min-h-7 gap-1 @max-case-table:min-h-8.5')}
 						trigger={
 							<>
@@ -71,7 +72,10 @@ function TriggerDetails({
 	};
 	return (
 		<table
-			class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs max-md:[&_th]:order-first')}
+			class={cn(
+				DETAIL_TABLE,
+				'trigger-details text-right text-xs @max-3xl/cases:[&_th]:order-first',
+			)}
 		>
 			<caption class="sr-only">Trigger Details for {id}</caption>
 			<thead class="border-b">
@@ -163,7 +167,7 @@ function TriggerCells({
 				{count}
 			</td>
 			<th scope="row" class="text-left font-normal">
-				<code class="max-md:wrap-anywhere">{label}</code>
+				<code class="wrap-anywhere">{label}</code>
 			</th>
 			<Show when={means.fired}>
 				<td class="pl-4" data-label="Mean When Fired">

@@ -408,7 +408,7 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'text-right text-xs tabular-nums max-md:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
+					'text-right text-xs tabular-nums @max-3xl/cases:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
 				)}
 			>
 				<caption class="sr-only">Grader Requirements</caption>
@@ -454,7 +454,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 				{(allowance, position) => {
 					const { source, policy, decision } = allowance;
 					return (
-						<tr class={cn(FACET_ROW, 'md:h-9')}>
+						<tr class={cn(FACET_ROW, 'h-9')}>
 							<Show when={position() === 0}>
 								<th
 									scope="rowgroup"
@@ -474,7 +474,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 												)}
 											</Show>
 										</div>
-										<code class="max-md:wrap-anywhere">{id}</code>
+										<code class="wrap-anywhere">{id}</code>
 									</div>
 								</th>
 							</Show>
@@ -493,10 +493,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 								{finding => <RequirementRate finding={finding} />}
 							</Show>
 							<td class="pl-4" data-label="Result">
-								<DecisionBadge
-									class="md:flex md:w-fit md:ml-auto"
-									decision={decision}
-								/>
+								<DecisionBadge class="ml-auto flex w-fit" decision={decision} />
 							</td>
 						</tr>
 					);
@@ -532,7 +529,7 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 				data-label="Limit"
 				aria-label={`${direction} ${threshold} of ${limit.per}`}
 			>
-				<Badge class={cn(TONE_NEUTRAL, 'md:flex md:w-fit md:ml-auto')}>
+				<Badge class={cn(TONE_NEUTRAL, 'ml-auto flex w-fit')}>
 					<span class="text-muted-foreground">{sign}</span>
 					<span>
 						{threshold}
@@ -546,7 +543,7 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 				aria-label={`${possible} of ${attempts}`}
 				title={interrupted > 0 ? `${interrupted} of these Attempts were interrupted.` : ''}
 			>
-				<span class="md:block">
+				<span>
 					<Show when={lower !== upper}>
 						{lower}
 						<span class="text-muted-foreground">/{attempts} to </span>
@@ -582,7 +579,7 @@ export function ComparisonTable({
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'text-right text-xs tabular-nums md:[&_td]:py-2 md:[&_tr>:not(:first-child)]:pl-2 lg:[&_tr>:not(:first-child)]:pl-4',
+					'text-right text-xs tabular-nums @3xl/cases:[&_td]:py-2 @3xl/cases:[&_tr>:not(:first-child)]:pl-4',
 				)}
 			>
 				<caption class="sr-only">Grader Comparisons</caption>
@@ -618,9 +615,9 @@ export function ComparisonTable({
 							const historical = policy !== 'minPassRateChange';
 							const compared = historical ? PINNED_TO_CURRENT : COMPARED;
 							return (
-								<tr class={cn(FACET_ROW, 'md:h-9')}>
+								<tr class={cn(FACET_ROW, 'h-9')}>
 									<th scope="row" class="text-left font-normal">
-										<code class="max-md:wrap-anywhere" title={source}>
+										<code class="wrap-anywhere" title={source}>
 											{grader}
 										</code>
 									</th>
@@ -750,7 +747,7 @@ function Observed({
 	}
 
 	return (
-		<span class="flex items-center justify-end gap-2 max-md:flex-wrap">
+		<span class="flex items-center flex-wrap justify-end gap-2">
 			<span class={RATE_GRID} title={title}>
 				<Metric from={from} to={to} historical={policy !== 'minPassRateChange'} />
 			</span>

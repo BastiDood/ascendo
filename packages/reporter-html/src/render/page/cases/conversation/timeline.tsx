@@ -32,11 +32,11 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 	// The Plugin is the subject of the report.
 	const initial = lanes.at(-1);
 	return (
-		<div class="group/lanes text-xs max-lg:w-[min(36rem,calc(100dvw-4rem))]">
+		<div class="group/lanes text-xs @max-5xl/cases:w-[min(36rem,100cqw-2rem)]">
 			<Show when={lanes.length > 1}>
 				<fieldset
 					aria-label="Condition"
-					class="sticky top-0 z-2 mb-3 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 lg:hidden"
+					class="sticky top-0 z-2 mb-3 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 @5xl/cases:hidden"
 				>
 					<For each={lanes}>
 						{({ condition, steps, runs }) => (
@@ -57,9 +57,9 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 			</Show>
 			<table class={TABLE}>
 				<caption class="sr-only">Conversation of {id}</caption>
-				<thead class={cn(GROUP, 'max-lg:static!')}>
+				<thead class={cn(GROUP, '@max-5xl/cases:static!')}>
 					<tr class={GROUP}>
-						<th scope="col" class="max-lg:hidden">
+						<th scope="col" class="@max-5xl/cases:hidden">
 							<span class="sr-only">Message</span>
 						</th>
 						<For each={lanes}>
@@ -71,7 +71,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 										'pb-1.5 text-left font-normal',
 									)}
 								>
-									<span class="mb-2 block font-semibold max-lg:sr-only">
+									<span class="mb-2 block font-semibold @max-5xl/cases:sr-only">
 										{conditionLabel(condition)}
 									</span>
 									<span class="flex text-muted-foreground tabular-nums">
@@ -142,7 +142,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 											)}
 										</For>
 									</span>
-									<code class="pt-1.5 pl-3 leading-4 font-semibold wrap-anywhere lg:hidden">
+									<code class="pt-1.5 pl-3 leading-4 font-semibold wrap-anywhere @5xl/cases:hidden">
 										{id}
 									</code>
 								</td>
@@ -205,7 +205,7 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 function Details({ step: { checks, triggers, errors }, name }: { step: Step; name: string }) {
 	return (
 		<div class="flex min-h-10 min-w-0 flex-col items-start gap-1.5 pt-1.5 pb-4 pl-3 wrap-anywhere">
-			<code class="text-muted-foreground lg:hidden">{name}</code>
+			<code class="text-muted-foreground @5xl/cases:hidden">{name}</code>
 			<For each={checks}>
 				{({ id, failures }) => {
 					let tone = TONE_POSITIVE;
@@ -279,19 +279,20 @@ function triggerIcon(kind: Step['triggers'][number]['kind']) {
 function selectedClass(condition: Condition) {
 	switch (condition) {
 		case 'baseline':
-			return 'max-lg:group-has-[input[value=plugin]:checked]/lanes:hidden';
+			return '@max-5xl/cases:group-has-[input[value=plugin]:checked]/lanes:hidden';
 		case 'plugin':
-			return 'max-lg:group-has-[input[value=baseline]:checked]/lanes:hidden';
+			return '@max-5xl/cases:group-has-[input[value=baseline]:checked]/lanes:hidden';
 	}
 }
 
 /** The columns of every row stay aligned. A narrow panel shows the timeline of one Condition. */
-const TABLE = 'block lg:grid lg:grid-cols-[max-content_repeat(2,fit-content(40rem))] lg:gap-x-8';
-const GROUP = 'block lg:col-span-full lg:grid lg:grid-cols-subgrid';
+const TABLE =
+	'block @5xl/cases:grid @5xl/cases:grid-cols-[fit-content(28ch)_repeat(2,fit-content(60ch))] @5xl/cases:gap-x-8';
+const GROUP = 'block @5xl/cases:col-span-full @5xl/cases:grid @5xl/cases:grid-cols-subgrid';
 const LANE = 'flex min-w-0 items-start';
 /** Separates the messages, so that a name stays with its marks across both Conditions. */
 const ROW = 'border-t border-border/60';
-const NAME = 'pt-1.5 text-left leading-4 whitespace-nowrap max-lg:sr-only';
+const NAME = 'pt-1.5 text-left leading-4 wrap-anywhere @max-5xl/cases:sr-only';
 /** The column of one Attempt. */
 const TRACK = 'flex w-5 shrink-0 flex-col items-center';
 const LINE = 'border-l border-muted-foreground/50';
