@@ -21,7 +21,7 @@ interface ReportProps {
 
 export function Page({ report }: ReportProps) {
 	return (
-		<div class="min-h-screen bg-background text-foreground tabular-nums">
+		<div class="min-h-screen bg-background text-pretty text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
 				<Verdicts report={report} />
@@ -154,7 +154,7 @@ function StopNotice({ stop, report }: StopNoticeProps) {
 		case 'error':
 			return (
 				<Notice {...shared} tone="negative" title={stop.message}>
-					<span class="whitespace-pre-line">{`Ascendo hit an error: ${stop.message}`}</span>{' '}
+					<span class="whitespace-pre-line text-pretty">{`Ascendo hit an error: ${stop.message}`}</span>{' '}
 					{rest}
 				</Notice>
 			);

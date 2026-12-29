@@ -59,7 +59,7 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 											<Show when={details.length > 1}>
 												<AttemptBadges attempts={attempts} tone={tone} />
 											</Show>
-											<div class="min-w-0 text-muted-foreground whitespace-pre-line wrap-anywhere">
+											<div class="min-w-0 text-muted-foreground whitespace-pre-line text-pretty wrap-anywhere">
 												<AttemptEvidence status={status} grade={grade} />
 											</div>
 										</li>

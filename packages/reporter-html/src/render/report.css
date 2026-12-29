@@ -1,9 +1,18 @@
 @import 'tailwindcss' source('./page');
-@source './document.tsx';
-@plugin '@iconify/tailwind4';
 @import '@ascendo/ui/theme.css';
+
+@plugin '@iconify/tailwind4';
 
 /* The scrollbars and the form controls follow the system theme too. */
 :root {
 	color-scheme: light dark;
+}
+
+@layer base {
+	:where(h1, h2, h3, h4, th, summary, label, button, code) {
+		@apply text-balance;
+	}
+	:where(p, li) {
+		@apply text-pretty;
+	}
 }

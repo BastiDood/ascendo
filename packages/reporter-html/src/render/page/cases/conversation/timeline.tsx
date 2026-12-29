@@ -255,7 +255,7 @@ function Reasons({ reasons }: { reasons: readonly Reason[] }) {
 					<span class="shrink-0 text-loss tabular-nums">
 						{attempts.map(attempt => `#${attempt}`).join(' ')}
 					</span>
-					<span class="min-w-0 whitespace-pre-line">
+					<span class="min-w-0 whitespace-pre-line text-pretty">
 						<Prose text={text} />
 					</span>
 				</p>
