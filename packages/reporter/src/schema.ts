@@ -176,7 +176,11 @@ export type GraderOutcome = CheckGrade | JudgeGrade;
 
 const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
 export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
-const InterruptedRun = z.strictObject({ ...Run, status: z.literal('interrupted') });
+const InterruptedRun = z.strictObject({
+	...Run,
+	status: z.literal('interrupted'),
+	voteError: z.string().exactOptional(),
+});
 
 const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();
 
@@ -506,7 +510,7 @@ export const ReportSchema = z
 		cost: CostTotals,
 		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),
 		roles: z.array(ComparedRoleSummary).readonly(),
-		/** Empty when a Run errored. */
+		/** Empty when an agent Session errored or a Vote reached its retry limit. */
 		verdicts: z.array(RoleVerdict).readonly(),
 		/** The most Attempts of each Case in each Condition that the Mode allows. */
 		attemptLimit: z.int().positive(),

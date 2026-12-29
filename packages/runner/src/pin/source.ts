@@ -4,6 +4,7 @@ import {
 	type Report,
 	type GraderSummary,
 	type RoleVerdict,
+	erroredRuns,
 	roleLabel,
 	shortReportId,
 } from '@ascendo/reporter';
@@ -182,7 +183,7 @@ export function pinSourceOf({
 }: Report) {
 	if (typeof stopped !== 'undefined') return 'stopped';
 	if (globs.length > 0) return 'subset';
-	if (runs.some(({ status }) => status === 'errored')) return 'errored';
+	if (typeof erroredRuns(runs) !== 'undefined') return 'errored';
 
 	const sessions = new Map<string, Set<string>>();
 	for (const run of runs) {

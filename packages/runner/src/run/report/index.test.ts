@@ -179,6 +179,27 @@ test('a saved report preserves the Pin conflict that determines the command outc
 	expect(saved.pinConflict).toStrictEqual(pinConflict);
 });
 
+test('an exhausted Vote supplies no score and prevents a successful command or Pin', () => {
+	expect.assertions(4);
+	const input = fixture();
+	const [first, ...others] = input.runs.map(gradedAttempt);
+	assert(typeof first !== 'undefined');
+	const { case: id, condition, attempt } = first;
+	const voteError = 'No valid Vote.';
+	const runs = [
+		{ case: id, condition, attempt, status: 'interrupted', voteError } as const,
+		...others,
+	];
+	const report = ReportSchema.parse(buildReport({ ...input, mode: 'full', runs }));
+	expect(report.verdicts).toStrictEqual([]);
+	expect(report.runs.find(run => run.status === 'interrupted')).not.toHaveProperty('score');
+	expect(commandOutcome([{ harness: 'fixture', report }])).toMatchObject({
+		reason: 'errored',
+		details: [{ errored: { voteError } }],
+	});
+	expect(pinSourceOf(report)).toBe('errored');
+});
+
 test('a Pin preserves unavailable outcomes and refuses errored Runs', () => {
 	expect.assertions(2);
 	const input = fixture();

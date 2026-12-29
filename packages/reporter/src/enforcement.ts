@@ -2,8 +2,8 @@ import type { Merge, Writable } from 'type-fest';
 
 import type { ComparisonReason, ComparisonDecision } from './comparisons.ts';
 import type { Role } from './role.ts';
-import type { Finding, PinComparison, Report, ReportedCase, RunRecord } from './schema.ts';
-import { erroredRuns, type ErroredRuns } from './verdicts.ts';
+import type { Finding, PinComparison, Report, ReportedCase } from './schema.ts';
+import { erroredRuns, type ErroredRuns, type RunStatus } from './verdicts.ts';
 
 interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 	readonly plugin: { readonly summary: { readonly runs: number } };
@@ -11,7 +11,7 @@ interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 
 interface GateReport extends Pick<Report, 'stopped' | 'pin' | 'pinConflict'> {
 	readonly cases: readonly Evidence[];
-	readonly runs: Iterable<Pick<RunRecord, 'status'>>;
+	readonly runs: Iterable<RunStatus>;
 }
 
 export interface GateInput {

@@ -18,6 +18,7 @@ export {
 } from './diagnostics.ts';
 export { isRepeated, scoreDrops, type Reached, type ScoreDrop, type ScorePair } from './drops.ts';
 export {
+	erroredRuns,
 	erroredText,
 	missingVerdictText,
 	progressOf,

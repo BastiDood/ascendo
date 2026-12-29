@@ -1,5 +1,6 @@
 import {
 	POLICIES,
+	erroredRuns,
 	REPORT_VERSION,
 	type CostTotals,
 	type HarnessVersions,
@@ -126,7 +127,7 @@ export function buildReport({
 		return { id, root, role };
 	});
 	// An error says nothing about the Plugin. The other Runs are no longer the planned sample.
-	const isJudged = finished.every(({ status }) => status !== 'errored');
+	const isJudged = typeof erroredRuns(sorted) === 'undefined';
 	const { inputs, pin } = compareWithPin({ shared, finished, cases: read, pinned, isJudged });
 
 	const report: Writable<Report> = {

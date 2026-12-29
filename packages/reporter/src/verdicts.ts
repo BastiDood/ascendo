@@ -1,34 +1,46 @@
-import type { Report, RunRecord } from './schema.ts';
+import type { InterruptedRun, Report, RunRecord } from './schema.ts';
 import type { RoleVerdict } from './summaries.ts';
 
-/** Why a report has no Verdict. Only an Errored Run takes it away. */
+/** Why a report has no Verdict. An agent Session or a Vote can fail. */
 export function missingVerdictText({ runs }: Pick<Report, 'runs'>) {
 	const errors = erroredRuns(runs);
 	if (typeof errors !== 'undefined') return erroredText(errors);
 }
 
 /** Why a report with Errored Runs has no Verdict and how to get one. */
-export function erroredText({ errored, total }: ErroredRuns) {
-	return `${errored} of ${total} runs hit an error. Ascendo needs every run before it can give a verdict. Fix the error and run the same command again without \`--refresh\` to pick up from where it left off.`;
+export function erroredText({ errored, total, voteError }: ErroredRuns) {
+	return typeof voteError === 'undefined'
+		? `${errored} of ${total} runs hit an error. Ascendo needs every run before it can give a verdict. Fix the error and run the same command again without \`--refresh\` to pick up from where it left off.`
+		: `${errored} of ${total} runs hit an error. A Judge returned no valid Vote. ${voteError} Run the same command again without \`--refresh\` to reuse completed work.`;
 }
 
-/** The Errored Runs of a report. */
+/** Runs without a result due to an agent Session error or an exhausted Vote. */
 export interface ErroredRuns {
 	readonly errored: number;
+	readonly voteError?: string;
 	/** Every Run of the report. */
 	readonly total: number;
 }
 
-/** Absent when no Run errored. */
-export function erroredRuns(runs: Iterable<Pick<RunRecord, 'status'>>) {
+export interface RunStatus extends Pick<RunRecord, 'status'>, Pick<InterruptedRun, 'voteError'> {}
+
+/** Absent when no Run lost its result to an error. */
+export function erroredRuns(runs: Iterable<RunStatus>) {
 	let errored = 0;
 	let total = 0;
-	for (const { status } of runs) {
+	let voteError: string | undefined;
+	for (const run of runs) {
 		++total;
-		if (status === 'errored') ++errored;
+		if (typeof run.voteError === 'undefined') {
+			if (run.status === 'errored') ++errored;
+			continue;
+		}
+		++errored;
+		voteError ??= run.voteError;
 	}
 
-	if (errored > 0) return { errored, total } satisfies ErroredRuns;
+	if (errored === 0) return;
+	return typeof voteError === 'undefined' ? { errored, total } : { errored, total, voteError };
 }
 
 /** What a Mode allows and what `full` would. */
