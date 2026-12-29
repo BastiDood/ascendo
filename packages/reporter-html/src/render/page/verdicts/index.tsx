@@ -130,6 +130,7 @@ export function VerdictTable({
 									class="text-left text-xs font-normal text-muted-foreground"
 								>
 									<ComparisonLabel
+										compact
 										title={title}
 										scope={scope}
 										compares={compares}
@@ -237,11 +238,11 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 	const excluded = excludedOf(verdict);
 	return (
 		<div class="flex flex-col gap-3 text-xs">
-			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center justify-between gap-6')}>
-				<span title={testText(test)}>{testName(test)}</span>
+			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center gap-2')}>
 				<Badge class={tone} icon={icon} title={title}>
 					{label}
 				</Badge>
+				<span title={testText(test)}>{testName(test)}</span>
 			</div>
 			<div class="flex flex-wrap gap-1.5">
 				<Pill kind="Floor" tone="neutral">

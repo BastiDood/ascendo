@@ -44,12 +44,12 @@ export function SettingsTable({ settings, versions, mode, plugins }: SettingsPro
 					<th class={HEADING}>Run</th>
 					<th class={HEADING}>
 						<span class="flex items-center gap-2">
-							Judge
 							<Show when={settings.judge.harness !== settings.run.harness}>
 								<Badge class={cn(TONE_NEUTRAL, 'font-mono font-normal')}>
 									{settings.judge.harness}
 								</Badge>
 							</Show>
+							Judge
 						</span>
 					</th>
 				</tr>

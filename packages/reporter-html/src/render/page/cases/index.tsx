@@ -1,4 +1,4 @@
-import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
+import { formatDollarChange, formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	graderComparisons,
@@ -12,7 +12,7 @@ import {
 	type RunRecord,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
+import { Change, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability } from '@ascendo/ui/role-reliability.tsx';
@@ -48,7 +48,7 @@ import {
 	ReuseIcon,
 	RunCell,
 } from './marks.tsx';
-import { passSample, scoreSample } from './metrics.ts';
+import { costSample, passSample, scoreSample } from './metrics.ts';
 import { AllPassPreview, reliabilityOf, type RoleCurves } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf, type ShiftViews } from './shift.ts';
@@ -177,7 +177,7 @@ export function CaseList({ report }: { report: Report }) {
 								'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
 								columns.has('measured')
 									? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
-									: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
+									: '@case-table:grid-cols-[repeat(18,max-content)]',
 							)}
 						>
 							<ColumnHeader columns={columns} />
@@ -355,8 +355,8 @@ function CaseLine({
 								}
 							/>
 						</Show>
-						<PopoverPanel id={target} class="max-w-[calc(100dvw-1.5rem)] max-sm:w-88">
-							<div class="shrink-0">
+						<PopoverPanel id={target} class="max-md:w-88">
+							<div class="shrink-0 md:w-max">
 								<RequirementTable
 									caseId={summary.id}
 									graders={graders}
@@ -501,7 +501,7 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 			<Popover
 				id={target}
 				label={title}
-				panelClass="@max-case-table:border-foreground/20 @max-case-table:shadow-xl @max-case-table:@container/detail @max-case-table:w-184 @max-case-table:max-w-[calc(100dvw-1.5rem)] @max-case-table:max-h-[88dvh] @max-case-table:before:hidden"
+				panelClass="@max-case-table:border-foreground/20 @max-case-table:shadow-xl @max-case-table:max-h-[88dvh] @max-case-table:before:hidden"
 				class={cn(slot, 'case-facet w-fit max-w-full rounded-md hover:bg-muted')}
 				trigger={
 					<Pill kind={title} kindClass="@case-table:hidden" tone="neutral">
@@ -532,37 +532,23 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 
 /** The mean cost of an attempt: the baseline, then the plugin, and then the change. */
 function CostShift({ from, to }: { from: number | null; to: number | null }) {
+	if (from === null && to === null) return null;
+
+	let badge: JSX.Element;
 	if (from !== null && to !== null) {
-		const delta = to - from;
-		return (
-			<span class="flex flex-wrap items-center gap-1 @case-table:contents">
-				<span class="justify-self-end text-muted-foreground">{formatDollars(from)}</span>
-				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
-				<span class="justify-self-start">{formatDollars(to)}</span>
-				<Badge class={cn(changeBadge(-delta), '@max-case-table:ms-0.5')}>
-					{formatDollarChange(delta)}
-				</Badge>
-			</span>
+		badge = (
+			<Change
+				class="@max-case-table:ms-0.5"
+				delta={to - from}
+				format={formatDollarChange}
+				lowerIsBetter
+			/>
 		);
 	}
-
-	let title: string;
-	let alignment: string;
-	let value: number;
-	if (from === null) {
-		if (to === null) return null;
-		title = 'Plugin';
-		alignment = 'col-start-3 justify-self-start';
-		value = to;
-	} else {
-		title = 'Baseline';
-		alignment = 'justify-self-end';
-		value = from;
-	}
-
 	return (
-		<span class={cn('contents', 'text-muted-foreground')} title={title}>
-			<span class={alignment}>{formatDollars(value)}</span>
+		<span class="flex flex-wrap items-center gap-1 @case-table:contents">
+			<Metric from={costSample(from)} to={costSample(to)} />
+			{badge}
 		</span>
 	);
 }

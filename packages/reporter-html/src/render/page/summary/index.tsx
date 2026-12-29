@@ -14,13 +14,13 @@ import { Badge } from '@ascendo/ui/badge.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
-import { TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
+import { ELEVATED_BADGE, UNRESOLVED, TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#render/page/ui/marks.ts';
+import { PILL_BUTTON, CRITICAL } from '#render/page/ui/marks.ts';
 import { tokenCount } from '#render/page/ui/tokens.ts';
 
 import { kindsOf, Usage } from './usage.tsx';
@@ -281,8 +281,8 @@ function IssueRow({ issue }: { issue: EnforcementIssue }) {
 		evidence = (
 			<>
 				{policyLabel(policy)}
-				<Show when={reason} keyed>
-					{reason => <div class="text-muted-foreground">{comparisonReason(reason)}</div>}
+				<Show when={reason === 'unattainable'}>
+					<div class="text-muted-foreground">{comparisonReason('unattainable')}</div>
 				</Show>
 			</>
 		);
@@ -352,7 +352,7 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+		<table class="self-start text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
 			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>

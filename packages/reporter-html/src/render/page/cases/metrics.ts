@@ -1,4 +1,4 @@
-import { formatChange, formatPassCount, formatRate } from '@ascendo/format';
+import { formatChange, formatDollars, formatPassCount, formatRate } from '@ascendo/format';
 
 interface PassCount {
 	readonly passes: number;
@@ -55,10 +55,11 @@ export type MetricSample = ReturnType<typeof scoreSample>;
 
 export const scoreSample = sampleWith(formatRate);
 export const changeSample = sampleWith(formatChange);
+export const costSample = sampleWith(formatDollars);
 
 function sampleWith(format: (value: number) => string) {
-	return (value?: number) =>
-		typeof value === 'undefined' ? null : { value, text: format(value) };
+	return (value?: number | null) =>
+		typeof value === 'number' ? { value, text: format(value) } : null;
 }
 
 export interface ComparisonProps {

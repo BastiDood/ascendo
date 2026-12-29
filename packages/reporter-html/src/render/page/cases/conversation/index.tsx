@@ -19,7 +19,6 @@ export function ConversationButton({ id, before, runs }: ConversationProps) {
 			id={`conversation-${id}`}
 			label={label.join(' ')}
 			class="flex min-h-7 items-center rounded-md border px-1.5 hover:bg-muted"
-			panelClass="max-w-[calc(100dvw-1.5rem)]"
 			trigger={
 				<span class="flex flex-col gap-0.5">
 					<For each={CONDITIONS}>

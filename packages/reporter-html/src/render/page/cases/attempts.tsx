@@ -1,4 +1,4 @@
-import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascendo/format';
+import { formatDollars, formatDuration, formatSeconds } from '@ascendo/format';
 import {
 	conditionLabel,
 	triggerName,
@@ -11,10 +11,9 @@ import {
 	type TriggerReading,
 } from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { ScoreRationale, Votes } from '@ascendo/ui/grader.tsx';
+import { GraderScore } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { Popover, PopoverButton } from '@ascendo/ui/popover.tsx';
-import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
+import { PopoverButton } from '@ascendo/ui/popover.tsx';
 import { TriggerPanel, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
@@ -59,7 +58,8 @@ export function Attempts({ id, row }: AttemptsProps) {
 		for (const run of runs) {
 			if (run.status === 'interrupted') continue;
 
-			columns.add('files');
+			if (typeof run.changes !== 'undefined') columns.add('files');
+
 			const { expected, checked } = declared;
 			const message = ownMessage(run);
 			if (
@@ -100,8 +100,8 @@ export function Attempts({ id, row }: AttemptsProps) {
 	);
 	return (
 		<div class="text-xs">
-			<table class="attempt-summary w-full whitespace-nowrap text-[0.8125rem] @max-2xl/detail:block @max-2xl/detail:text-xs @2xl/detail:[&_tr]:h-9.5">
-				<thead class="text-left text-xs @max-2xl/detail:sr-only">
+			<table class="attempt-summary whitespace-nowrap text-[0.8125rem] @max-2xl/cases:block @max-2xl/cases:text-xs @2xl/cases:[&_tr]:h-9.5">
+				<thead class="text-left text-xs @max-2xl/cases:sr-only">
 					<tr class="h-7 border-b">
 						<th class="pr-4 font-semibold">Condition</th>
 						{headings}
@@ -112,10 +112,10 @@ export function Attempts({ id, row }: AttemptsProps) {
 						<tbody
 							class={cn(
 								'empty:hidden',
-								'@max-2xl/detail:relative @max-2xl/detail:grid @max-2xl/detail:grid-flow-col @max-2xl/detail:grid-cols-[max-content] @max-2xl/detail:auto-cols-[minmax(max-content,1fr)]',
-								'@max-2xl/detail:grid-rows-[repeat(7,auto)] @max-2xl/detail:pt-8 @max-2xl/detail:mb-3.5 @max-2xl/detail:overflow-x-auto',
-								'@max-2xl/detail:[&_th[scope=rowgroup]]:absolute @max-2xl/detail:[&_th[scope=rowgroup]]:top-0 @max-2xl/detail:[&_th[scope=rowgroup]]:left-0',
-								'@max-2xl/detail:[&:not(:has(td[data-label=Triggers]:not(:empty)))_[data-label=Triggers]]:hidden!',
+								'@max-2xl/cases:relative @max-2xl/cases:grid @max-2xl/cases:grid-flow-col @max-2xl/cases:grid-cols-[max-content] @max-2xl/cases:auto-cols-max',
+								'@max-2xl/cases:grid-rows-[repeat(7,auto)] @max-2xl/cases:pt-8 @max-2xl/cases:mb-3.5 @max-2xl/cases:overflow-x-auto',
+								'@max-2xl/cases:[&_th[scope=rowgroup]]:absolute @max-2xl/cases:[&_th[scope=rowgroup]]:top-0 @max-2xl/cases:[&_th[scope=rowgroup]]:left-0',
+								'@max-2xl/cases:[&:not(:has(td[data-label=Triggers]:not(:empty)))_[data-label=Triggers]]:hidden!',
 							)}
 						>
 							<For each={facet.runs}>
@@ -147,9 +147,9 @@ export function Attempts({ id, row }: AttemptsProps) {
 								<tr
 									aria-hidden="true"
 									class={cn(
-										'attempt-labels hidden @max-2xl/detail:sticky @max-2xl/detail:left-0 @max-2xl/detail:order-first @max-2xl/detail:bg-popover @max-2xl/detail:text-muted-foreground',
+										'attempt-labels hidden @max-2xl/cases:sticky @max-2xl/cases:left-0 @max-2xl/cases:order-first @max-2xl/cases:bg-popover @max-2xl/cases:text-muted-foreground',
 										ATTEMPT_COLUMN,
-										'@max-2xl/detail:*:justify-start @max-2xl/detail:*:font-normal @max-2xl/detail:*:pr-1.5 @max-xs/detail:*:pr-0.5',
+										'@max-2xl/cases:*:justify-start @max-2xl/cases:*:font-normal @max-2xl/cases:*:pr-1.5 @max-xs/cases:*:pr-0.5',
 									)}
 								>
 									{headings}
@@ -193,9 +193,9 @@ function Grades({
 
 	return (
 		<Show when={grades.size > 0}>
-			<table class="attempt-grades mt-3 w-full text-xs tabular-nums @max-2xl/detail:block @2xl/detail:[&_tr]:h-9.5">
-				<thead class="border-b text-left @max-2xl/detail:static @max-2xl/detail:block">
-					<tr class="h-7 *:font-semibold @max-2xl/detail:flex @max-2xl/detail:justify-between">
+			<table class="attempt-grades mt-3 text-xs tabular-nums @max-2xl/cases:block @2xl/cases:[&_tr]:h-9.5">
+				<thead class="border-b text-left @max-2xl/cases:static @max-2xl/cases:block">
+					<tr class="h-7 *:font-semibold @max-2xl/cases:flex @max-2xl/cases:justify-between">
 						<th scope="col" class="pr-4">
 							{conditionLabel(condition)} Graders
 						</th>
@@ -204,28 +204,28 @@ function Grades({
 						</th>
 					</tr>
 				</thead>
-				<tbody class="@max-2xl/detail:block">
+				<tbody class="@max-2xl/cases:block">
 					<For each={grades.entries().toArray()}>
 						{([grader, { samples, settings }]) => (
 							<tr
 								class={cn(
 									FACET_ROW,
-									'@max-2xl/detail:flex @max-2xl/detail:flex-wrap @max-2xl/detail:h-auto @max-2xl/detail:gap-x-1 @max-2xl/detail:gap-y-2 @max-2xl/detail:py-3',
+									'@max-2xl/cases:flex @max-2xl/cases:flex-wrap @max-2xl/cases:justify-center @max-2xl/cases:h-auto @max-2xl/cases:gap-2 @max-2xl/cases:py-3',
 								)}
 							>
 								<th
 									scope="row"
-									class="pr-4 text-left font-normal whitespace-nowrap @max-2xl/detail:whitespace-normal @max-2xl/detail:wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:p-0 @max-2xl/detail:text-center"
+									class="pr-4 text-left font-normal whitespace-nowrap @max-2xl/cases:whitespace-normal @max-2xl/cases:wrap-anywhere @max-2xl/cases:basis-full @max-2xl/cases:p-0 @max-2xl/cases:text-center"
 								>
 									<code title={settings}>{grader}</code>
 								</th>
 								<For each={attempts}>
 									{run => (
-										<td class="whitespace-nowrap @max-2xl/detail:flex-auto @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+										<td class="whitespace-nowrap @max-2xl/cases:border-0! @max-2xl/cases:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
 											<Show when={samples.get(run.attempt)} keyed>
 												{outcome => (
 													<span
-														class="flex items-center gap-1.5 @max-2xl/detail:flex-col @max-2xl/detail:gap-0.75 @max-2xl/detail:[&_span]:gap-0.75 @max-2xl/detail:[&>span:last-child]:min-h-8 @max-2xl/detail:[&_button]:min-h-8"
+														class="flex items-center gap-1.5 @max-2xl/cases:flex-col @max-2xl/cases:gap-0.75 @max-2xl/cases:[&_span]:gap-0.75 @max-2xl/cases:[&>span:last-child]:min-h-8 @max-2xl/cases:[&_button]:min-h-8"
 														aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
 													>
 														<span class="text-muted-foreground">
@@ -240,7 +240,7 @@ function Grades({
 																label="Errored Attempt"
 															/>
 														</Show>
-														<GraderScore
+														<AttemptGrade
 															attempt={`${id}-${condition}-${run.attempt}`}
 															outcome={outcome}
 														/>
@@ -261,8 +261,8 @@ function Grades({
 
 /** Narrow panels align the labels and each Attempt on the same metric rows. */
 const ATTEMPT_COLUMN = cn(
-	'@max-2xl/detail:grid @max-2xl/detail:grid-rows-subgrid @max-2xl/detail:row-span-full @max-2xl/detail:h-auto @max-2xl/detail:border-0',
-	'@max-2xl/detail:*:flex @max-2xl/detail:*:items-center @max-2xl/detail:*:min-h-8 @max-2xl/detail:*:border-b @max-2xl/detail:*:py-1 @max-2xl/detail:*:px-0.5',
+	'@max-2xl/cases:grid @max-2xl/cases:grid-rows-subgrid @max-2xl/cases:row-span-full @max-2xl/cases:h-auto @max-2xl/cases:border-0',
+	'@max-2xl/cases:*:flex @max-2xl/cases:*:items-center @max-2xl/cases:*:min-h-8 @max-2xl/cases:*:border-b @max-2xl/cases:*:py-1 @max-2xl/cases:*:px-1.5',
 );
 function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 	const finished = run.status === 'interrupted' ? null : run;
@@ -272,7 +272,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 			class={cn(
 				FACET_ROW,
 				ATTEMPT_COLUMN,
-				'@max-2xl/detail:*:justify-center @max-2xl/detail:[&>th]:border-0 @max-2xl/detail:[&>th]:p-0 @max-2xl/detail:[&>th]:min-h-0',
+				'@max-2xl/cases:*:justify-center @max-2xl/cases:[&>th]:border-0 @max-2xl/cases:[&>th]:p-0 @max-2xl/cases:[&>th]:min-h-0',
 			)}
 		>
 			{lead}
@@ -281,14 +281,14 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 				aria-label={`${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 				title={finished?.messages.map(({ directory }) => directory).join('\n')}
 			>
-				<span class="attempt-number flex items-center gap-2 @max-2xl/detail:flex-col @max-2xl/detail:gap-1">
-					<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-1.5">
+				<span class="attempt-number flex items-center gap-2 @max-2xl/cases:flex-col @max-2xl/cases:gap-1">
+					<span class="contents @max-2xl/cases:flex @max-2xl/cases:items-center @max-2xl/cases:gap-1.5">
 						<RunCell run={run} />
 						{run.attempt}
 					</span>
 					<Show when={finished} keyed>
 						{run => (
-							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-px empty:hidden">
+							<span class="contents @max-2xl/cases:flex @max-2xl/cases:items-center @max-2xl/cases:gap-0.5 @max-xs/cases:text-[11px] @max-xs/cases:gap-px empty:hidden">
 								<CachedIcon kind="session" reused={isReused(run)} />
 								<StaleIcon run={run} />
 								<PessimizedIcon sessions={run.messages} />
@@ -317,12 +317,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 
 function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) {
 	const { changes } = run;
-	let files = '?';
-	let filesTitle = 'Only the machine that ran this session knows its files.';
-	if (typeof changes !== 'undefined') {
-		files = `${changes.length}`;
-		filesTitle = changes.map(({ status, path }) => `${status} \`${path}\``).join('\n');
-	}
+	const filesTitle = changes?.map(({ status, path }) => `${status} \`${path}\``).join('\n');
 
 	let duration: string | undefined;
 	let timeTitle: string | undefined;
@@ -350,7 +345,7 @@ function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) 
 			</Show>
 			<Show when={columns.has('files')}>
 				<td data-label="Files" class="pr-4 text-right" title={filesTitle}>
-					{files}
+					{changes?.length}
 				</td>
 			</Show>
 			<Show when={columns.has('turns')}>
@@ -403,7 +398,7 @@ function AttemptTriggers({
 		.map(name => ({ name, fired: 1, unexpected: true as const }))
 		.toArray();
 	return (
-		<span class="flex items-center gap-1 @max-2xl/detail:flex-col @max-2xl/detail:gap-0">
+		<span class="flex items-center gap-1 @max-2xl/cases:flex-col @max-2xl/cases:gap-0">
 			<For each={[results, extras]}>
 				{group => {
 					if (group.length === 0) return null;
@@ -417,7 +412,7 @@ function AttemptTriggers({
 								label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 								class={cn(
 									PILL_BUTTON,
-									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:*:px-0.75 @max-2xl/detail:*:gap-0.5 @max-xs/detail:*:px-0.5 @max-xs/detail:*:gap-px',
+									'min-h-7 @max-2xl/cases:min-h-6 @max-2xl/cases:w-full @max-2xl/cases:justify-center @max-2xl/cases:*:px-0.75 @max-2xl/cases:*:gap-0.5 @max-xs/cases:*:px-0.5 @max-xs/cases:*:gap-px',
 								)}
 								trigger={<TriggerSummary {...triggerTotals(1, group)} />}
 							/>
@@ -446,28 +441,16 @@ function judgeCostText({ messages }: FinishedRun) {
 		: `Its ${costs.length} judge votes cost ${total} more.`;
 }
 
-function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
-	const { score, reused } = outcome;
-	const unavailable = outcome.kind === 'check' && outcome.value === null;
+function AttemptGrade({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
 	return (
 		<span class="flex items-center gap-1.5">
-			<Explained attempt={attempt} outcome={outcome}>
-				<Show
-					when={unavailable}
-					fallback={
-						<span class="flex items-center gap-1.5">
-							<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
-							{formatRate(score)}
-						</span>
-					}
-				>
-					<span class="flex items-center gap-1.5 text-muted-foreground">
-						<UnavailableMark />
-						Unavailable
-					</span>
-				</Show>
-			</Explained>
-			<CachedIcon kind="grade" reused={reused} />
+			<CachedIcon kind="grade" reused={outcome.reused} />
+			<GraderScore
+				{...outcome}
+				attempt={attempt}
+				grader={outcome.id}
+				score={outcome.kind === 'check' && outcome.value === null ? null : outcome.score}
+			/>
 		</span>
 	);
 }
@@ -478,41 +461,6 @@ function weightText({ weight, zeroOnFailure }: GraderOutcome) {
 	return zeroOnFailure ? `${note} A failure zeros the Run Score.` : note;
 }
 
-/** A mark of a grader that did not pass opens its votes or its rationale; any other stays as it is. */
-function Explained({ attempt, outcome, children }: ExplainedProps) {
-	const { id, score } = outcome;
-	const unavailable = outcome.kind === 'check' && outcome.value === null;
-	const explained =
-		unavailable ||
-		(score < 1 && (outcome.kind === 'judge' || typeof outcome.rationale === 'string'));
-	let details: JSX.Element;
-	if (outcome.kind === 'judge') {
-		details = <Votes votes={outcome.votes} />;
-	} else if (outcome.value === null) {
-		details = <p class="max-w-lg whitespace-pre-line wrap-anywhere">{outcome.rationale}</p>;
-	} else {
-		details = (
-			<div class="max-w-lg">
-				<ScoreRationale score={score} label={formatRate(score)} text={outcome.rationale} />
-			</div>
-		);
-	}
-	return (
-		<Show when={explained} fallback={children}>
-			<Popover
-				id={`grader-${attempt}-${id}`}
-				label={
-					unavailable ? `Open why ${id} is unavailable.` : `Open the rationale of ${id}.`
-				}
-				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
-				trigger={children}
-			>
-				{details}
-			</Popover>
-		</Show>
-	);
-}
-
 type AttemptColumn = 'files' | 'triggers' | 'turns' | 'time' | 'cost';
 
 interface FinishedCellsProps {
@@ -521,13 +469,6 @@ interface FinishedCellsProps {
 	readonly attempt: string;
 	readonly run: FinishedRun;
 	readonly declared: Declared;
-}
-
-interface ExplainedProps {
-	/** The attempt of the grader, which makes the ID of the popover unique. */
-	readonly attempt: string;
-	readonly outcome: GraderOutcome;
-	readonly children: JSX.Element;
 }
 
 interface AttemptRowProps {

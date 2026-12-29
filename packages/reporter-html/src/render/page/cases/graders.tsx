@@ -1,7 +1,7 @@
-import { formatChange, formatRate } from '@ascendo/format';
+import { formatRate } from '@ascendo/format';
 import type { GraderChange, GraderComparison } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { Change, Shift, SHIFT_GRID, SHIFT_VALUES } from '@ascendo/ui/charts.tsx';
+import { Change, MetricValues, Shift, SHIFT_GRID, SHIFT_VALUES } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
@@ -38,16 +38,6 @@ export function GraderDots({ graders }: Pick<GraderProps, 'graders'>) {
 }
 
 const SUBGRID = 'col-span-full grid grid-cols-subgrid';
-const historyPanel = tv({
-	base: 'group/history min-h-0',
-	variants: {
-		hasHistory: {
-			true: 'col-start-1 row-start-2 row-end-4 grid grid-rows-subgrid',
-			false: 'flex flex-col',
-		},
-	},
-});
-
 const singleValue = tv({
 	base: 'text-muted-foreground',
 	variants: {
@@ -63,10 +53,10 @@ const HISTORY = cn(
 );
 const GRADER_ROW = cn(
 	SUBGRID,
-	'min-h-8 items-center border-t @max-xl/detail:gap-y-2 @max-xl/detail:py-3 @xl/detail:min-h-11',
+	'min-h-8 items-center border-t @max-xl/cases:gap-y-2 @max-xl/cases:py-3 @xl/cases:min-h-11',
 );
 const HEADING =
-	'col-span-4 pl-2 text-center @max-xl/detail:col-auto @max-xl/detail:p-0 @xl/detail:pl-5';
+	'col-span-4 pl-2 text-center @max-xl/cases:col-auto @max-xl/cases:p-0 @xl/cases:pl-5';
 
 type Comparison = (typeof COMPARISONS)[number];
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
@@ -82,15 +72,15 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const [first] = graders;
 
 	return (
-		<div class="grader-panel grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_auto_minmax(0,1fr)] text-xs">
+		<div class="grader-panel flex min-h-0 flex-col text-xs">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader Comparison"
-					class="peer mb-2 flex gap-0.5 rounded-md bg-muted p-0.5"
+					class="peer mb-2 flex w-fit max-w-full gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					<For each={views}>
 						{view => (
-							<label class="relative flex-1 self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+							<label class="relative self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
 								<input
 									type="radio"
 									name={id}
@@ -114,7 +104,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 					if (view === 'Changes Since Pin') {
 						rows = history;
 						heading = (
-							<div class="flex flex-wrap items-center justify-between gap-1">
+							<div class="flex flex-wrap items-center gap-3">
 								<span>{PINNED_TO_CURRENT}</span>
 								<fieldset
 									aria-label="Compare with Pin"
@@ -149,7 +139,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 							</For>
 						);
 						body = HISTORY;
-						visibility = 'peer-has-[label:first-child_input:checked]:invisible';
+						visibility = 'peer-has-[label:first-child_input:checked]:hidden';
 					} else {
 						rows = graders;
 						heading = (
@@ -179,18 +169,18 @@ export function GraderTable({ id, graders }: GraderProps) {
 							/>
 						);
 						body = SUBGRID;
-						visibility = 'peer-has-[label:last-child_input:checked]:invisible';
+						visibility = 'peer-has-[label:last-child_input:checked]:hidden';
 					}
 
 					return (
 						<section
 							data-view={view}
-							class={historyPanel({ hasHistory, class: visibility })}
+							class={cn('group/history flex min-h-0 flex-col', visibility)}
 						>
 							<div
 								class={cn(
 									POPOVER_HEADING,
-									'-mx-3 grid items-center @max-xl/detail:[&>span]:flex-wrap @max-xl/detail:[&>span]:gap-2',
+									'-mx-3 grid items-center @max-xl/cases:[&>span]:flex-wrap @max-xl/cases:[&>span]:gap-2',
 									{ '-mt-3': !hasHistory },
 								)}
 							>
@@ -199,9 +189,11 @@ export function GraderTable({ id, graders }: GraderProps) {
 							<div class="overflow-auto overscroll-contain">
 								<table
 									class={cn(
-										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full min-w-min grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
-										'@max-xl/detail:grid-cols-2 @max-xl/detail:min-w-0 @max-xl/detail:gap-x-4',
-										'@max-xl/detail:[&_td]:col-auto @max-xl/detail:[&_td]:flex @max-xl/detail:[&_td]:flex-wrap @max-xl/detail:[&_td]:p-0 @max-xl/detail:[&_td]:gap-1 @xl/detail:[&_td]:pl-5',
+										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max grid-cols-[repeat(9,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
+										'@max-xl/cases:grid-cols-2 @max-xl/cases:w-auto @max-xl/cases:gap-x-4',
+										'@max-xl/cases:[&_td]:col-auto @max-xl/cases:[&_td]:p-0 @max-xl/cases:[&_td]:gap-1 @xl/cases:[&_td]:pl-5',
+										'@[22rem]/cases:@max-xl/cases:[&_td]:flex @[22rem]/cases:@max-xl/cases:[&_td]:flex-wrap',
+										'@max-[22rem]/cases:[&_td]:grid-cols-[repeat(3,max-content)] @max-[22rem]/cases:[&_td]:justify-center @max-[22rem]/cases:[&_td>:nth-child(4)]:col-span-full @max-[22rem]/cases:[&_td>:nth-child(4)]:justify-self-center',
 									)}
 								>
 									<caption class="sr-only">
@@ -214,7 +206,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 												'min-h-8 items-center *:font-medium',
 											)}
 										>
-											<th scope="col" class="text-left @max-xl/detail:hidden">
+											<th scope="col" class="text-left @max-xl/cases:hidden">
 												Grader
 											</th>
 											<th scope="col" class={HEADING}>
@@ -231,7 +223,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 												<tr class={GRADER_ROW}>
 													<th
 														scope="row"
-														class="min-w-0 text-left font-normal @max-xl/detail:col-span-full"
+														class="min-w-0 text-left font-normal @max-xl/cases:col-span-full"
 													>
 														<GraderName grader={grader} />
 													</th>
@@ -303,7 +295,7 @@ function GraderName({ grader }: { grader: GraderComparison }) {
 	return (
 		<span class="flex items-center gap-1.5">
 			<GraderDot grader={grader} />
-			<code class="@max-xl/detail:wrap-anywhere @max-xl/detail:whitespace-normal">
+			<code class="@max-xl/cases:wrap-anywhere @max-xl/cases:whitespace-normal">
 				{grader.id}
 			</code>
 		</span>
@@ -378,10 +370,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 		<Popover
 			id={id}
 			label="Show Possible Pass Rates"
-			class={cn(
-				PILL_BUTTON,
-				'col-start-4 ms-1.25 justify-self-stretch @max-xl/detail:ms-0.5',
-			)}
+			class={cn(PILL_BUTTON, 'col-start-4 ms-1.25 justify-self-stretch @max-xl/cases:ms-0.5')}
 			trigger={
 				<Badge
 					class={cn(TONE_NEUTRAL, 'w-full justify-center rounded-md px-1 py-1')}
@@ -410,10 +399,9 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 				</div>
 				<Show when={change} keyed>
 					{({ passRateChange }) => (
-						<div class="mt-3 flex items-center justify-between gap-6 border-t pt-3">
+						<div class="mt-3 flex items-center gap-2 border-t pt-3">
+							<Change class="ms-0" delta={passRateChange} />
 							<span>Change in Confirmed Pass Rate</span>
-
-							<Change delta={passRateChange} />
 						</div>
 					)}
 				</Show>
@@ -422,7 +410,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 	);
 }
 
-export function Metric({ delta, track, format = formatChange, ...props }: MetricProps) {
+export function Metric({ delta, track, ...props }: MetricProps) {
 	const pair = comparisonOf(props);
 	if (pair === null) {
 		if (track !== true) return null;
@@ -433,14 +421,12 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 
 		let badge: JSX.Element;
 		if (typeof delta === 'number') {
-			badge = <Change class="@max-xl/detail:ms-0.5" delta={delta} format={format} />;
+			badge = <Change class="@max-xl/cases:ms-0.5" delta={delta} />;
 		}
 
 		return (
 			<>
-				<span class="justify-self-end text-muted-foreground">{from.text}</span>
-				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
-				<span class="justify-self-start">{to.text}</span>
+				<MetricValues from={from.text} to={to.text} />
 				{badge}
 			</>
 		);
@@ -475,7 +461,6 @@ interface SampleCellsProps {
 }
 
 interface MetricProps extends ComparisonProps {
-	readonly format?: (delta: number) => string;
 	readonly delta?: number | undefined;
 	readonly track?: boolean;
 }

@@ -129,10 +129,10 @@ export function ReuseIcon({ condition, reuse, target }: ReuseIconProps) {
 								class={cn(PILL_BUTTON, 'gap-2 @max-case-table:min-h-8.5')}
 								trigger={
 									<>
+										{badge}
 										<span class="bg-transparent! text-muted-foreground @max-xs:hidden @case-table:hidden">
 											Cache
 										</span>
-										{badge}
 									</>
 								}
 							>

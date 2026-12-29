@@ -1,26 +1,12 @@
-import { formatRate } from '@ascendo/format';
-import {
-	conditionLabel,
-	CONDITIONS,
-	type Report,
-	type Role,
-	type RunRecord,
-} from '@ascendo/reporter';
+import { conditionLabel, CONDITIONS, type Report, type Role } from '@ascendo/reporter';
 import { axisOf, type Axis } from '@ascendo/ui/axis.ts';
 import { RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
-import { For, Show } from 'solid-js';
-import { cn, tv } from 'tailwind-variants';
+import { cn } from 'tailwind-variants';
 
-const rateStyle = tv({
-	variants: {
-		condition: {
-			baseline: 'justify-self-end text-muted-foreground',
-			plugin: 'justify-self-start font-semibold text-foreground only:col-start-3',
-		},
-	},
-});
+import { Metric } from './graders.tsx';
+import { scoreSample } from './metrics.ts';
 
 /** The reliability of one role. */
 export interface RoleCurves {
@@ -84,22 +70,16 @@ function kAxis(depth: number) {
 	return axisOf({ min: 1, max: depth, count: depth <= 11 ? depth - 1 : 5, format: String });
 }
 
-/** The rate of one condition at one k. */
-interface ConditionRate {
-	readonly condition: RunRecord['condition'];
-	readonly rate: number;
-}
-
 /**
  * What a folded role says of its reliability: pass^k of each condition at the deepest k that both reached,
  * the strictest rate that the conditions share.
  */
 export function AllPassPreview({ curves, depth }: Pick<RoleCurves, 'curves' | 'depth'>) {
-	const rates = curves.reduce<ConditionRate[]>((reached, { condition, every }) => {
+	const rates: Partial<Record<Reliability['condition'], number>> = {};
+	for (const { condition, every } of curves) {
 		const rate = every[depth - 1];
-		if (typeof rate === 'number') reached.push({ condition, rate });
-		return reached;
-	}, []);
+		if (typeof rate === 'number') rates[condition] = rate;
+	}
 	return (
 		<Pill
 			kind={<PassHatK k={<mn>{depth}</mn>} />}
@@ -107,16 +87,7 @@ export function AllPassPreview({ curves, depth }: Pick<RoleCurves, 'curves' | 'd
 			title={`The chance that all ${depth} attempts pass.`}
 		>
 			<span class={cn('comparison-values', RATE_GRID)}>
-				<For each={rates}>
-					{({ condition, rate }, index) => (
-						<>
-							<Show when={index() !== 0}>
-								<span class="justify-self-center text-muted-foreground">{'→'}</span>
-							</Show>
-							<span class={rateStyle({ condition })}>{formatRate(rate)}</span>
-						</>
-					)}
-				</For>
+				<Metric from={scoreSample(rates.baseline)} to={scoreSample(rates.plugin)} />
 			</span>
 		</Pill>
 	);

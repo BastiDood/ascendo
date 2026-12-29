@@ -4,11 +4,11 @@ import { Badge } from '@ascendo/ui/badge.tsx';
 import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { UNAVAILABLE_MARK } from '@ascendo/ui/score.tsx';
-import { TONE_NEGATIVE, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
+import { ELEVATED_BADGE, TONE_NEGATIVE, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
-import { ELEVATED_BADGE, PILL_BUTTON } from '#render/page/ui/marks.ts';
+import { PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 import { attemptDetails, evidenceGroups } from './evidence-groups.ts';
 
@@ -44,18 +44,13 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 								</Badge>
 							}
 						>
-							<div
-								class={cn(
-									POPOVER_TITLE,
-									'flex flex-wrap items-center justify-between gap-x-6 gap-y-1',
-								)}
-							>
-								<span>{kind}</span>
+							<div class={cn(POPOVER_TITLE, 'flex flex-wrap items-center gap-2')}>
 								<Show when={common} keyed>
 									{({ attempts }) => (
 										<AttemptBadges attempts={attempts} tone={tone} />
 									)}
 								</Show>
+								<span>{kind}</span>
 							</div>
 							<ul class="max-w-lg divide-y text-xs">
 								<For each={details}>
@@ -105,15 +100,13 @@ function AttemptEvidence({
 			<Show when={status === 'errored'}>
 				<p class="text-loss">Errored</p>
 			</Show>
-			<Show when={grade} keyed fallback="No grade recorded.">
+			<Show when={grade} keyed>
 				{outcome => {
 					switch (outcome.kind) {
 						case 'judge':
 							return <Votes votes={outcome.votes} />;
 						case 'check': {
 							const rationale = outcome.rationale ?? '';
-							const fallback =
-								outcome.value === null ? 'No explanation recorded.' : null;
 							return (
 								<>
 									<Show
@@ -126,7 +119,7 @@ function AttemptEvidence({
 											{formatRate(outcome.score)}
 										</span>
 									</Show>
-									{outcome.rationale ?? fallback}
+									{rationale}
 								</>
 							);
 						}

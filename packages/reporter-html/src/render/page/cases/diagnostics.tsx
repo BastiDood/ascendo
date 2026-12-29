@@ -1,8 +1,7 @@
-import { formatChange, formatPassRateChange, formatRate } from '@ascendo/format';
+import { formatChange, formatPassRateChange, formatRate, percentChangeSign } from '@ascendo/format';
 import {
 	absoluteLabel,
 	policyLabel,
-	comparisonReason,
 	absoluteEvidence,
 	conditionLabel,
 	CONDITIONS,
@@ -17,10 +16,19 @@ import {
 	type Finding as Requirement,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
+import { Change, changeText, MetricValues, RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { FACET_ROW } from '@ascendo/ui/facet.tsx';
+import { DecisionBadge } from '@ascendo/ui/grader.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
-import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
+import {
+	ELEVATED_CAUTION,
+	ELEVATED_BADGE,
+	UNRESOLVED,
+	TONE_NEGATIVE,
+	TONE_CAUTION,
+	TONE_NEUTRAL,
+} from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Match, Show, Switch } from 'solid-js';
@@ -31,9 +39,6 @@ import {
 	DETAIL_TABLE,
 	PILL_BUTTON,
 	CRITICAL,
-	ELEVATED_CAUTION,
-	ELEVATED_BADGE,
-	UNRESOLVED,
 	OUTCOME_BLOCKED_ICON,
 	OUTCOME_BLOCKED_TEXT,
 	OUTCOME_ERRORED_ICON,
@@ -230,12 +235,12 @@ export function diagnosticsOf(
 						{trigger => (
 							<tr>
 								<td>
-									<code class="whitespace-nowrap">{triggerName(trigger)}</code>
-								</td>
-								<td>
 									<TriggerBadge state="unexpected">
 										{trigger.fired}/{triggers.runs}
 									</TriggerBadge>
+								</td>
+								<td class="text-left">
+									<code class="wrap-anywhere">{triggerName(trigger)}</code>
 								</td>
 							</tr>
 						)}
@@ -298,7 +303,12 @@ function DropRows({ drop: { to, baseline, pin, reached } }: { drop: ScoreDrop })
 							<tr class="text-muted-foreground">
 								<td>Attempt #{attempt}</td>
 								<td class="text-right whitespace-nowrap">
-									{scoreText(baseline)} {'\u2192'} {scoreText(plugin)}
+									<span class={RATE_GRID}>
+										<MetricValues
+											from={scoreText(baseline)}
+											to={scoreText(plugin)}
+										/>
+									</span>
 								</td>
 							</tr>
 						)}
@@ -382,11 +392,6 @@ export function Diagnostic({
 	);
 }
 
-const COMPARISON_GRID = cn(
-	'sm:grid sm:grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] sm:gap-x-0.75',
-	'sm:[&_:is(thead,tbody,tr)]:col-span-full sm:[&_:is(thead,tbody,tr)]:grid sm:[&_:is(thead,tbody,tr)]:grid-cols-subgrid sm:[&_tr]:items-center',
-);
-
 interface RequirementProps {
 	readonly caseId: string;
 	readonly graders: readonly GraderComparison[];
@@ -398,12 +403,12 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 	return (
 		<Show when={rows.length > 0}>
 			<div class={POPOVER_TITLE} aria-hidden="true">
-				Grader Requirements
+				<span class="sticky left-0">Grader Requirements</span>
 			</div>
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'w-full text-right text-xs tabular-nums max-sm:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
+					'text-right text-xs tabular-nums max-md:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
 				)}
 			>
 				<caption class="sr-only">Grader Requirements</caption>
@@ -448,9 +453,8 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 			<For each={allowances}>
 				{(allowance, position) => {
 					const { source, policy, decision } = allowance;
-					const { badge, icon } = decisionStyle({ decision: findingOf(decision) });
 					return (
-						<tr class={cn(FACET_ROW, 'sm:h-9')}>
+						<tr class={cn(FACET_ROW, 'md:h-9')}>
 							<Show when={position() === 0}>
 								<th
 									scope="rowgroup"
@@ -459,7 +463,6 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 									class="text-left font-normal"
 								>
 									<div class="flex items-center gap-2">
-										<code class="max-sm:wrap-anywhere">{id}</code>
 										<div class="evidence flex shrink-0 items-center gap-1 empty:hidden">
 											<Show when={active} keyed>
 												{finding => (
@@ -471,11 +474,12 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 												)}
 											</Show>
 										</div>
+										<code class="max-md:wrap-anywhere">{id}</code>
 									</div>
 								</th>
 							</Show>
 							<td
-								class="pl-4 text-left"
+								class="pl-4 text-left text-muted-foreground"
 								data-label="Plugin Requirement"
 								title={`${absoluteLabel(policy)} (${source})`}
 							>
@@ -489,12 +493,10 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 								{finding => <RequirementRate finding={finding} />}
 							</Show>
 							<td class="pl-4" data-label="Result">
-								<Badge
-									class={badge({ class: 'sm:flex sm:w-fit sm:ml-auto' })}
-									icon={icon()}
-								>
-									{decision}
-								</Badge>
+								<DecisionBadge
+									class="md:flex md:w-fit md:ml-auto"
+									decision={decision}
+								/>
 							</td>
 						</tr>
 					);
@@ -530,7 +532,7 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 				data-label="Limit"
 				aria-label={`${direction} ${threshold} of ${limit.per}`}
 			>
-				<Badge class={cn(TONE_NEUTRAL, 'sm:flex sm:w-fit sm:ml-auto')}>
+				<Badge class={cn(TONE_NEUTRAL, 'md:flex md:w-fit md:ml-auto')}>
 					<span class="text-muted-foreground">{sign}</span>
 					<span>
 						{threshold}
@@ -544,7 +546,7 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 				aria-label={`${possible} of ${attempts}`}
 				title={interrupted > 0 ? `${interrupted} of these Attempts were interrupted.` : ''}
 			>
-				<span class="sm:block">
+				<span class="md:block">
 					<Show when={lower !== upper}>
 						{lower}
 						<span class="text-muted-foreground">/{attempts} to </span>
@@ -575,10 +577,13 @@ export function ComparisonTable({
 	return (
 		<div class="first:-mt-3 not-first:mt-2">
 			<div class={cn(POPOVER_HEADING, '-mx-3 mb-2')} aria-hidden="true">
-				Grader Comparisons
+				<span class="sticky left-0">Grader Comparisons</span>
 			</div>
 			<table
-				class={cn(DETAIL_TABLE, COMPARISON_GRID, 'w-full text-right text-xs tabular-nums')}
+				class={cn(
+					DETAIL_TABLE,
+					'text-right text-xs tabular-nums md:[&_td]:py-2 md:[&_tr>:not(:first-child)]:pl-2 lg:[&_tr>:not(:first-child)]:pl-4',
+				)}
 			>
 				<caption class="sr-only">Grader Comparisons</caption>
 				<thead class="border-b">
@@ -586,30 +591,21 @@ export function ComparisonTable({
 						<th scope="col" class="text-left">
 							Grader
 						</th>
-						<th scope="col" class="pl-4 text-left">
+						<th scope="col" class="text-left">
 							Metric
 						</th>
-						<th scope="col" class="pl-4 text-left">
+						<th scope="col" class="text-left">
 							Comparison
 						</th>
-						<th scope="col" class="pl-4 sm:col-span-4">
-							Observed Change
-						</th>
-						<th scope="col" class="pl-4">
-							Required Change
-						</th>
-						<th scope="col" class="pl-4">
-							Result
-						</th>
+						<th scope="col">Observed Change</th>
+						<th scope="col">Required Change</th>
+						<th scope="col">Result</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y">
 					<For each={rows}>
 						{comparison => {
 							const { grader, policy, limit, decision, source } = comparison;
-							const { badge, icon } = decisionStyle({
-								decision: findingOf(decision),
-							});
 							let explanation: string | undefined;
 							if (comparison.decision === 'unattainable') {
 								const maximum = formatChange(comparison.ceiling);
@@ -622,17 +618,17 @@ export function ComparisonTable({
 							const historical = policy !== 'minPassRateChange';
 							const compared = historical ? PINNED_TO_CURRENT : COMPARED;
 							return (
-								<tr class={cn(FACET_ROW, 'sm:h-auto sm:min-h-8')}>
+								<tr class={cn(FACET_ROW, 'md:h-9')}>
 									<th scope="row" class="text-left font-normal">
-										<code class="max-sm:wrap-anywhere" title={source}>
+										<code class="max-md:wrap-anywhere" title={source}>
 											{grader}
 										</code>
 									</th>
-									<td class="pl-4 text-left" data-label="Metric">
+									<td class="text-left text-muted-foreground" data-label="Metric">
 										{metricLabel(policy)}
 									</td>
 									<td
-										class="pl-4 text-left"
+										class="text-left"
 										data-label="Comparison"
 										aria-label={compared}
 									>
@@ -640,36 +636,13 @@ export function ComparisonTable({
 											{compared}
 										</Badge>
 									</td>
-									<td
-										class="pl-4 sm:col-span-4 sm:grid sm:grid-cols-subgrid"
-										data-label="Observed Change"
-									>
-										<Show
-											when={
-												comparison.decision === 'unresolved' && comparison
-											}
-											keyed
-										>
-											{({ reason }) => (
-												<span class="col-span-full text-muted-foreground whitespace-normal">
-													{comparisonReason(reason)}
-												</span>
-											)}
-										</Show>
-										<Show
-											when={'change' in comparison && comparison.change}
-											keyed
-										>
-											{change => (
-												<Observed
-													policy={policy}
-													change={change}
-													sample={samples.get(grader)}
-												/>
-											)}
-										</Show>
+									<td data-label="Observed Change">
+										<Observed
+											comparison={comparison}
+											sample={samples.get(grader)}
+										/>
 									</td>
-									<td class="pl-4" data-label="Required Change">
+									<td data-label="Required Change">
 										<Show when={limit} keyed>
 											{({ passes, per }) => (
 												<Badge
@@ -690,13 +663,11 @@ export function ComparisonTable({
 											)}
 										</Show>
 									</td>
-									<td class="pl-4" data-label="Result">
-										<Badge class={badge()} title={explanation} icon={icon()}>
-											{decision}
-											<Show when={explanation}>
-												<span class="sr-only">{explanation}</span>
-											</Show>
-										</Badge>
+									<td data-label="Result">
+										<DecisionBadge
+											decision={decision}
+											explanation={explanation}
+										/>
 									</td>
 								</tr>
 							);
@@ -725,22 +696,36 @@ function metricLabel(policy: ComparisonDecision['policy']) {
 }
 
 function Observed({
-	policy,
-	change: { lower, upper },
+	comparison,
 	sample,
 }: {
-	policy: ComparisonDecision['policy'];
-	change: { readonly lower: number; readonly upper: number };
+	comparison: ComparisonDecision;
 	sample: GraderComparison | undefined;
 }) {
+	if (!('change' in comparison)) return null;
+
+	const {
+		policy,
+		change: { lower, upper },
+	} = comparison;
 	if (lower !== upper) {
 		return (
-			<span class="col-span-full whitespace-nowrap">
-				{formatPassRateChange(lower)} to {formatPassRateChange(upper)}
+			<span class="flex items-center justify-end gap-1.5 text-muted-foreground">
+				<span class={changeText(percentChangeSign(lower))}>
+					{formatPassRateChange(lower)}
+				</span>
+				<span aria-hidden="true" class="icon-[lucide--arrow-right] text-muted-foreground" />
+				<span class="sr-only">to</span>
+				<span class={changeText(percentChangeSign(upper))}>
+					{formatPassRateChange(upper)}
+				</span>
 			</span>
 		);
 	}
-	if (typeof sample === 'undefined') return null;
+
+	const delta = <Change class="ms-0 min-w-[9ch]" delta={lower} format={formatPassRateChange} />;
+
+	if (typeof sample === 'undefined') return delta;
 
 	const { baseline, plugin, pinned, compared } = sample;
 	let from: MetricSample;
@@ -750,7 +735,7 @@ function Observed({
 		case 'minPassRateChange':
 			from = passSample(baseline);
 			to = passSample(plugin);
-			title = 'Baseline → Plugin';
+			title = COMPARED;
 			break;
 		case 'maxPassRateDrop':
 			from = passSample(pinned?.plugin);
@@ -765,29 +750,11 @@ function Observed({
 	}
 
 	return (
-		<span
-			class="grid grid-cols-[repeat(4,max-content)] items-center justify-end gap-0.75 whitespace-nowrap sm:col-span-full sm:grid-cols-subgrid"
-			title={title}
-		>
-			<Metric
-				from={from}
-				to={to}
-				delta={lower}
-				format={formatPassRateChange}
-				historical={policy !== 'minPassRateChange'}
-			/>
+		<span class="flex items-center justify-end gap-2 max-md:flex-wrap">
+			<span class={RATE_GRID} title={title}>
+				<Metric from={from} to={to} historical={policy !== 'minPassRateChange'} />
+			</span>
+			{delta}
 		</span>
 	);
 }
-
-const decisionStyle = tv({
-	slots: { badge: 'capitalize', icon: '' },
-	variants: {
-		decision: {
-			passed: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
-			failed: { badge: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON },
-			unresolved: { badge: ELEVATED_BADGE, icon: UNRESOLVED },
-			cleared: { badge: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' },
-		},
-	},
-});

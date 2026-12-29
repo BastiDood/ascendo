@@ -59,7 +59,7 @@ export function PinChangesButton({ pin }: { pin: PinComparison }) {
 export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 	return (
 		<Show when={pin.changes.length + pin.changed.length > 0}>
-			<PopoverPanel id={CHANGES} class="sm:max-w-lg">
+			<PopoverPanel id={CHANGES}>
 				<div class="flex flex-wrap items-center gap-2 text-xs">
 					<For each={pin.changes}>{change => <ChangeChip change={change} />}</For>
 					<For each={pin.changed}>
@@ -128,7 +128,7 @@ function ListChange({ change: { key, from, to } }: { change: SettingChange }) {
 				<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/setting:rotate-90" />
 				{label}
 			</summary>
-			<table class="mt-2 w-full text-xs whitespace-nowrap">
+			<table class="mt-2 text-xs whitespace-nowrap">
 				<thead class="border-b">
 					<tr class="h-7 text-center *:font-semibold">
 						<th scope="col">Pin</th>

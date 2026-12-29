@@ -40,8 +40,8 @@ export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 						class={cn(PILL_BUTTON, 'min-h-7 gap-1 @max-case-table:min-h-8.5')}
 						trigger={
 							<>
-								<Show when={first.source === 'Pin'}>Pin</Show>
 								<TriggerSummary {...triggerTotals(first.runs, first.triggers)} />
+								<Show when={first.source === 'Pin'}>Pin</Show>
 							</>
 						}
 					>
@@ -69,18 +69,20 @@ function TriggerDetails({
 		),
 	};
 	return (
-		<table class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs')}>
+		<table
+			class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs max-md:[&_th]:order-first')}
+		>
 			<caption class="sr-only">Trigger Details for {id}</caption>
 			<thead class="border-b">
 				<tr class="h-7 *:font-semibold">
 					<th scope="col" class="pr-4 text-left">
 						Source
 					</th>
+					<th scope="col" class="pr-4">
+						Fired
+					</th>
 					<th scope="col" class="text-left">
 						Trigger
-					</th>
-					<th scope="col" class="pl-4">
-						Fired
 					</th>
 					<Show when={means.fired}>
 						<th scope="col" class="pl-4">
@@ -156,12 +158,12 @@ function TriggerCells({
 
 	return (
 		<>
-			<th scope="row" class="text-left font-normal">
-				<code class="max-sm:wrap-anywhere">{label}</code>
-			</th>
-			<td class="pl-4" data-label="Fired">
+			<td class="pr-4" data-label="Fired">
 				{count}
 			</td>
+			<th scope="row" class="text-left font-normal">
+				<code class="max-md:wrap-anywhere">{label}</code>
+			</th>
 			<Show when={means.fired}>
 				<td class="pl-4" data-label="Mean When Fired">
 					{firedRate}
