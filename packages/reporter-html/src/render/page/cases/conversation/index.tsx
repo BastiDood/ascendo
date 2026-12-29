@@ -24,6 +24,7 @@ export function ConversationButton({ id, before, runs }: ConversationProps) {
 					<For each={CONDITIONS}>
 						{condition => (
 							<Track
+								runs={runs[condition]}
 								steps={before.map((_, index) => stepOf(runs[condition], index))}
 							/>
 						)}

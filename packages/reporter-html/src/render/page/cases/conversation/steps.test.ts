@@ -1,7 +1,7 @@
-import type { FinishedRun, GraderOutcome, RunRecord } from '@ascendo/reporter';
+import type { FinishedRun, GraderOutcome } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
-import { stepOf, worstOf } from './steps.ts';
+import { caseMark, stepOf, worstOf } from './steps.ts';
 
 const PASSED = { checks: [checkOf(1)] };
 const FAILED = { checks: [checkOf(0)] };
@@ -54,6 +54,24 @@ describe(stepOf, () => {
 	});
 });
 
+test('the final square summarizes the Case independently of earlier passing checks', () => {
+	expect.assertions(6);
+	const passed = {
+		...run(1, 'completed', PASSED, {}),
+		status: 'completed' as const,
+		passed: true,
+		score: 1,
+	};
+	expect(caseMark([passed])).toBe('passed');
+	expect(caseMark([passed, run(2, 'completed', PASSED, {})])).toBe('failed');
+	expect(caseMark([passed, run(2, 'blocked', FAILED)])).toBe('failed');
+	expect(caseMark([passed, run(2, 'errored', {})])).toBe('errored');
+	expect(
+		caseMark([{ case: 'yes', condition: 'plugin', attempt: 1, status: 'interrupted' }]),
+	).toBe('interrupted');
+	expect(caseMark([])).toBeUndefined();
+});
+
 test('a failure stands for every other mark of a message', () => {
 	expect.assertions(3);
 	expect(
@@ -78,7 +96,7 @@ function run(
 	status: FinishedRun['status'],
 	first: Reply,
 	...others: Reply[]
-): RunRecord {
+): FinishedRun {
 	return {
 		case: 'yes',
 		condition: 'plugin',

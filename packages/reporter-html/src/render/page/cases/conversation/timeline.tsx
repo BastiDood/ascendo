@@ -39,7 +39,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 					class="sticky top-0 z-2 mb-3 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 lg:hidden"
 				>
 					<For each={lanes}>
-						{({ condition, steps }) => (
+						{({ condition, steps, runs }) => (
 							<label class="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm px-2 py-1.5 text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
 								<input
 									type="radio"
@@ -49,7 +49,7 @@ export function Timeline({ id, before, runs }: ConversationProps) {
 									class="absolute inset-0 size-full cursor-pointer opacity-0"
 								/>
 								{conditionLabel(condition)}
-								<Track steps={steps} />
+								<Track steps={steps} runs={runs} />
 							</label>
 						)}
 					</For>

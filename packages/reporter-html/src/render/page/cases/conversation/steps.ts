@@ -165,6 +165,25 @@ export function hasSent(run: RunRecord, index: number) {
 	return run.status !== 'interrupted' && run.messages.length > index;
 }
 
+/** The final square summarizes the Case itself. Earlier checks can pass even when the Case fails. */
+export function caseMark(runs: readonly RunRecord[]) {
+	return worstOf(runs.map(run => caseStop(run)));
+}
+
+function caseStop(run: RunRecord): Stop {
+	const { attempt } = run;
+
+	switch (run.status) {
+		case 'completed':
+			return { attempt, mark: run.passed ? 'passed' : 'failed' };
+		case 'blocked':
+			return { attempt, mark: 'failed' };
+		case 'errored':
+		case 'interrupted':
+			return { attempt, mark: run.status };
+	}
+}
+
 /** The mark that stands for all Attempts at a message. A failure hides every other one. */
 export function worstOf(stops: readonly Stop[]) {
 	const marks = new Set(stops.map(({ mark }) => mark));
