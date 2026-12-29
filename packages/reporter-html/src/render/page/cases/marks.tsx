@@ -199,10 +199,7 @@ export function Outcome({ run }: { run: RunRecord }) {
 		case 'interrupted':
 			return (
 				<span class={cn('inline-flex items-center align-middle', OUTCOME_INTERRUPTED_TEXT)}>
-					<Icon
-						class={OUTCOME_INTERRUPTED_ICON}
-						label="A stop or an errored Run cut this attempt off."
-					/>
+					<Icon class={OUTCOME_INTERRUPTED_ICON} label={cellTitle(run)} />
 				</span>
 			);
 		case 'errored': {
@@ -232,7 +229,7 @@ export function Outcome({ run }: { run: RunRecord }) {
 function cellTitle(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return `A stop or an errored Run cut ${attemptLabel(run)} off.`;
+			return run.voteError ?? `A stop or an errored Run cut ${attemptLabel(run)} off.`;
 		case 'errored':
 			return `${attemptLabel(run)} errored.`;
 		case 'blocked': {
