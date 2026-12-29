@@ -1,10 +1,23 @@
 import type { FinishedRun, GraderOutcome } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
-import { caseMark, stepOf, worstOf } from './steps.ts';
+import { caseCells, stepOf, worstOf } from './steps.ts';
 
 const PASSED = { checks: [checkOf(1)] };
 const FAILED = { checks: [checkOf(0)] };
+
+function checkOf(score: number) {
+	return {
+		kind: 'check',
+		id: 'order.ts',
+		value: score,
+		score,
+		rationale: 'It names no order.',
+		reused: false,
+		weight: 1,
+		zeroOnFailure: false,
+	} satisfies GraderOutcome;
+}
 
 describe(stepOf, () => {
 	test('a line ends where its Attempt ended', () => {
@@ -54,22 +67,49 @@ describe(stepOf, () => {
 	});
 });
 
-test('the final square summarizes the Case independently of earlier passing checks', () => {
-	expect.assertions(6);
-	const passed = {
-		...run(1, 'completed', PASSED, {}),
-		status: 'completed' as const,
-		passed: true,
-		score: 1,
-	};
-	expect(caseMark([passed])).toBe('passed');
-	expect(caseMark([passed, run(2, 'completed', PASSED, {})])).toBe('failed');
-	expect(caseMark([passed, run(2, 'blocked', FAILED)])).toBe('failed');
-	expect(caseMark([passed, run(2, 'errored', {})])).toBe('errored');
-	expect(
-		caseMark([{ case: 'yes', condition: 'plugin', attempt: 1, status: 'interrupted' }]),
-	).toBe('interrupted');
-	expect(caseMark([])).toBeUndefined();
+describe(caseCells, () => {
+	const passed = { ...run(1, 'completed', PASSED, {}), passed: true, score: 1 };
+	const partial = { ...run(2, 'completed', PASSED, {}), score: 0.6 };
+	const blocked = run(3, 'blocked', FAILED);
+
+	test('no final cell appears when no Attempt reached the Case', () => {
+		expect.assertions(2);
+		const { preview: empty } = caseCells([], 1);
+		const { preview } = caseCells(
+			[
+				blocked,
+				run(2, 'errored', {}),
+				{ case: 'yes', condition: 'plugin', attempt: 1, status: 'interrupted' },
+			],
+			1,
+		);
+		expect(empty).toBeUndefined();
+		expect(preview).toBeUndefined();
+	});
+
+	test('the final square uses the lowest score among Attempts that reached the Case', () => {
+		expect.assertions(5);
+		const { preview: reached } = caseCells([passed, blocked], 1);
+		expect(reached).toBe(passed);
+		const { cells, preview } = caseCells([passed, blocked, partial], 1);
+		expect(cells[1]).toBeUndefined();
+		expect(cells[2]).toBe(partial);
+		expect(preview).toBe(partial);
+		const failed = run(3, 'completed', PASSED, {});
+		const { preview: zero } = caseCells([partial, failed, passed], 1);
+		expect(zero).toBe(failed);
+	});
+
+	test('a Session error appears only at the message that errored', () => {
+		expect.assertions(3);
+		const errored = run(3, 'errored', PASSED, {});
+		const { preview: early } = caseCells([passed, run(2, 'errored', {})], 1);
+		const { preview: final } = caseCells([passed, errored], 1);
+		const { preview: scored } = caseCells([partial, errored], 1);
+		expect(early).toBe(passed);
+		expect(final).toBe(errored);
+		expect(scored).toBe(partial);
+	});
 });
 
 test('a failure stands for every other mark of a message', () => {
@@ -125,17 +165,4 @@ function answer({ checks = [], triggers = [] }: Reply): FinishedRun['messages'][
 		disclosed: [],
 		directory: 'session',
 	};
-}
-
-function checkOf(score: number) {
-	return {
-		kind: 'check',
-		id: 'order.ts',
-		value: score,
-		score,
-		rationale: 'It names no order.',
-		reused: false,
-		weight: 1,
-		zeroOnFailure: false,
-	} satisfies GraderOutcome;
 }

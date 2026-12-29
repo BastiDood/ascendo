@@ -1,11 +1,19 @@
-import type { RunRecord } from '@ascendo/reporter';
+import type { FinishedRun } from '@ascendo/reporter';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { caseMark, worstOf, type Step, type Stop } from './steps.ts';
+import { RunCell } from '#render/page/cases/marks.tsx';
+
+import { worstOf, type Step, type Stop } from './steps.ts';
 
 /** The messages of one Condition as dots on a line. The square at its end stands for the Case. */
-export function Track({ steps, runs }: { steps: readonly Step[]; runs: readonly RunRecord[] }) {
+export function Track({
+	steps,
+	preview,
+}: {
+	steps: readonly Step[];
+	preview: FinishedRun | undefined;
+}) {
 	const marks = steps.map(({ stops }) => worstOf(stops));
 	return (
 		<span aria-hidden="true" class="flex h-2 items-center">
@@ -17,8 +25,18 @@ export function Track({ steps, runs }: { steps: readonly Step[]; runs: readonly 
 					</>
 				)}
 			</For>
-			<Show when={marks.length > 0}>
-				<span class={cn('size-1.5 shrink-0 rounded-[1px]', markClass(caseMark(runs)))} />
+			<Show
+				when={preview}
+				keyed
+				fallback={
+					<span class="size-1.5 shrink-0 rounded-[1px] border border-muted-foreground/50" />
+				}
+			>
+				{run => (
+					<span class="grid size-1.5 shrink-0 place-content-center *:scale-60">
+						<RunCell run={run} />
+					</span>
+				)}
 			</Show>
 		</span>
 	);

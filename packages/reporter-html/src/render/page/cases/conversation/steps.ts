@@ -62,6 +62,19 @@ export function stepOf(runs: readonly RunRecord[], index: number) {
 	} satisfies Step;
 }
 
+function answersAt(runs: readonly RunRecord[], index: number) {
+	return runs.reduce<Answer[]>((answers, run) => {
+		if (run.status === 'interrupted') return answers;
+
+		const message = run.messages[index];
+		if (typeof message !== 'undefined') {
+			const { mark } = messageResult(run, index);
+			answers.push({ attempt: run.attempt, mark, message });
+		}
+		return answers;
+	}, []);
+}
+
 function stopOf(run: RunRecord, index: number): Stop {
 	const { attempt } = run;
 	const { mark } = messageResult(run, index);
@@ -79,25 +92,6 @@ function stopOf(run: RunRecord, index: number): Stop {
 	}
 }
 
-interface Answer {
-	readonly attempt: number;
-	readonly mark: MessageMark;
-	readonly message: FinishedRun['messages'][number];
-}
-
-function answersAt(runs: readonly RunRecord[], index: number) {
-	return runs.reduce<Answer[]>((answers, run) => {
-		if (run.status === 'interrupted') return answers;
-
-		const message = run.messages[index];
-		if (typeof message !== 'undefined') {
-			const { mark } = messageResult(run, index);
-			answers.push({ attempt: run.attempt, mark, message });
-		}
-		return answers;
-	}, []);
-}
-
 function checksOf(answers: readonly Answer[]) {
 	const failures = new Map<string, Failure[]>();
 	for (const { attempt, message } of answers) {
@@ -110,6 +104,18 @@ function checksOf(answers: readonly Answer[]) {
 		.entries()
 		.map(([id, own]) => ({ id, failures: grouped(own) }) satisfies CheckReading)
 		.toArray();
+}
+
+/** Judges often give the same reason in several Votes. */
+function reasonOf(outcome: GraderOutcome) {
+	switch (outcome.kind) {
+		case 'check':
+			return outcome.rationale ?? '';
+		case 'judge': {
+			const failed = outcome.votes.filter(({ verdict }) => verdict === 'FAIL');
+			return [...new Set(failed.map(({ rationale }) => rationale))].join('\n');
+		}
+	}
 }
 
 function triggersOf(answers: readonly Answer[]) {
@@ -133,11 +139,6 @@ function triggersOf(answers: readonly Answer[]) {
 		.toArray();
 }
 
-interface Failure {
-	readonly attempt: number;
-	readonly text: string;
-}
-
 function grouped(failures: readonly Failure[]) {
 	return Map.groupBy(failures, ({ text }) => text)
 		.entries()
@@ -148,40 +149,36 @@ function grouped(failures: readonly Failure[]) {
 		.toArray();
 }
 
-/** Judges often give the same reason in several Votes. */
-function reasonOf(outcome: GraderOutcome) {
-	switch (outcome.kind) {
-		case 'check':
-			return outcome.rationale ?? '';
-		case 'judge': {
-			const failed = outcome.votes.filter(({ verdict }) => verdict === 'FAIL');
-			return [...new Set(failed.map(({ rationale }) => rationale))].join('\n');
-		}
+interface Answer {
+	readonly attempt: number;
+	readonly mark: MessageMark;
+	readonly message: FinishedRun['messages'][number];
+}
+
+interface Failure {
+	readonly attempt: number;
+	readonly text: string;
+}
+
+export type CaseCells = ReturnType<typeof caseCells>;
+/** Keep each Attempt in its column. Only a visible final cell can represent the Case. */
+export function caseCells(runs: readonly RunRecord[], index: number) {
+	let lowest: FinishedRun | undefined;
+	let errored: FinishedRun | undefined;
+	const cells = runs.map(run => sentAt(run, index));
+	for (const run of cells) {
+		if (typeof run === 'undefined') continue;
+		if (run.status === 'errored') errored ??= run;
+		else if (typeof lowest === 'undefined' || run.score < lowest.score) lowest = run;
 	}
+
+	const preview = typeof lowest === 'undefined' || lowest.passed ? (errored ?? lowest) : lowest;
+	return { cells, preview };
 }
 
-/** Whether the Attempt sent the message with `index`. */
-export function hasSent(run: RunRecord, index: number) {
-	return run.status !== 'interrupted' && run.messages.length > index;
-}
-
-/** The final square summarizes the Case itself. Earlier checks can pass even when the Case fails. */
-export function caseMark(runs: readonly RunRecord[]) {
-	return worstOf(runs.map(run => caseStop(run)));
-}
-
-function caseStop(run: RunRecord): Stop {
-	const { attempt } = run;
-
-	switch (run.status) {
-		case 'completed':
-			return { attempt, mark: run.passed ? 'passed' : 'failed' };
-		case 'blocked':
-			return { attempt, mark: 'failed' };
-		case 'errored':
-		case 'interrupted':
-			return { attempt, mark: run.status };
-	}
+/** A Run has a cell only at messages it sent. */
+export function sentAt(run: RunRecord, index: number) {
+	if (run.status !== 'interrupted' && run.messages.length > index) return run;
 }
 
 /** The mark that stands for all Attempts at a message. A failure hides every other one. */
