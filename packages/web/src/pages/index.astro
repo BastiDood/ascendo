@@ -25,6 +25,7 @@ const branch = tv({
 ---
 
 <BaseLayout
+	fullBleed
 	title="Ascendo"
 	description="Compare Claude Code and Codex runs with and without your plugin. Test skills, hooks, and MCP tools against local SQLite data."
 	openGraphDescription="Measure the effect of your plugin on Claude Code and Codex with repeatable tasks and local MCP servers."
@@ -34,17 +35,17 @@ const branch = tv({
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint mask-[linear-gradient(to_bottom,transparent,black_24rem,black_65%,transparent)] opacity-65"
 		></div>
-		<div class="@container relative col-start-2 pt-9 sm:pt-12">
-			<div class="grid grid-cols-12 text-center">
-				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] @2xl:text-5xl @4xl:text-6xl">
+		<div class="@container relative col-start-2 pt-10">
+			<div class="text-center">
+				<h1 class="text-4xl leading-[1.06] font-semibold tracking-[-0.045em] @2xl:text-5xl @4xl:text-6xl">
 					Measure the Effect of Your Plugin
 				</h1>
-				<p class="col-span-full mt-4 text-base leading-relaxed text-muted-foreground max-sm:text-balance sm:text-lg xl:col-span-10 xl:col-start-2">
+				<p class="mx-auto mt-4 max-w-[92ch] text-lg leading-relaxed text-balance text-muted-foreground">
 					Compare how Claude Code and Codex handle the same tasks with and without your
 					plugin. Test skills, hooks, and MCP tools against local data. Run evaluations
 					from the CLI or ask your agent to run them and explain the results via MCP.
 				</p>
-				<div class="col-span-full mt-5 flex flex-wrap justify-center gap-2 sm:gap-3">
+				<div class="mt-5 flex flex-wrap justify-center gap-3">
 					<LinkButton href="/docs/quickstart/" variant="primary">
 						Write Your First Suite
 					</LinkButton>
@@ -54,16 +55,14 @@ const branch = tv({
 				</div>
 			</div>
 		</div>
-		<div class="relative col-span-full mt-10 mb-14 grid grid-cols-subgrid border-y border-dashed border-foreground/20 sm:mb-20">
+		<div class="relative col-span-full mt-10 mb-16 grid grid-cols-subgrid border-y border-dashed border-foreground/20">
 			<ReportCanvas />
 		</div>
 	</section>
 
-	<section class="grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24">
+	<section class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,44ch),1fr))] items-center gap-x-16 gap-y-8 pb-20">
 		<div>
-			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-				Evidence for a Verdict
-			</h2>
+			<h2 class="text-3xl font-semibold tracking-tight">Evidence for a Verdict</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				Each <a href="/docs/glossary/#role">role</a> gets a separate{' '}
 				<a href="/docs/verdicts/">verdict</a>. Targets measure gains on tasks the plugin
@@ -86,9 +85,9 @@ const branch = tv({
 	</section>
 
 	<section class="col-span-full grid grid-cols-subgrid border-y bg-muted/25">
-		<div class="col-start-2 grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24">
+		<div class="col-start-2 flex flex-wrap items-center gap-x-16 gap-y-6 py-20 *:min-w-0 *:flex-[5_1_38ch] *:last:flex-[6_1_46ch]">
 			<div>
-				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Suite Layout</h2>
+				<h2 class="text-3xl font-semibold tracking-tight">Suite Layout</h2>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
 					Define a case by adding{' '}
 					<code class="font-mono text-[0.9em] text-foreground">+prompt.md</code> under{' '}
@@ -189,9 +188,9 @@ const branch = tv({
 		</div>
 	</section>
 
-	<section class="grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24">
+	<section class="flex flex-row-reverse flex-wrap items-center gap-x-14 gap-y-6 py-20 *:min-w-0 *:flex-[2_1_36ch] *:last:flex-[3_1_52ch]">
 		<div>
-			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Inspect Every Run</h2>
+			<h2 class="text-3xl font-semibold tracking-tight">Inspect Every Run</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				Write a TypeScript grader to verify file changes or database rows. Give a{' '}
 				<a href="/docs/graders/#judges">judge</a> a Markdown rubric to assess the reply.
@@ -208,7 +207,7 @@ const branch = tv({
 				<code class="font-mono text-[0.9em] text-foreground">.ascendo/</code>.
 			</p>
 		</div>
-		<div class="min-w-0 lg:order-first">
+		<div>
 			<GradingSpecimen />
 		</div>
 	</section>
@@ -218,11 +217,9 @@ const branch = tv({
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint opacity-55 mask-[linear-gradient(to_right,transparent_30%,black)]"
 		></div>
-		<div class="relative col-start-2 grid grid-cols-1 items-start gap-10 py-16 lg:grid-cols-[2fr_minmax(0,3fr)] lg:gap-16 lg:py-24">
+		<div class="relative col-start-2 flex flex-wrap items-start gap-x-16 gap-y-10 py-20 *:min-w-0 *:flex-[2_1_36ch] *:last:flex-[3_1_52ch]">
 			<div>
-				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-					Run Your First Evaluation
-				</h2>
+				<h2 class="text-3xl font-semibold tracking-tight">Run Your First Evaluation</h2>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
 					Use Node.js 26.5.0 or later in the 26.x line. Run the commands from your plugin
 					directory. Choose the Claude Agent SDK or the Codex SDK through the

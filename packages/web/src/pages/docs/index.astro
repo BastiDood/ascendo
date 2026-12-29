@@ -9,6 +9,7 @@ const sections = await getSections();
 ---
 
 <BaseLayout
+	fullBleed
 	title="Docs | Ascendo"
 	description="Learn how to test a plugin, write your first suite, and read the results."
 >
@@ -21,9 +22,9 @@ const sections = await getSections();
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-[radial-gradient(ellipse,var(--series-1),transparent_68%)] opacity-15"
 		></div>
-		<div class="relative col-start-2 grid items-center gap-9 py-12 lg:grid-cols-2 lg:gap-20 lg:py-16">
+		<div class="relative col-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,44ch),1fr))] items-center gap-x-16 gap-y-9 py-14">
 			<div>
-				<h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Test Your Plugin</h1>
+				<h1 class="text-4xl font-semibold tracking-tight">Test Your Plugin</h1>
 				<p class="mt-4 text-lg leading-relaxed text-muted-foreground">
 					Ascendo compares how Claude Code or Codex handles the same task with and without
 					your plugin. Each bar shows one run. The mean covers five runs per condition.
@@ -45,9 +46,9 @@ const sections = await getSections();
 	</section>
 	<nav aria-label="Documentation" class="divide-y pb-12">
 		{sections.map(({ section, pages }) => (
-			<section class="grid items-start gap-4 py-8 md:grid-cols-[1fr_3fr] md:gap-8">
-				<h2 class="text-xl font-semibold tracking-tight">{section}</h2>
-				<ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+			<section class="flex flex-wrap items-start gap-x-8 gap-y-4 py-8">
+				<h2 class="flex-[1_1_16ch] text-xl font-semibold tracking-tight">{section}</h2>
+				<ul class="grid min-w-0 flex-[3_1_52ch] grid-cols-[repeat(auto-fit,minmax(min(100%,32ch),1fr))] gap-x-6 gap-y-2">
 					{pages.map(({ href, entry: { data } }) => (
 						<li>
 							<a

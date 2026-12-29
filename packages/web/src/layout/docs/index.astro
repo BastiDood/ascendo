@@ -22,12 +22,12 @@ const { title, description, headings, sections, previous, next } = Astro.props;
 const outline = headings.filter(({ depth }) => depth === 2);
 
 const SIDEBAR =
-	'sticky top-(--header-height) hidden max-h-[calc(100dvh-var(--header-height))] self-start overflow-y-auto pt-9 pb-4';
+	'sticky top-(--header-height) hidden w-48 shrink-0 max-h-[calc(100dvh-var(--header-height))] self-start overflow-y-auto pt-9 pb-4';
 ---
 
 <BaseLayout title={`${title} | Ascendo`} openGraphTitle={title} description={description}>
-	<div class="grid grid-cols-1 gap-6 max-lg:pt-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[12rem_minmax(0,1fr)_12rem]">
-		<details class="rounded-md border lg:hidden">
+	<div class="@container/docs flex flex-wrap gap-x-10 gap-y-6">
+		<details class="mt-5 basis-full rounded-md border @5xl/docs:hidden">
 			<summary class="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-medium">
 				Browse Docs
 				<span aria-hidden="true" class="icon-[lucide--chevrons-up-down] size-4"></span>
@@ -36,10 +36,10 @@ const SIDEBAR =
 				<Sidebar sections={sections} />
 			</div>
 		</details>
-		<aside class={cn(SIDEBAR, 'pr-2 lg:block')}>
+		<aside class={cn(SIDEBAR, 'pr-2 @5xl/docs:block')}>
 			<Sidebar sections={sections} />
 		</aside>
-		<div class="@container mx-auto w-full min-w-0 max-w-[80ch] lg:pt-9">
+		<div class="@container mx-auto min-w-0 flex-1 max-w-[80ch] @5xl/docs:pt-9">
 			<header class="relative mb-7 overflow-hidden border-b pb-6">
 				<div
 					aria-hidden="true"
@@ -53,7 +53,7 @@ const SIDEBAR =
 				</div>
 			</header>
 			{outline.length > 1 ? (
-				<details class="mb-6 rounded-md border bg-muted/20 p-3 text-sm xl:hidden">
+				<details class="mb-6 rounded-md border bg-muted/20 p-3 text-sm @6xl/docs:hidden">
 					<summary class="cursor-pointer font-medium">On This Page</summary>
 					<PageOutline headings={outline} variant="compact" />
 				</details>
@@ -71,7 +71,7 @@ const SIDEBAR =
 				{typeof next !== 'undefined' ? <PageButton variant="next" page={next} /> : null}
 			</nav>
 		</div>
-		<aside class={cn(SIDEBAR, 'xl:block')}>
+		<aside class={cn(SIDEBAR, '@6xl/docs:block')}>
 			<nav aria-label="On This Page" class="text-sm">
 				<h2 class="mb-3 font-semibold">On This Page</h2>
 				<PageOutline headings={outline} variant="sidebar" />

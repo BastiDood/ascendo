@@ -10,6 +10,8 @@ import Footer from './footer.astro';
 import './global.css';
 
 interface Props {
+	/** Landing pages have sections that extend beyond the central text column. */
+	fullBleed?: true;
 	/** The title of the document. The page title of the docs appends the site name. */
 	title: string;
 	/** The title that link previews show, without the site name. */
@@ -20,6 +22,7 @@ interface Props {
 }
 
 const {
+	fullBleed,
 	title,
 	openGraphTitle = title,
 	description,
@@ -62,7 +65,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 		<meta name="twitter:description" content={openGraphDescription} />
 		<ClientRouter />
 	</head>
-	<body class="grid min-h-screen grid-cols-[1fr_minmax(0,77rem)_1fr] content-start gap-x-4 text-pretty sm:gap-x-6 [--header-height:3.5rem]">
+	<body class="grid min-h-screen grid-cols-[1fr_minmax(0,77rem)_1fr] content-start gap-x-[clamp(1rem,3%,1.5rem)] text-pretty [--header-height:3.5rem]">
 		<a
 			href="#main-content"
 			class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:rounded-sm focus:bg-background focus:px-2 focus:py-1"
@@ -70,19 +73,17 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 			Skip to Content
 		</a>
 		<header class="sticky top-0 z-30 col-span-full grid grid-cols-subgrid h-(--header-height) border-b bg-background/85 backdrop-blur-md">
-			<nav class="col-start-2 flex h-full items-center gap-6">
+			<nav class="@container/nav col-start-2 flex h-full items-center gap-x-4">
 				<a
 					href="/"
 					class="mr-auto text-title font-semibold text-foreground motion-safe:transition-opacity hover:no-underline hover:opacity-75 shrink-0"
 				>
-					<picture>
-						<source media="(min-width: 24rem)" srcset={LOGOTYPE_DARK.src} />
-						<img
-							src={LOGOMARK_DARK.src}
-							alt="Ascendo logo"
-							class="h-8 min-[24rem]:h-4"
-						/>
-					</picture>
+					<img src={LOGOMARK_DARK.src} alt="Ascendo logo" class="h-8 @sm/nav:hidden" />
+					<img
+						src={LOGOTYPE_DARK.src}
+						alt="Ascendo logo"
+						class="hidden h-4 @sm/nav:block"
+					/>
 				</a>
 				<a
 					href="/docs/"
@@ -101,18 +102,22 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 					href="https://github.com/BastiDood/ascendo"
 					target="_blank"
 					rel="external"
-					class="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary p-1 text-sm font-medium text-primary-foreground motion-safe:transition-colors hover:bg-primary/80 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info min-[34rem]:px-2"
+					class="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary p-1 text-sm font-medium text-primary-foreground motion-safe:transition-colors hover:bg-primary/80 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info @xl/nav:px-2"
 					title="Ascendo on GitHub"
 				>
 					<span aria-hidden="true" class="icon-[lucide--github] size-5"></span>
-					<span class="max-[34rem]:sr-only">BastiDood/ascendo</span>
+					<span class="@max-xl/nav:sr-only">BastiDood/ascendo</span>
 					<span class="sr-only">on GitHub</span>
 				</a>
 			</nav>
 		</header>
 		<main
 			id="main-content"
-			class="col-span-full grid grid-cols-subgrid [&>:not(.col-span-full)]:col-start-2"
+			class={
+				fullBleed
+					? 'col-span-full grid grid-cols-subgrid [&>:not(.col-span-full)]:col-start-2'
+					: 'col-start-2'
+			}
 		>
 			<slot />
 		</main>

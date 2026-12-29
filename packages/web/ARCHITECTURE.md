@@ -4,6 +4,8 @@ The site at [ascendo.run](https://ascendo.run/) teaches Suite authors how to act
 
 ## Content and Navigation
 
+Examples and prose wrap according to the space their contents need. The navigation switches between sidebars and collapsible sections according to the width available to the documentation. This keeps both sets of links reachable when the article has little space beside it.
+
 Each route must work on a direct visit as well as through client navigation. Documentation lives under `/docs/<slug>/`. A page's `title` and `description` also supply its preview. Its `section` and `order` determine both sidebar and adjacent-page navigation. Rejecting missing or unknown metadata prevents the two views from drifting.
 
 Astro renders static pages and shared components at build time. Native MathML, CSS diagram controls, and ordinary popovers work without hydration. Wide tables and formulas scroll independently to preserve surrounding prose. The sample report hydrates when visible. Its Reliability readings release pointer tracking when the reader navigates away.
