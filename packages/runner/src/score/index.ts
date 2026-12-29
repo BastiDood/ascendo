@@ -32,6 +32,7 @@ export {
 	readingsOf,
 	type JudgedCase,
 	type ReadCase,
+	type ScheduledCase,
 	type ReadRun,
 } from './verdict/readings.ts';
 export {
@@ -39,8 +40,10 @@ export {
 	judgeAgainstBaseline,
 	judgeAgainstPin,
 	judgeRoles,
+	limitedRoles,
+	lowerBoundOf,
 	pinVerdictOf,
-	verdictWithin,
+	baselineVerdictOf,
 	type Decision,
 } from './verdict/index.ts';
 

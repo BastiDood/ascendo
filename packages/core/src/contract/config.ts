@@ -22,8 +22,9 @@ export interface Config {
 	/** The most sessions that run at the same time: agent sessions and judge votes together. Defaults to 1. */
 	readonly concurrency?: number;
 	/**
-	 * The most attempts of each case in each condition. `asc run full` stops there. `asc run lite` stops
-	 * at 3 or at a smaller `maxRuns`. Both stop at the verdict of each role. Defaults to 5.
+	 * The most attempts of each case in each condition. Defaults to 5. Must be at least 3.
+	 * `asc run lite` checks for a verdict from attempt 1 through 3. `asc run full` starts checking
+	 * at attempt 3 and stops no later than `maxRuns`.
 	 */
 	readonly maxRuns?: number;
 	/** Defaults for Root Cases. Each selection defaults to all. */

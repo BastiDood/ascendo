@@ -27,6 +27,9 @@ export async function run(
 		env,
 		onEvent(event) {
 			switch (event.type) {
+				case 'limit':
+					stderr.write(`${event.message}\n`);
+					break;
 				case 'conflict':
 					stderr.write(`${pinConflictText(event.conflict)}\n\n`);
 					break;

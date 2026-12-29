@@ -22,7 +22,7 @@ const RunInput = z
 		mode: z
 			.enum(['lite', 'full'])
 			.describe(
-				'Run at most 3 Attempts of each Case with `lite` or up to `maxRuns` with `full`. Both stop at the first Verdict of each Role.',
+				'Check each Role for a Verdict from Attempt 1 through 3 in `lite` or from Attempt 3 through `maxRuns` in `full`. `maxRuns` defaults to 5 and must be at least 3.',
 			),
 		refresh: z
 			.enum(['all', 'baseline', 'plugin'] satisfies RefreshScopes)
@@ -171,11 +171,24 @@ async function evaluate(
 			onEvent(event) {
 				if (task.signal.aborted) return;
 
-				const message =
-					event.type === 'conflict'
-						? `Pin conflict for \`${event.conflict.harness}\`.`
-						: `${event.progress.finished}/${event.progress.total} Runs finished. Latest Harness: \`${event.progress.harness}\`.`;
-				tracker.fire(task.status(message));
+				switch (event.type) {
+					case 'limit':
+						tracker.fire(task.status(event.message));
+						break;
+					case 'conflict':
+						tracker.fire(
+							task.status(`Pin conflict for \`${event.conflict.harness}\`.`),
+						);
+						break;
+					case 'planned':
+					case 'finished':
+						tracker.fire(
+							task.status(
+								`${event.progress.finished}/${event.progress.total} Runs finished. Latest Harness: \`${event.progress.harness}\`.`,
+							),
+						);
+						break;
+				}
 			},
 		};
 

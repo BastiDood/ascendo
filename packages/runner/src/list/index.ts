@@ -1,6 +1,6 @@
 import { settleAll } from '@ascendo/adapter/settle';
 
-import { maxRunsOf } from '#schedule/limits.ts';
+import { limitsOf } from '#schedule/limits.ts';
 import { prepareSuite, type SuiteSource } from '#suite/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
@@ -14,7 +14,7 @@ export interface ListOptions extends SuiteSource {
 export async function listCases({ globs, ...source }: ListOptions) {
 	await using temporary = await TemporaryDirectory.create(source.root);
 	const { config, cases, harnesses } = await prepareSuite(source, globs, temporary.path);
-	const listing = { root: source.root, cases, limit: maxRunsOf('lite', config.maxRuns) };
+	const listing = { root: source.root, cases, limits: limitsOf('lite', config.maxRuns) };
 	const lists = await settleAll(
 		harnesses.map(async prepared => await pendingCases(listing, prepared)),
 	);

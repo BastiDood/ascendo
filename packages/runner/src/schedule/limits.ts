@@ -1,20 +1,25 @@
 import type { Mode } from '@ascendo/reporter';
 
-/** The most Attempts of each Case in each Condition that `lite` runs. */
-export const LITE_RUNS = 3;
+/** The first Attempt at which `full` can decide a Role. */
+export const FULL_MIN_RUNS = 3;
+
+/** Every Attempt of `lite` fits in the initial sample of `full`. */
+export const LITE_RUNS = FULL_MIN_RUNS;
 
 /** The most Attempts of each Case in each Condition that `full` runs unless `+config.ts` sets `maxRuns`. */
 export const DEFAULT_MAX_RUNS = 5;
 
-/**
- * The most Attempts of each Case in each Condition. The Modes differ in nothing else. A later `full`
- * thus reuses the Attempts of `lite`.
- */
-export function maxRunsOf(mode: Mode, configured: number) {
+/** The first eligible Verdict and the last Attempt of each Role. */
+export interface AttemptLimits {
+	readonly minRuns: number;
+	readonly maxRuns: number;
+}
+
+export function limitsOf(mode: Mode, configured: number): AttemptLimits {
 	switch (mode) {
 		case 'lite':
-			return Math.min(LITE_RUNS, configured);
+			return { minRuns: 1, maxRuns: LITE_RUNS };
 		case 'full':
-			return configured;
+			return { minRuns: FULL_MIN_RUNS, maxRuns: configured };
 	}
 }

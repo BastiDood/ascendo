@@ -187,6 +187,14 @@ describe('suite defaults', () => {
 		expect(none.session.servers).toStrictEqual([]);
 	});
 
+	test('rejects `maxRuns` below the first decision of `full`', () => {
+		expect.assertions(2);
+		const config = { harness: [harness], maxRuns: 2 };
+		expect(() => ConfigModule.parse({ default: config })).toThrow(z.ZodError);
+		const { default: minimum } = ConfigModule.parse({ default: { ...config, maxRuns: 3 } });
+		expect(minimum.maxRuns).toBe(3);
+	});
+
 	test('caps full at five Runs per Condition unless the Suite sets its own limit', () => {
 		expect.assertions(2);
 		const { default: config } = ConfigModule.parse({ default: { harness: [harness] } });

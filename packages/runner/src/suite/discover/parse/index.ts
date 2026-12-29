@@ -23,7 +23,7 @@ import { z } from 'zod';
 
 import type { Database } from '#database/index.ts';
 import { HarnessId } from '#harness-id.ts';
-import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
+import { DEFAULT_MAX_RUNS, FULL_MIN_RUNS } from '#schedule/limits.ts';
 import { accepts } from '#schema.ts';
 import type { FileTrigger, NamedTrigger } from '#suite/discover/cases/triggers.ts';
 import { UnknownHarnessError, type HarnessSection } from '#suite/discover/harnesses.ts';
@@ -398,7 +398,7 @@ const ConfigExport = z.strictObject({
 		),
 	),
 	session: Session.prefault({}),
-	maxRuns: COUNT.default(DEFAULT_MAX_RUNS),
+	maxRuns: z.int().min(FULL_MIN_RUNS).default(DEFAULT_MAX_RUNS),
 	dangerouslyDeclaredReads: dictionary(DeclaredReads).default(
 		() => new Map<string, DeclaredReads>(),
 	),

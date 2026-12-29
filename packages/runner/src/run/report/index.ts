@@ -17,6 +17,7 @@ import {
 import type { Writable } from 'type-fest';
 
 import type { Reuse } from '#reuse/index.ts';
+import { limitsOf } from '#schedule/limits.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -74,8 +75,6 @@ export interface ReportInput {
 	readonly runs: readonly RunRecord[];
 	/** Why each conversation reused its sessions or ran them. */
 	readonly conversations: Iterable<ReportedConversation>;
-	/** The most Attempts of each Case in each Condition that the Mode allows. */
-	readonly attemptLimit: number;
 	readonly stopped?: Stop | undefined;
 	readonly cost: CostTotals;
 	/** What the invocation compares with the pin; the runs give the versions. */
@@ -96,13 +95,13 @@ export function buildReport({
 	cases,
 	runs,
 	conversations,
-	attemptLimit,
 	stopped,
 	cost,
 	inputs: shared,
 	pinned,
 	pinConflict,
 }: ReportInput) {
+	const { minRuns, maxRuns } = limitsOf(mode, settings.maxRuns);
 	const byCase = Map.groupBy(runs, ({ case: evalCase }) => evalCase);
 	const sorted: RunRecord[] = [];
 	for (const { id } of cases) {
@@ -145,8 +144,8 @@ export function buildReport({
 		cost,
 		cases: reportedCases({ compared, conversations, runs: byCase, pin }),
 		roles: compareRoles(summaries),
-		verdicts: isJudged ? judgeRoles(judgedCases(read, sorted)) : [],
-		attemptLimit,
+		verdicts: isJudged ? judgeRoles(judgedCases(read, sorted), minRuns, settings.maxRuns) : [],
+		attemptLimit: maxRuns,
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;

@@ -1,11 +1,12 @@
 import { setImmediate } from 'node:timers/promises';
 
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Condition, RunRecord } from '@ascendo/reporter';
+import type { Condition, InterruptedRun, RunRecord } from '@ascendo/reporter';
 
 import type { ReadRun } from '#score/index.ts';
 
 import { demandOf, NOTHING_ASKED, type Demand, type ScheduledCase } from './demand.ts';
+import type { AttemptLimits } from './limits.ts';
 
 export { scheduledCases } from './cases.ts';
 export type { ScheduledCase };
@@ -23,11 +24,12 @@ export interface ScheduledConversation<Run extends ReadRun> {
 
 export interface Schedule<Run extends ReadRun> {
 	readonly cases: readonly ScheduledCase[];
-	/** The most Attempts of each Case in each Condition. */
-	readonly limit: number;
+	readonly limits: AttemptLimits;
 	readonly conversations: readonly ScheduledConversation<Run>[];
 	/** Asks for nothing more once it aborts. */
 	readonly signal?: AbortSignal;
+	/** Runs requested while a Conversation was busy that it never got to start. */
+	readonly onDeferredStop?: (run: InterruptedRun) => void;
 }
 
 /** A conversation with what it was asked for and what it returned. */
@@ -64,25 +66,52 @@ class Lane<Run extends ReadRun> {
 		this.#runs = await this.#conversation.run(this.#asked);
 		this.#isBusy = false;
 	}
+
+	/** The Conversation accounts for every Run through `#asked`, including its own interruptions. */
+	*deferred(demand: Demand) {
+		const { condition, cases } = this.#conversation;
+		for (const id of cases) {
+			const last = this.#asked.get(id) ?? 0;
+			const requested = demand[condition].get(id) ?? 0;
+			for (let attempt = last + 1; attempt <= requested; ++attempt) {
+				yield {
+					case: id,
+					condition,
+					attempt,
+					status: 'interrupted',
+				} satisfies InterruptedRun;
+			}
+		}
+	}
 }
 
 /**
- * Gives each Role one more Attempt of all its Cases at a time until its Verdict is known. It looks at the
- * Runs again after each conversation. A Role thus never waits for the other one. A demand depends only
- * on complete Attempts and on a loss of credit, which no later Run takes back. The order in which the
- * conversations end therefore changes no demand.
+ * Start each Role at its minimum. A Conversation that finishes can trigger Baseline
+ * catch-up or another complete Attempt of its Role without waiting for the other Role.
  */
 export async function schedule<Run extends ReadRun = RunRecord>({
 	cases,
-	limit,
+	limits,
 	conversations,
 	signal,
+	onDeferredStop,
 }: Schedule<Run>) {
 	const lanes = conversations.map(conversation => new Lane(conversation));
 	let demand = NOTHING_ASKED;
 	let turn: Promise<void> | null = null;
 	await advance();
-	return lanes.flatMap(({ runs }) => runs);
+	if (signal?.aborted !== true) return lanes.flatMap(({ runs }) => runs);
+
+	const records: (Run | InterruptedRun)[] = [];
+	for (const lane of lanes) {
+		for (const run of lane.runs) records.push(run);
+
+		for (const run of lane.deferred(demand)) {
+			onDeferredStop?.(run);
+			records.push(run);
+		}
+	}
+	return records;
 
 	/** The conversations that end together share one look at the Runs. */
 	async function advance() {
@@ -98,7 +127,7 @@ export async function schedule<Run extends ReadRun = RunRecord>({
 		demand = demandOf(
 			cases,
 			lanes.values().flatMap(({ runs }) => runs),
-			limit,
+			limits,
 			demand,
 		);
 		await settleAll(

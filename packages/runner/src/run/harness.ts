@@ -5,9 +5,9 @@ import { settleAll } from '@ascendo/adapter/settle';
 import type { RateLimit } from '@ascendo/core/harness';
 import type { Condition } from '@ascendo/reporter';
 
-import { schedule, scheduledCases } from '#schedule/index.ts';
+import { schedule, type ScheduledCase } from '#schedule/index.ts';
+import type { AttemptLimits } from '#schedule/limits.ts';
 import { Store } from '#store/index.ts';
-import type { Case } from '#suite/discover/index.ts';
 import type { PreparedHarness } from '#suite/index.ts';
 
 import type { EvaluationOptions } from './contract.ts';
@@ -26,7 +26,7 @@ export interface SharedParts extends Pick<EvaluationOptions, 'root' | 'env'> {
 	/** The one directory of the Invocation, which holds a directory for each harness. */
 	readonly directory: string;
 	/** The selected Cases. Every harness runs all of them. */
-	readonly cases: readonly Case[];
+	readonly cases: readonly ScheduledCase[];
 	readonly starts: StartStates;
 	/** Bounds the Sessions and Votes. */
 	readonly sessions: SlotQueue;
@@ -34,8 +34,7 @@ export interface SharedParts extends Pick<EvaluationOptions, 'root' | 'env'> {
 	readonly checks: SlotQueue;
 	/** The conditions whose selected chains replace their stored sessions. */
 	readonly refreshed: ReadonlySet<Condition>;
-	/** The most Attempts of each Case in each Condition, which the Mode caps. */
-	readonly maxRuns: number;
+	readonly limits: AttemptLimits;
 	readonly preparePin: PreparePin;
 	/** The interrupt of the caller. */
 	readonly signal: AbortSignal;
@@ -50,7 +49,7 @@ export class HarnessRun {
 	readonly pin: PreparedPin;
 	readonly #agent: StartedHarness;
 	readonly #judges: StartedHarness;
-	readonly #shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
+	readonly #shared: Pick<SharedParts, 'cases' | 'limits' | 'failure' | 'signal'>;
 	/** Aborts with the first reason that stops this harness. */
 	readonly #signal: AbortSignal;
 	/** Aborts when a Session errored. No other Attempt starts then. */
@@ -192,7 +191,7 @@ export class HarnessRun {
 
 	/** Runs what the Verdicts and the requirements of the Cases need. The Runs keep the order of the plan. */
 	async run(progress: ProgressEvents) {
-		const { cases, maxRuns, failure } = this.#shared;
+		const { cases, limits, failure } = this.#shared;
 		const signal = this.#signal;
 
 		try {
@@ -202,8 +201,8 @@ export class HarnessRun {
 		}
 
 		return await schedule({
-			cases: scheduledCases(cases),
-			limit: maxRuns,
+			cases,
+			limits,
 			conversations: this.conversations.map(conversation => {
 				const { condition, messages } = conversation.planned;
 				return {
@@ -213,6 +212,10 @@ export class HarnessRun {
 				};
 			}),
 			signal: AbortSignal.any([signal, this.#opening]),
+			onDeferredStop(run) {
+				progress.onPlanned(1);
+				progress.onFinished(run);
+			},
 		});
 
 		/** An error that follows a stop is only its consequence. */
@@ -225,7 +228,7 @@ export class HarnessRun {
 interface Started extends Pick<HarnessRun, 'prepared' | 'conversations' | 'pin'> {
 	readonly agent: StartedHarness;
 	readonly judges: StartedHarness;
-	readonly shared: Pick<SharedParts, 'cases' | 'maxRuns' | 'failure' | 'signal'>;
+	readonly shared: Pick<SharedParts, 'cases' | 'limits' | 'failure' | 'signal'>;
 	readonly signal: AbortSignal;
 	readonly opening: AbortSignal;
 }

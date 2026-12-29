@@ -40,7 +40,11 @@ export interface RunOptions extends RunInput {
 	readonly present?: (reports: readonly HarnessReport[], html: string) => Promise<void>;
 }
 
-export type InvocationEvent = ConflictEvent | PlannedEvent | FinishedEvent;
+export type InvocationEvent = ConflictEvent | PlannedEvent | FinishedEvent | LimitEvent;
+interface LimitEvent {
+	readonly type: 'limit';
+	readonly message: string;
+}
 interface ConflictEvent {
 	readonly type: 'conflict';
 	readonly conflict: PinConflict;

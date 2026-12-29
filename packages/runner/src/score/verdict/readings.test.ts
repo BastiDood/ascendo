@@ -15,10 +15,10 @@ test('orders the Runs by Attempt and ends before the first one without a result'
 	];
 	const canary = { ...CASE, role: 'canary' } as const;
 	expect(judgedCases([canary], runs)).toStrictEqual([
-		{ ...canary, subject: [0.5, null], reference: [] },
+		{ ...canary, interrupted: true, subject: [0.5, null], reference: [] },
 	]);
 	const target = { ...CASE, role: 'target' } as const;
 	expect(judgedCases([target], runs)).toStrictEqual([
-		{ ...target, subject: [0.5, 0], reference: [] },
+		{ ...target, interrupted: true, subject: [0.5, 0], reference: [] },
 	]);
 });

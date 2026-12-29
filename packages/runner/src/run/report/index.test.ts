@@ -24,7 +24,7 @@ import { type ReportInput, buildReport } from './index.ts';
 const SKILL = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
 
 test('a stop before any Run ends leaves the Verdict open', () => {
-	expect.assertions(2);
+	expect.assertions(3);
 	const input = fixture();
 	const report = ReportSchema.parse(
 		buildReport({
@@ -38,9 +38,33 @@ test('a stop before any Run ends leaves the Verdict open', () => {
 			stopped: { reason: 'interrupt' },
 		}),
 	);
-	expect(report.verdicts).toMatchObject([{ verdict: 'INCONCLUSIVE', attempts: 0 }]);
+	expect(report.verdicts).toMatchObject([
+		{ verdict: 'INCONCLUSIVE', attempts: 0, interrupted: true },
+	]);
+	expect(report.verdicts[0]).not.toHaveProperty('insufficientCases');
 	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
 	expect(reason).toBe('interrupt');
+});
+
+test('a `full` Verdict includes every Attempt through its minimum even after a decisive first Attempt', () => {
+	expect.assertions(2);
+	const input = fixture();
+	const [target] = input.cases;
+	assert(typeof target !== 'undefined');
+	const cases = Array.from({ length: 9 }, (_, index) => ({ ...target, id: String(index) }));
+	const runs = cases
+		.values()
+		.flatMap(({ id }) => gainsOf(id, input.runs))
+		.toArray();
+	const full = { ...input, mode: 'full', cases, runs } as const;
+	const { verdicts } = buildReport(full);
+	expect(verdicts).toMatchObject([
+		{ verdict: 'IMPROVED', attempts: 3, measured: { subjectMean: 1 / 3, referenceMean: 0 } },
+	]);
+
+	const partial = { ...full, runs: runs.filter(({ attempt }) => attempt <= 2) };
+	const { verdicts: stopped } = buildReport({ ...partial, stopped: { reason: 'interrupt' } });
+	expect(stopped).toMatchObject([{ verdict: 'INCONCLUSIVE', attempts: 2 }]);
 });
 
 test('a Blocked Run of a Target counts as a failure and an errored one as nothing', () => {
@@ -242,7 +266,6 @@ function fixture() {
 			})),
 		),
 		conversations: [],
-		attemptLimit: 3,
 		cost: { agent: tokens, judge: tokens },
 		inputs: {
 			run: settings,
@@ -251,6 +274,13 @@ function fixture() {
 		},
 		pinConflict,
 	} satisfies ReportInput;
+}
+
+function* gainsOf(id: string, runs: readonly FinishedRun[]) {
+	for (const run of runs) {
+		const passed = run.condition === 'plugin' && run.attempt === 1;
+		yield { ...run, case: id, score: Number(passed), passed };
+	}
 }
 
 /** The first Plugin Run is blocked. The second one errors. */

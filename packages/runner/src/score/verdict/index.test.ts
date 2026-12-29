@@ -1,7 +1,63 @@
+import type { Role } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
-import { judgeAgainstBaseline, judgeAgainstPin, judgeRoles, verdictWithin } from './index.ts';
+import { judgeAgainstBaseline, judgeAgainstPin, judgeRoles, limitedRoles } from './index.ts';
 import type { JudgedCase } from './readings.ts';
+
+describe('the advisory at the Attempt limit', () => {
+	test('counts independent Root Cases and required Baselines', () => {
+		expect.assertions(4);
+		const members = Array.from({ length: 8 }, (_, id) => ({
+			...caseOf(String(id)),
+			role: 'canary' as const,
+			needsBaseline: false,
+		}));
+		const shared = members.map(({ id, role, needsBaseline }) => ({
+			id,
+			role,
+			needsBaseline,
+			root: 'shared',
+		}));
+		const required = members.slice(1).map(({ id, role, root }) => ({
+			id,
+			role,
+			root,
+			needsBaseline: true,
+		}));
+		expect(limitedRoles(members, 5)).toStrictEqual(new Set<Role>());
+		expect(limitedRoles(members.slice(1), 5)).toStrictEqual(new Set(['canary']));
+		expect(limitedRoles(shared, 5)).toStrictEqual(new Set(['canary']));
+		expect(limitedRoles(required, 5)).toStrictEqual(new Set<Role>());
+	});
+
+	test('the final advisory follows actual Baseline coverage even after replacement', () => {
+		expect.assertions(3);
+		const paired = ['a', 'b'].map(id => ({
+			id,
+			root: id,
+			role: 'canary' as const,
+			subject: [1, 1, 1, 1],
+			reference: [1, 1, 1, 1],
+		}));
+		const [caughtUp] = judgeRoles(paired, 3, 4);
+		const skipped = paired.map(({ id, root, role, subject }) => ({
+			id,
+			root,
+			role,
+			subject,
+			reference: [],
+		}));
+		const [alone] = judgeRoles(skipped, 3, 4);
+		const [loss] = judgeRoles(
+			[{ ...caseOf('a'), role: 'canary', subject: [1, 0, 1, 1], reference: [1, 1, 1, 1] }],
+			3,
+			4,
+		);
+		expect(caughtUp?.insufficientCases).toBeUndefined();
+		expect(alone?.insufficientCases).toBe(true);
+		expect(loss?.insufficientCases).toBe(true);
+	});
+});
 
 describe('a Verdict against the Baseline', () => {
 	// The evidence of n gains is 0.99 * (0.1 * 1.3^n + 0.2 * 1.6^n + 0.7 * 1.9^n) plus a rest below 0.02.
@@ -58,7 +114,7 @@ describe('a Verdict against the Baseline', () => {
 
 	test('one long Conversation leaves the single Cases most of their evidence', () => {
 		expect.assertions(1);
-		const subject = [1, 1, 1, 1, 1];
+		const subject = [1, 1, 1, 1];
 		const single = cases(40, { subject, reference: [] });
 		const long = cases(6, { root: 'refund', subject, reference: [] });
 		// With the size of the long one as the base of all others, five Attempts prove nothing.
@@ -93,16 +149,43 @@ describe('a Verdict against the Baseline', () => {
 		});
 	});
 
-	test('the first Verdict stands whatever later Attempts show', () => {
-		expect.assertions(2);
-		const turned = cases(7, { subject: [1, 0, 0, 0], reference: [0, 1, 1, 1] });
-		expect(targets(turned)).toMatchObject({
-			verdict: 'IMPROVED',
-			attempts: 1,
-			measured: { subjectMean: 1, referenceMean: 0, estimate: 1 },
+	test('a late Baseline cannot erase the Attempt that triggered it', () => {
+		expect.assertions(3);
+		const perfect = cases(12, { subject: [1, 1, 1], reference: [] });
+		expect(canaryVerdict(perfect)).toBe('INCONCLUSIVE');
+		// The Baselines alone would make the first three Attempts look decisive.
+		const backfilled = cases(12, { subject: [1, 1, 1, 0], reference: [1, 1, 1, 1] });
+		backfilled[0] = { ...caseOf('0'), subject: [1, 1, 1, 0], reference: [1, 1, 0.5, 1] };
+		expect(canaries(backfilled)).toMatchObject({
+			verdict: 'REGRESSED',
+			attempts: 4,
+			measured: { subjectMean: 0.75 },
 		});
-		const { verdict } = verdictWithin('target', turned, 1);
-		expect(verdict).toBe('IMPROVED');
+		backfilled[1] = {
+			...caseOf('1'),
+			subject: [1, 1, 1],
+			reference: [1, 1, 1, 1],
+			interrupted: true,
+		};
+		expect(canaries(backfilled)).toMatchObject({
+			verdict: 'INCONCLUSIVE',
+			attempts: 3,
+			interrupted: true,
+		});
+	});
+
+	test('the `estimate` weighs Canaries equally when their Baseline counts differ', () => {
+		expect.assertions(1);
+		const subject = [1, 1, 1];
+		const result = canaries([
+			{ ...caseOf('optional'), role: 'canary', subject, reference: [0, 1] },
+			{ ...caseOf('required'), role: 'canary', subject, reference: [1, 1, 0.25] },
+		]);
+		// The two Canaries gained 0.5 and 0.25.
+		expect(result).toMatchObject({
+			attempts: 3,
+			measured: { subjectMean: 1, referenceMean: 0.625, estimate: 0.375 },
+		});
 	});
 
 	test('an Attempt counts only when every Case of the Role ran it', () => {
@@ -213,7 +296,7 @@ test('judges the Targets before the Canaries and skips a Role without a Case', (
 });
 
 function rolesOf(members: readonly JudgedCase[]) {
-	return judgeRoles(members).map(({ role, test }) => [role, test]);
+	return judgeRoles(members, 1, 5).map(({ role, test }) => [role, test]);
 }
 
 function pinned(readings: Pick<JudgedCase, 'subject' | 'reference'>) {
@@ -232,11 +315,11 @@ function canaryVerdict(members: readonly JudgedCase[]) {
 }
 
 function targets(members: readonly JudgedCase[]) {
-	return judgeAgainstBaseline('target', members);
+	return judgeAgainstBaseline('target', members, 1);
 }
 
 function canaries(members: readonly JudgedCase[]) {
-	return judgeAgainstBaseline('canary', members);
+	return judgeAgainstBaseline('canary', members, 1);
 }
 
 interface CaseReadings extends Pick<JudgedCase, 'subject' | 'reference'> {

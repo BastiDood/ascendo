@@ -1,11 +1,11 @@
-import { CONDITIONS, type Condition, type Role } from '@ascendo/reporter';
+import { CONDITIONS, type Condition, type Mode, type Role } from '@ascendo/reporter';
 
 import { schedule, type AttemptDemand, type ScheduledCase } from '#schedule/index.ts';
-import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
+import { DEFAULT_MAX_RUNS, limitsOf } from '#schedule/limits.ts';
 import {
 	judgedCases,
 	pinVerdictOf,
-	verdictWithin,
+	baselineVerdictOf,
 	type Decision,
 	type ReadRun,
 } from '#score/index.ts';
@@ -26,7 +26,8 @@ interface Trial<Subject> {
 	readonly cases: readonly Subject[];
 	/** Two Cases with the same Root Case share replies. Each Case is one by default. */
 	readonly rootOf?: (subject: Subject, index: number) => string;
-	readonly limit?: number;
+	readonly mode?: Mode;
+	readonly maxRuns?: number;
 	/** The pinned Plugin mean of a Case. */
 	readonly pinOf?: (subject: Subject, index: number) => number;
 	/** The Attempts start at 1. */
@@ -40,10 +41,12 @@ export async function runTrial<Subject>({
 	role,
 	cases,
 	rootOf = (_, index) => String(index),
-	limit = DEFAULT_MAX_RUNS,
+	mode = 'full',
+	maxRuns = DEFAULT_MAX_RUNS,
 	pinOf,
 	draw,
 }: Trial<Subject>) {
+	const limits = limitsOf(mode, maxRuns);
 	let paid = 0;
 	let triggers: number | undefined;
 	const scheduled = cases.map((subject, index): ScheduledCase => ({
@@ -54,7 +57,7 @@ export async function runTrial<Subject>({
 	}));
 	const runs = await schedule<ReadRun>({
 		cases: scheduled,
-		limit,
+		limits,
 		conversations: CONDITIONS.map(condition => {
 			const known = new Map<string, number>();
 			const drawn: ReadRun[] = [];
@@ -92,7 +95,9 @@ export async function runTrial<Subject>({
 	return { decision: decisionOf(), members, paid, triggers };
 
 	function decisionOf() {
-		if (typeof pinOf === 'undefined') return verdictWithin(role, members, limit);
+		if (typeof pinOf === 'undefined') {
+			return baselineVerdictOf(role, members, limits.minRuns);
+		}
 
 		const pinned = members.map(({ id, root, subject }, index) => {
 			const own = cases[index];

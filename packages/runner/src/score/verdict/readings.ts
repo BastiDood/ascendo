@@ -15,8 +15,16 @@ export interface ReadCase {
 	readonly role: Role;
 }
 
+/** A Case before its first Attempt. */
+export interface ScheduledCase extends ReadCase {
+	/** A Grader requirement reads the Baseline Condition for each Plugin Run. */
+	readonly needsBaseline: boolean;
+}
+
 /** The Runs of one Case in the order of their Attempts. */
 export interface JudgedCase extends ReadCase {
+	/** A requested Run did not finish. A skipped Baseline does not interrupt a Case. */
+	readonly interrupted?: true;
 	readonly subject: readonly Reading[];
 	/** The reference of each Attempt. The Baseline of a Canary can be missing. */
 	readonly reference: readonly Reading[];
@@ -37,17 +45,19 @@ interface UnscoredRun extends RunIdentity {
 }
 
 /** The Scheduler and the report both read the Runs through it. They thus see the same Verdict. */
-export function judgedCases(cases: readonly ReadCase[], runs: Iterable<ReadRun>) {
+export function judgedCases<Member extends ReadCase>(
+	cases: readonly Member[],
+	runs: Iterable<ReadRun>,
+) {
 	const byCase = runsByCase(runs);
-	return cases.map(({ id, root, role }): JudgedCase => {
-		const { baseline = [], plugin = [] } = byCase.get(id) ?? {};
-		return {
-			id,
-			root,
-			role,
-			subject: readingsOf(role, plugin),
-			reference: readingsOf(role, baseline),
-		};
+	return Array.from(cases, member => {
+		const { baseline = [], plugin = [] } = byCase.get(member.id) ?? {};
+		const subject = readingsOf(member.role, plugin);
+		const reference = readingsOf(member.role, baseline);
+		const result = { ...member, subject, reference };
+		return subject.length < plugin.length || reference.length < baseline.length
+			? { ...result, interrupted: true as const }
+			: result;
 	});
 }
 

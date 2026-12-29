@@ -137,7 +137,7 @@ const JUDGED = {
 	margin: z.number(),
 	role: z.enum(ROLES),
 	cases: Count,
-	/** The Attempts of each Case that the Verdict used. Every later one is left out. */
+	/** All complete Attempts of each Case used by the Verdict. */
 	attempts: Count,
 	/** Absent without an Attempt. */
 	measured: RoleMeasurement.exactOptional(),
@@ -149,6 +149,10 @@ export type RoleVerdict = Readonly<z.infer<typeof RoleVerdict>>;
 export const RoleVerdict = z.strictObject({
 	...JUDGED,
 	test: z.enum(['superiority', 'non-inferiority']),
+	/** At least one requested Run of the Role did not finish. */
+	interrupted: z.literal(true).exactOptional(),
+	/** Even a perfect Plugin cannot prove its claim at the configured limit with these Baselines. */
+	insufficientCases: z.literal(true).exactOptional(),
 	/** A Canary regressed. Its loss is still proven to be below the margin. */
 	withinMargin: z.literal(true).exactOptional(),
 });

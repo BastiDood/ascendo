@@ -316,8 +316,15 @@ function stateOf(verdict: ShownVerdict, report: Report) {
 			};
 		case 'full':
 			return {
-				label: 'Needs More Cases',
+				label: 'Run Limit Reached',
 				title: 'Add root cases or raise `maxRuns`.',
+				tone: TONE_CAUTION,
+				icon: 'icon-[lucide--circle-pause]',
+			};
+		case 'cases':
+			return {
+				label: 'Needs More Cases',
+				title: 'Even a perfect plugin falls short at this limit. Add root cases or raise `maxRuns`.',
 				tone: TONE_CAUTION,
 				icon: 'icon-[lucide--list-plus]',
 			};

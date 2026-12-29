@@ -1,6 +1,7 @@
 import { settleAll } from '@ascendo/adapter/settle';
 
 import { schedule, scheduledCases } from '#schedule/index.ts';
+import type { AttemptLimits } from '#schedule/limits.ts';
 import type { ReadRun } from '#score/index.ts';
 import { Store } from '#store/index.ts';
 import type { Case } from '#suite/discover/index.ts';
@@ -11,8 +12,7 @@ import { StoredConversation } from './stored.ts';
 interface Listing {
 	readonly root: string;
 	readonly cases: readonly Case[];
-	/** The most Attempts of `asc run lite`. */
-	readonly limit: number;
+	readonly limits: AttemptLimits;
 }
 
 /**
@@ -21,7 +21,7 @@ interface Listing {
  * of a new session could change what comes after it.
  */
 export async function pendingCases(
-	{ root, cases, limit }: Listing,
+	{ root, cases, limits }: Listing,
 	{
 		harness,
 		graders,
@@ -39,7 +39,7 @@ export async function pendingCases(
 	const pending = new Set<string>();
 	await schedule<ReadRun>({
 		cases: scheduledCases(cases),
-		limit,
+		limits,
 		conversations: stored.map(conversation => {
 			const { condition, messages } = conversation.planned;
 			return {

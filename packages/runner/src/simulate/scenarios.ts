@@ -167,7 +167,7 @@ function bernoulli(role: Role, rates: readonly Rates[]) {
 			return await runTrial({
 				role,
 				cases: rates,
-				limit,
+				maxRuns: limit,
 				draw: (own, condition) => ({ score: random() < own[condition] ? 1 : 0 }),
 			});
 		}

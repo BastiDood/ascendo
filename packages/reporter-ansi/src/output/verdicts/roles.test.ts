@@ -16,18 +16,10 @@ describe(attemptLine, () => {
 			7,
 			'INCONCLUSIVE',
 			7,
-			'7 Attempts per Case \u00B7 Add Root Cases or raise `maxRuns`.',
+			'7 Attempts per Case \u00B7 Run Limit Reached. Add Root Cases or raise `maxRuns`.',
 		],
 		['full', 7, 'INCONCLUSIVE', 2, '2 Attempts per Case \u00B7 Stopped before a Verdict.'],
-		['full', 7, 'IMPROVED', 1, '1 Attempt per Case'],
-		// A `full` run stops there too.
-		[
-			'lite',
-			7,
-			'INCONCLUSIVE',
-			7,
-			'7 Attempts per Case \u00B7 Add Root Cases or raise `maxRuns`.',
-		],
+		['lite', 3, 'IMPROVED', 1, '1 Attempt per Case'],
 	] as const)(
 		'%s with %i allowed Attempts and %s after %i',
 		([mode, attemptLimit, verdict, attempts, line]) => {
@@ -36,4 +28,15 @@ describe(attemptLine, () => {
 			expect(attemptLine(report, { test: 'superiority', verdict, attempts })).toBe(line);
 		},
 	);
+
+	test('a perfect Plugin cannot settle the Role at the limit of both Modes', () => {
+		expect.assertions(1);
+		const line = attemptLine(
+			{ mode: 'lite', attemptLimit: 3, settings: { maxRuns: 3 } },
+			{ test: 'superiority', verdict: 'INCONCLUSIVE', attempts: 3, insufficientCases: true },
+		);
+		expect(line).toBe(
+			'3 Attempts per Case \u00B7 Needs More Cases. Even a perfect Plugin falls short at this limit. Add Root Cases or raise `maxRuns`.',
+		);
+	});
 });

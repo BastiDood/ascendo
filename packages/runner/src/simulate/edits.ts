@@ -1,6 +1,6 @@
 import { reusableSessions, type ReusableSession } from '#reuse/index.ts';
 import { DEFAULT_MAX_RUNS } from '#schedule/limits.ts';
-import { judgeAgainstBaseline } from '#score/index.ts';
+import { lowerBoundOf } from '#score/index.ts';
 
 import { runTrial, type Draw, type Outcome, type Random } from './trial.ts';
 
@@ -72,11 +72,11 @@ export async function selectedEdit(random: Random) {
 		Array.from({ length: DEFAULT_MAX_RUNS }, () => (random() < 0.5 ? 1 : 0)),
 	);
 	const first = await trial();
-	let best = { edit: first, bound: lowerBound(first) };
+	let best = { edit: first, bound: lowerBoundOf('target', first.members) };
 	for (let left = 7; left > 0; --left) {
 		// oxlint-disable-next-line no-await-in-loop -- the draws share one random sequence
 		const candidate = await trial();
-		const bound = lowerBound(candidate);
+		const bound = lowerBoundOf('target', candidate.members);
 		if (bound > best.bound) best = { edit: candidate, bound };
 	}
 	return {
@@ -99,12 +99,4 @@ export async function selectedEdit(random: Random) {
 					: { score: scores[attempt - 1] ?? 0, reused: true },
 		});
 	}
-}
-
-function lowerBound({ members }: Pick<Outcome, 'members'>) {
-	const { measured } = judgeAgainstBaseline('target', members);
-	if (typeof measured === 'undefined') {
-		throw new TypeError('No measurement for the candidate edit.');
-	}
-	return measured.interval.lower;
 }

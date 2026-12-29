@@ -1,28 +1,45 @@
 import { setImmediate } from 'node:timers/promises';
 
-import type { Condition } from '@ascendo/reporter';
-import { describe, expect, test } from 'vitest';
+import { CONDITIONS, progressOf, type Condition, type InterruptedRun } from '@ascendo/reporter';
+import { assert, describe, expect, test } from 'vitest';
 
-import type { ReadRun } from '#score/index.ts';
+import { judgedCases, judgeRoles, type ReadRun } from '#score/index.ts';
 
 import { schedule, type ScheduledCase, type ScheduledConversation } from './index.ts';
+import { limitsOf } from './limits.ts';
 
 describe(schedule, () => {
-	test('gives a passing Canary one more Attempt at a time up to the limit', async () => {
+	test('requests the First Wave together and then only the next Attempt', async () => {
 		expect.assertions(2);
 		const suite = suiteOf(canary('refund'));
-		const runs = await schedule({ ...suite, limit: 4 });
+		const runs = await schedule({ ...suite, limits: limitsOf('full', 4) });
 		expect(runs).toHaveLength(4);
-		expect(suite.started).toStrictEqual(Array.from({ length: 4 }, () => 'refund plugin'));
+		expect(suite.started).toStrictEqual(['refund plugin', 'refund plugin']);
 	});
+
+	test.for([
+		['lite', 1],
+		['full', 3],
+	] as const)(
+		'`%s` stops perfect Canaries after %i Attempts without a Baseline',
+		async ([mode, attempts]) => {
+			expect.assertions(2);
+			const suite = suiteOf(
+				...Array.from({ length: 37 }, (_, index) => canary(String(index))),
+			);
+			const runs = await schedule({ ...suite, limits: limitsOf(mode, 5) });
+			expect(runs).toHaveLength(37 * attempts);
+			expect(runs.every(run => run.condition === 'plugin')).toBe(true);
+		},
+	);
 
 	test('a Role goes on while a conversation of the other one still runs', async () => {
 		expect.assertions(1);
 		const slow = Promise.withResolvers<unknown>();
 		const suite = suiteOf(canary('slow', { until: slow.promise }), target('quick'));
-		const finished = schedule({ ...suite, limit: 3 });
+		const finished = schedule({ ...suite, limits: limitsOf('full', 4) });
 		await settled();
-		expect(suite.started.filter(name => name === 'quick plugin')).toHaveLength(3);
+		expect(suite.started.filter(name => name === 'quick plugin')).toHaveLength(2);
 		slow.resolve(null);
 		await finished;
 	});
@@ -34,7 +51,7 @@ describe(schedule, () => {
 			canary('broken', { score: 0 }),
 			canary('slow', { until: slow.promise }),
 		);
-		const finished = schedule({ ...suite, limit: 1 });
+		const finished = schedule({ ...suite, limits: limitsOf('full', 3) });
 		await settled();
 		expect(suite.started).toStrictEqual([
 			'broken plugin',
@@ -49,7 +66,7 @@ describe(schedule, () => {
 	test('an interrupted Run holds back its own Role only', async () => {
 		expect.assertions(1);
 		const suite = suiteOf(canary('cut', { score: null }), target('refund'));
-		await schedule({ ...suite, limit: 2 });
+		await schedule({ ...suite, limits: limitsOf('full', 4) });
 		expect(suite.started.filter(name => name.endsWith('plugin'))).toStrictEqual([
 			'cut plugin',
 			'refund plugin',
@@ -57,13 +74,140 @@ describe(schedule, () => {
 		]);
 	});
 
+	test('a late required Baseline can settle the First Wave', async () => {
+		expect.assertions(3);
+		const ready = Promise.withResolvers<null>();
+		const suite = suiteOf(
+			canary('required', {
+				needsBaseline: true,
+				baseline: [1, 1, 0.5],
+				waitForBaseline: ready.promise,
+			}),
+			...Array.from({ length: 11 }, (_, index) => canary(String(index))),
+		);
+		const finished = schedule({ ...suite, limits: limitsOf('full', 5) });
+		await settled();
+		expect(suite.started).toHaveLength(13);
+		ready.resolve(null);
+		const runs = await finished;
+		expect(runs.filter(run => run.condition === 'plugin')).toHaveLength(36);
+		expect(runs.filter(run => run.condition === 'baseline')).toHaveLength(3);
+	});
+
 	test('asks for nothing after it aborts', async () => {
 		expect.assertions(1);
 		const suite = suiteOf(canary('refund'));
-		const runs = await schedule({ ...suite, limit: 4, signal: AbortSignal.abort() });
+		const runs = await schedule({
+			...suite,
+			limits: limitsOf('full', 4),
+			signal: AbortSignal.abort(),
+		});
 		expect(runs).toStrictEqual([]);
 	});
+
+	test('a busy Plugin Conversation cannot hide the fourth Attempt after catch-up', async () => {
+		expect.assertions(4);
+		const { runs, deferred, verdicts } = await stopShared('plugin', 12, 4);
+		expect(deferred).toStrictEqual([
+			{ case: '0', condition: 'plugin', attempt: 4, status: 'interrupted' },
+		]);
+		expect(runs.filter(run => run.status === 'interrupted')).toStrictEqual(deferred);
+		expect(runs.filter(run => run.condition === 'baseline')).toHaveLength(56);
+		expect(verdicts).toMatchObject([
+			{ role: 'target', verdict: 'IMPROVED', attempts: 4 },
+			{ role: 'canary', verdict: 'INCONCLUSIVE', attempts: 3, interrupted: true },
+		]);
+	});
+
+	test('a deferred Canary Baseline at the limit is interrupted instead of skipped', async () => {
+		expect.assertions(4);
+		const { runs, deferred, verdicts } = await stopShared('baseline', 2, 3);
+		expect(deferred).toStrictEqual(
+			[1, 2, 3].map(attempt => ({
+				case: '0',
+				condition: 'baseline',
+				attempt,
+				status: 'interrupted',
+			})),
+		);
+		expect(runs.filter(run => run.status === 'interrupted')).toStrictEqual(deferred);
+		const [, result] = verdicts;
+		assert(typeof result !== 'undefined');
+		expect(result).not.toHaveProperty('insufficientCases');
+		expect(
+			progressOf({ mode: 'full', attemptLimit: 3, settings: { maxRuns: 3 } }, result),
+		).toBe('stopped');
+	});
 });
+
+/** Keep one Conversation busy with a Target until the other Canaries have triggered catch-up. */
+async function stopShared(condition: Condition, count: number, maxRuns: number) {
+	const controller = new AbortController();
+	const busy = Promise.withResolvers<null>();
+	const release = Promise.withResolvers<null>();
+	const deferred: InterruptedRun[] = [];
+	const cases = [
+		target('root'),
+		target('other'),
+		...Array.from({ length: count }, (_, i) =>
+			canary(String(i), { root: i === 0 ? 'root' : String(i) }),
+		),
+	];
+	const groups = Map.groupBy(cases, ({ root }) => root);
+	const conversations = groups
+		.entries()
+		.flatMap(([root, members]) =>
+			CONDITIONS.map((side): ScheduledConversation<ReadRun> => ({
+				condition: side,
+				cases: members.map(({ id }) => id),
+				async run(demand) {
+					switch (root) {
+						case 'root':
+							if (side === condition && demand.get(root) === maxRuns) {
+								busy.resolve(null);
+								await release.promise;
+							}
+							break;
+						case '1':
+							if (side === 'plugin') await busy.promise;
+					}
+					return members.flatMap(({ id, role }) =>
+						Array.from({ length: demand.get(id) ?? 0 }, (_, index): ReadRun => {
+							const attempt = index + 1;
+							let score = Number(side === 'plugin');
+							if (role === 'canary') {
+								if (side === 'plugin') score = Number(attempt < maxRuns);
+								else score = id === '0' && attempt === 3 ? 0.5 : 1;
+							}
+							return {
+								case: id,
+								condition: side,
+								attempt,
+								status: 'completed',
+								score,
+							};
+						}),
+					);
+				},
+			})),
+		)
+		.toArray();
+	const finished = schedule({
+		cases,
+		conversations,
+		limits: limitsOf('full', maxRuns),
+		signal: controller.signal,
+		onDeferredStop(run) {
+			deferred.push(run);
+		},
+	});
+	await busy.promise;
+	await settled();
+	controller.abort();
+	release.resolve(null);
+	const runs = await finished;
+	return { runs, deferred, verdicts: judgeRoles(judgedCases(cases, runs), 3, maxRuns) };
+}
 
 /** Each Case is a conversation of its own. `started` lists every step that one takes. */
 function suiteOf(...cases: readonly Subject[]) {
@@ -78,7 +222,7 @@ function suiteOf(...cases: readonly Subject[]) {
 	}
 
 	function conversationOf(
-		{ id, score, until }: Subject,
+		{ id, score, until, baseline, waitForBaseline }: Subject,
 		condition: Condition,
 	): ScheduledConversation<ReadRun> {
 		return {
@@ -86,12 +230,14 @@ function suiteOf(...cases: readonly Subject[]) {
 			cases: [id],
 			async run(demand) {
 				started.push(`${id} ${condition}`);
-				if (condition === 'plugin') await until;
+				const ready = condition === 'plugin' ? until : waitForBaseline;
+				await ready;
 				return Array.from({ length: demand.get(id) ?? 0 }, (_, index): ReadRun => {
 					const run = { case: id, condition, attempt: index + 1 };
-					return score === null
+					const credit = condition === 'baseline' ? (baseline?.[index] ?? score) : score;
+					return credit === null
 						? { ...run, status: 'interrupted' }
-						: { ...run, status: 'completed', score };
+						: { ...run, status: 'completed', score: credit };
 				});
 			},
 		};
@@ -118,4 +264,6 @@ interface Subject extends ScheduledCase {
 	/** Null for a Run without a result. */
 	readonly score: number | null;
 	readonly until?: Promise<unknown>;
+	readonly waitForBaseline?: Promise<null>;
+	readonly baseline?: readonly number[];
 }

@@ -5,7 +5,9 @@ import { settleAll } from '@ascendo/adapter/settle';
 import { CONDITIONS } from '@ascendo/reporter';
 
 import { writeReport } from '#reports/file.ts';
-import { maxRunsOf } from '#schedule/limits.ts';
+import { scheduledCases } from '#schedule/index.ts';
+import { limitsOf } from '#schedule/limits.ts';
+import { limitedRoles } from '#score/index.ts';
 import { prepareSuite } from '#suite/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
@@ -36,11 +38,10 @@ export async function evaluate(
 	);
 	if (cases.length === 0) return [];
 
-	const maxRuns = maxRunsOf(mode, config.maxRuns);
 	const failure = new AbortController();
 	const shared = {
 		root,
-		cases,
+		cases: scheduledCases(cases),
 		env,
 		directory,
 		starts: new StartStates(join(directory, '+workspaces')),
@@ -49,11 +50,21 @@ export async function evaluate(
 		refreshed: new Set(
 			CONDITIONS.filter(condition => refresh === 'all' || refresh === condition),
 		),
-		maxRuns,
+		limits: limitsOf(mode, config.maxRuns),
 		preparePin: preparePins(root, sources),
 		signal,
 		failure,
 	};
+
+	if (mode === 'full') {
+		for (const role of limitedRoles(shared.cases, config.maxRuns)) {
+			const claim = role === 'target' ? 'IMPROVED for Targets' : 'SUSTAINED for Canaries';
+			onEvent({
+				type: 'limit',
+				message: `At \`maxRuns\` = ${config.maxRuns}, even a perfect Plugin against zero credit on every requested Baseline cannot establish ${claim}. Add Root Cases or raise \`maxRuns\`.`,
+			});
+		}
+	}
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const started = await settleAll(
@@ -101,7 +112,6 @@ export async function evaluate(
 				cases,
 				runs,
 				conversations: each.conversations,
-				attemptLimit: maxRuns,
 				stopped: each.stopped,
 				cost: each.cost,
 				inputs,

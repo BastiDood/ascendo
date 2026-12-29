@@ -116,7 +116,7 @@ asc.command('run')
 	.addCommand(
 		modeCommand(
 			'full',
-			'Do the same as lite with up to maxRuns attempts, 5 by default. Only a full report can be pinned. Exit with 1 when a run errored, with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
+			'Reuse stored attempts. Check each role for a verdict starting at attempt 3. Stop at `maxRuns` (default 5, minimum 3). Only a `full` report can be pinned. Exit with 1 when a run errored, with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
 		),
 	);
 

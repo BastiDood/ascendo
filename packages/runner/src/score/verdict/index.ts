@@ -5,7 +5,7 @@ import type { Writable } from 'type-fest';
 import { byRole } from '#score/roles.ts';
 
 import { DECISIVE, Evidence, type Direction, type Weight } from './evidence.ts';
-import type { JudgedCase, Reading } from './readings.ts';
+import type { JudgedCase, Reading, ScheduledCase } from './readings.ts';
 
 /** How much lower than its reference the mean score of a Canary, or of any Role against the Pin, may be while it holds. */
 const MARGIN = 0.1;
@@ -25,17 +25,60 @@ interface BaselineDecision extends Decision {
 	readonly withinMargin: boolean;
 }
 
-/** One Verdict against the Baseline Condition for each Role that has a Case. */
-export function judgeRoles(cases: Iterable<JudgedCase>) {
+/**
+ * Project a perfect Plugin against zero credit on every requested Baseline.
+ * A skipped Baseline retains its conservative bound. A Canary loss can change
+ * which Baselines run, so this projection must never stop the Scheduler.
+ */
+export function limitedRoles(cases: readonly ScheduledCase[], maxRuns: number) {
+	const limited = new Set<Role>();
+	for (const [role, members] of byRole(cases)) {
+		const ideal = members.map(({ id, root, needsBaseline }) => ({
+			id,
+			root,
+			role,
+			subject: [1],
+			reference: role === 'target' || needsBaseline ? [0] : [],
+		}));
+		if (fallsShort(role, ideal, maxRuns)) limited.add(role);
+	}
+	return limited;
+}
+
+/** At the limit, project the Baselines actually collected. Catch-up can change their coverage. */
+export function judgeRoles(cases: Iterable<JudgedCase>, minRuns: number, maxRuns: number) {
 	return byRole(cases)
-		.map(([role, members]) => judgeAgainstBaseline(role, members))
+		.map(([role, members]) => {
+			const result = judgeAgainstBaseline(role, members, minRuns);
+			if (
+				result.verdict !== 'INCONCLUSIVE' ||
+				result.attempts !== maxRuns ||
+				result.interrupted
+			) {
+				return result;
+			}
+
+			const ideal = members.map(({ id, root, subject, reference }) => ({
+				id,
+				root,
+				role,
+				subject: subject.map(() => 1),
+				reference: reference.map(() => 0),
+			}));
+			if (fallsShort(role, ideal, 1)) result.insufficientCases = true;
+			return result;
+		})
 		.toArray();
 }
 
 /** The Verdict of one Role against the Baseline Condition with what its Attempts measured. */
-export function judgeAgainstBaseline(role: Role, members: readonly JudgedCase[]) {
+export function judgeAgainstBaseline(role: Role, members: readonly JudgedCase[], minRuns: number) {
 	const results = resultsOf(role, members);
-	const { verdict, attempts, withinMargin } = decide(role, results);
+	// Catch-up can make a shorter prefix look decisive before the triggering Attempt finishes.
+	const interrupted = members.some(({ interrupted }) => interrupted);
+	const { verdict, attempts, withinMargin } = interrupted
+		? { verdict: 'INCONCLUSIVE' as const, attempts: results.length, withinMargin: false }
+		: decide(role, results, minRuns);
 	const judged: Writable<RoleVerdict> = {
 		...hypothesisOf(role),
 		role,
@@ -43,11 +86,21 @@ export function judgeAgainstBaseline(role: Role, members: readonly JudgedCase[])
 		attempts,
 		verdict,
 	};
+	if (interrupted) judged.interrupted = true;
 	if (withinMargin) judged.withinMargin = true;
 
-	const measured = measure(role, members, results.slice(0, attempts));
+	const measured = measure(role, members, results);
 	if (typeof measured !== 'undefined') judged.measured = measured;
 	return judged satisfies RoleVerdict;
+}
+
+function fallsShort(role: Role, ideal: readonly JudgedCase[], repetitions: number) {
+	const { margin } = hypothesisOf(role);
+	const evidence = new Evidence(role, 'above', -margin);
+	for (const { results } of resultsOf(role, ideal)) {
+		for (const result of results) evidence.add(result.lowest, result);
+	}
+	return evidence.repeated(repetitions) < DECISIVE;
 }
 
 /**
@@ -103,55 +156,64 @@ function measure(role: Role, members: readonly JudgedCase[], attempts: readonly 
 /** Every mean change that the evidence does not rule out. The Verdict reads the same evidence. */
 function intervalOf(role: Role, attempts: readonly AttemptResults[]) {
 	return {
-		lower: boundOf('above', ({ lowest }) => lowest),
-		upper: boundOf('below', ({ highest }) => highest),
+		lower: boundOf(role, attempts, 'above'),
+		upper: boundOf(role, attempts, 'below'),
 	} satisfies Interval;
+}
 
-	/** The bound that is closest to the estimate among those that the evidence rules out. */
-	function boundOf(direction: Direction, changeOf: (result: Result) => number) {
-		let ruledOut = direction === 'above' ? -1 : 1;
-		let open = -ruledOut;
-		for (let left = HALVINGS; left > 0; --left) {
-			const middle = (ruledOut + open) / 2;
-			const evidence = new Evidence(role, direction, middle);
-			for (const { results } of attempts) {
-				for (const result of results) evidence.add(changeOf(result), result);
-			}
+/** Edit selection compares only the lower bounds. It needs neither means nor upper bounds. */
+export function lowerBoundOf(role: Role, members: readonly JudgedCase[]) {
+	const attempts = resultsOf(role, members);
+	if (attempts.length === 0) throw new TypeError('No measurement for the candidate edit.');
+	return boundOf(role, attempts, 'above');
+}
 
-			if (evidence.value >= DECISIVE) ruledOut = middle;
-			else open = middle;
+/** The bound that is closest to the estimate among those that the evidence rules out. */
+function boundOf(role: Role, attempts: readonly AttemptResults[], direction: Direction) {
+	const edge = direction === 'above' ? 'lowest' : 'highest';
+	let ruledOut = edge === 'lowest' ? -1 : 1;
+	let open = -ruledOut;
+	for (let left = HALVINGS; left > 0; --left) {
+		const middle = (ruledOut + open) / 2;
+		const evidence = new Evidence(role, direction, middle);
+		for (const { results } of attempts) {
+			for (const result of results) evidence.add(result[edge], result);
 		}
-		return ruledOut;
+
+		if (evidence.value >= DECISIVE) ruledOut = middle;
+		else open = middle;
 	}
+	return ruledOut;
 }
 
-/** The Verdict of the first `depth` Attempts of a Role. The Scheduler asks after each one. */
-export function verdictWithin(role: Role, members: readonly JudgedCase[], depth: number) {
-	return decide(role, resultsOf(role, members, depth));
+/** Decide at the current depth. A Baseline collected after a loss must include the Attempt that exposed it. */
+export function baselineVerdictOf(role: Role, members: readonly JudgedCase[], minRuns: number) {
+	return decide(role, resultsOf(role, members), minRuns);
 }
 
-/** The first Verdict stands. A later Attempt cannot change it. */
-function decide(role: Role, attempts: readonly AttemptResults[]): BaselineDecision {
+function decide(
+	role: Role,
+	attempts: readonly AttemptResults[],
+	minRuns: number,
+): BaselineDecision {
 	const { margin } = hypothesisOf(role);
 	const above = new Evidence(role, 'above', -margin);
 	const below = new Evidence(role, 'below', 0);
-	for (const [index, { results, isReached }] of attempts.entries()) {
+	for (const { results } of attempts) {
 		for (const result of results) {
 			above.add(result.lowest, result);
 			below.add(result.highest, result);
 		}
-
-		const holds = isReached && above.value >= DECISIVE;
-		const regressed = below.value >= DECISIVE;
-		if (holds || regressed) {
-			return {
-				verdict: regressed ? 'REGRESSED' : verdictFor(role),
-				attempts: index + 1,
-				withinMargin: regressed && holds,
-			};
-		}
 	}
-	return { verdict: 'INCONCLUSIVE', attempts: attempts.length, withinMargin: false };
+
+	const eligible = attempts.length >= minRuns;
+	const last = attempts.at(-1);
+	const holds = eligible && last?.isReached === true && above.value >= DECISIVE;
+	const regressed = eligible && below.value >= DECISIVE;
+	let verdict: Verdict = 'INCONCLUSIVE';
+	if (regressed) verdict = 'REGRESSED';
+	else if (holds) verdict = verdictFor(role);
+	return { verdict, attempts: attempts.length, withinMargin: regressed && holds };
 }
 
 /** A Target must beat the Baseline. A Canary must not fall behind it by the margin or more. */
@@ -200,12 +262,12 @@ function decideAgainstPin(role: Role, attempts: readonly AttemptResults[]): Deci
 }
 
 /** Only an Attempt that has a result for every Case counts. The Verdict would otherwise describe other Cases from one Attempt to the next. */
-function resultsOf(role: Role, members: readonly JudgedCase[], depth = Number.POSITIVE_INFINITY) {
+function resultsOf(role: Role, members: readonly JudgedCase[]) {
 	const conversations = Map.groupBy(members, ({ root }) => root);
 	const scale = scaleOf(conversations.values().map(({ length }) => length));
 	const unreached = new Set(members);
 	const count = min(members, member => comparableAttempts(role, member)) ?? 0;
-	return Array.from({ length: Math.min(count, depth) }, (_, attempt): AttemptResults => {
+	return Array.from({ length: count }, (_, attempt): AttemptResults => {
 		for (const member of unreached) {
 			if (member.subject[attempt] !== null) unreached.delete(member);
 		}
@@ -214,27 +276,6 @@ function resultsOf(role: Role, members: readonly JudgedCase[], depth = Number.PO
 			isReached: unreached.size === 0,
 		};
 	});
-}
-
-/** A Canary needs no Baseline until one of its Runs loses credit. */
-function comparableAttempts(
-	role: Role,
-	{ subject, reference }: Pick<JudgedCase, 'subject' | 'reference'>,
-) {
-	switch (role) {
-		case 'target':
-			return Math.min(subject.length, reference.length);
-		case 'canary':
-			return subject.length;
-	}
-}
-
-/** What turns the size of a conversation into its weight. */
-interface Scale {
-	/** The least base of a conversation. A longer one has its own size as its base. */
-	readonly leastBase: number;
-	/** The mean base of all conversations of the Role. */
-	readonly divisor: number;
 }
 
 /**
@@ -249,6 +290,19 @@ function scaleOf(sizes: Iterable<number>) {
 		leastBase,
 		divisor: mean(sorted, size => Math.max(leastBase, size)) ?? leastBase,
 	} satisfies Scale;
+}
+
+/** A Canary needs no Baseline until one of its Runs loses credit. */
+function comparableAttempts(
+	role: Role,
+	{ subject, reference }: Pick<JudgedCase, 'subject' | 'reference'>,
+) {
+	switch (role) {
+		case 'target':
+			return Math.min(subject.length, reference.length);
+		case 'canary':
+			return subject.length;
+	}
 }
 
 function resultOf(members: readonly JudgedCase[], attempt: number, { leastBase, divisor }: Scale) {
@@ -276,6 +330,14 @@ function resultOf(members: readonly JudgedCase[], attempt: number, { leastBase, 
  */
 function rangeOf(reading: Reading | undefined) {
 	return typeof reading === 'number' ? { lowest: reading, highest: reading } : UNKNOWN;
+}
+
+/** What turns the size of a conversation into its weight. */
+interface Scale {
+	/** The least base of a conversation. A longer one has its own size as its base. */
+	readonly leastBase: number;
+	/** The mean base of all conversations of the Role. */
+	readonly divisor: number;
 }
 
 /** The Runs of one Conversation in one Attempt. They share replies and thus count as one result. */

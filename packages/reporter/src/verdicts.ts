@@ -37,16 +37,22 @@ export interface VerdictLimits extends Pick<Report, 'mode' | 'attemptLimit'> {
 }
 
 /** `lite` and `full` name the limit that an open Role reached. A `stopped` one could have gone on. */
-export type VerdictProgress = 'decided' | 'stopped' | 'lite' | 'full';
+export type VerdictProgress = 'decided' | 'stopped' | 'lite' | 'full' | 'cases';
 
 /** How far a Role got against the Baseline. Every reporter derives its advice from it. */
 export function progressOf(
 	{ mode, attemptLimit, settings: { maxRuns } }: VerdictLimits,
-	{ verdict, attempts }: Pick<RoleVerdict, 'verdict' | 'attempts' | 'test'>,
+	{
+		verdict,
+		attempts,
+		interrupted,
+		insufficientCases,
+	}: Pick<RoleVerdict, 'verdict' | 'attempts' | 'test' | 'interrupted' | 'insufficientCases'>,
 ): VerdictProgress {
 	if (verdict !== 'INCONCLUSIVE') return 'decided';
-	if (attempts < attemptLimit) return 'stopped';
+	if (interrupted || attempts < attemptLimit) return 'stopped';
 
 	// A `full` run adds nothing when both Modes have the same limit.
-	return mode === 'lite' && attemptLimit < maxRuns ? 'lite' : 'full';
+	if (mode === 'lite' && attemptLimit < maxRuns) return 'lite';
+	return insufficientCases ? 'cases' : 'full';
 }

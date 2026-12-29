@@ -88,7 +88,10 @@ function comparedRoleLines(
 /** How many Attempts the Verdict used. An open one names what would help. */
 export function attemptLine(
 	report: VerdictLimits,
-	verdict: Pick<RoleVerdict, 'verdict' | 'attempts' | 'test'>,
+	verdict: Pick<
+		RoleVerdict,
+		'verdict' | 'attempts' | 'test' | 'interrupted' | 'insufficientCases'
+	>,
 ) {
 	const { attempts } = verdict;
 	const used = `${formatCount(attempts)} ${attempts === 1 ? 'Attempt' : 'Attempts'} per Case`;
@@ -101,7 +104,9 @@ export function attemptLine(
 		case 'lite':
 			return `${used} \u00B7 Use \`asc run full\` or add Root Cases.`;
 		case 'full':
-			return `${used} \u00B7 Add Root Cases or raise \`maxRuns\`.`;
+			return `${used} \u00B7 Run Limit Reached. Add Root Cases or raise \`maxRuns\`.`;
+		case 'cases':
+			return `${used} \u00B7 Needs More Cases. Even a perfect Plugin falls short at this limit. Add Root Cases or raise \`maxRuns\`.`;
 	}
 }
 

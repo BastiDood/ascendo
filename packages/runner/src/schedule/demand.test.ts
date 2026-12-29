@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { ReadRun } from '#score/index.ts';
 
 import { demandOf, type Demand, type ScheduledCase } from './demand.ts';
+import { limitsOf } from './limits.ts';
 
 const LIMIT = 5;
 
@@ -11,19 +12,19 @@ describe(demandOf, () => {
 	test('starts Targets in both Conditions and Canaries with the Plugin alone', () => {
 		expect.assertions(1);
 		expect(countsOf(demandFor([target('t'), canary('c')], [], LIMIT))).toStrictEqual({
-			baseline: { t: 1 },
-			plugin: { t: 1, c: 1 },
+			baseline: { t: 3 },
+			plugin: { t: 3, c: 3 },
 		});
 	});
 
 	test('gives an undecided Role one more Attempt of every Case up to the limit', () => {
 		expect.assertions(2);
 		const cases = [target('a'), target('b')];
-		const runs = [...runsOf('a', [1, 0], [1, 0]), ...runsOf('b', [1, 0], [1, 0])];
+		const runs = cases.flatMap(({ id }) => runsOf(id, [1, 0, 1], [1, 0, 1]));
 		const { plugin: next } = countsOf(demandFor(cases, runs, LIMIT));
-		expect(next).toStrictEqual({ a: 3, b: 3 });
-		const { plugin: last } = countsOf(demandFor(cases, runs, 2));
-		expect(last).toStrictEqual({ a: 2, b: 2 });
+		expect(next).toStrictEqual({ a: 4, b: 4 });
+		const { plugin: last } = countsOf(demandFor(cases, runs, 3));
+		expect(last).toStrictEqual({ a: 3, b: 3 });
 	});
 
 	test('asks for the Baseline of every Canary once one of them loses credit', () => {
@@ -35,8 +36,8 @@ describe(demandOf, () => {
 
 		const lost = [...runsOf('a', [], [1, 1]), ...runsOf('b', [], [1, 0.5])];
 		expect(countsOf(demandFor(cases, lost, LIMIT))).toStrictEqual({
-			baseline: { a: 2, b: 2 },
-			plugin: { a: 2, b: 2 },
+			baseline: { a: 3, b: 3 },
+			plugin: { a: 3, b: 3 },
 		});
 
 		const compared = [...runsOf('a', [1, 1], [1, 1]), ...runsOf('b', [1, 1], [1, 0.5])];
@@ -54,15 +55,33 @@ describe(demandOf, () => {
 			plugin: new Map(cases.map(({ id }) => [id, 1])),
 		};
 		const runs = cases.flatMap(({ id }) => runsOf(id, [0], [1]));
-		expect(demandOf(cases, runs, LIMIT, last)).toStrictEqual(last);
+		expect(demandOf(cases, runs, limitsOf('lite', LIMIT), last)).toStrictEqual(last);
+	});
+
+	test('a gain that disappears before the `full` minimum cannot stop the Role', () => {
+		expect.assertions(1);
+		const cases = Array.from({ length: 7 }, (_, index) => target(String(index)));
+		const runs = cases.flatMap(({ id }) => runsOf(id, [0, 1, 0], [1, 0, 0]));
+		const { plugin } = demandFor(cases, runs, LIMIT);
+		expect([...plugin.values()]).toStrictEqual([4, 4, 4, 4, 4, 4, 4]);
 	});
 
 	test('a Canary whose requirement reads the Baseline gets one beside each Plugin Run', () => {
 		expect.assertions(1);
 		const cases = [canary('a'), { ...canary('b'), needsBaseline: true }];
 		expect(countsOf(demandFor(cases, [], LIMIT))).toStrictEqual({
-			baseline: { b: 1 },
-			plugin: { a: 1, b: 1 },
+			baseline: { b: 3 },
+			plugin: { a: 3, b: 3 },
+		});
+	});
+
+	test('a loss at the limit still requests all missing Baselines at that depth', () => {
+		expect.assertions(1);
+		const cases = [canary('a'), canary('b')];
+		const runs = [...runsOf('a', [], [1, 1, 0]), ...runsOf('b', [], [1, 1, 1])];
+		expect(countsOf(demandFor(cases, runs, 3))).toStrictEqual({
+			baseline: { a: 3, b: 3 },
+			plugin: { a: 3, b: 3 },
 		});
 	});
 
@@ -70,8 +89,8 @@ describe(demandOf, () => {
 		expect.assertions(1);
 		const blocked: ReadRun = { case: 'a', condition: 'plugin', attempt: 1, status: 'blocked' };
 		expect(countsOf(demandFor([canary('a')], [blocked], LIMIT))).toStrictEqual({
-			baseline: { a: 1 },
-			plugin: { a: 1 },
+			baseline: { a: 3 },
+			plugin: { a: 3 },
 		});
 	});
 
@@ -79,7 +98,12 @@ describe(demandOf, () => {
 		expect.assertions(1);
 		const last = { baseline: new Map([['a', 2]]), plugin: new Map([['a', 2]]) };
 		// A new Attempt took the place of the one that had lost credit.
-		const demand = demandOf([canary('a')], runsOf('a', [], [1, 1]), LIMIT, last);
+		const demand = demandOf(
+			[canary('a')],
+			runsOf('a', [], [1, 1]),
+			limitsOf('full', LIMIT),
+			last,
+		);
 		expect(countsOf(demand)).toStrictEqual({ baseline: { a: 2 }, plugin: { a: 3 } });
 	});
 });
@@ -88,7 +112,7 @@ describe(demandOf, () => {
 function demandFor(cases: readonly ScheduledCase[], runs: readonly ReadRun[], limit: number) {
 	const last = { baseline: new Map<string, number>(), plugin: new Map<string, number>() };
 	for (const { case: id, condition, attempt } of runs) last[condition].set(id, attempt);
-	return demandOf(cases, runs, limit, last);
+	return demandOf(cases, runs, limitsOf('full', limit), last);
 }
 
 function target(id: string) {

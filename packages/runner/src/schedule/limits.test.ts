@@ -1,12 +1,15 @@
 import { expect, test } from 'vitest';
 
-import { LITE_RUNS, maxRunsOf } from './limits.ts';
+import { limitsOf } from './limits.ts';
 
 test.for([
-	['lite', 10, LITE_RUNS],
-	['lite', 1, 1],
-	['full', 10, 10],
-] as const)('`%s` with `maxRuns: %i` stops at %i Attempts', ([mode, configured, limit]) => {
-	expect.assertions(1);
-	expect(maxRunsOf(mode, configured)).toBe(limit);
-});
+	['lite', 10, 1, 3],
+	['full', 10, 3, 10],
+	['full', 3, 3, 3],
+] as const)(
+	'`%s` with `maxRuns: %i` allows %i to %i Attempts',
+	([mode, configured, minRuns, maxRuns]) => {
+		expect.assertions(1);
+		expect(limitsOf(mode, configured)).toStrictEqual({ minRuns, maxRuns });
+	},
+);

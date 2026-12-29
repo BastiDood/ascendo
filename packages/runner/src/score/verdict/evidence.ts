@@ -97,10 +97,15 @@ export class Evidence {
 	}
 
 	get value() {
-		return fsum(
-			this.#stakes,
-			({ share }, index) => share * Math.exp(this.#products[index] ?? 0),
-		);
+		return this.repeated(1);
+	}
+
+	/** Project the same evidence through `count` repetitions without scheduling any Runs. */
+	repeated(count: number) {
+		return fsum(this.#stakes, ({ share }, index) => {
+			const product = this.#products[index] ?? 0;
+			return share * Math.exp(count * product);
+		});
 	}
 }
 
