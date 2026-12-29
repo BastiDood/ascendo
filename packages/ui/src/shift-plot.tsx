@@ -11,7 +11,7 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { axisOf } from './axis.ts';
-import { changeText } from './charts.tsx';
+import { Change, MetricValues } from './charts.tsx';
 import { Panel, PANEL_GRID } from './plot.tsx';
 
 /** Leave space for the dot at each horizontal edge and the quadrant labels above and below. */
@@ -180,38 +180,34 @@ function ShiftCard({
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
-			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] gap-x-1 gap-y-1">
+			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] items-center gap-x-1 gap-y-1">
 				<CardRow
 					term="Mean Score"
 					from={formatRate(baseline.score)}
 					to={formatRate(plugin.score)}
-					change={
-						<span class={changeText(plugin.score - baseline.score)}>
-							{formatChange(plugin.score - baseline.score)}
-						</span>
-					}
+					change={<Change delta={plugin.score - baseline.score} />}
 				/>
 				<CardRow
 					term={`Mean ${measure}`}
 					from={format(baseline.value)}
 					to={format(plugin.value)}
 					change={
-						<span class={changeText(baseline.value - plugin.value)}>
-							{change(plugin.value - baseline.value)}
-						</span>
+						<Change
+							delta={plugin.value - baseline.value}
+							format={change}
+							lowerIsBetter
+						/>
 					}
 				/>
 			</span>
 			<Show when={breakdown} keyed>
 				{rows => (
-					<span class="grid grid-cols-[1fr_auto] gap-x-3 border-t pt-1">
+					<span class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-t pt-1">
 						<For each={rows}>
-							{({ label, change }) => (
+							{({ label, change: delta }) => (
 								<>
 									<span class="text-muted-foreground">{label}</span>
-									<span class="text-right font-medium">
-										{signed.format(change)}
-									</span>
+									<Change delta={delta} format={change} lowerIsBetter />
 								</>
 							)}
 						</For>
@@ -236,10 +232,8 @@ function CardRow({
 	return (
 		<>
 			<span class="col-span-full pr-2 text-muted-foreground @sm:col-span-1">{term}</span>
-			<span class="text-right font-medium">{from}</span>
-			<span class="text-muted-foreground">{'\u2192'}</span>
-			<span class="text-left font-medium">{to}</span>
-			<span class="pl-2 font-medium">{change}</span>
+			<MetricValues from={from} to={to} />
+			{change}
 		</>
 	);
 }

@@ -1,4 +1,4 @@
-import { tv } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 export const badge = tv({
 	base: 'border font-medium',
@@ -23,3 +23,12 @@ export const TONE_POSITIVE = badge({ tone: 'positive' });
 export const TONE_INFO = badge({ tone: 'info' });
 export const TONE_CAUTION = badge({ tone: 'caution' });
 export const TONE_NEGATIVE = badge({ tone: 'negative' });
+
+export const ELEVATED_CAUTION = 'text-orange-700 dark:text-orange-400';
+export const UNRESOLVED = cn('icon-[lucide--circle-alert]', ELEVATED_CAUTION);
+export const ELEVATED_BADGE = badge({
+	class: cn(
+		'border-orange-700/40 bg-orange-700/10 dark:border-orange-400/40 dark:bg-orange-400/15',
+		ELEVATED_CAUTION,
+	),
+});

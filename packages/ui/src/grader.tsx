@@ -1,11 +1,71 @@
-import { For } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { formatRate } from '@ascendo/format';
+import type { JSX } from '@solidjs/web';
+import { For, Show } from 'solid-js';
+import { cn, tv } from 'tailwind-variants';
 
-import { scoreFill } from './score.tsx';
+import { Badge } from './badge.tsx';
+import { Popover } from './popover.tsx';
+import { scoreFill, UnavailableMark } from './score.tsx';
+import { ELEVATED_BADGE, UNRESOLVED, TONE_POSITIVE, TONE_NEUTRAL, TONE_NEGATIVE } from './tone.ts';
 
 interface Vote {
 	readonly verdict: 'PASS' | 'FAIL';
 	readonly rationale: string;
+}
+
+interface GraderScoreProps {
+	readonly attempt: string;
+	readonly grader: string;
+	/** Null distinguishes Unavailable Evidence from a measured zero. */
+	readonly score: number | null;
+	readonly votes?: readonly Vote[];
+	readonly rationale?: string;
+}
+
+export function GraderScore({ attempt, grader, score, votes, rationale }: GraderScoreProps) {
+	const mark =
+		score === null ? (
+			<span class="flex items-center gap-1.5 text-muted-foreground">
+				<UnavailableMark />
+				Unavailable
+			</span>
+		) : (
+			<span class="flex items-center gap-1.5">
+				<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
+				{formatRate(score)}
+			</span>
+		);
+
+	if (score === 1) return mark;
+
+	let details: JSX.Element;
+	if (typeof votes !== 'undefined') {
+		details = <Votes votes={votes} />;
+	} else if (typeof rationale !== 'string') {
+		return mark;
+	} else if (score === null) {
+		details = <p class="max-w-lg whitespace-pre-line wrap-anywhere">{rationale}</p>;
+	} else {
+		details = (
+			<div class="max-w-lg">
+				<ScoreRationale score={score} label={formatRate(score)} text={rationale} />
+			</div>
+		);
+	}
+	return (
+		<Popover
+			id={`grader-${attempt}-${grader}`}
+			label={
+				score === null
+					? `Open why ${grader} is unavailable.`
+					: `Open the rationale of ${grader}.`
+			}
+			class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
+			trigger={mark}
+		>
+			{details}
+		</Popover>
+	);
 }
 
 /** Preserve the Judge's Vote order. Each dot represents one Vote. */
@@ -63,5 +123,37 @@ export function ScoreRationale({
 				{text}
 			</span>
 		</p>
+	);
+}
+
+const decisionStyle = tv({
+	slots: { badge: 'capitalize', icon: '' },
+	variants: {
+		decision: {
+			passed: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
+			failed: { badge: TONE_NEGATIVE, icon: 'icon-[lucide--circle-x]' },
+			unresolved: { badge: ELEVATED_BADGE, icon: UNRESOLVED },
+			cleared: { badge: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' },
+		},
+	},
+});
+
+interface DecisionProps {
+	readonly decision: 'passed' | 'failed' | 'unresolved' | 'cleared' | 'unattainable';
+	readonly explanation?: string | undefined;
+	readonly class?: string;
+}
+
+export function DecisionBadge({ decision, explanation, class: classes }: DecisionProps) {
+	const { badge, icon } = decisionStyle({
+		decision: decision === 'unattainable' ? 'failed' : decision,
+	});
+	return (
+		<Badge class={badge({ class: classes })} icon={icon()} title={explanation}>
+			{decision}
+			<Show when={explanation}>
+				<span class="sr-only">{explanation}</span>
+			</Show>
+		</Badge>
 	);
 }

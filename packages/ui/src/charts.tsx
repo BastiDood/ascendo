@@ -36,8 +36,8 @@ interface ShiftProps {
 
 /** The dots of a shift: hollow for the reference, solid for the subject. Legends reuse them. */
 export const DOT_REFERENCE = 'size-2.5 rounded-full border-2 border-muted-foreground bg-card';
-export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
 
+export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
 /**
  * Both conditions on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
  * and a segment between them that is green for a gain and red for a loss.
@@ -68,9 +68,7 @@ export function Shift({ from, to, change }: ShiftProps) {
 				<circle cx={end} cy="50%" r="5" class="fill-foreground" />
 			</svg>
 			<span class={values()}>
-				<span class="justify-self-end text-muted-foreground">{formatRate(from)}</span>{' '}
-				<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
-				<span class="justify-self-start">{formatRate(to)}</span>
+				<MetricValues from={formatRate(from)} to={formatRate(to)} />
 			</span>
 			<Show when={change}>
 				<Change delta={to - from} class="@max-case-table:ms-0.5" />
@@ -79,19 +77,31 @@ export function Shift({ from, to, change }: ShiftProps) {
 	);
 }
 
-/** A difference of two rates as a badge: green for a gain, red for a loss, and neutral for none. */
+/** Three cells keep the reference, arrow, and subject aligned across rows. */
+export function MetricValues({ from, to }: { from: string; to: string }) {
+	return (
+		<>
+			<span class="justify-self-end text-muted-foreground">{from}</span>
+			<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
+			<span class="justify-self-start">{to}</span>
+		</>
+	);
+}
+
+/** Rates rise for a gain. Resource use falls for a gain. The sign always follows the measurement. */
 export function Change({
 	delta,
 	format = formatChange,
+	lowerIsBetter = false,
 	class: classes,
 }: {
 	delta: number;
 	format?: (delta: number) => string;
+	lowerIsBetter?: boolean;
 	class?: string;
 }) {
-	return (
-		<Badge class={cn(changeBadge(percentChangeSign(delta)), classes)}>{format(delta)}</Badge>
-	);
+	const direction = lowerIsBetter ? -delta : percentChangeSign(delta);
+	return <Badge class={cn(changeBadge(direction), classes)}>{format(delta)}</Badge>;
 }
 
 type DeltaStyle = typeof deltaStyle.text;
