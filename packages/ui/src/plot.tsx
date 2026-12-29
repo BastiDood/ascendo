@@ -271,14 +271,19 @@ function PointCard({ left, top, label, card }: PointCardProps) {
 	const y = `${top}%`;
 	return (
 		<svg class={TARGET_LAYER}>
-			<circle cx={x} cy={y} r="6" class="fill-foreground stroke-card stroke-2" />
 			<circle
 				tabindex="0"
 				aria-label={label}
 				cx={x}
 				cy={y}
 				r="8"
-				class="peer pointer-events-auto fill-transparent stroke-2 outline-none hover:stroke-foreground/60 focus-visible:stroke-ring"
+				class="peer pointer-events-auto fill-transparent stroke-2 outline-none hover:stroke-foreground focus-visible:stroke-foreground"
+			/>
+			<circle
+				cx={x}
+				cy={y}
+				r="4"
+				class="fill-foreground/35 stroke-foreground/60 peer-hover:fill-foreground peer-hover:stroke-card peer-focus-visible:fill-foreground peer-focus-visible:stroke-card"
 			/>
 			<foreignObject
 				x={x}
