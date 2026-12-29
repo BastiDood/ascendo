@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { cn, tv } from 'tailwind-variants';
 
 export const POPOVER_HEADING =
-	'border-b bg-muted px-3 py-2 text-left text-sm font-semibold text-foreground';
+	'border-b bg-muted px-3 py-2 text-left text-sm font-semibold text-balance text-foreground';
 export const POPOVER_TITLE = cn(POPOVER_HEADING, '-mx-3 -mt-3 mb-2');
 
 interface PopoverProps extends ButtonProps {

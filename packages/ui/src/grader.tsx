@@ -44,7 +44,7 @@ export function GraderScore({ attempt, grader, score, votes, rationale }: Grader
 	} else if (typeof rationale !== 'string') {
 		return mark;
 	} else if (score === null) {
-		details = <p class="max-w-lg whitespace-pre-line wrap-anywhere">{rationale}</p>;
+		details = <p class="max-w-lg whitespace-pre-line text-pretty wrap-anywhere">{rationale}</p>;
 	} else {
 		details = (
 			<div class="max-w-lg">
@@ -118,7 +118,7 @@ export function ScoreRationale({
 			<span aria-hidden="true" class="flex h-lh shrink-0 items-center" title={label}>
 				<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
 			</span>
-			<span class="min-w-0 whitespace-pre-line wrap-anywhere text-muted-foreground">
+			<span class="min-w-0 whitespace-pre-line text-pretty wrap-anywhere text-muted-foreground">
 				<span class="sr-only">{label} </span>
 				{text}
 			</span>
