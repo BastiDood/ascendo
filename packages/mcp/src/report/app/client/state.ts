@@ -1,7 +1,9 @@
+import { ReportSchema, type Report } from '@ascendo/reporter';
 import type { MessageTone } from '@ascendo/ui/report-message.tsx';
 import type { AppEventMap } from '@modelcontextprotocol/ext-apps';
+import { z } from 'zod';
 
-import { PAGE_META } from '#report/page.ts';
+import { REPORT_META } from '#report/page.ts';
 
 /** A message in place of the report. */
 export interface Message {
@@ -9,9 +11,8 @@ export interface Message {
 	readonly text: string;
 }
 
-/** The page markup of the report in the Tool result. */
-export interface ShownReport {
-	readonly page: string;
+interface ShownReport {
+	readonly report: Report;
 }
 
 export type AppState = Message | ShownReport;
@@ -51,19 +52,26 @@ export function present(event: AppEvent): AppState {
 }
 
 function presentResult({ isError, content, _meta }: ResultEvent['result']) {
-	if (isError !== true) {
-		const page = typeof _meta === 'undefined' ? _meta : _meta[PAGE_META];
-		return typeof page === 'string' ? ({ page } satisfies ShownReport) : UNDELIVERED;
+	if (isError === true) {
+		const lines: string[] = [];
+		for (const block of content) if (block.type === 'text') lines.push(block.text);
+
+		const text = lines.join('\n');
+		return {
+			tone: 'error',
+			text: text === '' ? 'The report could not be opened.' : text,
+		} satisfies Message;
 	}
+	if (typeof _meta === 'undefined') return UNDELIVERED;
 
-	const lines: string[] = [];
-	for (const block of content) if (block.type === 'text') lines.push(block.text);
-
-	const text = lines.join('\n');
-	return {
-		tone: 'error',
-		text: text === '' ? 'The report could not be opened.' : text,
-	} satisfies Message;
+	let report: Report;
+	try {
+		report = ReportSchema.parse(_meta[REPORT_META]);
+	} catch (error) {
+		if (error instanceof z.ZodError) return UNDELIVERED;
+		throw error;
+	}
+	return { report } satisfies ShownReport;
 }
 
 const UNDELIVERED: Message = {

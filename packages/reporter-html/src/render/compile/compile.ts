@@ -5,7 +5,11 @@ interface Component {
 	readonly filename: string;
 }
 
-export function compileSolid({ source, filename }: Component) {
-	const { code } = transform(source, { filename, generate: 'ssr', hydratable: false });
+export function compileSolid({ source, filename }: Component, generate: 'ssr' | 'dom' = 'ssr') {
+	const { code } = transform(source, {
+		filename,
+		generate,
+		hydratable: filename.endsWith('.island.tsx'),
+	});
 	return code;
 }

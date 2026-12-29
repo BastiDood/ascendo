@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { transform } from '@solidjs/compiler';
 import { build } from 'rolldown';
 
-const TSX_FILE = /\.tsx$/v;
+const JSX_FILE = /\.[jt]sx$/v;
 
 export async function buildApp() {
 	const {
@@ -17,7 +17,7 @@ export async function buildApp() {
 			{
 				name: 'solid',
 				transform: {
-					filter: { id: TSX_FILE },
+					filter: { id: JSX_FILE },
 					handler(source, filename) {
 						const { code } = transform(source, {
 							filename,

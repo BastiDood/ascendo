@@ -1,5 +1,6 @@
 import { shortReportId, type Report } from '@ascendo/reporter';
-import { renderToString, type JSX } from '@solidjs/web';
+import { HydrationScript, renderToString, useHead, type JSX } from '@solidjs/web';
+import { NoHydration, Show } from 'solid-js';
 
 import type { AssetBase, BrowserBundle } from '#render/contract.ts';
 
@@ -49,51 +50,57 @@ export function createRenderer({ script, stylesheet: styles }: BrowserBundle) {
 
 /** Static markup of the page for an existing document shell. No browser assets. */
 function renderBody(report: Report) {
-	return renderToString(() => <Page report={report} />, { noScripts: true });
+	return renderToString(
+		() => (
+			<NoHydration>
+				<Page report={report} />
+			</NoHydration>
+		),
+		{ noScripts: true },
+	);
 }
 
 /** Render the report with linked or embedded assets. */
 function renderPage(report: Report, assets: Assets) {
-	const document = renderToString(
-		() => (
-			<Document title={`Ascendo Report ${shortReportId(report.id)}`} assets={assets}>
+	const document = renderToString(() => (
+		<Document title={`Ascendo Report ${shortReportId(report.id)}`} assets={assets} hydrate>
+			<NoHydration>
 				<Page report={report} />
-			</Document>
-		),
-		{ noScripts: true },
-	);
+			</NoHydration>
+		</Document>
+	));
 	return `<!doctype html>${document}`;
 }
 
-function Document({ title, assets, children }: DocumentProps) {
+function Document({ title, assets, children, hydrate = false }: DocumentProps) {
+	useHead(
+		'script' in assets
+			? [
+					{ tag: 'style', props: { children: assets.stylesheet } },
+					{ tag: 'script', props: { type: 'module', children: assets.script } },
+				]
+			: [
+					{ tag: 'link', props: { rel: 'stylesheet', href: assets.stylesheetUrl } },
+					{ tag: 'script', props: { src: assets.scriptUrl, defer: true } },
+				],
+	);
 	return (
 		<html lang="en">
 			<head>
 				<meta charset="utf-8" />
+				<Show when={hydrate}>
+					<HydrationScript eventNames={[]} />
+				</Show>
 				<meta name="viewport" content="width=device-width,initial-scale=1" />
 				<title>{title}</title>
-				{'script' in assets ? (
-					<style innerHTML={assets.stylesheet.replaceAll('</', String.raw`<\/`)} />
-				) : (
-					<link rel="stylesheet" href={assets.stylesheetUrl} />
-				)}
 			</head>
-			<body>
-				{children}
-				{'script' in assets ? (
-					<script
-						type="module"
-						innerHTML={assets.script.replaceAll('</', String.raw`<\/`)}
-					/>
-				) : (
-					<script src={assets.scriptUrl} defer />
-				)}
-			</body>
+			<body>{children}</body>
 		</html>
 	);
 }
 
 interface DocumentProps {
+	readonly hydrate?: boolean;
 	readonly title: string;
 	readonly assets: Assets;
 	readonly children: JSX.Element;

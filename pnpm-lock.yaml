@@ -746,9 +746,15 @@ importers:
       '@ascendo/format':
         specifier: workspace:^
         version: link:../format
+      '@floating-ui/dom':
+        specifier: ^1.8.1
+        version: 1.8.1
       d3-scale:
         specifier: ^4.0.3
         version: 4.0.3
+      solid-floating-ui:
+        specifier: 2.0.0
+        version: 2.0.0(@floating-ui/dom@1.8.1)(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       tailwind-variants:
         specifier: 'catalog:'
         version: 4.2.1
@@ -1474,6 +1480,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@floating-ui/core@1.8.1':
+    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
+
+  '@floating-ui/dom@1.8.1':
+    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
+
+  '@floating-ui/utils@0.2.13':
+    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -5084,6 +5099,14 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
+  solid-floating-ui@2.0.0:
+    resolution: {integrity: sha512-KnXCnWgY/pBah84Xf26Dr8VYdKc2zMEBMUvNigQ7Wa/A0xvtoys2+Qt7P68mNC/0TIUqzEWyI2nikNf7vzVjzQ==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@floating-ui/dom': ^1.5
+      '@solidjs/web': ^2.0.0
+      solid-js: ^2.0.0
+
   solid-js@2.0.6:
     resolution: {integrity: sha512-DhF2/EuNONgW5WLzfqnNC6mdCD5ubSjBZjnj1SW5/8U+B+pPRL6jg6pv82uJHRjtyOT05otgF1vzai9SHk6Lxg==}
     engines: {node: '>=22.12.0'}
@@ -5132,6 +5155,9 @@ packages:
     resolution: {integrity: sha512-bkxnTg1kSU0guhIBmibA6UUhrQmPVA1XsQLN+ylCd+UWzbnLkySOcXpyk1mrl05f+pcaCx2eHb+sp6BgMZWX+Q==}
     engines: {node: '>=16'}
     hasBin: true
+
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
@@ -6234,6 +6260,17 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@floating-ui/core@1.8.1':
+    dependencies:
+      '@floating-ui/utils': 0.2.13
+
+  '@floating-ui/dom@1.8.1':
+    dependencies:
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/utils': 0.2.13
+
+  '@floating-ui/utils@0.2.13': {}
 
   '@hono/node-server@2.1.11(hono@4.13.28)':
     dependencies:
@@ -9567,6 +9604,14 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
+  solid-floating-ui@2.0.0(@floating-ui/dom@1.8.1)(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6):
+    dependencies:
+      '@floating-ui/dom': 1.8.1
+      '@floating-ui/utils': 0.2.13
+      '@solidjs/web': 2.0.6(solid-js@2.0.6)
+      solid-js: 2.0.6
+      tabbable: 6.5.3
+
   solid-js@2.0.6:
     dependencies:
       '@solidjs/signals': 2.0.6
@@ -9619,6 +9664,8 @@ snapshots:
       csso: 5.0.5
       picocolors: 1.1.1
       sax: 1.6.1
+
+  tabbable@6.5.3: {}
 
   tagged-tag@1.0.0: {}
 

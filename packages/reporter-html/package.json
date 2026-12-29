@@ -16,9 +16,9 @@
 	},
 	"exports": {
 		".": "./src/index.ts",
-		"./browser": "./src/browser.ts",
 		"./render": "./src/render/index.ts",
-		"./package.json": "./package.json"
+		"./package.json": "./package.json",
+		"./page": "./src/render/page/index.tsx"
 	},
 	"files": [
 		"dist"
@@ -27,7 +27,6 @@
 		"access": "public",
 		"exports": {
 			".": "./dist/index.mjs",
-			"./browser": "./dist/browser.mjs",
 			"./render": "./dist/render.mjs",
 			"./package.json": "./package.json"
 		}

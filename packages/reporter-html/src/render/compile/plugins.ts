@@ -6,15 +6,19 @@ import type { Plugin } from 'rolldown';
 
 import { compileSolid } from './compile.ts';
 
-export const SOLID = {
-	name: 'solid',
-	transform: {
-		filter: { id: /\.tsx$/v },
-		handler(source, filename) {
-			return { code: compileSolid({ source, filename }), moduleType: 'ts' };
+const JSX_FILE = /\.[jt]sx$/v;
+
+export function solid(generate: 'ssr' | 'dom'): Plugin {
+	return {
+		name: 'solid',
+		transform: {
+			filter: { id: JSX_FILE },
+			handler(source, filename) {
+				return { code: compileSolid({ source, filename }, generate), moduleType: 'ts' };
+			},
 		},
-	},
-} satisfies Plugin;
+	};
+}
 
 /**
  * Tailwind builds each imported stylesheet from the classes of the sources that it names. The

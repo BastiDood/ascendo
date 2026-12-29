@@ -1,7 +1,7 @@
-import { localizeTimestamps } from '@ascendo/reporter-html/browser';
+import { Page } from '@ascendo/reporter-html/page';
 import { ReportMessage } from '@ascendo/ui/report-message.tsx';
 import { render } from '@solidjs/web';
-import { createMemo, createSignal, Match, onSettled, Switch } from 'solid-js';
+import { createMemo, createSignal, Match, Switch } from 'solid-js';
 
 import { ReportConnection } from './connection.ts';
 import { LOADING, present, type AppEvent, type AppState } from './state.ts';
@@ -19,7 +19,7 @@ const dispose = render(() => {
 	});
 	const report = createMemo(() => {
 		const current = state();
-		if ('page' in current) return current;
+		if ('report' in current) return current.report;
 	});
 	return (
 		<Switch>
@@ -27,7 +27,7 @@ const dispose = render(() => {
 				{({ tone, text }) => <ReportMessage tone={tone}>{text}</ReportMessage>}
 			</Match>
 			<Match keyed when={report()}>
-				{({ page }) => <div ref={localize} innerHTML={page} />}
+				{value => <Page report={value} />}
 			</Match>
 		</Switch>
 	);
@@ -37,11 +37,4 @@ await connection.connect(dispatch, dispose);
 
 function dispatch(event: AppEvent) {
 	setState(present(event));
-}
-
-/** Show the timestamps of the page in the time zone of the reader. */
-function localize(element: HTMLElement) {
-	onSettled(() => {
-		localizeTimestamps(element.querySelectorAll('time'));
-	});
 }

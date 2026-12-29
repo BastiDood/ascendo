@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { toolResult } from '#error.ts';
 import { APP_URI } from '#report/app/index.ts';
-import { PAGE_META, type LoadRenderer } from '#report/page.ts';
+import { REPORT_META } from '#report/page.ts';
 
 import { defaultReport, type DefaultReport } from './select.ts';
 
@@ -37,12 +37,7 @@ interface ReportUris {
 }
 
 /** Show one saved report in the report App without starting an evaluation. */
-export function registerOpenReport(
-	server: McpServer,
-	root: string,
-	uris: ReportUris,
-	loadRenderer: LoadRenderer,
-) {
+export function registerOpenReport(server: McpServer, root: string, uris: ReportUris) {
 	server.registerTool(
 		'open_report',
 		{
@@ -55,10 +50,9 @@ export function registerOpenReport(
 			_meta: { ui: { resourceUri: APP_URI } satisfies McpUiToolMeta },
 		},
 		async ({ harness, id }, { mcpReq: { signal } }) => {
-			const [{ listReports, readReport }, { listPins }, renderer] = await Promise.all([
+			const [{ listReports, readReport }, { listPins }] = await Promise.all([
 				import('@ascendo/runner/report'),
 				import('@ascendo/runner/pin'),
-				loadRenderer(),
 			]);
 			const pins = await toolResult(listPins(root, harness));
 			const current = pins.find(({ current }) => current);
@@ -78,7 +72,6 @@ export function registerOpenReport(
 			const { report } = await toolResult(
 				readReport({ root, harness, id: selected.id, signal }),
 			);
-			const page = renderer.renderBody(report);
 			signal.throwIfAborted();
 
 			const pinned = report.id === pin;
@@ -102,7 +95,7 @@ export function registerOpenReport(
 			return {
 				structuredContent,
 				content: [{ type: 'text', text: text.join('\n') }],
-				_meta: { [PAGE_META]: page },
+				_meta: { [REPORT_META]: report },
 			};
 		},
 	);

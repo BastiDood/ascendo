@@ -1,6 +1,5 @@
 import { formatDollarChange, formatRate } from '@ascendo/format';
 import {
-	conditionLabel,
 	graderComparisons,
 	scoreDrops,
 	pluginReadings,
@@ -49,7 +48,8 @@ import {
 	RunCell,
 } from './marks.tsx';
 import { costSample, passSample, scoreSample } from './metrics.ts';
-import { AllPassPreview, reliabilityOf, type RoleCurves } from './reliability.tsx';
+import { AllPassPreview } from './reliability.tsx';
+import { reliabilityOf, type RoleCurves } from './role-curves.ts';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf, type ShiftViews } from './shift.ts';
 import { TriggerPills } from './triggers.tsx';
@@ -167,7 +167,9 @@ export function CaseList({ report }: { report: Report }) {
 									{members.length}
 								</span>
 							</Pill>
-							<span class="ml-auto empty:hidden">{preview}</span>
+							<span class="ml-auto empty:hidden group-open/role:hidden">
+								{preview}
+							</span>
 						</summary>
 						<Show when={typeof reliability !== 'undefined' || shifts.length > 0}>
 							<RolePanel role={role} reliability={reliability} shifts={shifts} />
@@ -204,26 +206,24 @@ export function CaseList({ report }: { report: Report }) {
 
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
 function RolePanel({ role, reliability, shifts }: RolePanelProps) {
+	const changes = (
+		<Show when={shifts.length > 0}>
+			<ShiftPlots role={role} views={shifts} />
+		</Show>
+	);
 	return (
 		<div class="flex flex-col items-center gap-2 border-b px-3 py-3">
-			<Show when={reliability} keyed>
-				{({ curves }) => (
-					<Show when={curves.length > 1}>
-						<span class="flex items-center gap-3 text-xs text-muted-foreground">
-							<ConditionKey />
-						</span>
-					</Show>
+			<Show
+				when={reliability}
+				keyed
+				fallback={<div class="w-full max-w-[64ch] text-xs">{changes}</div>}
+			>
+				{({ curves, k }) => (
+					<RoleReliability curves={curves} x={k}>
+						{changes}
+					</RoleReliability>
 				)}
 			</Show>
-			{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
-			<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
-				<Show when={reliability} keyed>
-					{({ curves, k }) => <RoleReliability curves={curves} x={k} />}
-				</Show>
-				<Show when={shifts.length > 0}>
-					<ShiftPlots role={role} views={shifts} />
-				</Show>
-			</div>
 		</div>
 	);
 }
@@ -248,22 +248,6 @@ function columnsOf(lines: Iterable<Omit<CaseLineProps, 'report' | 'columns'>>) {
 		if (typeof summary.reuse.plugin !== 'undefined') columns.add('cache');
 	}
 	return columns;
-}
-
-/** What the two dots of the conditions mean. It sits in the key of a chart that shows both conditions. */
-function ConditionKey() {
-	return (
-		<>
-			<span class="flex items-center gap-1.5">
-				<span class={DOT_REFERENCE} />
-				{conditionLabel('baseline')}
-			</span>
-			<span class="flex items-center gap-1.5">
-				<span class={DOT_SUBJECT} />
-				{conditionLabel('plugin')}
-			</span>
-		</>
-	);
 }
 
 type CaseColumn = 'diagnostics' | 'cost' | 'runs' | 'measured' | 'graders' | 'triggers' | 'cache';

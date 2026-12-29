@@ -57,12 +57,7 @@ export function registerReports(server: McpServer, root: string, loadRenderer?: 
 	if (typeof loadRenderer !== 'undefined') {
 		formats.push(HTML_REPORT);
 		registerApp(server, loadRenderer);
-		registerOpenReport(
-			server,
-			root,
-			{ json: JSON_REPORT.uri, html: HTML_REPORT.uri },
-			loadRenderer,
-		);
+		registerOpenReport(server, root, { json: JSON_REPORT.uri, html: HTML_REPORT.uri });
 		register(
 			HTML_REPORT.name,
 			HTML_REPORT.uri,

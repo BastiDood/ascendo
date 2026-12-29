@@ -1,4 +1,5 @@
 import { missingVerdictText, shortReportId, staleText, type Report } from '@ascendo/reporter';
+import { Timestamp } from '@ascendo/ui/date-time.island.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -8,7 +9,6 @@ import { cn, tv } from 'tailwind-variants';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { hiddenConditions } from './cases/reliability.tsx';
-import { DateTime } from './date-time.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
 import { Prose } from './ui/prose.tsx';
@@ -108,7 +108,7 @@ function Settings({ report: { settings, startedAt, versions, mode, inputs } }: R
 		<>
 			<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
 				<span class="text-muted-foreground">Started</span>
-				<DateTime value={startedAt} />
+				<Timestamp value={startedAt} />
 			</div>
 			<SettingsTable
 				settings={settings}
@@ -144,7 +144,7 @@ function StopNotice({ stop, report }: StopNoticeProps) {
 					<Show when={stop.resetsAt} keyed>
 						{reset => (
 							<>
-								It resets <DateTime value={reset} />.{' '}
+								It resets <Timestamp value={reset} />.{' '}
 							</>
 						)}
 					</Show>

@@ -1,5 +1,3 @@
-import { conditionLabel, CONDITIONS, type Report, type Role } from '@ascendo/reporter';
-import { axisOf, type Axis } from '@ascendo/ui/axis.ts';
 import { RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
@@ -7,73 +5,11 @@ import { cn } from 'tailwind-variants';
 
 import { Metric } from './graders.tsx';
 import { scoreSample } from './metrics.ts';
+import type { RoleCurves } from './role-curves.ts';
 
-/** The reliability of one role. */
-export interface RoleCurves {
-	/** One for each condition with two attempts in every case. Never empty. */
-	readonly curves: readonly Reliability[];
-	/** The axis of k that the conditions share. */
-	readonly k: Axis;
-	/** The deepest k of pass^k that every curve reaches. */
-	readonly depth: number;
-}
+export { hiddenConditions } from './role-curves.ts';
 
-/**
- * The curves of one role. Roles never mix: a target must gain and a canary must hold. A condition
- * needs at least two attempts in every case of the role. With fewer, its two rates are both the pass
- * rate at k = 1 and tell nothing apart. Absent when no condition has them.
- */
-export function reliabilityOf({ roles }: Pick<Report, 'roles'>, role: Role) {
-	const summary = roles.find(({ role: summaryRole }) => summaryRole === role);
-	if (typeof summary === 'undefined') return;
-
-	const curves: Reliability[] = [];
-	let deepest = 0;
-	let depth = Number.POSITIVE_INFINITY;
-	for (const condition of CONDITIONS) {
-		const { passAtK: any, passHatK: every } = summary[condition];
-		if (any.length < 2) continue;
-
-		curves.push({ condition, label: conditionLabel(condition), any, every });
-		deepest = Math.max(deepest, any.length);
-		depth = Math.min(depth, every.length);
-	}
-
-	if (curves.length === 0) return;
-
-	return { curves, k: kAxis(deepest), depth } satisfies RoleCurves;
-}
-
-/**
- * The conditions that a chart leaves out although some of their runs finished. An error or a stop then
- * left a case with fewer than two results. Canaries that skip their baseline have no such runs.
- */
-export function hiddenConditions({ roles, runs, cases }: Pick<Report, 'roles' | 'runs' | 'cases'>) {
-	const roleOf = new Map(cases.map(({ id, role }) => [id, role]));
-	return CONDITIONS.filter(condition =>
-		roles.some(({ role, ...summary }) => {
-			const isDrawn = CONDITIONS.some(other => summary[other].passAtK.length >= 2);
-			return (
-				isDrawn &&
-				summary[condition].passAtK.length < 2 &&
-				runs.some(run => run.condition === condition && roleOf.get(run.case) === role)
-			);
-		}),
-	);
-}
-
-/**
- * The axis of k. Up to a depth of 11, every k from 1 to the depth gets a tick because k only takes
- * whole values. A deeper axis widens to about five round steps, such as 0 to 30 by 5.
- */
-function kAxis(depth: number) {
-	return axisOf({ min: 1, max: depth, count: depth <= 11 ? depth - 1 : 5, format: String });
-}
-
-/**
- * What a folded role says of its reliability: pass^k of each condition at the deepest k that both reached,
- * the strictest rate that the conditions share.
- */
+/** A folded Role shows All Pass at the greatest k that every displayed Condition reaches. */
 export function AllPassPreview({ curves, depth }: Pick<RoleCurves, 'curves' | 'depth'>) {
 	const rates: Partial<Record<Reliability['condition'], number>> = {};
 	for (const { condition, every } of curves) {
@@ -84,7 +20,7 @@ export function AllPassPreview({ curves, depth }: Pick<RoleCurves, 'curves' | 'd
 		<Pill
 			kind={<PassHatK k={<mn>{depth}</mn>} />}
 			tone="neutral"
-			title={`The chance that all ${depth} attempts pass.`}
+			title={`The chance that all ${depth} Runs pass.`}
 		>
 			<span class={cn('comparison-values', RATE_GRID)}>
 				<Metric from={scoreSample(rates.baseline)} to={scoreSample(rates.plugin)} />

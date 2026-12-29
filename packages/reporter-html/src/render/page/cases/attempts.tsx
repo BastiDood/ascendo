@@ -405,6 +405,7 @@ function AttemptTriggers({
 
 					const kind = group === results ? 'Expected' : 'Unexpected';
 					const target = `attempt-triggers-${kind}-${id}`;
+					const totals = triggerTotals(1, group);
 					return (
 						<>
 							<PopoverButton
@@ -414,7 +415,7 @@ function AttemptTriggers({
 									PILL_BUTTON,
 									'min-h-7 @max-2xl/cases:min-h-6 @max-2xl/cases:w-full @max-2xl/cases:justify-center @max-2xl/cases:*:px-0.75 @max-2xl/cases:*:gap-0.5 @max-xs/cases:*:px-0.5 @max-xs/cases:*:gap-px',
 								)}
-								trigger={<TriggerSummary {...triggerTotals(1, group)} />}
+								trigger={<TriggerSummary {...totals} />}
 							/>
 							<TriggerPanel placement="beside" id={target} results={group} runs={1} />
 						</>
@@ -442,15 +443,16 @@ function judgeCostText({ messages }: FinishedRun) {
 }
 
 function AttemptGrade({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
+	const grade = {
+		...outcome,
+		attempt,
+		grader: outcome.id,
+		score: outcome.kind === 'check' && outcome.value === null ? null : outcome.score,
+	};
 	return (
 		<span class="flex items-center gap-1.5">
 			<CachedIcon kind="grade" reused={outcome.reused} />
-			<GraderScore
-				{...outcome}
-				attempt={attempt}
-				grader={outcome.id}
-				score={outcome.kind === 'check' && outcome.value === null ? null : outcome.score}
-			/>
+			<GraderScore {...grade} />
 		</span>
 	);
 }

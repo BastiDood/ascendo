@@ -32,6 +32,7 @@ export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 				const [first] = own;
 				if (typeof first === 'undefined') return null;
 
+				const totals = triggerTotals(first.runs, first.triggers);
 				const label = unexpected ? 'Unexpected Triggers' : 'Expected Triggers';
 				return (
 					<Popover
@@ -40,7 +41,7 @@ export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 						class={cn(PILL_BUTTON, 'min-h-7 gap-1 @max-case-table:min-h-8.5')}
 						trigger={
 							<>
-								<TriggerSummary {...triggerTotals(first.runs, first.triggers)} />
+								<TriggerSummary {...totals} />
 								<Show when={first.source === 'Pin'}>Pin</Show>
 							</>
 						}

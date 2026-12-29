@@ -7,6 +7,7 @@ import {
 	type PinComparison,
 	type SettingChange,
 } from '@ascendo/reporter';
+import { Timestamp } from '@ascendo/ui/date-time.island.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PopoverButton, PopoverPanel, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { Value } from '@ascendo/ui/value.tsx';
@@ -14,15 +15,13 @@ import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
-import { DateTime } from '#render/page/date-time.tsx';
-
 /** The pinned report and when it started. */
 export function PinIdentity({ pin }: { pin: PinComparison }) {
 	return (
 		<Pill kind="Pin" tone="neutral">
 			<span class="font-mono font-semibold">{shortReportId(pin.report)}</span>
 			<span class="text-muted-foreground">
-				<DateTime value={pin.startedAt} />
+				<Timestamp value={pin.startedAt} />
 			</span>
 		</Pill>
 	);

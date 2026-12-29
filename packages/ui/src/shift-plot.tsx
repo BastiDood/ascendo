@@ -43,7 +43,7 @@ export function ShiftPlots({ role, views }: { role: string; views: readonly Shif
 				>
 					<For each={views}>
 						{view => (
-							<label class="relative cursor-pointer rounded-sm px-2 py-1 text-center text-muted-foreground @max-[18rem]:px-1 has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+							<label class="relative cursor-pointer rounded-sm px-1.5 py-1 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
 								<input
 									type="radio"
 									name={`shift-${role}`}
