@@ -51,7 +51,11 @@ Reusing scores across Sessions would need equality of every input that can chang
 
 A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `blockOnFailure`, `enforcement`, and a `harness` map of overrides for the judge Harness.
 
-A Vote is an independent Session. Votes share read-only Evidence and a prepared Harness. Each has a private temporary directory for analysis. A Vote applies the rubric to the Transcript, the [final Workspace](https://arxiv.org/abs/2410.10934), and the available database Evidence. Files, steps, and Tool results are untrusted data. Failure to verify a required claim calls for `FAIL`. A Vote without a valid `PASS` or `FAIL` and rationale stops the Invocation.
+Each Vote starts in an independent Session. Votes share read-only Evidence and a prepared Harness. Each Session has a private temporary directory for analysis. A Vote applies the rubric to the Transcript, the [final Workspace](https://arxiv.org/abs/2410.10934), and the available database Evidence. Files, steps, and Tool results are untrusted data. Failure to verify a required claim calls for `FAIL`. Both `PASS` and `FAIL` require a rationale.
+
+**Invalid output.** The Runner retries only the missing or malformed Vote up to the limit of the Judge Harness. Each retry starts a fresh Session. The Evidence and Vote number stay fixed. Each Session incurs its own cost. A valid `FAIL` is final. Retrying it would bias the score. A Session failure or a Grader exception gives no reason to expect a different answer from another paid Session.
+
+If any Vote exhausts its retries without a valid result, the Judge supplies no score. A partial tally would change the voting rule. The Invocation remembers that outcome even when several Cases need the same grade. The Store keeps completed scores of other Graders. A later Invocation can reuse the reply but must collect all Votes of the incomplete Judge.
 
 The working directory is the Evidence root. A failed read can mean a miscopied path. The shared instructions direct the Judge to discover paths below this root and retry the exact match before inferring absence. Discovery does not expand the rubric or authorize reads outside the root.
 

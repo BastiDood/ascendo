@@ -19,7 +19,7 @@ flowchart TB
 
 The two answers to `refund/ask` must continue separate copies of the same reply. Repeating that reply would let the branches answer different questions. Sharing it with another Attempt would let one unlucky reply fail both samples. The Verdict therefore treats the branches as one result.
 
-When only a descendant Case needs a reply, only its Blocking Graders run. When the reply also has its own Run, each grade serves both purposes and runs at most once in the Invocation. A failure or Unavailable result blocks every dependent message in either Condition. Continuing after a failed premise could produce an accidental pass. Failing the command for a Blocked Baseline Run would prevent a Plugin that fixes the premise from ever passing. A Grader Error cannot establish that a premise failed.
+When only a descendant Case needs a reply, only its Blocking Graders run. When the reply also has its own Run, each grade serves both purposes and runs at most once in the Invocation. A failure or Unavailable result blocks every dependent message in either Condition. Continuing after a failed premise could produce an accidental pass. Failing the command for a Blocked Baseline Run would prevent a Plugin that fixes the premise from ever passing. A Grader Error cannot establish that a premise failed. An exhausted Vote of a Blocking Grader leaves the dependent Runs unscored. They send no further messages and publish no Blocked records. An exhausted Vote of any other Judge leaves later messages independent.
 
 ## Resuming After an Edit
 

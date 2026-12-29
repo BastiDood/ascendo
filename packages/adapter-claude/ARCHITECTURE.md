@@ -61,6 +61,10 @@ The SDK replaces the environment of the process. Agent Sessions and Votes inheri
 
 Agent Sessions use `auto`. A safety check that cannot decide produces an Errored Run. An outage must not lower a score. A rejected rate-limit event stops the Harness whose Runs the Session serves. Votes use `dontAsk` and fixed tools. Each Vote needs a separate in-process Evidence server because a server accepts one active transport.
 
+The Claude Harness casting the Votes sets `maxJudgeVoteRetries` in `+config.ts`. The default is `1`. Zero disables fresh Sessions for invalid output. The limit applies independently to each Vote after the SDK finishes its own retries. It changes neither the Evidence nor the number of verdicts required. Changing the limit leaves the digest of a completed Judge score unchanged.
+
+For Votes, `error_max_structured_output_retries` signals invalid output. So does a successful result without `structured_output`. A result with `success` and `is_error` can indicate a refusal or an API error. That Session failed even if the field holds a value.
+
 Plugin Roots need read exemptions. Making them working directories would change the system prompt and allow writes. A read grant does not preapprove a shell command. Outside native Windows, the sandbox must start. It protects the Plugin Copy and confines Vote writes to private temporary storage. The shared `/tmp/claude/` can still carry state between Sessions on macOS.
 
 **Native Windows.** File tool restrictions cannot confine a program that opens files itself. Omitted or `null` domain settings leave the shell unsandboxed. An explicit list including `[]` requires a sandbox and fails before execution. The host must protect Evidence, other Sessions, and the network until native shell isolation is available. Git Bash can expose the host temporary directory as `/tmp`.

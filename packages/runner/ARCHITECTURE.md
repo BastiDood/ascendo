@@ -18,6 +18,8 @@ Only ready Sessions compete for `concurrency` slots. A Vote costs a slot just li
 
 A stop cancels queued work without occupying slots. Active work keeps its slots through cleanup. The first reason for each Harness survives in `stopped`. An `interrupt` or `error` stops the Invocation. A `rate_limit` stops only the affected Harness and its Votes. A rejected Vote belongs to the Harness whose Runs it grades.
 
+A Code Grader exception or a Judge Session failure stops the Invocation. A missing or malformed Vote can instead leave just the affected Runs unscored. Independent work continues. The Scheduler cannot deepen a Role past a missing result. Omitting it could favor replies that were easier to grade. The affected report cannot establish a Verdict or a Pin.
+
 An Errored Run differs from a stop. Attempts already underway can finish. No further Attempt starts for that Harness. The report keeps the grades and costs but gives no Verdict. A stopped report without an Errored Run can give provisional Verdicts from the Attempts that every Case of the Role finished. Unfinished Runs are `interrupted`. A later Invocation can reuse the completed work.
 
 ## Isolation and Snapshots

@@ -60,7 +60,7 @@ Agents may write their Workspace and temporary directory. Votes get read-only Ev
 
 A continuation restores the original thread ID in a private Codex home. The provider uses that ID for prefix caching. Codex supplies the new working directory itself. Earlier skill paths still name the previous homes. The same Plugins must be installed there again and remain readable. Native paths, escaped Windows paths, and `file:` URLs can all identify the same location in stored text.
 
-Codex reports neither lost reasoning after an account change nor a distinct rate-limit rejection from `codex exec`. A continuation can therefore lose reasoning silently. A rejected agent Session yields an Errored Run. A rejected Vote stops the Invocation. Attempts and Votes can start independently without waiting for a first reply.
+Codex reports neither lost reasoning after an account change nor a distinct rate-limit rejection from `codex exec`. A continuation can therefore lose reasoning silently. A rejected agent Session yields an Errored Run. A rejected Vote stops the Invocation. Only an otherwise successful turn with a missing answer or malformed JSON reports invalid output to the Runner. Attempts and Votes can start independently without waiting for a first reply.
 
 ## Sources
 
