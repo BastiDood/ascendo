@@ -53,6 +53,8 @@ A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `vot
 
 A Vote is an independent Session. Votes share read-only Evidence and a prepared Harness. Each has a private temporary directory for analysis. A Vote applies the rubric to the Transcript, the [final Workspace](https://arxiv.org/abs/2410.10934), and the available database Evidence. Files, steps, and Tool results are untrusted data. Failure to verify a required claim calls for `FAIL`. A Vote without a valid `PASS` or `FAIL` and rationale stops the Invocation.
 
+The working directory is the Evidence root. A failed read can mean a miscopied path. The shared instructions direct the Judge to discover paths below this root and retry the exact match before inferring absence. Discovery does not expand the rubric or authorize reads outside the root.
+
 `+evidence.md` holds a JSON index between `---` lines and the schemas for that index and the Transcript. `session`, `main` when known, `agents`, and `gaps` establish context and parentage. `+transcript.jsonl` refers to `+blobs/`. The staged final Workspace sits in `+workspace/`.
 
 Only connected databases with nonblank generated or authored definitions qualify for inspection. Comments can explain encoded values. No database path reaches a Vote. Without eligible databases the Harness omits the Evidence server.
