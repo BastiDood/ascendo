@@ -1,7 +1,7 @@
 import { formatRate } from '@ascendo/format';
-import { scoreFill } from '@ascendo/ui/score.tsx';
+import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { For, createMemo, createSignal } from 'solid-js';
-import { cn, tv } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
 const grade = tv({
 	slots: {
@@ -84,7 +84,7 @@ export function GradingCalculator() {
 				<div>
 					<dt class="text-xs text-muted-foreground">Run Result</dt>
 					<dd class="flex items-center gap-1.5 font-medium">
-						<span class={cn('size-2.5 shrink-0 rounded-xs', scoreFill(score))} />
+						<Cell fill={scoreFill(score)} />
 						{score >= 1 ? 'Pass' : 'Fail'}
 					</dd>
 				</div>

@@ -61,8 +61,8 @@ const EXAMPLES = [
 				{[baseline, plugin].map(({ verdict, estimate, lower, upper }, row) => (
 					<div>
 						<div class="mb-2 flex flex-wrap items-center justify-between gap-1">
-							<strong>{row === 0 ? 'Baseline' : 'Plugin'} vs. Pin</strong>
 							<span class={VERDICT_TONE[verdict].mark}>{verdict}</span>
+							<strong>{row === 0 ? 'Baseline' : 'Plugin'} vs. Pin</strong>
 						</div>
 						<div class="px-5">
 							<IntervalPlot

@@ -1,6 +1,6 @@
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
-import { Change, changeText, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
+import { Change, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -133,11 +133,11 @@ function RoleResults({
 	}));
 	return (
 		<>
-			<div class="grid grid-cols-1 @5xl/report:grid-cols-[2fr_3fr]">
+			<div class="grid grid-cols-1 @5xl/report:grid-cols-[minmax(0,1fr)_max-content]">
 				<div class="flex min-w-0 flex-col justify-center gap-3 border-b p-3 @2xl/report:px-5 @5xl/report:border-r @5xl/report:border-b-0">
 					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-sm font-medium">Mean Score</h2>
 						<span class={mark}>{verdict}</span>
+						<h2 class="text-sm font-medium">Mean Score</h2>
 					</div>
 					<div class="flex items-center justify-between gap-2">
 						<div>
@@ -175,8 +175,8 @@ function RoleResults({
 					</div>
 					<p class="text-xs leading-5 text-muted-foreground">{scoreNote}</p>
 				</div>
-				<div class="min-w-0 self-center px-3 py-2">
-					<table class="w-full text-left text-xs @max-2xl/report:block">
+				<div class="min-w-0 self-center overflow-x-auto px-3 py-2">
+					<table class="text-left text-xs @max-2xl/report:block @2xl/report:whitespace-nowrap @2xl/report:[&_tr>:not(:first-child)]:pl-4">
 						<thead class="text-xs text-muted-foreground @max-2xl/report:block">
 							<tr class="*:pb-1 *:font-medium @max-2xl/report:flex @max-2xl/report:justify-between">
 								<th>Case</th>
@@ -214,22 +214,24 @@ function RoleResults({
 												</p>
 											</Popover>
 										</th>
-										<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
+										<td class="@max-2xl/report:col-span-full">
 											<RunStrip
 												condition="Baseline"
 												scores={baseline.scores}
 											/>
 										</td>
-										<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
+										<td class="@max-2xl/report:col-span-full">
 											<RunStrip condition="Plugin" scores={plugin.scores} />
 										</td>
 										<td class="text-right @max-2xl/report:col-start-2 @max-2xl/report:row-start-1">
 											<Change delta={plugin.score - baseline.score} />
 										</td>
 										<td class="hidden text-right @2xl/report:table-cell">
-											<span class={changeText(baseline.Cost - plugin.Cost)}>
-												{formatDollarChange(plugin.Cost - baseline.Cost)}
-											</span>
+											<Change
+												delta={plugin.Cost - baseline.Cost}
+												format={formatDollarChange}
+												lowerIsBetter
+											/>
 										</td>
 									</tr>
 								)}

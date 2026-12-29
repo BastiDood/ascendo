@@ -1,4 +1,5 @@
 ---
+import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { badge } from '@ascendo/ui/tone.ts';
 import { cn } from 'tailwind-variants';
 
@@ -93,14 +94,8 @@ const TRACK = 'flex w-6 flex-col items-center';
 								{score !== null ? (
 									<>
 										<span aria-hidden="true" class={cn(LINE, 'h-2.25')} />
-										<span
-											class={cn(
-												'size-2.5 rounded-xs',
-												score === 1 ? 'bg-score-pass' : 'bg-score-fail',
-											)}
-										>
-											<span class="sr-only">Score {score * 100}%</span>
-										</span>
+										<Cell fill={scoreFill(score)} />
+										<span class="sr-only">Score {score * 100}%</span>
 									</>
 								) : null}
 							</span>

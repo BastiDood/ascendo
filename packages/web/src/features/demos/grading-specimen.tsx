@@ -1,11 +1,9 @@
 import { formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { Votes } from '@ascendo/ui/grader.tsx';
-import { Popover } from '@ascendo/ui/popover.tsx';
+import { GraderScore } from '@ascendo/ui/grader.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import { For, Show, untrack } from 'solid-js';
-import { cn } from 'tailwind-variants';
 
 /** The sample case. Its expected trigger is the skill of the plugin. */
 const CASE = 'refunds/partial-order';
@@ -50,7 +48,7 @@ const FACETS = [
 export function GradingSpecimen() {
 	return (
 		<div class="not-prose my-4 overflow-x-auto rounded-md border p-2">
-			<table class="w-full text-[0.8125rem] whitespace-nowrap">
+			<table class="text-[0.8125rem] whitespace-nowrap">
 				<thead class="text-left text-xs text-muted-foreground">
 					<tr class="h-7 border-b">
 						<th class="pr-4 font-medium">Condition</th>
@@ -107,22 +105,20 @@ export function GradingSpecimen() {
 											</td>
 											<td class="pr-4">
 												<GraderScore
-													id={`${id}-${REFUND}`}
+													attempt={id}
 													grader={REFUND}
-													score={attempt.refund.score}
-													reason={
-														'rationale' in attempt.refund
-															? attempt.refund
-															: null
-													}
+													{...attempt.refund}
 												/>
 											</td>
 											<td class="pr-4">
 												<GraderScore
-													id={`${id}-${TONE}`}
+													attempt={id}
 													grader={TONE}
 													score={tone}
-													reason={tone < 1 ? attempt : null}
+													votes={attempt.votes.map(verdict => ({
+														verdict,
+														rationale: rationaleOf(verdict),
+													}))}
 												/>
 											</td>
 											<td>
@@ -144,51 +140,6 @@ export function GradingSpecimen() {
 				</For>
 			</table>
 		</div>
-	);
-}
-
-interface GraderScoreProps {
-	/** Unique on the page. */
-	readonly id: string;
-	readonly grader: string;
-	readonly score: number;
-	/** The rationale or the votes behind a score below 1. Null for full credit. */
-	readonly reason:
-		| { readonly rationale: string }
-		| { readonly votes: readonly ('PASS' | 'FAIL')[] }
-		| null;
-}
-
-/** A grader score with the dot of its color. It opens its reason when it has one. */
-function GraderScore({ id, grader, score, reason }: GraderScoreProps) {
-	const mark = (
-		<span class="flex items-center gap-1.5">
-			<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
-			{formatRate(score)}
-		</span>
-	);
-	return (
-		<Show when={reason} keyed fallback={mark}>
-			{reason => (
-				<Popover
-					id={`grader-${id}`}
-					label={`Open the rationale of ${grader}.`}
-					class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
-					trigger={mark}
-				>
-					{'votes' in reason ? (
-						<Votes
-							votes={reason.votes.map(verdict => ({
-								verdict,
-								rationale: rationaleOf(verdict),
-							}))}
-						/>
-					) : (
-						<p class="max-w-lg whitespace-pre-line">{reason.rationale}</p>
-					)}
-				</Popover>
-			)}
-		</Show>
 	);
 }
 

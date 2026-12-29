@@ -1,7 +1,7 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { Change } from '@ascendo/ui/charts.tsx';
+import { DecisionBadge } from '@ascendo/ui/grader.tsx';
 import { For, createSignal } from 'solid-js';
-import { tv } from 'tailwind-variants';
 
 import { RangeField } from '#features/demos/range-field.tsx';
 
@@ -9,7 +9,7 @@ export function PartialCredit() {
 	const [credit, setCredit] = createSignal(0.75);
 
 	return (
-		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm @sm:p-4">
+		<div class="not-prose @container my-4 space-y-4 overflow-x-auto rounded-lg border bg-card p-3 text-sm @sm:p-4">
 			<RangeField
 				label="Score on Plugin Runs 2 and 3"
 				min={0}
@@ -59,21 +59,14 @@ export function PartialCredit() {
 }
 
 const TABLE =
-	'w-full table-fixed text-right text-xs tabular-nums @sm:text-sm [&_th]:font-medium [&_th:first-child]:w-[29%] [&_th:first-child]:text-left [&_th:last-child]:w-[26%] [&_thead]:text-muted-foreground [&_thead_th]:pb-2 [&_tbody_tr]:h-11 [&_tbody_tr]:border-t';
-
-const resultStyle = tv({
-	base: 'text-right font-medium',
-	variants: {
-		passed: { true: 'text-gain', false: 'text-loss' },
-	},
-});
+	'text-right text-xs tabular-nums @sm:whitespace-nowrap @sm:text-sm [&_th]:font-medium [&_th:first-child]:text-left [&_tr>:not(:first-child)]:pl-2 @sm:[&_tr>:not(:first-child)]:pl-5 [&_thead]:text-muted-foreground [&_thead_th]:pb-2 [&_tbody_tr]:h-11 [&_tbody_tr]:border-t [&_tbody_th]:text-muted-foreground [&_tbody_td:first-of-type]:text-muted-foreground';
 
 export function EffectSincePin() {
 	const [baseline, setBaseline] = createSignal(3);
 	const [plugin, setPlugin] = createSignal(4);
 
 	return (
-		<div class="not-prose @container my-4 space-y-4 rounded-lg border bg-card p-3 text-sm @sm:p-4">
+		<div class="not-prose @container my-4 space-y-4 overflow-x-auto rounded-lg border bg-card p-3 text-sm @sm:p-4">
 			<div class="grid gap-4 @lg:grid-cols-2">
 				<RangeField
 					label="Baseline Passes"
@@ -98,23 +91,22 @@ export function EffectSincePin() {
 				const without = baseline();
 				const withPlugin = plugin();
 				const effect = withPlugin - without;
-				let minimum = effect >= 1 ? 'Passed' : 'Failed';
-				if (without === 5) minimum = 'Unattainable';
-
-				let retention = effect >= 2 ? 'Passed' : 'Failed';
-				if (without > 3) retention = 'Unattainable';
-
 				const requirements = [
-					{ label: 'Minimum Plugin Effect of +20%', result: minimum },
+					{ label: 'Minimum Plugin Effect of +20%', result: decision(1) },
 					{
 						label: 'Maximum Plugin Pass Rate Drop of 0%',
-						result: withPlugin >= 4 ? 'Passed' : 'Failed',
+						result: withPlugin >= 4 ? 'passed' : 'failed',
 					},
 					{
 						label: 'Maximum Plugin Effect Drop of 20%',
-						result: retention,
+						result: decision(2),
 					},
-				];
+				] as const;
+
+				function decision(required: number) {
+					if (without + required > 5) return 'unattainable';
+					return effect >= required ? 'passed' : 'failed';
+				}
 
 				return (
 					<>
@@ -154,13 +146,16 @@ export function EffectSincePin() {
 								</tr>
 							</tbody>
 						</table>
-						<dl class="space-y-2 border-t pt-3 text-xs @sm:text-sm" aria-live="polite">
+						<dl
+							class="grid grid-cols-[max-content_1fr] gap-2 border-t pt-3 text-xs @sm:text-sm"
+							aria-live="polite"
+						>
 							<For each={requirements}>
 								{({ label, result }) => (
-									<div class="grid grid-cols-[1fr_8em] gap-2">
+									<div class="col-span-full grid grid-cols-subgrid items-center">
 										<dt>{label}</dt>
-										<dd class={resultStyle({ passed: result === 'Passed' })}>
-											{result}
+										<dd class="order-first">
+											<DecisionBadge decision={result} />
 										</dd>
 									</div>
 								)}

@@ -1,6 +1,6 @@
 ---
 import { formatRate } from '@ascendo/format';
-import { badge } from '@ascendo/ui/tone.ts';
+import { DecisionBadge } from '@ascendo/ui/grader.tsx';
 import { cn } from 'tailwind-variants';
 
 import DiagramTab from '#features/docs/diagram-tab.astro';
@@ -26,31 +26,28 @@ const LIMITS = [
 	{
 		minimum: 0.4,
 		column: 'col-[8/span_2]',
-		decision: 'Passed',
-		tone: 'positive',
+		decision: 'passed',
 		description:
 			'Three confirmed passes exceed the minimum even if the unknown attempt failed.',
 	},
 	{
 		minimum: 0.8,
 		column: 'col-[16/span_2]',
-		decision: 'Unresolved',
-		tone: 'caution',
+		decision: 'unresolved',
 		description:
 			'The minimum requires a fourth pass. Recover the missing evidence and run again.',
 	},
 	{
 		minimum: 1,
 		column: 'col-[20/span_1] justify-self-end',
-		decision: 'Failed',
-		tone: 'negative',
+		decision: 'failed',
 		description: 'Even if the attempt without evidence had passed, the rate would stop at 80%.',
 	},
 ] as const;
 ---
 
 <DiagramTabs legend="Compare Five Attempts with a Minimum Pass Rate" class="grid-cols-3">
-	{LIMITS.map(({ minimum, column, decision, tone, description }, index) => (
+	{LIMITS.map(({ minimum, column, decision, description }, index) => (
 		<DiagramTab
 			name="requirement-range"
 			value={String(minimum)}
@@ -61,8 +58,8 @@ const LIMITS = [
 		>
 			<div class="px-4 pt-5 pb-4 @md:px-8">
 				<div class="flex items-center justify-between gap-3">
+					<DecisionBadge decision={decision} />
 					<span class="font-medium">Possible Pass Rate: 60% to 80%</span>
-					<strong class={badge({ tone })}>{decision}</strong>
 				</div>
 				<div
 					aria-hidden="true"
