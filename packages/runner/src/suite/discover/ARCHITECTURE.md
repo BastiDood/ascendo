@@ -27,7 +27,7 @@ A directory with `+prompt.md` cannot contain another Case or a Group configurati
 | `harness.judge`                                    | The same Harness with its Vote defaults. Explicit selection can supply separate settings or another Harness.                                        |
 | `database`                                         | Raw SQLite unless an adapter is selected. Applies to every Fake Server.                                                                             |
 | `concurrency`                                      | `1` across all Harnesses including Votes.                                                                                                           |
-| `maxRuns`                                          | `5`. A positive integer per Case and Condition.                                                                                                     |
+| `maxRuns`                                          | `5`. An integer of at least `3` per Case and Condition.                                                                                             |
 | `session.plugins` and `session.servers`            | All available Plugins and Fake Servers respectively. A Root Case can replace either list. An empty list selects none. Unknown names fail discovery. |
 | `judge.votes`                                      | `1`. A positive integer.                                                                                                                            |
 | `grader.zeroOnFailure` and `grader.blockOnFailure` | Both `false`. They control the score of this Run and the continuation of later Runs independently.                                                  |

@@ -10,9 +10,13 @@ Omitting a Blocked Target would select for Conversations that went well. It cont
 
 ## Verdicts
 
-A Role can reach its first decisive result after any complete Attempt. A Role that reaches the limit without one is `INCONCLUSIVE`. This cannot establish absence of an effect. Define the Canary margin $\delta=0.1$.
+The Mode sets the first complete Attempt eligible for a Verdict against the Baseline. A Role that reaches the limit without one is `INCONCLUSIVE`. This cannot establish absence of an effect. Define the Canary margin $\delta=0.1$.
 
 A Verdict describes only the Cases in the comparison.
+
+The advance advisory projects one perfect Plugin Attempt through `maxRuns` using the same Conversation weights and stakes. Every required Baseline scores zero. Skipped Baselines keep their conservative bounds. At the limit the report repeats the projection using the actual Baseline coverage of each Attempt. Catch-up can change that coverage even if a replacement removes the original loss. Neither projection changes the number of Attempts.
+
+An interruption leaves the affected Role inconclusive. A Baseline collected after a loss can make the preceding Attempts look decisive while the Attempt that exposed the loss is incomplete. The report retains the measurements without making that claim.
 
 ### Evidence
 
@@ -67,7 +71,7 @@ One percent of the shares goes to six smaller stakes. Each one is half of the on
 
 ### Uneven Conversations
 
-A Conversation that is longer than the others costs evidence. The loss of its Cases could hide behind many passing single Cases. The Verdict must therefore see it more often. The table gives 40 single Canaries at a pass rate of 99% beside one longer Conversation.
+A Conversation that is longer than the others costs evidence. The loss of its Cases could hide behind many passing single Cases. The Verdict must therefore see it more often. The table gives 40 single Canaries at a pass rate of 99% beside one longer Conversation. It isolates the cost of unequal sizes by allowing a decision after every Attempt up to five.
 
 | Cases of the Longer Conversation | `SUSTAINED` within 5 Attempts | Mean Attempts |
 | -------------------------------- | ----------------------------- | ------------- |
@@ -80,7 +84,7 @@ $B$ decides how much a single long Conversation weakens all others. With the lar
 ### Reading Order
 
 - The Verdict reads an Attempt only when every Case of the Role has a result for it. It would otherwise describe other Cases from one Attempt to the next.
-- The first Attempt that proves a Verdict decides. No later Attempt changes it. `attempts` of the Verdict tells how many it used.
+- Each decision uses all complete Attempts through the current depth. A Baseline that catches up after a loss can make an earlier prefix look decisive. Reopening that prefix would discard the loss that prompted the comparison. `attempts` of the Verdict tells how many it used.
 - A loss can be proven and still be below the margin. The Verdict is then `REGRESSED`. `withinMargin` says that the loss is small.
 
 ### Missing Scores
@@ -91,7 +95,7 @@ $B$ decides how much a single long Conversation weakens all others. With the lar
 
 ### Interval
 
-The interval of a Verdict holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. A Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. Without a Baseline Run, nothing bounds the change of a Canary from above.
+The interval of a Verdict holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. At an eligible decision point a Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. Without a Baseline Run, nothing bounds the change of a Canary from above.
 
 ### Against the Pin
 
@@ -112,7 +116,13 @@ A Saturated Target offers no room for improvement. Its zero Change dilutes a pos
 
 `pnpm --filter @ascendo/runner simulate:calibration` runs the Scheduler and the Verdicts of the Runner on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
 
-Calibration checks cover independent Runs, shared replies, uneven Conversations, Blocked Runs, fractional scores, Pins, and Canary losses at the margin. They cover the default limit and a much higher one. Diagnostics measure the detection power, rare Triggers, reuse after edits, and selection among edits.
+Calibration checks cover independent Runs, shared replies, uneven Conversations, Blocked Runs, fractional scores, Pins, and Canary losses at the margin. They cover `lite`, `full`, and a much higher `maxRuns`. Diagnostics measure the detection power, rare Triggers, reuse after edits, and selection among edits.
+
+### Repeatability
+
+The same Plugin mean can come from occasional misses on every Case or persistent misses on a few Cases. The diagnostic gives both Modes the same binary draws for 20 and 529 independent Targets. One control fixes each Plugin result at its first draw. A second control rotates these draws across Cases on each Attempt. The pass count stays identical in both controls. These dependent draws illustrate repeatability only. They supply no calibration guarantee. Each Case has one Grader and every outcome is known. The diagnostic counts Cases with both passes and misses and Cases below each of two pass rates.
+
+At a Plugin pass probability of 90%, a minimum pass rate of two thirds fails on a single miss in one Attempt. In three independent Attempts it needs at least two misses. Its probability is $3(0.1)^2(0.9)+(0.1)^3=0.028$. Requiring every Run to pass reverses the effect. The chance of a miss rises from 10% to $1-0.9^3=27.1$%. Neither rate changes for a fixed result. A larger sample can expose variation without making every requirement easier to meet.
 
 ## Sources
 

@@ -16,7 +16,7 @@ Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github
 Ascendo addresses each of the problems above:
 
 - **Significant verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`.
-- **As few runs as possible:** Ascendo looks at the scores after every attempt. It stops as soon as the verdict is known. The limit is 3 attempts for `asc run lite` and `maxRuns` for `asc run full`.
+- **Adaptive stopping.** `asc run lite` uses 1 to 3 attempts per role. `asc run full` uses 3 to 5 by default so you can see whether individual cases pass consistently.
 - **Shared conversations:** cases that follow the same earlier message share its reply. Each attempt sends every message only once.
 - **Targets and canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
 - **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the runs without your plugin against the pin. A drop in that baseline points at an update of the agent runtime (e.g., a new model), not a plugin regression.
@@ -122,7 +122,7 @@ asc run full
 asc pin set claude "<report-id>"  # Replace both IDs with those from your report.
 ```
 
-`asc run full` continues from the stored runs. It adds attempts only for a role without a verdict. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
+`asc run full` continues from the stored runs. It checks each role for a verdict starting at the third attempt even if `lite` reached one earlier. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default. The minimum allowed value is 3.
 
 `asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list claude` to see the history and `asc pin set claude <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
 

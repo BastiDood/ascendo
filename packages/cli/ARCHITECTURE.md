@@ -8,8 +8,8 @@ The current directory anchors all paths. Options select inputs, scope, and outpu
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `asc mcp`                    | Start the optional Ascendo MCP server over stdio.                                                                                                              |
 | `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                      |
-| `asc run lite [globs...]`    | Runs the selected Cases until each Role has its Verdict or the smaller of 3 and `maxRuns` Attempts.                                                            |
-| `asc run full [globs...]`    | Runs the selected Cases until each Role has its Verdict or `maxRuns` Attempts.                                                                                 |
+| `asc run lite [globs...]`    | Runs the selected Cases until each Role has its Verdict or 3 Attempts.                                                                                         |
+| `asc run full [globs...]`    | Checks each Role for a Verdict from the third Attempt through `maxRuns`.                                                                                       |
 | `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time. |
 | `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                      |
 | `asc sync`                   | Writes the generated types of the Fake Servers and the Git setup of `.ascendo/`.                                                                               |

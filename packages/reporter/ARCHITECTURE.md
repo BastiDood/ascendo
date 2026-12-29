@@ -8,6 +8,8 @@ A saved report must explain the same outcome as the live Invocation even after t
 
 `settings` records `concurrency`, `votes`, `maxRuns`, and the IDs, Runtimes, and resolved Suite defaults of `run` and `judge`. Overrides apply only to their own Sessions. `attemptLimit` gives the effective Mode limit. `versions` gives the current versions of both Harnesses. `stale` groups Version Mismatches by Condition and gives affected and finished counts with the other versions. A warning does not disqualify a Run.
 
+An inconclusive Role at its limit can have `insufficientCases`. This means even full Plugin credit against zero credit on every requested Baseline would fall short at `maxRuns`. A missing flag makes no claim that another Attempt would settle the comparison. An `interrupted` Role has an unfinished request even if its Plugin Runs reached the limit. Its Verdict remains inconclusive.
+
 ## Runs and Evidence
 
 Every entry of `runs` identifies its `case`, `condition`, `attempt`, and `status`. An `interrupted` Run makes no claim about how far it got. A `completed`, `blocked`, or `errored` Run retains its `messages`, `graders`, `score`, `passed`, `observed`, `versions`, and `stale`. Missing `changes` can mean that the machine received only the results. An empty list establishes no final file changes.

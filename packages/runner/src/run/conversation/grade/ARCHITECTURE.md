@@ -4,9 +4,9 @@ A stored score requires no Evidence read. For a new grade, the declared Evidence
 
 ## Requirements
 
-Scoring, blocking, and enforcement answer different questions. A zero-weight Grader can enforce a hard requirement. A failure can zero the Run through `zeroOnFailure` or block later messages through `blockOnFailure`. An enforcement decision changes neither score nor reuse. It applies to each Grader of each Case and Harness independently.
+The Runner applies the Enforcement Policy once when it builds the report. Each Grader of each Case and Harness has its own requirements. A zero-weight Grader can enforce a hard requirement. A finding changes neither score nor reuse. During execution a failure can zero the Run through `zeroOnFailure` or block later messages through `blockOnFailure`.
 
-Suite, Group, and Case defaults live under `grader.enforcement`. A Grader uses `enforcement` directly. Ratios use safe integers and positive denominators. Each leaf inherits independently except for the two mutually exclusive spellings of reliability. Either can clear reliability with `null`.
+Suite, Group, and Case defaults live under `grader.enforcement`. A Grader uses `enforcement` directly. Ratios use safe integers and positive denominators. Each leaf inherits independently except for `plugin.minPassRate` and `plugin.maxFailureRate`. These express the same requirement. Set either to `null` to clear it.
 
 | Leaf                         | Ratio            | Inclusive Range |
 | ---------------------------- | ---------------- | --------------- |
