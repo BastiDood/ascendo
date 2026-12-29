@@ -12,6 +12,8 @@ import type { JudgeDatabase, ToolServer } from './tools.ts';
 
 /** What every session of one invocation shares. */
 export interface HarnessHost {
+	/** Protected Invocation directory. Create private children here for short-lived Runtime files. */
+	readonly directory: string;
 	/** The host environment supplied to the Harness at startup. */
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** After a rejection, no session of the invocation can succeed. */

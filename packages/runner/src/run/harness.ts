@@ -91,6 +91,7 @@ export class HarnessRun {
 		const limited = new AbortController();
 		const signal = AbortSignal.any([shared.signal, shared.failure.signal, limited.signal]);
 		const host = {
+			directory,
 			env,
 			onRateLimit(limit: RateLimit) {
 				limited.abort(new RateLimitedError(limit));

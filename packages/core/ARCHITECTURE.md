@@ -16,4 +16,6 @@ Evaluation is left to right. A decisive Fail ends a conjunction. A decisive Pass
 
 ## Adapter Boundaries
 
+The Runner supplies a protected Invocation directory for Runtime files that need short paths. A Harness must allocate a private child for each process that needs one. Only the Session scratch directory is intended for agent work.
+
 A Harness describes how a Plugin can reach a Session before execution and supplies native evidence after it. Separate policies for agent Sessions and Votes let the same Runtime use different models, settings, and scheduling. The database adapter describes the schema, accepts World rows, and exposes typed access. Its stable identity and effective settings let a consumer distinguish database semantics without owning the connection lifetime.
