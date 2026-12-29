@@ -252,17 +252,9 @@ function RoleResults({
 				</div>
 			</div>
 			<div class="border-t px-3 py-3">
-				<p class="mb-2 text-xs text-muted-foreground">
-					Let{' '}
-					<math>
-						<mi>k</mi>
-					</math>{' '}
-					be the number of attempts per case.
-				</p>
-				<div class="grid grid-cols-1 gap-5 @3xl/report:grid-cols-2 @3xl/report:@max-5xl/report:*:last:col-span-2 @5xl/report:grid-cols-3">
-					<RoleReliability curves={RELIABILITY[role]} x={K} />
+				<RoleReliability curves={RELIABILITY[role]} x={K}>
 					<ShiftPlots role={role} views={views} />
-				</div>
+				</RoleReliability>
 				<p class="mt-2 text-center text-xs text-balance text-muted-foreground">
 					{reliabilityNote}
 				</p>

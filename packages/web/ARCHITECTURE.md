@@ -6,7 +6,9 @@ The site at [ascendo.run](https://ascendo.run/) teaches Suite authors how to act
 
 Each route must work on a direct visit as well as through client navigation. Documentation lives under `/docs/<slug>/`. A page's `title` and `description` also supply its preview. Its `section` and `order` determine both sidebar and adjacent-page navigation. Rejecting missing or unknown metadata prevents the two views from drifting.
 
-Astro renders static pages and shared components at build time. Native MathML, CSS diagram controls, and ordinary popovers work without hydration. Wide tables and formulas scroll independently to preserve surrounding prose. Only examples with changing calculations need Solid islands. The Verdict explorer duplicates statistical parameters because the Runner exposes no browser contract for them. A change to those parameters can leave a convincing but incorrect demonstration.
+Astro renders static pages and shared components at build time. Native MathML, CSS diagram controls, and ordinary popovers work without hydration. Wide tables and formulas scroll independently to preserve surrounding prose. The sample report hydrates when visible. Its Reliability readings release pointer tracking when the reader navigates away.
+
+Examples with changing calculations use Solid islands. The Verdict explorer duplicates statistical parameters because the Runner exposes no browser contract for them. A change to those parameters can leave a convincing but incorrect demonstration.
 
 ## Deployment and Analytics
 
