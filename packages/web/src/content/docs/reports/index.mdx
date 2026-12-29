@@ -44,6 +44,8 @@ The red **Unattainable** badge means the requirement failed. Even a perfect plug
 - A missing or unavailable outcome widens the possible rate. The rule is unresolved only when that range does not settle it.
 - Without a new run since the pin, a comparison with the pin finds no change.
 
+In the JSON report, `runs[].voteError` identifies the judge, vote, last retry, and reason when a judge runs out of retries. The first session has `retry` set to `0`. If a grader threw an exception, look for the affected case and grader in `stopped.graderErrors`.
+
 If a required current run did not complete, inspect the error and run again without `--refresh`. A requirement reports how many of its attempts were interrupted. Pin requirements compare the possible rates of the attempts that ran. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
 
 ### Check the Coverage
@@ -196,7 +198,7 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 ### Promote an Accepted Report
 
-Ascendo never pins automatically. Only a completed `asc run full` covering the entire suite without case filters qualifies. Passed, failed, and blocked runs are eligible. A `lite` evaluation, an early stop, or an errored run prevents promotion. After an error, repeat `asc run full` without `--refresh` to retry the failed work.
+Ascendo never pins automatically. Only a completed `asc run full` covering the entire suite without case filters qualifies. Passed, failed, and blocked runs are eligible. A `lite` evaluation, an early stop, an errored run, or a missing vote at the retry limit prevents promotion. After an error, repeat `asc run full` without `--refresh` to retry the failed work.
 
 Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it names a single ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
 

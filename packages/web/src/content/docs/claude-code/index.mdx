@@ -16,6 +16,10 @@ You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for ag
 > [!WARNING] Use the Full Model ID
 > Set `model` to a [full ID](https://platform.claude.com/docs/en/models/overview) in `+config.ts` and in any case front matter that overrides it. Never use a [Claude Code alias](https://code.claude.com/docs/en/model-config) such as `opus`, `sonnet`, `haiku`, `best`, or `default`. An alias can move to a newer model while Ascendo still reuses runs from the earlier one. [Refresh both conditions](/docs/reports/#change-the-model) if you used an alias.
 
+The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs#error-handling). If a judge returns missing or invalid output, Ascendo retries that vote once by default. Each extra session can incur charges.
+
+Set `maxJudgeVoteRetries` on the `claude()` that casts votes in `+config.ts`. Use `claude({ maxJudgeVoteRetries: 0 })` to disable retries by Ascendo. This leaves the SDK's own retries unchanged. The judge still needs the number of verdicts set by `votes`.
+
 Only agents accept `tools` and `allowedDomains`. A judge can use `Read`, `Grep`, `Glob`, `Write`, `Edit`, and `Bash`. It can create and correct analysis scripts only in the private temporary directory of its vote.
 
 To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this agent runtime, use the following front matter.
