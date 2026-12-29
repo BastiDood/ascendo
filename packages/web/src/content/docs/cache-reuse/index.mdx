@@ -98,7 +98,7 @@ Reverting a handler edit can restore a match. If three sessions used the origina
 
 ## Resume an Evaluation
 
-Run `asc run full` without `--refresh` to reuse attempts from `asc run lite` or an interrupted evaluation. Case selection globs do not affect the chain key.
+Run `asc run full` without `--refresh` to reuse attempts from `asc run lite` or an interrupted evaluation. `full` counts those attempts toward its minimum even if `lite` already reached a verdict. Case selection globs do not affect the chain key.
 
 - A stopped evaluation continues where it left off. Missing attempts run. An errored attempt resumes at the message that failed.
 - Finished attempts stay reusable until you edit something in the [reach](#reach-and-observations) of their chain. [Verdicts](/docs/verdicts/#reused-runs) explains how much such reuse can hide.

@@ -160,7 +160,7 @@ After verifying the judge, add more cases to measure the effect on diagnosis acr
 asc run full
 ```
 
-`asc run full` reuses stored runs and stops each role at its first [verdict](/docs/verdicts/#attempts-per-role) or the `maxRuns` limit in `+config.ts` (5 by default). A [pin](/docs/reports/#pins) saves scores from a completed `full` evaluation of the whole suite for later comparisons.
+`asc run full` reuses stored runs. It checks each role for a [verdict](/docs/verdicts/#attempts-per-role) from the third attempt through `maxRuns` in `+config.ts` (default 5, minimum 3). A [pin](/docs/reports/#pins) saves scores from a completed `full` evaluation of the whole suite for later comparisons.
 
 ## Pin the Report
 

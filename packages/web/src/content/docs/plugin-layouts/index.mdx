@@ -56,7 +56,7 @@ Manifests, hooks, and settings can also reach every run. Keep these files small 
 
 In a manifest or a marketplace entry, Ascendo ignores formatting and these descriptive fields: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Any other change reruns every case that loads the plugin.
 
-A role often has its verdict after one or two attempts. A file that only some runs read can then be missed after an edit. [Declare in `triggers`](/docs/cases/#triggers) every skill and reference file that a case is meant to exercise.
+In `lite`, a role can have its verdict after one or two attempts. A file that only some runs read can then be missed after an edit. [Declare in `triggers`](/docs/cases/#triggers) every skill and reference file that a case is meant to exercise.
 
 > [!WARNING] Manifest Access
 > Keep the plugin from reading or modifying its own manifest. Ascendo assumes this restriction holds without checking it. If the plugin accesses the manifest, run `asc run lite --refresh plugin` after changing a descriptive field.

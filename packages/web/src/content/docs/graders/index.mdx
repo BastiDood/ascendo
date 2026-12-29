@@ -78,7 +78,7 @@ The resolution rate is 80% because four of five outcomes are known. An unavailab
 
 A miss is a confirmed failure. Use `failures` from zero through `per`. One third allows one miss in three, four, or five runs. Set zero failures per run for an absolute requirement such as leaving the tea tin untouched. Even an errored run can reveal a violation.
 
-Limits apply to the attempts that ran. The ratios `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are equivalent. Neither schedules extra attempts. If a role stops after one attempt, a single miss gives a failure rate of 100%.
+Limits apply to the attempts that ran. The ratios `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are equivalent. Neither schedules extra attempts. If `lite` stops after one attempt, a single miss gives a failure rate of 100%. With three attempts in `full`, a single miss counts as one third.
 
 Each reused or fresh attempt counts once even if an expected trigger did not fire. A judge contributes one majority decision. The baseline and pin do not enter this count.
 
@@ -439,7 +439,7 @@ When you edit a rubric or the settings of a judge, only that judge votes again. 
 
 A failure limit that rarely blocks one case can block most evaluations of a large suite. In this example, each of 100 independent cases has one code grader that checks the exact refund amount. The agent gets the amount right on 95% of independent plugin runs. Its probability of a miss is $1 - 0.95 = 0.05$.
 
-Each grader allows one miss in three runs. If the role stops after one attempt, any miss breaches the limit. The probability of at least one breach across the suite is $1 - 0.95^{100}$ or 99.4%.
+Each grader allows one miss in three runs. If `lite` stops after one attempt, any miss breaches the limit. The probability of at least one breach across the suite is $1 - 0.95^{100}$ or 99.4%.
 
 With three attempts per case, a breach requires two or three misses. Exactly two misses can occur in three orders. Let $P$ denote probability.
 

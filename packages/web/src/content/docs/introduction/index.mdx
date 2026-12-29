@@ -44,7 +44,7 @@ Ascendo averages the differences in case scores separately for each role. A gain
 
 Use `asc run lite` to check that the graders reward the intended behavior. Each [attempt](/docs/glossary/#attempt) sends each message in a conversation at most once. `lite` allows up to three attempts per condition.
 
-Run `asc run full` to continue from those results. Both modes check the [evidence](/docs/verdicts/#evidence) after each complete attempt and stop each role at its first verdict or the attempt limit. If a role remains undecided at `maxRuns`, add more cases.
+Run `asc run full` to continue from those results. `lite` can decide after one attempt. `full` first checks the [evidence](/docs/verdicts/#attempts-per-role) after three attempts. If a role remains undecided at `maxRuns`, add more cases.
 
 Once you trust the results, [save the scores as a pin](/docs/reports/#pins). Future runs compare against that saved reference so you can catch regressions in CI. If the baseline also drops, investigate the model or runtime before blaming the plugin.
 

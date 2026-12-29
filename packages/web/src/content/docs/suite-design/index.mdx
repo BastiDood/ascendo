@@ -112,7 +112,7 @@ Check the [assumptions behind a verdict](/docs/verdicts/#assumptions) before spe
 > [!WARNING] Adaptive Case Selection
 > Making each case harder until the first failure can help locate bugs. The resulting failure rate cannot estimate how often users encounter them. Set aside a representative suite before tuning the plugin. If the test must adapt to each response, use an evaluation designed for adaptive sampling.
 
-Plan for about **20 targets** and **40 canaries**. Prefer independent [root cases](/docs/glossary/#root-case). Ascendo stops each role at its [first verdict](/docs/verdicts/#attempts-per-role). Extra cases still run in the first attempt but can reduce the need for subsequent attempts.
+Plan for about **20 targets** and **40 canaries**. Prefer independent [root cases](/docs/glossary/#root-case). Ascendo stops each role at its [first verdict](/docs/verdicts/#attempts-per-role). More root cases can reduce the number of attempts needed to reach a verdict. `full` still collects at least three attempts.
 
 ### Add Root Cases before Attempts
 

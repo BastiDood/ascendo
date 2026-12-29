@@ -60,7 +60,7 @@ interface VerdictExplorerProps {
 
 /**
  * How the evidence of one Role decides its Verdict. Sliders set the Root Cases, the limit of
- * Attempts, and the score change that every Run shows. The explorer stops at the first Verdict.
+ * Attempts, and the score change that every Run shows. The explorer follows `full`.
  */
 export function VerdictExplorer(props: VerdictExplorerProps) {
 	const [role, setRole] = createSignal(() => props.role);
@@ -115,7 +115,7 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				/>
 				<RangeField
 					label="Attempt Limit"
-					min={1}
+					min={3}
 					max={10}
 					step={1}
 					value={limit}
@@ -211,13 +211,13 @@ type Reading = ReturnType<typeof readingOf>;
 
 /**
  * The Verdict of a Role whose Root Cases each hold one Case. Every Run shows the same `change`. The
- * evidence is read after each Attempt up to `limit`. The first Verdict stands.
+ * first eligible `full` Verdict uses all results through Attempt 3.
  */
 function readingOf({ role, cases, limit, change }: Inputs) {
 	const { margin, pass, above, below } = criteriaOf(role);
 	// A Canary that passes every Run never runs its Baseline. Nothing then bounds its change from above.
 	const highest = role === 'canary' && change === 0 ? 1 : change;
-	let attempts = 0;
+	let attempts = 2;
 	let holds = 1;
 	let regressed = 1;
 	while (attempts < limit && holds < DECISIVE && regressed < DECISIVE) {

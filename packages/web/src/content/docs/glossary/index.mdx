@@ -41,6 +41,7 @@ A [case](#case) defines a task. A [run](#run) records its graded outcome. The [v
 - <strong id="blocked-run">Blocked Run</strong>: a run that a grader with `blockOnFailure` ended at
   an earlier message. A target scores 0. A canary has no score. A blocked plugin run also fails `asc
   run`. See [Cases](/docs/cases/#stop-a-conversation-early).
+- <strong id="counted-run">Counted Run</strong> means a completed run or a blocked run of a target.
 - <strong id="chain">Chain</strong>: the stored replies to one message of a case in one condition
   with the same inputs.
 - <strong id="reach">Reach</strong>: every plugin file and tool handler that any attempt of a chain
@@ -69,6 +70,12 @@ A [case](#case) defines a task. A [run](#run) records its graded outcome. The [v
 - <strong id="run-score">Run Score</strong>: the weighted mean of the grader scores. If any grader
   with `zeroOnFailure` scores below 1, the run scores 0. A completed run passes only with a score of
   1.
+- <strong id="reliability">Reliability</strong> measures how often at least one of `k` runs passes
+  (`pass@k`) and how often all `k` pass (`pass^k`). Each case uses all its counted runs in each
+  condition.
+- <strong id="enforcement-policy">Enforcement Policy</strong> applies your [grader
+  requirements](/docs/graders/#requirements) to the final results of each case. The findings affect
+  the exit code and the report. They never request another attempt.
 - <strong id="change">Change</strong>: the signed difference between a value and its reference. A
   pass rate that falls from 80% to 75% shows a change of `-5%`.
 - <strong id="drop">Drop</strong>: the nonnegative magnitude of a decrease. The same change of `-5%`

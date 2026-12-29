@@ -25,8 +25,8 @@ const OUTCOMES = [
 	<figcaption class="font-semibold">Independent Schedule for Each Role</figcaption>
 	<ol class="mt-4 grid justify-items-center gap-2 text-center">
 		<li class={STEP}>
-			<strong class="block font-semibold">Run One Attempt for the Role</strong>
-			Include every case in this role.
+			<strong class="block font-semibold">Start Every Case in the Role</strong>
+			Request one attempt in <code>lite</code> or three in <code>full</code>.
 		</li>
 		<li aria-hidden="true" class={ARROW}></li>
 		<li class={STEP}>
@@ -36,8 +36,8 @@ const OUTCOMES = [
 		<li aria-hidden="true" class={ARROW}></li>
 		<li class={STEP}>
 			<strong class="block font-semibold">Check the Evidence</strong>
-			After all required runs of this role finish, compare the evidence with the threshold of
-			40.
+			Once the role reaches its minimum, compare the evidence from all complete attempts with
+			the threshold of 40.
 		</li>
 		<li aria-hidden="true" class={ARROW}></li>
 		<li class="w-full">

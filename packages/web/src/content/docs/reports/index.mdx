@@ -10,6 +10,7 @@ import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 import ConversationTimeline from './conversation-timeline.astro';
 import { EffectSincePin, PartialCredit } from './grader-comparisons.tsx';
 import PinComparison from './pin-comparison.astro';
+import { ReliabilityExample } from './reliability-example.tsx';
 
 A change to a skill can improve the average score while breaking a workflow that used to pass. Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role) to see whether the plugin helped on targets and preserved existing behavior on canaries. Then compare individual [cases](/docs/glossary/#case) to find which workflows changed.
 
@@ -23,7 +24,7 @@ With [MCP](/docs/mcp/), open the report from the completed task or browse saved 
 
 ### Case Enforcement
 
-Check execution status before interpreting scores. Scores measure performance and pass rates measure reliability. The verdict summarizes a role. Enforcement applies to individual checks and can determine the exit code in CI.
+Check execution status before interpreting scores. The verdict summarizes a role. [Reliability](/docs/glossary/#reliability) tells you how often a case passes at least once or every time across repeated runs. The [enforcement policy](/docs/glossary/#enforcement-policy) checks each grader's requirements after execution and can determine the exit code in CI.
 
 Above the verdicts, **Grader Requirements Failed** and **Unresolved Evidence** identify [grader requirements](/docs/graders/#enforcement-recipes) that block the command. Both apply even to reused runs in a role marked `SUSTAINED`.
 
@@ -58,6 +59,22 @@ After an interruption or a rate limit, each provisional verdict includes only at
 Ascendo weights all cases in a verdict equally. A `SUSTAINED` canary role rules out a loss of 10 percentage points or more.
 
 Each role shows how many [attempts](/docs/glossary/#attempt) its verdict used. An `INCONCLUSIVE` role at the limit [names what would help](/docs/verdicts/#attempts-per-role). A role can be `REGRESSED` with a loss that is proven to be below the margin. The report then says so.
+
+### Read the Reliability Charts
+
+The height of the lines shows how often cases pass. The gap between them shows how often the same case produces different outcomes. With one run per case, **Any Pass** and **All Pass** always meet at the pass rate.
+
+In this synthetic example, both conditions start at 80%. Each of the five targets ran five times per condition.
+
+<ReliabilityExample client:visible />
+
+**Widening gap.** The shaded area (**Mixed**) grows as more selections include both passes and failures. In the baseline, each target failed just once. Any two runs include a pass, so **Any Pass** reaches 100% at two runs. **All Pass** falls by 20 percentage points per run as the selection becomes more likely to include the single failure. To investigate intermittent failures, compare passing and failing runs of the same case.
+
+**Overlapping lines.** With the plugin, four targets passed every time and one failed every time. Both lines stay at 80% because the outcome of each target was consistent across runs. When the lines overlap below 100%, the cases with zero passes account for the shortfall.
+
+**Narrow gap.** Most selections contain only passes or only failures. The height of the lines distinguishes the two. A narrow gap near 100% indicates consistent success. Near zero it indicates consistent failure.
+
+Hover over a point or focus it with the keyboard to compare both conditions at the same number of runs per case. The chart considers every selection of that size from each case's counted runs and weights cases equally. A condition appears only if every case in the role has at least two counted runs in it.
 
 ### Score Drops
 

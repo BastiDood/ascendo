@@ -59,9 +59,9 @@ Both canary tests can succeed on the same attempt. If the evidence shows that th
 
 Each [conversation](/docs/glossary/#conversation) contributes one result per attempt. Evidence for a gain starts at 1. It can rise or fall as the results come in.
 
-Ascendo checks the evidence after each complete attempt. If the plugin makes no difference, the chance that the evidence for a gain ever reaches **40** is at most 1 in 40 under [these assumptions](/docs/the-math/#assumptions). [The Math](/docs/the-math/) explains why Ascendo can stop at the first verdict.
+Each complete attempt contributes evidence. If the plugin makes no difference, the chance that the evidence for a gain ever reaches **40** is at most 1 in 40 under [these assumptions](/docs/the-math/#assumptions). [The Math](/docs/the-math/) explains why Ascendo can stop at the first verdict.
 
-The explorer assumes one case per conversation and the same score change on every run. Larger, consistent effects usually require fewer results. Mixed results accumulate evidence more slowly. For canaries that always pass, the explorer skips the baseline. The upper bound then stays at +100%.
+The explorer shows `full`. It assumes one case per conversation and the same score change on every run. Larger, consistent effects usually require fewer results. Mixed results accumulate evidence more slowly. For canaries that always pass, the explorer skips the baseline. The upper bound then stays at +100%.
 
 <VerdictExplorer client:visible role="target" cases={10} attempts={5} change={0.2} />
 
@@ -71,18 +71,22 @@ Plan for about 20 targets and 40 canaries. Prefer new root cases to repeated att
 
 ## Attempts per Role
 
-The [scheduler](/docs/glossary/#scheduler) advances targets and canaries independently. As soon as all cases of a role finish an attempt, Ascendo checks the evidence for that role. If the role still needs another attempt, it starts without waiting for the other role.
+The [scheduler](/docs/glossary/#scheduler) advances targets and canaries independently. Each role stops at its first verdict or its attempt limit. A role that needs another attempt starts it without waiting for the other role.
 
 <SchedulerLoop />
 
-- `asc run lite` stops at 3 attempts or at a smaller `maxRuns`.
-- `asc run full` stops at `maxRuns`. It defaults to 5. Only a completed `full` evaluation of the whole suite can become a pin.
+- `asc run lite` checks for a verdict after each complete attempt. It stops by the third attempt.
+- `asc run full` first checks after 3 complete attempts. It then checks after each attempt up to `maxRuns` (default 5, minimum 3). Only a completed `full` evaluation of the whole suite can become a pin.
 - Targets run both conditions in every attempt.
 - Canaries start with plugin runs alone unless a grader requirement needs the baseline. In that case, the affected canary gets a baseline run alongside each plugin run.
 - A [grader requirement](/docs/graders/#enforcement-recipes) is a rate over the attempts that ran. It asks for none of its own.
 - An errored run ends the loop.
 
-The report gives the attempts that each verdict used. An `INCONCLUSIVE` role at the limit names what would help. After `lite`, run `full` or add root cases. After `full`, add root cases or raise `maxRuns`.
+`full` counts [reused attempts](/docs/cache-reuse/) toward its minimum. Even if `lite` found a gain after one attempt, `full` checks the evidence across all three. The gain can disappear. Repeating each case also shows [how consistently it passes](/docs/the-math/#repeatability).
+
+The scheduler requests the first three attempts together in `full`. It waits for all requested baselines before deciding whether to add one more attempt. A baseline collected to check a grader requirement counts toward the verdict too.
+
+After `lite`, run `full` or add root cases if the verdict is `INCONCLUSIVE`. **Run Limit Reached** means the evidence was inconclusive at the limit. **Needs More Cases** means even a perfect plugin against zero credit on every requested baseline would fall short at this limit. Add independent root cases or raise `maxRuns`. Ascendo flags this scenario before a `full` run. A canary loss can bring in more baselines and change the comparison.
 
 ### Skipped Baselines
 
@@ -104,7 +108,7 @@ Without any baseline runs, the report shows an interval without an estimate. Its
 > [!WARNING] Picking the Best Edit
 > The rate of false verdicts holds for one fixed plugin. Picking the best of several edits raises it. Confirm the edit you chose with `asc run full --refresh all`. If you tuned the plugin to the cases themselves, test unseen cases too.
 
-Ascendo [reuses stored runs](/docs/cache-reuse/) of a case when none of them read the file that you edited. These runs show how the plugin behaved before the edit. A new run could still use it and behave differently. A role often stops after one or two attempts. A file that only some runs read can then be missed.
+Ascendo [reuses stored runs](/docs/cache-reuse/) of a case when none of them read the file that you edited. These runs show how the plugin behaved before the edit. A new run could still use it and behave differently. In `lite`, a role can stop after one or two attempts. A file that only some runs read can then be missed.
 
 > [!WARNING] Reuse Can Hide a Drop
 > Declare every skill and reference file that a case is meant to exercise in [`triggers`](/docs/cases/#triggers). An edit of a declared one always reruns the case. In a simulation, 40 canaries read a file in 17% of their sessions. After an edit broke the file, 29% of reports still said `SUSTAINED` without the declaration. With the declaration, fewer than 1 in 1,000 did.
