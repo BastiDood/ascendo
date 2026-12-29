@@ -9,6 +9,16 @@ import { forEachInPool } from '#pool/index.ts';
 // The two flags are disjoint. A case collision on the host must never overwrite another file.
 const COPY_MODE = constants.COPYFILE_FICLONE + constants.COPYFILE_EXCL;
 
+class InvalidStoredChangeError extends TypeError {
+	override readonly name = 'InvalidStoredChangeError';
+	readonly path: string;
+
+	constructor(path: string) {
+		super(`The stored change \`${path}\` is outside the workspace.`);
+		this.path = path;
+	}
+}
+
 /** Where each file of a Workspace is. No directory needs to hold all of them. */
 export class WorkspacePlan {
 	static readonly EMPTY = new WorkspacePlan(new Map<string, string>(), new Set<string>());
@@ -44,7 +54,7 @@ export class WorkspacePlan {
 		for (const { path, status } of changes) {
 			// Another machine can have written the entry.
 			if (path.length === 0 || posixBelow(workspace, resolve(workspace, path)) !== path) {
-				throw new TypeError(`The stored change \`${path}\` is outside the workspace.`);
+				throw new InvalidStoredChangeError(path);
 			}
 
 			if (status === 'deleted') {

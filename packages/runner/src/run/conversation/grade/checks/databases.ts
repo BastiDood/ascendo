@@ -3,6 +3,16 @@ import type { Server } from '#servers/index.ts';
 import { openStoredDatabase } from '#snapshots/index.ts';
 import type { Case } from '#suite/discover/index.ts';
 
+class UnknownGraderDatabaseError extends TypeError {
+	override readonly name = 'UnknownGraderDatabaseError';
+	readonly server: string;
+
+	constructor(server: string) {
+		super(`Unknown Fake Server \`${server}\`.`);
+		this.server = server;
+	}
+}
+
 /** Each Code Grader sees the same handle for a Fake Server. */
 export class SessionDatabases implements Disposable {
 	readonly #resources = new DisposableStack();
@@ -37,7 +47,7 @@ export class SessionDatabases implements Disposable {
 		}
 
 		if (typeof id !== 'undefined' && !handles.has(id)) {
-			throw new TypeError(`Unknown Fake Server \`${id}\`.`);
+			throw new UnknownGraderDatabaseError(id);
 		}
 
 		this.#handles = handles;

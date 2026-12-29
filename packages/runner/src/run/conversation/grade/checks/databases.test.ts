@@ -9,6 +9,8 @@ import { createTemplate, ServerDatabase } from '#database/index.ts';
 
 import { SessionDatabases } from './databases.ts';
 
+const SQLITE_READONLY = 8;
+
 test('checks share read-only handles to the stored files in the order of the Server Set', async () => {
 	expect.assertions(6);
 
@@ -52,13 +54,15 @@ test('checks share read-only handles to the stored files in the order of the Ser
 		expect(databases.handles.get('billing')).toBe(billing);
 		expect(() => {
 			billing.exec('INSERT INTO items VALUES (1)');
-		}).toThrow('readonly');
+		}).toThrow(expect.objectContaining({ code: 'ERR_SQLITE_ERROR', errcode: SQLITE_READONLY }));
 		expect(() => {
 			billing.exec('CREATE TEMP TABLE scratch (id INTEGER)');
-		}).toThrow('readonly');
+		}).toThrow(expect.objectContaining({ code: 'ERR_SQLITE_ERROR', errcode: SQLITE_READONLY }));
 		expect(() => {
 			databases.load('unknown');
-		}).toThrow('Unknown Fake Server `unknown`.');
+		}).toThrow(
+			expect.objectContaining({ name: 'UnknownGraderDatabaseError', server: 'unknown' }),
+		);
 	}
 	expect(client.isOpen).toBe(false);
 });

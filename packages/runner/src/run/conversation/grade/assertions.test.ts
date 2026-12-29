@@ -38,16 +38,21 @@ const CONTEXT = {
 const YES = assertion({}, () => pass('Yes'));
 const NO = assertion({}, () => fail('No'));
 const UNKNOWN = assertion({}, () => unavailable('Missing evidence'));
+const FAILURE = new Error('Unexpected');
 const ERROR = assertion({}, () => {
-	throw new Error('Unexpected');
+	throw FAILURE;
 });
 
 const HALF = metric({}, () => measured(0.5, 'Half'));
 
 test('negative counts and inverted ranges fail at construction', () => {
 	expect.assertions(2);
-	expect(() => files.created.times(-1)).toThrow('times');
-	expect(() => files.created.times({ min: 2, max: 1 })).toThrow('max');
+	expect(() => files.created.times(-1)).toThrow(
+		expect.objectContaining({ name: 'InvalidCountError', times: -1 }),
+	);
+	expect(() => files.created.times({ min: 2, max: 1 })).toThrow(
+		expect.objectContaining({ name: 'InvalidCountError', times: { min: 2, max: 1 } }),
+	);
 });
 
 test('only complete checks can grade a Case', () => {
@@ -117,7 +122,7 @@ test('async combinators stop only on decisive Evidence', async () => {
 	await expect(and(YES, missing).evaluate(CONTEXT)).resolves.toStrictEqual(
 		unavailable('Missing'),
 	);
-	await expect(or(missing, ERROR).evaluate(CONTEXT)).rejects.toThrow('Unexpected');
+	await expect(or(missing, ERROR).evaluate(CONTEXT)).rejects.toBe(FAILURE);
 });
 
 test('nested checks load and bind only the Evidence of the evaluated children', async () => {
@@ -157,11 +162,18 @@ test('threshold is inclusive and never resolves a missing measurement', async ()
 	await expect(threshold(missing, 0).evaluate(CONTEXT)).resolves.toStrictEqual(
 		unavailable('Missing'),
 	);
-	expect(() => threshold(HALF, Number.NaN)).toThrow('threshold');
-	expect(() => measured(1.01, 'Too large')).toThrow('score');
+	expect(() => threshold(HALF, Number.NaN)).toThrow(
+		expect.objectContaining({ name: 'InvalidCheckError', field: 'minimum' }),
+	);
+	expect(() => measured(1.01, 'Too large')).toThrow(
+		expect.objectContaining({ name: 'InvalidCheckError', field: 'score' }),
+	);
 	const negative = metric({}, () => ({ value: -1, rationale: 'Negative' }));
 	const invalid = threshold(negative, 0);
-	await expect(invalid.evaluate(CONTEXT)).rejects.toThrow('Metric');
+	await expect(invalid.evaluate(CONTEXT)).rejects.toMatchObject({
+		name: 'InvalidCheckError',
+		field: 'metricResult',
+	});
 });
 
 test('a missing reply cannot prove omission', async () => {
@@ -236,7 +248,9 @@ test('workspace views respect exact names, file types, and containment', async (
 	);
 
 	for (const path of ['../outside', '/file', String.raw`a\b`, 'C:relative']) {
-		expect(() => file(path)).toThrow('relative');
+		expect(() => file(path)).toThrow(
+			expect.objectContaining({ name: 'InvalidWorkspacePathError', path }),
+		);
 	}
 });
 

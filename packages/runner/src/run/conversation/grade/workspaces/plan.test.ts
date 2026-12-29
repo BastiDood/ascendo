@@ -31,5 +31,7 @@ test('even a deletion must stay inside the Workspace', () => {
 	expect.assertions(1);
 	expect(() =>
 		WorkspacePlan.EMPTY.after('stored', [{ path: '../../outside.md', status: 'deleted' }]),
-	).toThrow('outside the workspace');
+	).toThrow(
+		expect.objectContaining({ name: 'InvalidStoredChangeError', path: '../../outside.md' }),
+	);
 });
