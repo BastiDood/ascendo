@@ -75,7 +75,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 		overrides: Overrides,
 		voting: { settings: voting, defaults: VOTE_DEFAULTS, overrides: VoteOverrides },
 		scope,
-		start({ env, onRateLimit }) {
+		start({ directory, env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
 			const temp = tmpdir();
 			const spell = spellIn.bind(null, temp);
@@ -83,6 +83,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
 			const machine = { platform: process.platform, temp, hostHome: homedir() };
 			const execution = executionEnvironment(env, machine.platform);
 			const sandbox = {
+				directory,
 				credentials,
 				execution,
 				experimentalEnvScrubbing,

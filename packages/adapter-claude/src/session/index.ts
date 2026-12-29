@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { addAbortListener } from 'node:events';
-import { mkdir, open, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtempDisposable, open, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
@@ -13,6 +13,7 @@ import {
 	type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import { redact } from '@ascendo/adapter/redact';
+import { AscendoError } from '@ascendo/core';
 import type { LoadedPlugin, RateLimit, Spell, Totals } from '@ascendo/core/harness';
 import type { Except } from 'type-fest';
 
@@ -51,6 +52,7 @@ const HARNESS_SWITCHES = {
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
+	readonly directory: string;
 	readonly experimentalEnvScrubbing: boolean;
 	readonly credentials: Credentials;
 	readonly execution: Readonly<Record<string, string>>;
@@ -141,7 +143,11 @@ async function streamSession(
 		permissionMode = 'auto';
 	}
 
-	const env = sessionEnvironment(input.sandbox, input);
+	await using bridge = await bridgeDirectory(
+		input.sandbox.directory,
+		input.sandbox.machine.platform,
+	);
+	const env = sessionEnvironment(input.sandbox, input, bridge?.path);
 	const directories = [dirname(raw), env.CLAUDE_CONFIG_DIR];
 	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));
 
@@ -246,6 +252,20 @@ async function streamSession(
 	return record.session;
 }
 
+/**
+ * Linux `socat` accepts 108 bytes. Claude Code appends a 34-byte socket name.
+ * Leave ten bytes for variation. `mkdtemp` adds six ASCII characters.
+ */
+export async function bridgeDirectory(directory: string, platform: NodeJS.Platform) {
+	if (platform !== 'linux') return;
+
+	const prefix = join(directory, '+bridge-');
+	if (Buffer.byteLength(prefix) + 6 <= 64) return await mkdtempDisposable(prefix);
+	throw new AscendoError(
+		'The temporary path is too long for Claude Code sandbox sockets. Set `TMPDIR` to a shorter directory outside the project such as `/tmp`.',
+	);
+}
+
 /** Agent Sessions and Votes share executable discovery. Each keeps its own profile and scratch space. */
 export function sessionEnvironment(
 	{
@@ -254,6 +274,7 @@ export function sessionEnvironment(
 		experimentalEnvScrubbing,
 	}: Pick<Sandbox, 'credentials' | 'execution' | 'experimentalEnvScrubbing'>,
 	{ home, temp }: Pick<CommonOptions, 'home' | 'temp'>,
+	bridge?: string,
 ) {
 	const config = configOf(home);
 	return {
@@ -265,7 +286,7 @@ export function sessionEnvironment(
 		CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 		HOME: home,
 		USERPROFILE: home,
-		TMPDIR: temp,
+		TMPDIR: bridge ?? temp,
 		TMP: temp,
 		TEMP: temp,
 		CLAUDE_CODE_TMPDIR: temp,

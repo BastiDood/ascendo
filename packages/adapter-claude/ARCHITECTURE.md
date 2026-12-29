@@ -65,6 +65,10 @@ Plugin Roots need read exemptions. Making them working directories would change 
 
 **Native Windows.** File tool restrictions cannot confine a program that opens files itself. Omitted or `null` domain settings leave the shell unsandboxed. An explicit list including `[]` requires a sandbox and fails before execution. The host must protect Evidence, other Sessions, and the network until native shell isolation is available. Git Bash can expose the host temporary directory as `/tmp`.
 
+**Linux bridge sockets.** The sandbox builds socket names under the child process's `TMPDIR`. A deep Session path can exhaust the Unix socket address before a command starts. Each process gets a private directory directly under the Invocation directory until the SDK query closes. The limit of 64 bytes leaves room for the observed 34-byte suffix and ten more bytes on Linux. A longer path requires a shorter host `TMPDIR`. Falling back to a shared directory would lose isolation.
+
+The bridge needs no file tool grants. `CLAUDE_CODE_TMPDIR`, `TMP`, and `TEMP` still point to Session scratch. This keeps Claude Code's own temporary files private where it honors the override and covers native Windows programs that prefer `TMP` or `TEMP`. Outside Linux `TMPDIR` also points to scratch.
+
 ## Continuations and Cost
 
 Tools and the system prompt precede the directory-specific message. Waiting for the first Session of a Conversation or the first successful Vote of a Judge can therefore warm the provider cache. Changing the history would discard thinking blocks and invalidate the cached prefix. A continuation forks a private copy under the original Session ID. A new context message after that history maps earlier working directories to the current one. The first reply can reveal lost reasoning after an account change.
