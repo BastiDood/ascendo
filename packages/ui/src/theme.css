@@ -128,7 +128,7 @@
 	}
 
 	[popover] {
-		max-width: 90dvw;
+		max-width: calc(100dvw - 1.5rem);
 		max-height: 80dvh;
 	}
 
