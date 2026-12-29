@@ -17,7 +17,7 @@ Set `grader.enforcement` in the Suite or Group `+config.ts` or in Case front mat
 
 The absolute threshold uses `{ failures, per }`. Each comparison uses `{ passes, per }`. Both values must be safe integers. `per` must be positive. Baseline change accepts signed thresholds from -1 through 1. Pin drops accept thresholds from 0 through 1 for pass rate and 0 through 2 for Plugin Effect.
 
-Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. A Role can stop after one Attempt. One failure is then a failure rate of 100%.
+Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. In `lite`, a Role can stop after one Attempt. A single failure then counts as 100%. In three Attempts the same single failure counts as one third.
 
 | Goal                        | Value                                                    | Result                                                            |
 | --------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -55,7 +55,7 @@ Suppose three of five Attempts pass, one fails, and one lacks evidence. The pass
 
 Before applying one limit to a whole Suite, consider how often a single breach could stop the command. Even a rare breach has many chances to occur.
 
-Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case has three Plugin Runs and allows one miss. A Role that stops after one Attempt gives each Case a single Run. One miss then breaches the limit. The chance that at least one of the 100 Cases breaches is $1 - 0.95^{100}$ or 99.4%. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
+Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case has three Plugin Runs and allows one miss. A `lite` Role that stops after one Attempt gives each Case a single Run. One miss then breaches the limit. The chance that at least one of the 100 Cases breaches is $1 - 0.95^{100}$ or 99.4%. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
 
 Start with one Case. Two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three Runs. That gives three possible orders. With three misses, there is only one order. Write $P$ for the probability of an event.
 

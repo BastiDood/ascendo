@@ -33,6 +33,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Invocation**: one command of `asc` from its start to its report.
 - **Attempt**: one execution of a Conversation with or without the plugin. It sends each message at most once. Its Cases share the replies before their own messages. Two Attempts never share a reply.
 - **Run**: the graded result of one Case in one Attempt.
+- **Counted Run** means a Completed Run or a Blocked Run of a Target. A Blocked Target scores zero. A Blocked Canary has no score.
 - **Errored Run**: a Run whose last Session ended with an error. This includes a Session that reaches `maxTurns`. It is never a result. It fails `asc run` and leaves the report without a Verdict.
 - **Baseline Runs** and **Plugin Runs**: the Runs without the plugin and those with it. The report calls the two sides "conditions".
 - **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
@@ -43,13 +44,15 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
+- **Reliability** describes how often at least one of `k` Runs passes (`pass@k`) and how often all `k` pass (`pass^k`). Each Case uses all its Counted Runs in each Condition.
+- **Enforcement Policy** applies Grader requirements to the final results of each Case. Its findings affect the exit code and reporter advisories. They never request another Attempt.
 - **Grader requirements** apply to each Case. Choose `enforcement.plugin.minPassRate` or `enforcement.plugin.maxFailureRate`. Add `enforcement.plugin.minResolutionRate` to require enough known outcomes. Fail and Unresolved both block `asc run`.
 - **Change**: the signed difference between a value and its reference. Read a Change of `-5%` in mean score or pass rate as a decrease of 5 percentage points.
 - **Drop**: the nonnegative magnitude of a decrease. A Change of `-5%` gives a Drop of `5%`. A zero or positive Change gives a Drop of zero.
 - **Plugin Effect**: the Change from Baseline to Plugin in the same report.
 - **Changes Since Pin**: the Change from the Pin to the current report for the same Condition or Plugin Effect.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
-- **Scheduler**: the part of `asc run` that gives each Role without a Verdict one more Attempt of all its Cases at a time. A Role stops at its first Verdict. `lite` stops at 3 Attempts or at a smaller `maxRuns`. `full` stops at `maxRuns` (default 5).
+- **Scheduler**: the part of `asc run` that requests one Attempt in `lite` or three together in `full`. Each undecided Role then gets one more Attempt of all its Cases at a time. The limit is 3 in `lite` and `maxRuns` (default 5) in `full`.
 - **Selective Confirmation** means collecting extra Runs only for Cases whose earlier results suggest a failure. The Scheduler gives every Case of a Role the same number of Attempts. If you investigate a suspected failure separately, keep those results out of the original estimate of the gain.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
 - **Tool**: one MCP tool in a Fake Server. Its directory holds a manifest and a handler.

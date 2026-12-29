@@ -1,5 +1,11 @@
 # Verdict Statistics
 
+## Reliability
+
+For each Case and Condition, consider every way to choose `k` distinct Runs from all Counted Runs. The fraction of choices with at least one pass is `pass@k`. The fraction with only passes is `pass^k`. Their difference is the fraction with both passes and failures. At `k = 1` the two rates coincide. One Run cannot show repeatability.
+
+For example, four passes in five Runs give ten choices of three Runs. All ten contain a pass. Four contain only passes. Thus `pass@3` is 100% and `pass^3` is 40%. The Enforcement Policy still checks each Grader against its own requirement over the final results.
+
 ## Grader Requirements
 
 Comparisons use the Attempts of each Grader and Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
@@ -12,7 +18,7 @@ Comparisons use the Attempts of each Grader and Case. Let $P$ be the Plugin pass
 
 Each ratio uses safe integer fields and a positive `per`. The first comparison accepts a signed threshold from -1 through 1. The Pin thresholds range from 0 through 1 for pass rate and from 0 through 2 for Plugin Effect.
 
-Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. A Role can stop after one Attempt. One failure is then a failure rate of 100%.
+Every limit is a rate over the Attempts that ran. `{ passes: 4, per: 6 }` and `{ passes: 2, per: 3 }` are the same limit. A requirement asks for no Attempt of its own. In `lite`, a Role can stop after one Attempt. A single failure then counts as 100%. In three Attempts the same single failure counts as one third.
 
 These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. Let $n$ be the number of Attempts of the Condition, $a$ the number of known Passes, and $u$ the number of Unresolved outcomes. The pass rate lies between $a/n$ and $(a+u)/n$. The Unresolved outcomes include the Attempts that a stop or an Errored Run cut off. The finding of a Plugin requirement reports their number in `interrupted`. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, or caching.
 
@@ -72,12 +78,12 @@ A stake $s$ says how large an effect the product looks for. A large one proves a
 
 These shares are scaled by 0.99. The remaining 0.01 goes to six smaller stakes. They start at half of the first stake of the row. Each one is half of the one before.
 
-As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume that every Conversation holds the same number of Cases of the Role. A longer one costs evidence. In a simulation, 40 single Canaries at a pass rate of 99% needed 1.6 Attempts on average. One more Conversation with 6 Canaries raised that to 4.
+As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume that every Conversation holds the same number of Cases of the Role. A longer one costs evidence. In `full` simulations, 40 single Canaries at a pass rate of 99% needed 3.07 Attempts on average. One more Conversation with 6 Canaries raised that to 4.07.
 
 ### Reading Order
 
 - The Verdict reads an Attempt only when every Case of the Role has a result for it.
-- The first Attempt that proves a Verdict decides. No later Attempt changes it. `attempts` of the Verdict tells how many it used.
+- `lite` checks after each complete Attempt. `full` first checks after 3 Attempts. Count all Attempts toward the evidence. The first Verdict in that Mode stands. `attempts` of the Verdict tells how many it used.
 - A loss can be proven and also be below the margin. The Verdict is then `REGRESSED` with `withinMargin`.
 
 ### Missing Scores
@@ -134,7 +140,7 @@ Ascendo reuses the stored Plugin Runs of a Case when none of their Sessions used
 | ------------ | ---- | ---- | ----- | ---- | ---- |
 | Max Bias     | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 |
 
-A Role stops at its first Verdict. Many Cases therefore hold only one or two Attempts. A skill, agent, or file that a Case declares in `triggers` has no such bias. Its edit always reruns the Case. Ascendo cannot tell which other file a Run could have read. Declaring it is up to the author of the Case.
+A Role in `lite` can stop after one or two Attempts. A skill, agent, or file that a Case declares in `triggers` has no such bias. Its edit always reruns the Case. Ascendo cannot tell which other file a Run could have read. Declaring it is up to the author of the Case.
 
 ## Judge Votes
 
