@@ -6,7 +6,11 @@ description: Use when preparing and shipping an Ascendo release, including packa
 # Ship New Release
 
 1. Find the previous release tag with `git describe --tags --abbrev=0` and review the diff since that tag. Review the whole history if no tag exists. Choose a patch for compatible fixes, a minor for compatible features, or a major for breaking changes. For `0.x` versions, use a minor bump for breaking changes.
-2. Bump each affected package from its own version and update peer ranges as needed. Include dependents that need a new peer range. Keep `workspace:^` for internal peers so that `pnpm` resolves each range at pack time. Check the packed manifests for the intended ranges.
+2. Apply SemVer to each package independently. Bump only the packages that need to ship this release.
+   - Check each dependent against the changed package's public contract. If the change breaks a supported use by a dependent, give the package that introduced the break a breaking bump. Classify any changes to the dependent by their effect on its own consumers.
+   - Let package managers resolve compatible versions within the dependent's published `dependencies` and `peerDependencies` ranges. An older lockfile selection alone never requires a bump.
+   - Bump a dependent only when it needs to ship its own changes, a new bundle, or a revised dependency range. Defer incidental wording and documentation edits until its next release.
+   - Keep `workspace:^` for internal peers. Verify that the packed manifests contain the intended SemVer ranges.
 3. Order the bumped packages by depth, deepest first. The depth of a package is the length of its longest chain of `@ascendo/*` entries in `dependencies` and `peerDependencies` across the whole workspace. Break ties by name. This order puts `@ascendo/cli` first. Derive the release names:
    - The versions list each `name@version` in this order, such as `@ascendo/cli@1.0.0` and `@ascendo/core@0.2.0`.
    - The tag drops the `@ascendo/` scope and the `@` of each version. It joins the versions with `+`, such as `cli1.0.0+core0.2.0`.
@@ -14,7 +18,7 @@ description: Use when preparing and shipping an Ascendo release, including packa
    - Write the headline as a short phrase in Title Case, usually two to five words. Name one main feature or benefit for Users. Avoid imperative phrasing and lists of changes.
    - Use `chore: bump versions for <core-version> release` for the version bump commit. Replace `<core-version>` with the version of `@ascendo/core` after the bumps.
 4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Follow its comments. Then finish the draft:
-   - Compare it with every commit, public export, command, flag, MCP tool, configuration key, and report field that changed since the previous tag. Check each name against the code of both versions.
+   - Compare it with every commit, public export, command, flag, MCP tool, configuration key, and report field that changed since the previous tag. Check each name against the code of both versions. Describe only changes that ship in this release. For each bumped package, check back to its last published version for changes deferred across intervening tags.
    - Replace `{{VERSIONS}}` with a bulleted list of the versions in the same order. Wrap each entry in backticks.
    - Remove unused sections and template comments.
    - Save it in `.scratchpad/tags/` under the tag (e.g., `.scratchpad/tags/cli1.0.0+core0.2.0.md`).
