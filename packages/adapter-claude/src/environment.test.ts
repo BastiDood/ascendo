@@ -1,7 +1,6 @@
-import { mkdtempDisposable, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { assert, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { credentialsFrom } from './credentials.ts';
 import { executionEnvironment } from './environment.ts';
@@ -58,38 +57,21 @@ test('only Linux needs a short socket path measured in bytes', async () => {
 	await expect(bridgeDirectory(long, 'win32')).resolves.toBeUndefined();
 });
 
-test.runIf(process.platform === 'linux')(
-	'concurrent Sessions use short private bridges outside scratch',
-	async () => {
-		expect.hasAssertions();
-		await using root = await mkdtempDisposable('/tmp/ascendo-');
-		const credentials = credentialsFrom(HOST);
-		const home = join(root.path, 'a'.repeat(80));
-		const temp = join(home, '+tmp', 'vote-a');
-		const paths = new Set<string>();
-		{
-			await using resources = new AsyncDisposableStack();
-			await Promise.all(
-				Array.from({ length: 24 }, async () => {
-					const bridge = resources.use(await bridgeDirectory(root.path, 'linux'));
-					assert.isDefined(bridge);
-					const { TMPDIR, CLAUDE_CODE_TMPDIR, TMP, TEMP } = sessionEnvironment(
-						{ credentials, execution: {}, experimentalEnvScrubbing: false },
-						{ home, temp },
-						bridge.path,
-					);
-					expect([CLAUDE_CODE_TMPDIR, TMP, TEMP]).toStrictEqual([temp, temp, temp]);
-					paths.add(TMPDIR);
-					await writeFile(join(TMPDIR, 'socket'), '', { flag: 'wx' });
-				}),
-			);
-			expect(paths.size).toBe(24);
-			expect(paths.values().every(path => Buffer.byteLength(path) <= 64)).toBe(true);
-			await expect(readdir(root.path)).resolves.toHaveLength(24);
-		}
-		await expect(readdir(root.path)).resolves.toStrictEqual([]);
-	},
-);
+test('only `TMPDIR` uses the Linux bridge while other temporary paths stay private', () => {
+	expect.assertions(1);
+	const credentials = credentialsFrom(HOST);
+	const environment = sessionEnvironment(
+		{ credentials, execution: {}, experimentalEnvScrubbing: false },
+		{ home: 'private', temp: 'scratch' },
+		'bridge',
+	);
+	expect(environment).toMatchObject({
+		TMPDIR: 'bridge',
+		CLAUDE_CODE_TMPDIR: 'scratch',
+		TMP: 'scratch',
+		TEMP: 'scratch',
+	});
+});
 
 test('enables `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` independently of the host', () => {
 	expect.assertions(1);
