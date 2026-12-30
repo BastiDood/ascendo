@@ -182,6 +182,41 @@ For example, `or(a, not(a))` is still unavailable when `a` is unavailable. To al
 - Files and replies support `exists`, `equals(text)`, `contains(nonemptyText)`, `matches(pattern)`, and `satisfies(predicateOrSchema)`. Literal checks preserve case, line endings, and regular expression characters. Missing files, invalid UTF-8, and NUL bytes make content unavailable. Unexpected I/O errors stop grading.
 - Custom checks can call `await workspace.end.exists(path)` or `await workspace.end.readText(path)` on any of the three views. Reading returns a string, `undefined` for absence, or `null` for invalid text.
 
+Use `transform` to apply a pure function to the final reply or a file at `initial`, `start`, or `end` before matching. The original selection still checks literal text. Both selections check the same source for `exists`. Missing or invalid text stays unavailable.
+
+Use `parse(schema)` when several checks need the typed output of a Standard Schema. Reuse the parsed selection to share one result per Run. Call `satisfies()` to check whether the schema accepted the text. Pass a predicate or another schema to `satisfies` to check the value it produced.
+
+```ts
+import { and, file } from '@ascendo/core/presets';
+import { z } from 'zod';
+
+const count = file('count.txt').end.parse(z.string().trim().min(1).pipe(z.coerce.number().int()));
+const valid = count.satisfies();
+const inRange = count.satisfies(n => n >= 1 && n <= 10);
+const check = and(valid, inRange);
+```
+
+If the file contains `many`, `valid` fails and `inRange` is unavailable. Negating `inRange` still gives unavailable. The combined check fails. If the file is missing, both checks are unavailable. For validation alone, `satisfies(schema)` is equivalent to `parse(schema).satisfies()`.
+
+To ignore Markdown formatting, install the optional parser with `pnpm add -D marked@^18.4.5`. Use `textContent` on the specific strings that contain Markdown.
+
+```ts
+import { file, reply, tool } from '@ascendo/core/presets';
+import { textContent } from '@ascendo/core/presets/marked';
+
+// Both `**Hello** World` and `Hello World` pass.
+const greeting = reply.transform(textContent).equals('Hello World');
+const report = file('report.md').end.transform(textContent).contains('Next steps');
+
+// Count calls whose text result contains the phrase.
+const lookup = tool({ server: 'data', name: 'lookup' });
+const found = lookup.received
+	.withResult(result => result.type === 'text' && textContent(result.text).includes('Next steps'))
+	.times(1);
+```
+
+`textContent` keeps code, link labels, and image descriptions. It skips link destinations and raw HTML tokens. Line breaks separate blocks and table rows. Tabs separate table cells. Case and spaces within a line still matter. Named HTML entities such as `&amp;` stay literal.
+
 ### Custom Checks and Partial Credit
 
 ```ts
