@@ -10,9 +10,9 @@
 
 @layer base {
 	:where(h1, h2, h3, h4, th, summary, label, button, code) {
-		@apply text-balance;
+		text-wrap-style: balance;
 	}
 	:where(p, li) {
-		@apply text-pretty;
+		text-wrap-style: pretty;
 	}
 }
