@@ -8,6 +8,12 @@ The Suite supplies its registry of Fake Servers through generated types. Without
 
 A composite declares the union of its children's requirements so discovery can reject an impossible database request before any paid work. Evaluation loads only the branches it visits. A skipped check cannot incur I/O or produce a Grader Error.
 
+Replies and Workspace files supply literal text. A Suite can transform that text before matching. Only a content check needs the transformation. Checks on the same selection share its result for the Run. Absence and invalid text remain Unavailable. An existence check still asks whether the source exists.
+
+A parsed selection shares one Standard Schema result across its checks for a Run. The schema supplies either a typed value or issues. Rejection proves that validation failed. It establishes nothing about the value a successful parse would have supplied. Checks on that value remain Unavailable even under negation. A successful schema can itself produce `null` or `undefined`. Only the issues signal rejection.
+
+Only Suites that import `@ascendo/core/presets/marked` need the optional peer `marked`. Markdown extraction takes one string so a Suite can also apply it to a field of a Tool input or result. Combining calls or content blocks could match a phrase that no single block contained. Inline formatting can split a word. Joining its parts preserves the word. Distinct blocks need a line break to keep adjacent words apart.
+
 ## Assertion Logic
 
 Assertions use Strong Kleene three-valued logic (K3). In the order Fail, Unavailable, Pass, conjunction takes the minimum and disjunction takes the maximum. Negation exchanges Pass and Fail. It preserves Unavailable. Empty conjunction yields Pass. Empty disjunction yields Fail. Distributivity and De Morgan's laws hold. An Assertion or its negation can still be Unavailable.
