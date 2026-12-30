@@ -66,7 +66,7 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 							<Pill
 								kind="Excluded"
 								tone="caution"
-								title="The pin does not hold this case or its definition changed. No verdict counts it."
+								title="This case is missing from the pin or its definition has changed. Ascendo excludes it from all verdicts."
 							>
 								<span class="font-mono font-semibold">{id}</span>
 							</Pill>
@@ -104,7 +104,11 @@ function ChangeChip({ change }: { change: PinChange }) {
 			);
 		case 'plugin':
 			return (
-				<Pill kind="Plugin" tone="neutral" title="Its digest changed since the pin.">
+				<Pill
+					kind="Plugin"
+					tone="neutral"
+					title="The plugin digest has changed since the pin."
+				>
 					<span class="font-mono font-semibold">{change.name}</span>
 				</Pill>
 			);

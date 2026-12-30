@@ -55,21 +55,21 @@ export function pessimizationText({
 	plugin,
 	reason,
 }: Pick<PessimizationWarning, 'plugin' | 'reason'>) {
-	return `${reasonText(plugin, reason)} Any edit of \`${plugin}\` now invalidates this session.`;
+	return `${reasonText(reason)} Ascendo cannot reuse this session if you change any file in \`${plugin}\`.`;
 }
 
-function reasonText(plugin: string, reason: PessimizationReason) {
+function reasonText(reason: PessimizationReason) {
 	switch (reason) {
 		case 'unmapped':
-			return `The harness cannot tell whether the session loaded an excerpt of \`${plugin}\`.`;
+			return 'Ascendo could not identify a skill or agent by name.';
 		case 'unexplained':
-			return `The harness cannot tell which files of \`${plugin}\` the prompt, a tool call, or a tool output names.`;
+			return 'Ascendo could not tell which plugin files this session may have used.';
 		case 'file':
-			return `The prompt, a tool call, or a tool output names a plugin file that is not Markdown. Such a file can run code that reads \`${plugin}\`.`;
+			return 'This session referenced a non-Markdown file that could run code and read other plugin files.';
 		case 'executes':
-			return `The session observed an excerpt that runs code. That code can read \`${plugin}\`.`;
+			return 'This session loaded plugin content that can run code and read other plugin files.';
 		case 'opaque':
-			return 'The harness could not account for every tool call of the session.';
+			return 'Ascendo could not verify all tool calls in this session.';
 	}
 }
 
@@ -84,13 +84,10 @@ export function dependencyLabel(id: string) {
 export function disclosureText({ plugin, files }: Pick<DisclosureWarning, 'plugin' | 'files'>) {
 	const [reason, readers] =
 		files.length === 0
-			? [
-					`A hook of \`${plugin}\` or other code that it starts on its own can run in this session.`,
-					'this code',
-				]
+			? [`Plugin \`${plugin}\` can run hooks or other code automatically.`, 'this code']
 			: [
-					`The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`.`,
+					`This session referenced ${AND.format(files.map(file => `\`${file}\``))} in \`${plugin}\`.`,
 					files.length === 1 ? 'this program' : 'these programs',
 				];
-	return `${reason} The reuse of this session trusts that \`dangerouslyDeclaredReads\` lists every file that ${readers} can read. An edit of a file that the declaration misses can cause Ascendo to reuse outdated evidence.`;
+	return `${reason} Check that \`dangerouslyDeclaredReads\` lists every plugin file ${readers} can access. If you change an unlisted file, Ascendo may reuse outdated evidence.`;
 }

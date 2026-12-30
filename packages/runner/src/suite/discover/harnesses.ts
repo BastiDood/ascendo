@@ -8,7 +8,7 @@ export class DuplicateHarnessError extends AscendoError {
 
 	constructor(harness: string) {
 		super(
-			`\`+config.ts\` lists two harnesses with the ID \`${harness}\`. Give one of them another id, such as \`claude({ id: '${harness}-2', ... })\`.`,
+			`\`+config.ts\` lists two harnesses with the ID \`${harness}\`. Give one harness a different ID. For example, use \`claude({ id: '${harness}-2', ... })\`.`,
 		);
 		this.harness = harness;
 	}
@@ -22,7 +22,7 @@ export class UnknownHarnessError extends AscendoError {
 
 	constructor(owner: string, harness: string, ids: Iterable<string>) {
 		super(
-			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${Iterator.from(
+			`${owner} uses an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${Iterator.from(
 				ids,
 			)
 				.map(id => `\`${id}\``)

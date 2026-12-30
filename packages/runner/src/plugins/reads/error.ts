@@ -6,7 +6,9 @@ export class DeclaredReadsError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(plugin: string, problem: string) {
-		super(`\`dangerouslyDeclaredReads\` of plugin \`${plugin}\` in \`+config.ts\`: ${problem}`);
+		super(
+			`Check \`dangerouslyDeclaredReads\` for plugin \`${plugin}\` in \`+config.ts\`. ${problem}`,
+		);
 		this.plugin = plugin;
 	}
 }

@@ -83,9 +83,9 @@ A declaration also protects reuse. An edit of a declared skill, agent, or file a
 Each entry of `files` has a `plugin` and a `path`:
 
 - `path` is a pattern in the syntax of `.gitignore`. It starts at the root of that plugin. Letter case matters.
-- An entry with several matches fires when the agent names at least one of them. `skills/triage/**` reruns the Case after an edit of any reference file of the skill.
+- If several files match, the Trigger fires when a tool call includes the path to any one of them. `skills/triage/**` reruns the Case after an edit of any reference file of the skill.
 - List a `SKILL.md` or an agent under `skills` or `agents` instead. A pattern skips what the Agent Runtime invokes by name.
-- A file counts when a tool call gives its path. A directory, a glob, or a relative path after `cd` names no file. The report can then show a file as missed although the agent read it.
+- A file counts when a tool call gives its path. Ascendo may miss a file if the agent uses a directory, a glob, or a relative path after `cd`. A missed Trigger does not prove that the agent skipped the file.
 - A file other than Markdown counts as a program. Ascendo assumes that it can read every loaded plugin. Listing one thus reruns the Case after any plugin edit unless [`dangerouslyDeclaredReads`](./config.md#declared-reads) covers it. A pattern that matches such a file does the same.
 - Leave out the files of the Workspace. An edit there always reruns the Case. Use a Grader with `read('policy.md')` to check whether the agent read one.
 

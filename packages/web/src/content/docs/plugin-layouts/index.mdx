@@ -69,9 +69,9 @@ If you need fresh plugin runs for selected cases that Ascendo would otherwise re
 
 ## Keep File Reads Visible
 
-A run that opens `partial.md` by its full path leaves evidence of the file. A tool call that names a directory, a glob, or a variable can hide the file name. So can changing into the plugin directory before using a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
+Ascendo can identify `partial.md` when a tool call includes its full path. A directory, glob, or variable can hide which file the agent used. The same problem can occur when the agent changes directories and then uses a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
 
-Keep instructions in Markdown when the agent only needs to read them. A script can open files in any loaded plugin. If a prompt, tool call, or tool output names its path, Ascendo assumes the run read all those plugins in full.
+Keep instructions in Markdown when the agent only needs to read them. A script can open files in any loaded plugin. If the script path appears in a prompt, tool call, or tool output, Ascendo treats every file in every loaded plugin as a dependency.
 
 On Claude Code, a shell hook or a program in `bin/` can affect every case that loads your plugin. If unrelated edits keep repeating expensive cases, you can [declare which files each program reads](/docs/configuration/#declared-reads). A script shared by several skills needs only one entry.
 
@@ -93,7 +93,7 @@ Two hooks in `hooks/hooks.json` can use different rule files. To avoid rerunning
 
 Give each command the path to the script it runs. For example, replace `cd "${CLAUDE_PLUGIN_ROOT}" && python3 lint.py` with `python3 "${CLAUDE_PLUGIN_ROOT}/lint.py"` if the script can run from either directory. Ascendo can then use the list of files you declared for `lint.py`. Keep the rules of each hook in a file of their own.
 
-If the command needs the original working directory, keep it. Declare its reads under `hooks/hooks.json` instead. That list applies to every command in the file. This costs extra reruns only when the hooks reach different cases and read different files.
+If the command needs the original working directory, keep it. List the files the command can open under `hooks/hooks.json` instead. That list applies to every command in the file. This costs extra reruns only when the hooks reach different cases and read different files.
 
 > [!WARNING] Moving a Hook Can Change What Your Plugin Does
 > A hook in a skill's front matter takes effect only after the skill loads. Ascendo counts every loaded plugin as read in full when that skill runs. Moving the hook to `hooks/hooks.json` lets it run in any session that loads the plugin. Keep it in the skill if that restriction matters.

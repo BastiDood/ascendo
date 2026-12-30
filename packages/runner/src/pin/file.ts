@@ -26,7 +26,7 @@ export type Pin = z.infer<typeof Pin>;
 export const Pin = z.strictObject({
 	...SharedInputs,
 	version: z.literal(PIN_VERSION, {
-		error: `This version of Ascendo reads only pin format \`${PIN_VERSION}\`. Restore a supported Pin.`,
+		error: `This version of Ascendo only supports pin format \`${PIN_VERSION}\`. Restore a supported Pin.`,
 	}),
 	/** The full digest of each plugin of the plugin source by name. */
 	plugins: z.record(z.string(), z.string()),

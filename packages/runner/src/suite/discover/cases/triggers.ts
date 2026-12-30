@@ -83,7 +83,7 @@ export class UnloadedTriggerError extends AscendoError implements TriggerReferen
 	constructor({ owner, trigger }: TriggerReference) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`${owner} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. It does not load the plugin.`,
+			`${owner} expects the ${kind} trigger \`${name}\` but does not load plugin \`${plugin}\`.`,
 		);
 		this.owner = owner;
 		this.trigger = trigger;
@@ -99,7 +99,7 @@ export class UnknownTriggerError extends AscendoError implements TriggerReferenc
 	constructor({ owner, trigger }: TriggerReference) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`${owner} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. ${absenceOf(kind)}.`,
+			`${owner} expects the ${kind} trigger \`${name}\` in plugin \`${plugin}\`. ${absenceOf(kind)}.`,
 		);
 		this.owner = owner;
 		this.trigger = trigger;
@@ -109,11 +109,11 @@ export class UnknownTriggerError extends AscendoError implements TriggerReferenc
 function absenceOf(kind: TriggerKind) {
 	switch (kind) {
 		case 'skill':
-			return 'No configured Harness finds a skill of that name in the plugin';
+			return 'None of the configured harnesses found a skill with that name';
 		case 'agent':
-			return 'No configured Harness finds an agent of that name in the plugin';
+			return 'None of the configured harnesses found an agent with that name';
 		case 'file':
-			return 'The pattern matches no file that a session reads on demand and that no name invokes';
+			return 'The pattern did not match any eligible files. File triggers only apply to files loaded on demand by path';
 	}
 }
 

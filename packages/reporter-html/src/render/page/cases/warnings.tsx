@@ -71,8 +71,8 @@ function warningLabel(text: string, { causes }: Pick<Warning, 'causes'>) {
 function causeLabel(kind: Cause['kind']) {
 	switch (kind) {
 		case 'call':
-			return 'Call';
+			return 'Prompt or tool call';
 		case 'output':
-			return 'Output';
+			return 'Output line';
 	}
 }

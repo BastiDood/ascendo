@@ -100,7 +100,7 @@ describe(resolveScopes, () => {
 		expect.assertions(1);
 
 		expect(() => resolved(scopeOf([{ texts: null }]), READS)).toThrow(
-			'The marketplace entry starts code.',
+			'Move the code into a plugin file or remove this plugin from `dangerouslyDeclaredReads`.',
 		);
 	});
 });

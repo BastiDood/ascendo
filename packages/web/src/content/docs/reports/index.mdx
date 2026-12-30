@@ -200,7 +200,7 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 Ascendo never pins automatically. Only a completed `asc run full` covering the entire suite without case filters qualifies. Passed, failed, and blocked runs are eligible. A `lite` evaluation, an early stop, an errored run, or a missing vote at the retry limit prevents promotion. After an error, repeat `asc run full` without `--refresh` to retry the failed work.
 
-Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it names a single ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
+Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it matches exactly one ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
 
 ```sh
 asc pin set codex <report-id>
@@ -235,7 +235,7 @@ To keep both comparisons, resolve the conflict in this order:
 3. Apply your plugin edit again and confirm it against the new pin.
 
 > [!WARNING] Suites That Import Plugin Files
-> If your suite imports a file from your plugin, every edit to it changes both at once. The conflict message names the path. If only the suite needs it, list it in `.ascignore`. If the plugin needs it, remove the import from the suite.
+> If your suite imports a file from your plugin, every edit to it changes both at once. The conflict message shows the path. If only the suite needs it, list it in `.ascignore`. If the plugin needs it, remove the import from the suite.
 
 ## Change the Model
 
@@ -263,9 +263,9 @@ For each case and condition, the report explains whether Ascendo reused stored a
 
 - A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. If any attempt used the handler, [every attempt](/docs/cache-reuse/#reach-and-observations) from before the edit runs again. Check both conditions because either one can call the tool.
 - A rerun lists each changed plugin file as `<plugin>:<path>`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin or lists an undeclared program or a skill with hooks in `triggers`. Any edit to that plugin reruns the case.
-- For a pessimized run, check the warning for the plugin and any tool call or output that obscured what the agent read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
+- For a pessimized run, check which plugin the warning lists. The warning shows only the parts of the prompt, tool call, or output that triggered it. For example, `ls -R` prints a heading like `providers/blackrock:` before listing the files in that directory. The heading alone can trigger the warning even if the agent never opened a file. See [Plugin Layouts](/docs/plugin-layouts/) for ways to avoid unnecessary reruns.
 - If the warning mentions a file that is not Markdown, look for a script or data file in the prompt, call, or output. One undeclared file can make an unrelated edit repeat the case. If those reruns are expensive, check whether you can [declare what the program reads](/docs/configuration/#declared-reads).
-- Under **Disclosed Runs**, check the program and the text that named it. If the warning names only the plugin, check its hooks and other code that can run on its own. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
+- Under **Disclosed Runs**, look for the program path in the prompt, tool call, or output. If the warning lists only the plugin, check its hooks and other code that runs automatically. Compare the files the code can read with the list in `+config.ts`. Add any missing files before you rely on the result. Changing the set of declared files repeats the plugin runs for every case that loads the plugin.
 - A version mismatch means a session or vote used a different runtime version. The warning allows reuse and leaves the exit code unchanged. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
 
 > [!WARNING] Edits That Ascendo Misses

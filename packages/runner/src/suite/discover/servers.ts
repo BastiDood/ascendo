@@ -7,7 +7,9 @@ export class UnknownServerError extends AscendoError {
 	readonly server: string;
 
 	constructor(owner: string, server: string) {
-		super(`${owner} names the server \`${server}\`. \`+servers/\` does not have it.`);
+		super(
+			`${owner} references server \`${server}\`. Ascendo could not find it in \`+servers/\`.`,
+		);
 		this.owner = owner;
 		this.server = server;
 	}

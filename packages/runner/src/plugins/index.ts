@@ -185,7 +185,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	if (typeof other !== 'undefined') {
 		throw new InvalidPluginFileError(
 			other.manifest,
-			`It names the plugin \`${other.name}\`. \`${first.manifest}\` names it \`${first.name}\`.`,
+			`The plugin name \`${other.name}\` does not match \`${first.name}\` in \`${first.manifest}\`.`,
 		);
 	}
 
@@ -336,7 +336,7 @@ async function readNamed(plugin: LoadedPlugin, file: string) {
 	if (typeof servers !== 'undefined') return servers;
 	throw new PluginSourceError(
 		plugin.name,
-		`has a manifest that names \`${file}\`. The plugin has no such file, or \`.gitignore\` or \`.ascignore\` ignores it.`,
+		`references \`${file}\` in its manifest. The file is missing or excluded by \`.gitignore\` or \`.ascignore\`.`,
 	);
 }
 

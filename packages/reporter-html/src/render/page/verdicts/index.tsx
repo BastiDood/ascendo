@@ -103,7 +103,7 @@ export function VerdictTable({
 						<th class={HEAD}>Role</th>
 						<th
 							class={cn(HEAD, 'text-right')}
-							title="The verdict counts these cases out of every case of the role."
+							title="Cases included in the verdict out of all cases in this role."
 						>
 							Cases
 						</th>
@@ -223,7 +223,7 @@ function VerdictCells({ id, title, verdict, showMean, domain, report }: CellsPro
 function Means({ from, to }: { from: number | undefined; to: number | undefined }) {
 	if (typeof to === 'undefined') return null;
 	return typeof from === 'undefined' ? (
-		<span title="The verdict has no baseline score to compare with. Canaries need none while they pass.">
+		<span title="No baseline score is available. Passing canaries do not need a baseline comparison.">
 			{formatRate(to)}
 		</span>
 	) : (
@@ -251,7 +251,7 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 				<Pill
 					kind="Attempts per Case"
 					tone="neutral"
-					title="The verdict read these attempts of every case."
+					title="Number of attempts per case used to calculate the verdict."
 				>
 					<span class="font-semibold">{formatCount(attempts)}</span>
 				</Pill>
@@ -275,7 +275,7 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 							<Pill
 								kind="Excluded"
 								tone="caution"
-								title="The case has fewer new attempts since the pin than the verdict reads."
+								title="This case has too few new attempts since the pin to include in the verdict."
 							>
 								<span class="font-mono font-semibold">{id}</span>
 							</Pill>

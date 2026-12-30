@@ -109,10 +109,10 @@ describe(TriggerResolver, () => {
 		expect(() => resolved(prompt, ['probe', 'other'])).toThrow(UnknownTriggerError);
 	});
 
-	test('names the Case that declares an unknown trigger', () => {
+	test('identifies the Case that declares an unknown trigger', () => {
 		expect.assertions(1);
 		expect(() => resolved({ skills: [{ plugin: 'probe', name: 'missing' }] })).toThrow(
-			'Case `a` expects the skill `missing` of the plugin `probe`.',
+			'Case `a` expects the skill trigger `missing` in plugin `probe`.',
 		);
 	});
 

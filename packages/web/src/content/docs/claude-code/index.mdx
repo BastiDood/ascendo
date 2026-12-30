@@ -73,7 +73,7 @@ An edit to a skill description can change which skill Claude Code chooses. Ascen
 - the front matter of every skill and agent
 - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
 - `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
-- every path that a manifest or marketplace entry names with `./`, except its `source` and a path that Claude Code loads anyway (e.g., `./skills/` or `./agents/reviewer.md`)
+- every path starting with `./` in a manifest or marketplace entry, except its `source` and a path that Claude Code loads anyway (e.g., `./skills/` or `./agents/reviewer.md`)
 
 Ascendo also treats the following skill and agent bodies as always loaded.
 
@@ -111,6 +111,6 @@ Ascendo rejects ambiguous plugin files that Claude Code might interpret differen
 - any spelling other than `SKILL.md`
 - a component file whose extension is not exactly `.md`
 - a component directory or `settings.json` in another letter case
-- a preload or an `agent` setting that names no single skill or agent of the plugin
+- a preload that fails to match exactly one eligible skill or an `agent` setting that fails to match exactly one plugin agent
 - two skills with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
 - a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry

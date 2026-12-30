@@ -134,8 +134,8 @@ triggers:
 
 To check progressive disclosure, compare the expected `damaged.md` with the files the report shows the agent opened.
 
-- `path` starts at the root of that plugin. It is a pattern in the syntax of `.gitignore`. An entry with several matches fires when the agent names at least one of them.
-- A file counts when a tool call gives its path. A directory, a glob, or a relative path after `cd` names no file. The report can then show a file as missed although the agent read it.
+- `path` starts at the root of that plugin. It is a pattern in the syntax of `.gitignore`. If several files match, the trigger fires when a tool call includes the path to any one of them.
+- A file counts when a tool call gives its path. Ascendo may miss a file if the agent uses a directory, a glob, or a relative path after `cd`. A missed trigger does not prove that the agent skipped the file.
 - List a `SKILL.md` or an agent under `skills` or `agents` instead. A pattern skips what the agent runtime invokes by name.
 - A file other than Markdown counts as a program. Ascendo assumes that it can read every loaded plugin. Listing one, even through a pattern, reruns the case after any plugin edit unless [declared reads](/docs/configuration/#declared-reads) cover it.
 - Leave out the files of the [workspace](/docs/glossary/#workspace). An edit there always reruns the case. Use a grader with [`read('policy.md')`](/docs/graders/) to check whether the agent read one.
@@ -224,7 +224,7 @@ After an edit, each attempt resumes at the first message that the edit affects. 
 
 ### Stop a Conversation Early
 
-If the agent never names an order, "Yes" cannot confirm which one to refund. Set `blockOnFailure: true` on the grader that checks for an order ID in `refund/ask`.
+A reply of "Yes" only confirms a refund if the agent has already identified the order. Set `blockOnFailure: true` on the grader that checks for an order ID in `refund/ask`.
 
 ```ts
 import type { Grader } from '@ascendo/core';

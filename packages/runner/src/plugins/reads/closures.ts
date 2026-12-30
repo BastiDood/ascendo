@@ -31,7 +31,7 @@ export function closuresOf(
 			if (!listed.has(program)) {
 				throw new DeclaredReadsError(
 					plugin,
-					`The plugin has no file \`${program}\`. Name a program by its exact path from the plugin root.`,
+					`Ascendo could not find \`${program}\`. Use the exact path relative to the plugin root.`,
 				);
 			}
 			if (!isInert(program) || holders.has(program)) {
@@ -39,7 +39,7 @@ export function closuresOf(
 			}
 			throw new DeclaredReadsError(
 				plugin,
-				`\`${program}\` runs nothing on its own. A Markdown file is text.`,
+				`\`${program}\` is a Markdown file with no executable code. Remove its entry.`,
 			);
 		}),
 	);
@@ -60,6 +60,9 @@ export function closuresOf(
 	function matchedBy(pattern: string) {
 		const matched = matchesOf(pattern, paths).toArray();
 		if (matched.length > 0) return matched;
-		throw new DeclaredReadsError(plugin, `The pattern \`${pattern}\` matches no file.`);
+		throw new DeclaredReadsError(
+			plugin,
+			`The pattern \`${pattern}\` does not match any plugin files.`,
+		);
 	}
 }

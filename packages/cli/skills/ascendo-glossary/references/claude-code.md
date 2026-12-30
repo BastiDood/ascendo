@@ -44,7 +44,7 @@ A skill fires through a call to the `Skill` tool or a prompt that starts with `/
   - the front matter of every skill and agent
   - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
   - `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
-  - every path that a manifest or marketplace entry names with `./`, except its `source` and a path that Claude Code loads anyway (e.g., `./skills/` or `./agents/reviewer.md`)
+  - every path starting with `./` in a manifest or marketplace entry, except its `source` and a path that Claude Code loads anyway (e.g., `./skills/` or `./agents/reviewer.md`)
 - **Some skill bodies reach every Run.** These become Always-Loaded Files too:
   - the body of a skill with neither a `description` nor a `when_to_use`
   - the body of a skill with `paths`
@@ -56,7 +56,7 @@ A skill fires through a call to the `Skill` tool or a prompt that starts with `/
 
 ## Load Failures
 
-Ascendo fails the Run where Claude Code would tolerate a plugin but read it differently than written. The error names the plugin and the file. Typical causes:
+Ascendo fails the Run where Claude Code would tolerate a plugin but read it differently than written. The error identifies the plugin and the file. Typical causes:
 
 - a manifest, `settings.json`, or front matter that does not parse
 - a front matter value of the wrong shape
@@ -64,6 +64,6 @@ Ascendo fails the Run where Claude Code would tolerate a plugin but read it diff
 - any spelling other than `SKILL.md`
 - a component file whose extension is not exactly `.md`
 - a component directory or `settings.json` in another letter case
-- a preload or an `agent` setting that names no single skill or agent of the plugin
+- a preload that fails to match exactly one eligible skill or an `agent` setting that fails to match exactly one plugin agent
 - two skills with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
 - a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry

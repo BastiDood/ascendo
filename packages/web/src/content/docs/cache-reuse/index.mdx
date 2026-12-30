@@ -81,9 +81,9 @@ A change to these inputs selects a different chain. Ascendo can reuse an existin
 
 ### Reach and Observations
 
-Ascendo records which files of your plugin each attempt read and which tool handlers it ran. These are the **observations** of the attempt. The **reach** of a chain is everything that any of its attempts observed. Everything in the [`triggers`](/docs/cases/#triggers) of the case belongs to it from the start.
+For each attempt, Ascendo records which plugin files the agent may have used and which tool handlers ran. These are the **observations** of the attempt. The **reach** of a chain is everything that any of its attempts observed. Everything in the [`triggers`](/docs/cases/#triggers) of the case belongs to it from the start.
 
-Ascendo tracks each plugin file on its own, wherever it lies in the plugin. An edit to a reference file affects chains whose reach includes it through a read or a declaration. If Ascendo cannot determine which files a run read, it [assumes the whole plugin](/docs/glossary/#pessimized-run).
+Ascendo tracks individual plugin files. Changing a reference file affects any chain that includes the file in its reach. If Ascendo cannot identify the specific files a run may have used, it [treats the whole plugin as a dependency](/docs/glossary/#pessimized-run).
 
 A tool handler counts when it runs. Injected faults and rejected inputs skip the handler. A handler that returns a tool error still counts. Ascendo follows static imports through both levels of `_shared/`. Dependencies also imported by a manifest, schema, or resource count toward the chain key. See [Fake Servers](/docs/fake-servers/).
 
@@ -166,7 +166,7 @@ The [report](/docs/reports/#reruns) gives a reuse reason for each case and condi
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `reused`     | Ascendo found matching completed attempts.                                                                                                                                                                           |
 | `new`        | Ascendo found no attempts for this chain. Check the prompt, role, starting state, and other chain inputs.                                                                                                            |
-| `changed`    | A plugin file or a handler in the reach changed. The report names it.                                                                                                                                                |
+| `changed`    | A plugin file or a handler in the reach changed. The report lists what changed.                                                                                                                                      |
 | `errored`    | Every matching attempt ended with an error.                                                                                                                                                                          |
 | `unreadable` | Ascendo could not read the stored attempts.                                                                                                                                                                          |
 | `unscored`   | The stored attempts match but lack a score. The grader needs a transcript from another machine. New attempts start.                                                                                                  |

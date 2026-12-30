@@ -33,7 +33,7 @@ export function startupReadsOf(
 ) {
 	const missing = new Map<string, string>();
 	for (const program of programs) {
-		if (!closures.has(program)) missing.set(program, 'A shell runs it by its name.');
+		if (!closures.has(program)) missing.set(program, 'The shell can run this program by name.');
 	}
 
 	const events = new Map<string, Set<string>>();
@@ -60,7 +60,7 @@ export function startupReadsOf(
 	const lines = missing.entries().map(([file, need]) => `\n- \`${file}\`: ${need}`);
 	throw new DeclaredReadsError(
 		plugin,
-		`These files need an entry with the files that they read. Use \`[]\` for one that reads no other file of the plugin.${lines.toArray().join('')}`,
+		`Add an entry for each file below. List the other plugin files its code can access. Use \`[]\` if it needs none.${lines.toArray().join('')}`,
 	);
 }
 
@@ -85,7 +85,7 @@ function* readersOf(
 		for (const file of mention.files) {
 			const reader: Reader = isInert(file)
 				? { file }
-				: { file, need: 'A command that starts on its own names it.' };
+				: { file, need: 'A command that runs automatically references this file.' };
 			yield reader;
 		}
 	}
@@ -94,7 +94,7 @@ function* readersOf(
 		if (!hidden) return;
 		throw new DeclaredReadsError(
 			plugin,
-			'The marketplace entry starts code. Ascendo cannot tell which files it reads. No entry can name it. Move the code into a file of the plugin or remove the plugin from `dangerouslyDeclaredReads`.',
+			'The marketplace entry runs code that Ascendo cannot trace to a plugin file. Move the code into a plugin file or remove this plugin from `dangerouslyDeclaredReads`.',
 		);
 	}
 
@@ -103,7 +103,7 @@ function* readersOf(
 		file: source,
 		need:
 			texts === null
-				? 'It starts code that Ascendo cannot follow.'
-				: `It runs \`${texts.join(' ')}\`. Ascendo cannot tell which files that reads.`,
+				? 'Ascendo cannot determine which files this code can access.'
+				: `Ascendo cannot determine which files the command \`${texts.join(' ')}\` can access.`,
 	} satisfies Reader;
 }

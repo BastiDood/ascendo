@@ -69,10 +69,10 @@ Changing a skill description can affect which skill Codex chooses on any task. A
 - everything in `.codex-plugin/` and `hooks/`
 - `.mcp.json`, `mcp.json`, and `.app.json`
 - `agents/openai.yaml` in a skill directory
-- every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
+- every path in a manifest or marketplace entry outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
 - every path below `extensions` in a manifest
 
-Every other file loads on demand. An edit of one repeats each case that read it. Ascendo tracks files named in prompts, tool calls, tool output, and [declared reads](/docs/configuration/#declared-reads).
+Every other file loads on demand. Changing one reruns each case that used it. Ascendo tracks file paths in prompts, tool calls, tool output, and [declared reads](/docs/configuration/#declared-reads).
 
 ## Shell Environment and Instructions
 
@@ -82,7 +82,7 @@ During a run, Codex reads neither `AGENTS.md` nor memories.
 
 ## Load Failures
 
-Where Codex would silently skip a skill or a `skills` path, Ascendo fails the run instead. The error names the file. Ascendo also rejects two things that Codex accepts:
+Where Codex would silently skip a skill or a `skills` path, Ascendo fails the run instead. The error shows the file path. Ascendo also rejects two things that Codex accepts:
 
 - a `skills` path that points at the plugin root itself (e.g., `./.`)
 - a `name` or `description` that YAML reads as something other than text (e.g., `7`)

@@ -281,7 +281,7 @@ function DropRows({ drop: { to, baseline, pin, reached } }: { drop: ScoreDrop })
 				{fall => <FallRow source="Pinned Plugin" fall={fall} to={to} />}
 			</Show>
 			<tr>
-				<td title="The Attempts that got to the message of the Case">Reached</td>
+				<td title="Attempts that reached this case">Reached</td>
 				<td aria-label="Reached Attempts">
 					<div class="flex justify-end gap-1.5">
 						<For each={CONDITIONS}>

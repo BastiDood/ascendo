@@ -12,7 +12,9 @@ const OpenInput = z.strictObject({
 	harness: z
 		.string()
 		.min(1)
-		.describe('Harness ID of the report. `resources/list` names the Harnesses with reports.'),
+		.describe(
+			'Harness ID for the report. Use `resources/list` to see which Harnesses have reports.',
+		),
 	id: z
 		.string()
 		.min(1)

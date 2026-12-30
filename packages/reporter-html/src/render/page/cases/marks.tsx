@@ -176,21 +176,21 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 
 	switch (reuse.type) {
 		case 'reused':
-			return `${label} reused stored sessions. Every skill, command, agent, and handler that a session of this case ever used is the same.`;
+			return `${label} reused stored sessions. The inputs and dependencies for this case are unchanged.`;
 		case 'new':
-			return `${ran} The store had none for the current inputs of a message.`;
+			return `${ran} Ascendo found no stored session matching the inputs for one of the messages.`;
 		case 'forced':
-			return `${ran} A refresh replaced the stored ones.`;
+			return `${ran} You requested a refresh.`;
 		case 'errored':
-			return `${ran} Every stored one of a message ended with an error.`;
+			return `${ran} For one message, every matching session ended with an error.`;
 		case 'changed':
-			return `${ran} These parts changed since the closest stored session: ${reuse.dependencies.map(id => dependencyLabel(id)).join(', ')}.`;
+			return `${ran} The following dependencies changed since the closest matching session: ${reuse.dependencies.map(id => `\`${dependencyLabel(id)}\``).join(', ')}.`;
 		case 'unreadable':
-			return `${ran} The stored ones are unreadable.`;
+			return `${ran} Ascendo could not open the stored sessions.`;
 		case 'unscored':
-			return `${ran} A grader is new or changed. This machine has no evidence of the stored sessions to score.`;
+			return `${ran} A new or updated grader needs evidence that is missing from this machine.`;
 		case 'stranded':
-			return `${ran} The stored ones still need a message. This machine cannot continue them. Another machine or account ran them, the harness version changed, or a cleanup deleted what they need.`;
+			return `${ran} Ascendo could not resume an incomplete attempt. The attempt may have started on another machine or account. The harness version may have changed or cleanup may have removed the resume data.`;
 	}
 }
 
@@ -209,7 +209,7 @@ export function Outcome({ run }: { run: RunRecord }) {
 				<span class={cn('inline-flex items-center align-middle', OUTCOME_ERRORED_TEXT)}>
 					<Icon
 						class={OUTCOME_ERRORED_ICON}
-						label={['The session errored.', ...session.errors].join(' ')}
+						label={['The session ended with an error.', ...session.errors].join(' ')}
 					/>
 				</span>
 			);
@@ -231,13 +231,13 @@ function cellTitle(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
 			return typeof run.voteError === 'undefined'
-				? `A stop or an errored Run cut ${attemptLabel(run)} off.`
+				? `${attemptLabel(run)} was interrupted by a stop request or a run error.`
 				: voteErrorText(run.voteError);
 		case 'errored':
-			return `${attemptLabel(run)} errored.`;
+			return `${attemptLabel(run)} ended with an error.`;
 		case 'blocked': {
 			const { case: owner } = lastMessage(run);
-			return `A Grader of \`${owner}\` blocked ${attemptLabel(run)}.`;
+			return `A grader for \`${owner}\` blocked ${attemptLabel(run)}.`;
 		}
 		case 'completed':
 			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;

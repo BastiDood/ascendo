@@ -57,13 +57,17 @@ describe(closuresOf, () => {
 	});
 
 	test.for([
-		['a program that is no file', ['scripts/*.py', []], 'has no file `scripts/*.py`'],
-		['another letter case', ['Scripts/label.py', []], 'has no file `Scripts/label.py`'],
-		['Markdown that holds no code', ['SKILL.md', []], '`SKILL.md` runs nothing'],
+		['a program that is no file', ['scripts/*.py', []], 'could not find `scripts/*.py`'],
+		['another letter case', ['Scripts/label.py', []], 'could not find `Scripts/label.py`'],
+		[
+			'Markdown that holds no code',
+			['SKILL.md', []],
+			'`SKILL.md` is a Markdown file with no executable code',
+		],
 		[
 			'a pattern without a file',
 			['scripts/label.py', ['Data/']],
-			'The pattern `Data/` matches no file.',
+			'The pattern `Data/` does not match any plugin files.',
 		],
 	] as const)('rejects %s', ([, entry, problem]) => {
 		expect.assertions(2);

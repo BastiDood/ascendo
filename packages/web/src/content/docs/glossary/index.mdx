@@ -100,10 +100,10 @@ A [case](#case) defines a task. A [run](#run) records its graded outcome. The [v
 - <strong id="workspace">Workspace</strong>: the files in the working directory of the agent when a
   run starts.
 - <strong id="conversation">Conversation</strong>: a root case with every case that follows it. Each
-  case adds one message after that of the case before it.
+  case adds one message to the conversation.
 - <strong id="trigger">Trigger</strong>: a skill or agent that the agent runtime invokes by name or
-  a plugin file that a tool call names. A case can list the ones you expect. See
-  [Triggers](/docs/cases/#triggers).
+  an on-demand plugin file whose path appears in a tool call. You can list expected triggers in each
+  case. See [Triggers](/docs/cases/#triggers).
 - <strong id="pin">Pin</strong>: the saved score tallies of a complete `full` report in
   `.ascendo/+pins/`. Every later `asc run` compares its new attempts with the current pin of that
   agent runtime. See [Reports](/docs/reports/#pins).
@@ -111,10 +111,10 @@ A [case](#case) defines a task. A [run](#run) records its graded outcome. The [v
   read in every run that loads it. See the lists for [Claude
   Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files).
 - <strong id="pessimized-run">Pessimized Run</strong>: a run where Ascendo could not tell which
-  files of a plugin the agent read. Ascendo then assumes the agent read all of them.
+  plugin files the agent may have used. Changing any file in that plugin prevents reuse.
 - <strong id="disclosed-run">Disclosed Run</strong>: a run that Ascendo reuses on the assumption
   that your [declared reads](/docs/configuration/#declared-reads) are correct. Each **disclosure**
-  names a plugin. It can also show the program and the text that named it.
+  identifies the plugin. It can also show the program and where its path appeared.
 
 ## Suite Files
 

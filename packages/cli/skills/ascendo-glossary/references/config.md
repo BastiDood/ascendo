@@ -65,7 +65,7 @@ A Case inherits the list unless its front matter replaces it under the Harness I
 
 Use `dangerouslyDeclaredReads` only when you can account for every plugin file a program might read. Ascendo cannot check the list. A missing file can leave a Case with outdated Evidence. An extra file can cost a rerun. Follow `Skill(ascendo-reuse-friendly-plugin-layouts)` to check the reads before you declare them.
 
-By default, Ascendo assumes a script can read every loaded plugin. The assumption applies to a Run if the prompt, a tool call, or tool output names the script's path. On Claude Code, a shell hook or a program directly in `bin/` extends that assumption to every Run that loads the plugin.
+By default, Ascendo assumes a script can read every loaded plugin. This applies when the script path appears in the prompt, a tool call, or tool output. On Claude Code, a shell hook or a program directly in `bin/` extends that assumption to every Run that loads the plugin.
 
 In this example, `scripts/refund.py` imports `scripts/policy.py`. That module reads the policies. A shell hook runs `hooks/guard.py`. The shell can run `bin/orders` by name.
 
@@ -98,19 +98,19 @@ Use the plugin name as the outer key. Each inner key is an exact file path from 
 For each plugin you list, declare all code it can start on its own. Check the other plugins the Case loads too. One undeclared shell hook in any of them prevents declarations from saving reruns for that Case.
 
 1. List every file directly in `bin/` except Markdown files.
-2. Check each shell hook. Ascendo scans the command and its arguments for plugin paths and program names. It does not interpret shell syntax. Give each file it names an entry unless the file is Markdown.
+2. Check each shell hook. Ascendo scans the command and its arguments for plugin paths and program names. It does not interpret shell syntax. Add an entry for each referenced file except Markdown files.
 3. For a JavaScript mod, declare the hook file that lists its `modules`. For `.lsp.json`, declare that file. For `lspServers` or `settings` in a manifest, declare the manifest. Include every file the code can read or the setting can load.
 4. Check a root `SKILL.md` with hooks when the plugin has no `skills/` directory. Also check skills with `paths` that contain hooks or inline shell commands. Declare the Markdown file itself when Ascendo requires it. Other Markdown files can appear in a list of reads but cannot serve as program keys.
 
 Hooks of type `prompt`, `http`, or `mcp_tool` need no entry. For an `agent` hook, Ascendo checks the agent's tool calls.
 
-| Hook Command                                     | Required Entry                               |
-| ------------------------------------------------ | -------------------------------------------- |
-| `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"` | `hooks/guard.py`                             |
-| `orders lookup`                                  | `bin/orders`                                 |
-| `cd "${CLAUDE_PLUGIN_ROOT}" && python3 x.py`     | The hook file. Include `x.py` and its reads. |
-| `cat "${CLAUDE_PLUGIN_ROOT}"/rules/*.json`       | The hook file. Include `rules/*.json`.       |
-| `npx prettier --check .`                         | None if the command reads no plugin files.   |
+| Hook Command                                     | Required Entry                                            |
+| ------------------------------------------------ | --------------------------------------------------------- |
+| `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"` | `hooks/guard.py`                                          |
+| `orders lookup`                                  | `bin/orders`                                              |
+| `cd "${CLAUDE_PLUGIN_ROOT}" && python3 x.py`     | The hook file. Include `x.py` and every file it can open. |
+| `cat "${CLAUDE_PLUGIN_ROOT}"/rules/*.json`       | The hook file. Include `rules/*.json`.                    |
+| `npx prettier --check .`                         | None if the command reads no plugin files.                |
 
 A command can use the environment to find the plugin without naming it. Ascendo then assumes it reads no plugin files. If it does, declare those reads under the hook file. That entry applies to every command in the file. It does not replace entries for programs the commands name.
 
@@ -137,14 +137,14 @@ export default {
 
 An edit to an Always-Loaded File repeats the Plugin Runs of every Case that loads the plugin. Changing the set of files a declaration covers does the same. For other edits, check how a Run could have reached the file.
 
-| Program                                   | When Its Reads Count                                                                           |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Declared Script                           | The prompt, a tool call, or tool output named its path. `triggers` of the Case lists it.       |
-| Program in `bin/` on Claude Code          | A tool call contained its name without the extension. A full path also counts.                 |
-| Inline Shell Command on Claude Code       | Ascendo checks the paths and names in the command just as it checks a tool call.               |
-| Shell Hook on Claude Code                 | Claude Code reported the event for any loaded plugin. All hooks for that event count together. |
-| Hook without a Reported Event             | Every Run that loads the plugin. This includes `SessionEnd`.                                   |
-| Language Server, Mod, or Manifest Setting | Every Run that loads the plugin.                                                               |
+| Program                                   | When Its Reads Count                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Declared Script                           | Its path appears in the prompt, a tool call, or tool output. The Case can also list it in `triggers`. |
+| Program in `bin/` on Claude Code          | A tool call contained its name without the extension. A full path also counts.                        |
+| Inline Shell Command on Claude Code       | Ascendo checks the paths and names in the command just as it checks a tool call.                      |
+| Shell Hook on Claude Code                 | Claude Code reported the event for any loaded plugin. All hooks for that event count together.        |
+| Hook without a Reported Event             | Every Run that loads the plugin. This includes `SessionEnd`.                                          |
+| Language Server, Mod, or Manifest Setting | Every Run that loads the plugin.                                                                      |
 
 A bare name can match part of another word. Ascendo can miss a name assembled at run time or code started by a field it does not recognize. If you suspect a missed read, refresh the affected Plugin Runs with `asc run lite --refresh plugin` and their Case globs.
 

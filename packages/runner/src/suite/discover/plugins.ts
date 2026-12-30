@@ -19,7 +19,9 @@ export class UnknownPluginError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(owner: string, plugin: string) {
-		super(`${owner} names plugin \`${plugin}\`. The plugin source does not provide it.`);
+		super(
+			`${owner} references plugin \`${plugin}\`. Ascendo could not find it in the plugin source.`,
+		);
 		this.owner = owner;
 		this.plugin = plugin;
 	}

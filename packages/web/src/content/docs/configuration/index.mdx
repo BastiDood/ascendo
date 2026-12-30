@@ -110,17 +110,17 @@ Use `.gitignore` patterns relative to the plugin root. Letter case matters on ev
 
 ### Declarations for Claude Code
 
-A shell hook or a command in `bin/` can run without a tool call that names its path. Ascendo therefore assumes it could run in every case that loads your plugin. By default, an edit to any plugin in that case repeats the plugin runs.
+A shell hook or a command in `bin/` can run even if its path never appears in a tool call. Ascendo therefore assumes it could run in every case that loads your plugin. By default, an edit to any plugin in that case repeats the plugin runs.
 
 If you list the plugin, include every file directly in `bin/` except Markdown files. Check each shell hook too. Ascendo looks for plugin paths and program names anywhere in the command or its arguments.
 
-| Hook Command                                     | Required Declaration                                            |
-| ------------------------------------------------ | --------------------------------------------------------------- |
-| `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"` | List the files that `hooks/guard.py` can read.                  |
-| `orders lookup`                                  | List the files that `bin/orders` can read.                      |
-| `cd "${CLAUDE_PLUGIN_ROOT}" && python3 x.py`     | List `x.py` and its reads under the file that defines the hook. |
-| `cat "${CLAUDE_PLUGIN_ROOT}"/rules/*.json`       | List `rules/*.json` under the file that defines the hook.       |
-| `npx prettier --check .`                         | No entry is needed if the command reads no plugin files.        |
+| Hook Command                                     | Required Declaration                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"` | List the files that `hooks/guard.py` can read.                          |
+| `orders lookup`                                  | List the files that `bin/orders` can read.                              |
+| `cd "${CLAUDE_PLUGIN_ROOT}" && python3 x.py`     | Under the hook definition file, list `x.py` and every file it can open. |
+| `cat "${CLAUDE_PLUGIN_ROOT}"/rules/*.json`       | List `rules/*.json` under the file that defines the hook.               |
+| `npx prettier --check .`                         | No entry is needed if the command reads no plugin files.                |
 
 A command can find your plugin through an environment variable without naming a file. Ascendo can miss those reads. List them under the file that defines the hook. That list applies to every command in the file. Keep separate entries for any programs the commands name directly.
 
@@ -153,7 +153,7 @@ An edit to an [always-loaded file](/docs/glossary/#always-loaded-files) repeats 
 
 | Program                           | When Its Files Count                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Script                            | A prompt, tool call, or tool output named its path or the case lists it in `triggers`.                             |
+| Script                            | Its path appears in a prompt, tool call, or tool output. The case can also list it in `triggers`.                  |
 | Command in `bin/` on Claude Code  | A tool call contained its name. For `bin/orders.cmd`, even `orders` in `list-orders` counts.                       |
 | Shell Hook on Claude Code         | Claude Code reported a hook for the same event in any loaded plugin. Different matchers do not separate the hooks. |
 | Hook without a Reported Event     | Every run that loads the plugin. One example is `SessionEnd`.                                                      |
@@ -164,7 +164,7 @@ Ascendo uses the same list of files for every call to a program. If the argument
 > [!WARNING] Reads That Ascendo Can Miss
 > Ascendo can miss a command name assembled at run time or code that starts from a field it does not recognize. If you suspect a missed read, [refresh the affected plugin runs](/docs/cache-reuse/#refresh-and-clean).
 
-On [Codex](/docs/codex/), Ascendo cannot run plugin hooks. Codex does not add `bin/` to `PATH`. Files in `hooks/` still count as always loaded. A program named by its full path still counts as a script.
+On [Codex](/docs/codex/), Ascendo cannot run plugin hooks. Codex does not add `bin/` to `PATH`. Files in `hooks/` still count as always loaded. Ascendo still tracks a script when its full path appears in a prompt, tool call, or tool output.
 
 ## Project Files
 

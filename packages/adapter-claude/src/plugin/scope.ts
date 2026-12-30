@@ -54,7 +54,7 @@ export class PluginDirectoryError extends PluginSourceError {
 	constructor(plugin: string, directory: string) {
 		super(
 			plugin,
-			`is in the directory \`${directory}\`. Without \`${MANIFEST}\`, Claude Code names a plugin by its directory.`,
+			`is in the directory \`${directory}\`. Without \`${MANIFEST}\`, Claude Code uses the directory name as the plugin name.`,
 		);
 		this.directory = directory;
 	}
@@ -86,21 +86,21 @@ export class PluginFileError extends PluginSourceError {
 function problemOf(problem: Problem) {
 	switch (problem) {
 		case 'case':
-			return 'is spelled in another letter case than Claude Code reads';
+			return 'uses different capitalization than Claude Code expects';
 		case 'extension':
 			return `has an extension other than \`${MARKDOWN}\``;
 		case 'duplicate':
-			return `holds two spellings of \`${SKILL_FILE}\``;
+			return `contains two variants of \`${SKILL_FILE}\``;
 		case 'inexact':
-			return `is no exact \`${SKILL_FILE}\``;
+			return `does not exactly match \`${SKILL_FILE}\``;
 		case 'preload':
-			return 'preloads a name that resolves to no single skill that the model can invoke';
+			return 'specifies a preload that does not match exactly one skill the model can invoke';
 		case 'limit':
 			return `preloads more than ${PRELOAD_LIMIT} distinct names`;
 		case 'agent':
-			return 'sets an `agent` that names no single agent of the plugin';
+			return 'sets `agent` to a value that does not match exactly one agent in this plugin';
 		case 'name':
-			return 'carries a name that another file of the plugin carries for the same tool';
+			return 'uses the same name as another file in this plugin for the same tool';
 	}
 }
 

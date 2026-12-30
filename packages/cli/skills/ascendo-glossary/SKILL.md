@@ -66,8 +66,8 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its new Attempts with the current Pin of each Agent Runtime.
 - **Reuse**: Ascendo keeps stored Sessions until something that they used changes. Ascendo tracks each plugin file on its own. An edit of one reruns the Plugin Condition of each Case that ever used it or declares it in `triggers`.
 - **Always-Loaded Files**: the files and front matter of a plugin that count as read in every Run that loads it. An edit of one reruns every Case that loads the plugin. These include skill descriptions and manifests. See the reference for each Agent Runtime.
-- **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
-- **Disclosed Run**: a Run that Ascendo reuses on the assumption that `dangerouslyDeclaredReads` lists every file a program can read. Each **Disclosure** names a plugin. For a program named in a prompt, tool call, or tool output, it also gives the program and the text that named it.
+- **Pessimized Run**: a Run where Ascendo could not tell which plugin files the agent may have used. Changing any file in that plugin prevents reuse.
+- **Disclosed Run**: a Run that Ascendo reuses on the assumption that `dangerouslyDeclaredReads` lists every file a program can read. Each **Disclosure** identifies the plugin. If a prompt, tool call, or output references a program, the Disclosure includes the program and the relevant text.
 
 ## Suite Files
 

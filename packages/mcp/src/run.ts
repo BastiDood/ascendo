@@ -28,7 +28,7 @@ const RunInput = z
 			.enum(['all', 'baseline', 'plugin'] satisfies RefreshScopes)
 			.exactOptional()
 			.describe(
-				'Replace stored evidence for the named Condition or both with `all`. Omit to reuse unchanged evidence.',
+				'Replace stored evidence for the selected Condition. Use `all` for both Conditions. Omit to reuse unchanged evidence.',
 			),
 	})
 	.describe(
