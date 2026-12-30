@@ -57,17 +57,17 @@ Each Vote starts in an independent Session. Votes share read-only Evidence and a
 
 If any Vote exhausts its retries without a valid result, the Judge supplies no score. A partial tally would change the voting rule. The Invocation remembers that outcome even when several Cases need the same grade. The Store keeps completed scores of other Graders. A later Invocation can reuse the reply but must collect all Votes of the incomplete Judge.
 
-The working directory is the shared read-only Evidence root. This lets concurrent Votes read one copy of the Workspace without exposing each other's analysis. Each Harness sets `TEMP` to the private directory of the Vote. Using a private working directory instead would require a separate view of the Evidence for each Vote or a path outside the working directory.
+The working directory is the shared read-only Evidence root. This lets concurrent Votes read one copy of the Workspace without exposing each other's analysis. Each Harness sets `TEMP` to the private directory of the Vote. The Judge can save a script there and run it by its full path without changing the directory that file searches start in. Using a private working directory instead would require a separate view of the Evidence for each Vote or a path outside the working directory.
 
-The Runner supplies identical instructions across Votes. They show the tree relative to `.` and describe optional files and database Tools even when absent. Only the rubric travels in the user message. The Harness can still limit prefix reuse through its own context and Tool definitions.
+The Runner supplies identical instructions across Votes. They name the files at the Evidence root and describe optional files and database Tools even when absent. A file tool can require an absolute path even when a search returns a relative one. The Judge resolves names against the full primary working directory supplied by the Harness. Neither `HOME` nor `TEMP` identifies the Evidence root. Only the rubric travels in the user message. The Harness can still limit prefix reuse through its own context and Tool definitions.
 
 The Case can assume a date or time zone that differs from the one at execution. A Judge interprets relative dates using the scenario established by the rubric or the original task. A later Vote on the same Evidence must not change the meaning of "today".
 
-The shared instructions explain how to establish causal order. A Judge needs those rules even if it reads only the index and selected Transcript steps. The full schemas for both files stay in `./+transcript.md` so reading the index never requires loading the schemas.
+The shared instructions explain how to establish causal order. A Judge needs those rules even if it reads only the index and selected Transcript steps. The full schemas for both files stay in `+transcript.md` so reading the index never requires loading the schemas.
 
-A failed read can mean a miscopied path. The Judge must discover paths below this root and retry the exact match before inferring absence. Discovery does not expand the rubric or authorize reads outside the root.
+A failed read can mean a miscopied path. A denied shell command can leave a file readable through another tool. The Judge must check the root against the index and Transcript, retry discovered paths, and try permitted alternatives within the same Vote before declaring a required check impossible. An access failure cannot establish that a file is missing. Recovery does not expand the rubric or authorize reads outside the root.
 
-`./+index.json` holds the Session index. `session`, `agents`, and `gaps` establish context and parentage. When known, `main` identifies the main agent by `agentId` in `./+transcript.jsonl`. The optional `./+blobs/` holds files named by the Transcript. The staged final Workspace sits in `./+workspace/` even when empty.
+`+index.json` holds the Session index. `session`, `agents`, and `gaps` establish context and parentage. When known, `main` identifies the main agent by `agentId` in `+transcript.jsonl`. The optional `+blobs/` holds files named by the Transcript. The staged final Workspace sits in `+workspace/` even when empty.
 
 Only connected databases with nonblank generated or authored definitions qualify for inspection. Comments can explain encoded values. No database path reaches a Vote. Without eligible databases the Harness omits the Evidence server.
 

@@ -5,12 +5,12 @@ import { StoredAgent, StoredStep } from '#evidence/index.ts';
 import { REFERENCE } from './index.ts';
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
 
-test('each schema follows the path of the file it describes', () => {
+test('each schema follows the name of the file it describes', () => {
 	expect.assertions(4);
 	const [, index, step] = REFERENCE.split('\n## ');
-	expect(index).toContain('`./+index.json`');
+	expect(index).toContain('`+index.json`');
 	expect(index).toContain(SESSION_SCHEMA);
-	expect(step).toContain('`./+transcript.jsonl`');
+	expect(step).toContain('`+transcript.jsonl`');
 	expect(step).toContain(STEP_SCHEMA);
 });
 
