@@ -1,4 +1,4 @@
-import type { CallRecord, Database, EvidenceGap, GradeContext } from '@ascendo/core';
+import type { CallRecord, CallResult, Database, EvidenceGap, GradeContext } from '@ascendo/core';
 import type { SessionRecord, Thread } from '@ascendo/core/harness';
 import {
 	agent,
@@ -7,9 +7,11 @@ import {
 	inOrder,
 	inReturnOrder,
 	read,
+	reply,
 	skill,
 	tool,
 } from '@ascendo/core/presets';
+import { textContent } from '@ascendo/core/presets/marked';
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
@@ -35,6 +37,22 @@ const WRITE_TOOL = tool('Write');
 const { requested: READ } = READ_TOOL.withInput({ path: 'provider.md' });
 const QUERY = tool({ server: 'data', name: 'query' });
 const WITHIN = { agent: 'extract' };
+
+test('markdown checks distinguish missing replies from replies with no text', async () => {
+	expect.assertions(6);
+	const text = reply.transform(textContent);
+	const empty = text.equals('');
+	const missing = context([]);
+	const present = context([said('main', '---', 1)]);
+	expect(empty.sources).toStrictEqual([{ kind: 'trace' }]);
+	expect(text.exists.evaluate(missing)).toMatchObject({ value: false });
+	expect(text.exists.evaluate(present)).toMatchObject({ value: true });
+	await expect(empty.evaluate(missing)).resolves.toMatchObject({ value: null });
+	await expect(empty.evaluate(present)).resolves.toMatchObject({ value: true });
+	await expect(
+		text.equals('Hello World').evaluate(context([said('main', '**Hello** World', 1)])),
+	).resolves.toMatchObject({ value: true });
+});
 
 test('a Standard Schema must match one request in full', async () => {
 	expect.assertions(2);
@@ -366,6 +384,16 @@ function said(threadId: string, text: string, second: number) {
 	} satisfies SessionRecord;
 }
 
+function ended(childId: string, second: number) {
+	return {
+		kind: 'thread',
+		threadId: childId,
+		childId,
+		phase: 'failed',
+		timestamp: at(second),
+	} satisfies SessionRecord;
+}
+
 describe('executions', () => {
 	test('orders the operations of one script by their own times', async () => {
 		expect.assertions(2);
@@ -597,6 +625,29 @@ describe('fake Servers', () => {
 	const { received: first } = tool({ server: 'a', name: 'search' });
 	const { received: second } = tool({ server: 'b', name: 'search' });
 
+	test('counts Markdown matches on individual text results', async () => {
+		expect.assertions(1);
+		const results = [
+			{ type: 'text', text: '**Hello** World' },
+			{ type: 'error', text: 'Hello World' },
+			{ type: 'text', text: 'Hello' },
+			{ type: 'text', text: 'World' },
+		] as const;
+		const search = results.map((result, index) => ({
+			attempt: 1,
+			dispatchedAt: at(index * 2),
+			returnedAt: at(index * 2 + 1),
+			input: {},
+			result,
+			dispatch: index + 1,
+			returned: index + 1,
+		}));
+		const greeting = first.withResult(isGreeting);
+		await expect(
+			greeting.times(1).evaluate(context([], { calls: { a: { search } } })),
+		).resolves.toMatchObject({ value: true });
+	});
+
 	test('orders parallel agents by the acceptance at the servers', async () => {
 		expect.assertions(2);
 
@@ -651,6 +702,10 @@ describe('fake Servers', () => {
 	});
 });
 
+function isGreeting(result: CallResult<unknown>) {
+	return result.type === 'text' && textContent(result.text) === 'Hello World';
+}
+
 function context(
 	records: Iterable<SessionRecord>,
 	{ threads = THREADS, skills = [], gaps = [], calls = {}, runtime = 'claude' }: Session = {},
@@ -676,16 +731,6 @@ function context(
 		},
 		db: new Map<string, Database>(),
 	} satisfies GradeContext;
-}
-
-function ended(childId: string, second: number) {
-	return {
-		kind: 'thread',
-		threadId: childId,
-		childId,
-		phase: 'failed',
-		timestamp: at(second),
-	} satisfies SessionRecord;
 }
 
 function asked(threadId: string, toolUseId: string, second: number) {

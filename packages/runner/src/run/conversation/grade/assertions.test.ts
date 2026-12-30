@@ -20,7 +20,9 @@ import {
 	trace,
 	unavailable,
 	type Assertion,
+	type ParsedSelection,
 } from '@ascendo/core/presets';
+import { textContent } from '@ascendo/core/presets/marked';
 import { expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
@@ -59,6 +61,10 @@ test('only complete checks can grade a Case', () => {
 	expect.assertions(0);
 	expectTypeOf<GradeContext['db']>().toEqualTypeOf<ReadonlyMap<string, never>>();
 	expectTypeOf(file('a')).not.toExtend<Grader['check']>();
+	const parsed = reply.parse(z.string().transform(({ length }) => length));
+	expectTypeOf(parsed).not.toExtend<Grader['check']>();
+	expectTypeOf(parsed.satisfies()).toExtend<Assertion>();
+	expectTypeOf(parsed).toEqualTypeOf<ParsedSelection<number>>();
 	expectTypeOf(files.changed).not.toExtend<Assertion>();
 	expectTypeOf(HALF).toExtend<Grader['check']>();
 	expectTypeOf(threshold(HALF, 0.5)).toExtend<Grader['check']>();
@@ -203,6 +209,66 @@ test('a missing reply cannot prove omission', async () => {
 	).resolves.toMatchObject({ value: false });
 });
 
+test('validation and concurrent checks share the typed schema output per Run', async () => {
+	expect.assertions(5);
+	let parses = 0;
+	const size = z.string().transform(({ length }) => ({ size: length }));
+	const schema = {
+		'~standard': {
+			version: 1,
+			vendor: 'test',
+			async validate(input: unknown) {
+				++parses;
+				return await size['~standard'].validate(input);
+			},
+		},
+	} as const;
+	const parsed = reply.parse(schema);
+	const valid = parsed.satisfies();
+	const short = parsed.satisfies(value => {
+		expectTypeOf(value).toEqualTypeOf<{ size: number }>();
+		return value.size < 5;
+	});
+	const ctx = { ...CONTEXT, trace: { ...CONTEXT.trace, reply: 'abc' } };
+	expect(parses).toBe(0);
+	await expect(Promise.all([valid.evaluate(ctx), short.evaluate(ctx)])).resolves.toMatchObject([
+		{ value: true },
+		{ value: true },
+	]);
+	expect(parses).toBe(1);
+	const next = { ...CONTEXT, trace: { ...CONTEXT.trace, reply: 'abcdef' } };
+	await expect(short.evaluate(next)).resolves.toMatchObject({ value: false });
+	expect(parses).toBe(2);
+});
+
+test('a rejected schema fails validation without proving a negative about the output', async () => {
+	expect.assertions(4);
+	const schema = z
+		.string()
+		.transform(name => ({ name }))
+		.pipe(z.object({ name: z.string().min(1, 'Missing name.') }));
+	const parsed = reply.parse(schema);
+	const empty = { ...CONTEXT, trace: { ...CONTEXT.trace, reply: '' } };
+	const reason = 'The final reply.name: Missing name.';
+	await expect(parsed.satisfies().evaluate(empty)).resolves.toStrictEqual(fail(reason));
+	await expect(
+		not(parsed.satisfies(({ name }) => name === 'draft')).evaluate(empty),
+	).resolves.toStrictEqual(unavailable(reason));
+	await expect(parsed.satisfies().evaluate(CONTEXT)).resolves.toMatchObject({ value: null });
+	await expect(
+		file('absent').end.parse(schema).satisfies().evaluate(CONTEXT),
+	).resolves.toMatchObject({ value: null });
+});
+
+test('a schema can return `undefined` as a successful output', async () => {
+	expect.assertions(1);
+	const parsed = reply.parse(z.string().transform(text => text.at(0)));
+	const ctx = { ...CONTEXT, trace: { ...CONTEXT.trace, reply: '' } };
+	await expect(
+		parsed.satisfies(value => typeof value === 'undefined').evaluate(ctx),
+	).resolves.toMatchObject({ value: true });
+});
+
 test('an empty initial Workspace and start cannot supply file contents', async () => {
 	expect.assertions(2);
 	const { initial, start } = file('plan.md');
@@ -212,6 +278,33 @@ test('an empty initial Workspace and start cannot supply file contents', async (
 	await expect(
 		or(not(initial.equals('')), not(start.contains('x'))).evaluate(CONTEXT),
 	).resolves.toMatchObject({ value: null });
+});
+
+test('transformed Workspace checks share text within a Run and preserve invalid text', async () => {
+	expect.assertions(5);
+	using fs = create();
+	const root = fs.mount();
+	await writeFile(join(root, 'plan.md'), '# **First** step');
+	await writeFile(join(root, 'invalid'), Buffer.from([255]));
+	const ctx = { ...CONTEXT, workspace: workspaceOf(await WorkspacePlan.read(root)) };
+	let reads = 0;
+	const { end } = file('plan.md');
+	const text = end.transform(extract);
+	await expect(
+		and(text.exists, end.equals('# **First** step')).evaluate(ctx),
+	).resolves.toMatchObject({ value: true });
+	expect(reads).toBe(0);
+	await expect(
+		and(text.equals('First step'), end.transform(extract).contains('First')).evaluate(ctx),
+	).resolves.toMatchObject({ value: true });
+	await expect(
+		not(file('invalid').end.transform(extract).equals('')).evaluate(ctx),
+	).resolves.toMatchObject({ value: null });
+	function extract(source: string) {
+		++reads;
+		return textContent(source);
+	}
+	expect(reads).toBe(1);
 });
 
 test('workspace views respect exact names, file types, and containment', async () => {
