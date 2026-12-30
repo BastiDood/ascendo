@@ -28,6 +28,7 @@ export { trace };
 export { inDispatchOrder, inOrder, inReturnOrder, callsTo, read, tool } from './tools/index.ts';
 export { file, FILES as files, workspacePath } from './workspace.ts';
 export type { TextSelection };
+export type { ParsedSelection } from './text.ts';
 
 const REPLY = new TextSelection(
 	'The final reply',

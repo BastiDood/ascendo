@@ -206,17 +206,18 @@ async function validateField(issues: Issues, path: Path, value: unknown, standar
 	// Reserve a position before awaiting so validation speed cannot reorder diagnostics.
 	const slot: string[] = [];
 	issues.push(slot);
-	await matchSchema(path, value, standard, slot);
+	const result = await standard.validate(value);
+	if (typeof result.issues !== 'undefined') {
+		for (const message of schemaIssues(path, result.issues)) slot.push(message);
+	}
 }
 
-async function matchSchema(path: Path, value: unknown, standard: Validator, slot: string[]) {
-	const result = await standard.validate(value);
-	if (typeof result.issues === 'undefined') return;
-	for (const { message, path: inner = [] } of result.issues) {
+export function* schemaIssues(path: Path, issues: readonly StandardSchemaV1.Issue[]) {
+	for (const { message, path: inner = [] } of issues) {
 		const keys = inner
 			.values()
 			.map(segment => (typeof segment === 'object' ? segment.key : segment));
-		slot.push(issue([...path, ...keys], message));
+		yield issue([...path, ...keys], message);
 	}
 }
 
