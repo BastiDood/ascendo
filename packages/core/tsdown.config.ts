@@ -6,6 +6,7 @@ export default defineConfig({
 		database: 'src/database.ts',
 		harness: 'src/harness/index.ts',
 		presets: 'src/presets/index.ts',
+		'presets/marked': 'src/presets/marked.ts',
 	},
 	failOnWarn: true,
 	suppressWarnings: 'tsrs support is experimental',

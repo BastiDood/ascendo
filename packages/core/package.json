@@ -19,6 +19,7 @@
 		"./database": "./src/database.ts",
 		"./harness": "./src/harness/index.ts",
 		"./presets": "./src/presets/index.ts",
+		"./presets/marked": "./src/presets/marked.ts",
 		"./package.json": "./package.json"
 	},
 	"files": [
@@ -31,6 +32,7 @@
 			"./database": "./dist/database.mjs",
 			"./harness": "./dist/harness.mjs",
 			"./presets": "./dist/presets.mjs",
+			"./presets/marked": "./dist/presets/marked.mjs",
 			"./package.json": "./package.json"
 		}
 	},
@@ -44,9 +46,18 @@
 		"type-fest": "catalog:",
 		"zod": "catalog:"
 	},
+	"peerDependencies": {
+		"marked": "^18.4.5"
+	},
+	"peerDependenciesMeta": {
+		"marked": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
+		"marked": "^18.4.5",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:"
 	},
