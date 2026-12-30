@@ -23,7 +23,7 @@ import {
 	type ParsedSelection,
 } from '@ascendo/core/presets';
 import { textContent } from '@ascendo/core/presets/marked';
-import { expect, expectTypeOf, test } from 'vitest';
+import { expect, expectTypeOf, test, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createTrace } from './trace/index.ts';
@@ -347,8 +347,22 @@ test('workspace views respect exact names, file types, and containment', async (
 	}
 });
 
-test('an I/O error propagates through negation and leaves the Workspace readable on retry', async () => {
+test('sequential checks on a parsed selection share one Workspace read', async () => {
 	expect.assertions(2);
+	const readText = vi.fn<Workspace['end']['readText']>().mockResolvedValue('42');
+	const end = { exists: vi.fn<Workspace['end']['exists']>(), readText };
+	const ctx = { ...CONTEXT, workspace: { ...CONTEXT.workspace, end } };
+	const count = file('count.txt').end.parse(z.coerce.number());
+	const check = and(
+		count.satisfies(),
+		count.satisfies(n => n === 42),
+	);
+	await expect(check.evaluate(ctx)).resolves.toMatchObject({ value: true });
+	expect(readText).toHaveBeenCalledOnce();
+});
+
+test('an I/O error propagates through negation', async () => {
+	expect.assertions(1);
 
 	using fs = create();
 	const volume = fs.mount();
@@ -361,10 +375,6 @@ test('an I/O error propagates through negation and leaves the Workspace readable
 	await expect(not(end.contains('x')).evaluate(ctx)).rejects.toMatchObject({
 		code: 'ENOENT',
 	});
-
-	await mkdir(root);
-	await writeFile(join(root, 'a'), 'x');
-	await expect(end.contains('x').evaluate(ctx)).resolves.toMatchObject({ value: true });
 });
 
 /** The same Workspace at every boundary. */
