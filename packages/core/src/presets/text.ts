@@ -5,7 +5,13 @@ import type { GradeContext, Assertion, AssertionResult } from '#contract/grade.t
 import { AscendoError } from '#errors.ts';
 
 import { assertionFrom, pass, fail, unavailable } from './assertion.ts';
-import { match, requireCondition, schemaIssues, type Predicate } from './match.ts';
+import {
+	parsePredicate,
+	predicateMismatch,
+	schemaIssues,
+	validatorOf,
+	type Predicate,
+} from './match.ts';
 
 export type Expectation<T> = StandardSchemaV1 | Predicate<T>;
 
@@ -45,42 +51,38 @@ export class TextSelection {
 	transform(apply: Transform) {
 		this.#transforms ??= new WeakMap<Transform, TextSelection>();
 		return this.#transforms.getOrInsertComputed(apply, () => {
-			const values = new WeakMap<GradeContext, string>();
-			return new TextSelection(this.#label, this.exists, async context => {
-				const cached = values.get(context);
-				if (typeof cached !== 'undefined') return cached;
-
+			const read = share(async context => {
 				const text = await this.#read(context);
-				return typeof text === 'string'
-					? values.getOrInsertComputed(context, () => apply(text))
-					: text;
+				return typeof text === 'string' ? apply(text) : text;
 			});
+			return new TextSelection(this.#label, this.exists, read);
 		});
 	}
 
 	/** Share one Standard Schema result across checks on this selection for a Run. */
 	parse<T>(schema: StandardSchemaV1<unknown, T>): ParsedSelection<T> {
-		const results = new WeakMap<GradeContext, Promise<StandardSchemaV1.Result<T>>>();
-		const check = (expected?: Expectation<T>) => {
-			let postprocess: ((value: T) => Promise<AssertionResult>) | undefined;
-			if (typeof expected !== 'undefined') {
-				requireCondition(expected);
-				postprocess = async value => await satisfies(this.#label, value, expected);
-			}
+		const read = share(async context => {
+			const text = await this.#read(context);
+			if (typeof text !== 'string') return text;
 
-			return this.#check(async (text, context) => {
-				const result = await results.getOrInsertComputed(
-					context,
-					async () => await schema['~standard'].validate(text),
-				);
-				if (typeof result.issues !== 'undefined') {
-					const reason = schemaIssues([this.#label], result.issues).toArray().join('\n');
-					return typeof postprocess === 'undefined' ? fail(reason) : unavailable(reason);
+			const result = await schema['~standard'].validate(text);
+			return typeof result.issues === 'undefined'
+				? result
+				: schemaIssues([this.#label], result.issues).toArray().join('\n');
+		});
+		const check = (expected?: Expectation<T>) => {
+			let postprocess: ((value: T) => Promisable<AssertionResult>) | undefined;
+			if (typeof expected !== 'undefined') postprocess = condition(this.#label, expected);
+			return assertionFrom(async context => {
+				const result = await read(context);
+				if (typeof result === 'undefined' || result === null) return this.#missing(result);
+				if (typeof result === 'string') {
+					return typeof postprocess === 'undefined' ? fail(result) : unavailable(result);
 				}
 
 				const checked = await postprocess?.(result.value);
 				return checked ?? pass(`${this.#label} matched.`);
-			});
+			}, this.exists.sources);
 		};
 		return { satisfies: check };
 	}
@@ -118,22 +120,45 @@ export class TextSelection {
 	}
 
 	satisfies(expected: Expectation<string>) {
-		requireCondition(expected);
-		return this.#check(async text => await satisfies(this.#label, text, expected));
+		return this.#check(condition(this.#label, expected));
 	}
 
-	#check(test: (text: string, context: GradeContext) => Promisable<AssertionResult>) {
+	#check(test: (text: string) => Promisable<AssertionResult>) {
 		return assertionFrom(async context => {
 			const text = await this.#read(context);
-			if (typeof text === 'undefined') return unavailable(`${this.#label} is absent.`);
-			return text === null
-				? unavailable(`${this.#label} is not valid UTF-8 text.`)
-				: await test(text, context);
+			return typeof text === 'string' ? await test(text) : this.#missing(text);
 		}, this.exists.sources);
+	}
+
+	#missing(text: null | undefined) {
+		return text === null
+			? unavailable(`${this.#label} is not valid UTF-8 text.`)
+			: unavailable(`${this.#label} is absent.`);
 	}
 }
 
-export async function satisfies<T>(label: string, value: T, expected: Expectation<T>) {
-	const issues = await match(value, expected, [label]);
-	return issues.length === 0 ? pass(`${label} matched.`) : fail(issues.join('\n'));
+/** Checks on the same selection share one outcome per Run, including a rejection. */
+function share<T>(read: (context: GradeContext) => Promise<T>) {
+	const values = new WeakMap<GradeContext, Promise<T>>();
+	// oxlint-disable-next-line typescript/promise-function-async -- Return the shared promise without wrapping it per check.
+	return (context: GradeContext) => values.getOrInsertComputed(context, read);
+}
+
+export function condition<T>(label: string, expected: Expectation<T>) {
+	const path = [label];
+	const standard = validatorOf(expected);
+	if (typeof standard !== 'undefined') {
+		return async (value: T) => {
+			const result = await standard.validate(value);
+			return typeof result.issues === 'undefined'
+				? pass(`${label} matched.`)
+				: fail(schemaIssues(path, result.issues).toArray().join('\n'));
+		};
+	}
+
+	const test = parsePredicate(expected, 'Use a predicate or Standard Schema for `satisfies`.');
+	return (value: T) => {
+		const reason = predicateMismatch(test, value, path);
+		return typeof reason === 'undefined' ? pass(`${label} matched.`) : fail(reason);
+	};
 }

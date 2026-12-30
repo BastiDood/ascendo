@@ -58,6 +58,11 @@ function textOf(token: MarkedToken): string {
 }
 
 function rowText(row: readonly Tokens.TableCell[]) {
-	const cells = row.map(({ tokens }) => joinText(tokens, ''));
-	return cells.join('\t');
+	let text = '';
+	let separator = '';
+	for (const { tokens } of row) {
+		text += separator + joinText(tokens, '');
+		separator = '\t';
+	}
+	return text;
 }

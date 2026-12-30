@@ -2,14 +2,8 @@ import type { GradeContext, WorkspaceChange } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
 import { and, not, assertionFrom, countResult, pass, fail } from './assertion.ts';
-import {
-	parsePredicate,
-	parseTimes,
-	requireCondition,
-	type Predicate,
-	type Times,
-} from './match.ts';
-import { TextSelection, satisfies, type Expectation } from './text.ts';
+import { parsePredicate, parseTimes, type Predicate, type Times } from './match.ts';
+import { TextSelection, condition, type Expectation } from './text.ts';
 
 class InvalidWorkspacePathError extends AscendoError {
 	override readonly name = 'InvalidWorkspacePathError';
@@ -119,10 +113,9 @@ class Paths {
 	}
 
 	satisfies(expected: Expectation<readonly string[]>) {
-		requireCondition(expected);
+		const check = condition(this.#label, expected);
 		return assertionFrom(
-			async context =>
-				await satisfies(this.#label, this.#selected(context).toArray(), expected),
+			async context => await check(this.#selected(context).toArray()),
 			CHANGES,
 		);
 	}

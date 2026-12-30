@@ -94,12 +94,6 @@ export function boundsOf(times: Times = AT_LEAST_ONCE) {
 	return { min, max } satisfies Bounds;
 }
 
-export function requireCondition(expected: unknown) {
-	if (typeof validatorOf(expected) === 'undefined') {
-		parsePredicate(expected, 'Use a predicate or Standard Schema for `satisfies`.');
-	}
-}
-
 export interface Bounds {
 	readonly min: number;
 	readonly max: number;
@@ -189,12 +183,20 @@ function visit(
 
 function matchScalar(path: Path, value: unknown, expected: unknown, issues: Issues) {
 	if (typeof expected === 'function') {
-		if (!parsePredicate(expected)(value)) {
-			issues.push(issue(path, `${show(value)} fails the predicate`));
-		}
+		const mismatch = predicateMismatch(parsePredicate(expected), value, path);
+		if (typeof mismatch !== 'undefined') issues.push(mismatch);
 	} else if (!Object.is(value, expected)) {
 		issues.push(issue(path, `expected ${show(expected)}, got ${show(value)}`));
 	}
+}
+
+export function predicateMismatch(test: Predicate<unknown>, value: unknown, path: Path) {
+	try {
+		if (test(value)) return;
+	} catch (error) {
+		throw Error.isError(error) ? error : new InvalidExpectationError(path, error);
+	}
+	return issue(path, `${show(value)} fails the predicate`);
 }
 
 async function finishFields(pending: Promise<void>[]) {
@@ -221,7 +223,7 @@ export function* schemaIssues(path: Path, issues: readonly StandardSchemaV1.Issu
 	}
 }
 
-function validatorOf(value: unknown) {
+export function validatorOf(value: unknown) {
 	if (typeof value !== 'function') {
 		if (typeof value !== 'object') return;
 		if (value === null) return;
