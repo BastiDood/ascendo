@@ -1,6 +1,7 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
+	loader: { '.md': 'text' },
 	entry: {
 		'run/inlined': 'src/run/inlined.ts',
 		'run/isolated': 'src/run/isolated.ts',

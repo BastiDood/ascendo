@@ -27,7 +27,7 @@ export {
 	type Scored,
 	type SessionGrades,
 } from './outcomes.ts';
-export { renderSession } from './reference/index.ts';
+export { REFERENCE } from './reference/index.ts';
 export { scrubScore } from './score.ts';
 export type { CodeDigests, JudgeDigests, PlannedCheck, PlannedScore };
 export type { Score } from './score.ts';

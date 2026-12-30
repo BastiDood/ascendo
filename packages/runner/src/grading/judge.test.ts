@@ -2,7 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import type { Judge } from '#suite/discover/index.ts';
 
-import { judgeDigests, tally } from './judge.ts';
+import { judgeDigests, SYSTEM_PROMPT, tally } from './judge.ts';
+
+test('the shared instructions explain how to order steps within and across agents', () => {
+	expect.assertions(3);
+	expect(SYSTEM_PROMPT).toContain('A.order.end < B.order.start');
+	expect(SYSTEM_PROMPT).toContain('order < B.order.start');
+	expect(SYSTEM_PROMPT).toContain('agents[A.agentId] >= A.order.end');
+});
 
 describe('judge votes', () => {
 	test('uses the sole Vote as the score', () => {
@@ -66,6 +73,7 @@ describe('judge settings resolution', () => {
 		const { ballot, digest } = claude.get(judge);
 		const { ballot: other, digest: otherDigest } = codex.get(judge);
 		expect(ballot).toMatchObject({
+			prompt: '<grading_criteria>\n\nIs it ripe?\n\n</grading_criteria>',
 			settings: { effort: 'high' },
 			votes: 3,
 		});

@@ -7,6 +7,7 @@ export default defineConfig({
 		isolate: false,
 		passWithNoTests: true,
 		pool: 'threads',
-		execArgv: ['--experimental-vfs'],
+		experimental: { viteModuleRunner: false },
+		execArgv: ['--experimental-vfs', '--experimental-import-text'],
 	},
 });

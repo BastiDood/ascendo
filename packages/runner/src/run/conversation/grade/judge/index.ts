@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { basename, join, relative } from 'node:path';
+import { basename, join } from 'node:path';
 
-import { toPosix } from '@ascendo/adapter/paths';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { AdapterSettings } from '@ascendo/core';
@@ -10,9 +9,9 @@ import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { filesOf, type EvidenceFiles, readManifest, transcriptLines } from '#evidence/index.ts';
-import { copyTree, ifExists } from '#files/index.ts';
+import { copyTree, ifExists, writeJson } from '#files/index.ts';
 import {
-	renderSession,
+	REFERENCE,
 	SYSTEM_PROMPT,
 	type Ballot,
 	type Judged,
@@ -91,7 +90,7 @@ export async function prepareJudge(
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
 	});
-	return { cast, cwd, temp };
+	return { cast, temp };
 }
 
 async function stageEvidence(
@@ -104,10 +103,11 @@ async function stageEvidence(
 		{ start: conversation.start, earlier },
 		evidence,
 	);
-	const index = await readManifest(manifest, restore);
+	const { servers: _, ...index } = await readManifest(manifest, restore);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
-		writeFile(join(cwd, '+evidence.md'), renderSession(index)),
+		writeJson(join(cwd, '+index.json'), index),
+		writeFile(join(cwd, '+transcript.md'), REFERENCE),
 		writeFile(join(cwd, '+transcript.jsonl'), transcriptLines(transcript, restore)),
 		// Most sessions return no inline file.
 		ifExists(async () => {
@@ -142,7 +142,7 @@ export async function judge(context: JudgeContext, ballot: Ballot) {
 
 async function castInSlot(
 	context: JudgeContext,
-	{ id, rubric, settings, logs }: Ballot,
+	{ id, prompt, settings, logs }: Ballot,
 	{ vote, remaining, retry }: VoteRequest,
 ) {
 	return await context.slot(
@@ -153,7 +153,7 @@ async function castInSlot(
 				signal: context.signal,
 				vote: { judge: id, vote },
 				retry,
-				rubric,
+				prompt,
 				settings,
 				prepared: await context.prepare(),
 				raw: join(logs, `${vote}.retry-${retry}.jsonl`),
@@ -164,19 +164,18 @@ async function castInSlot(
 async function castVote({
 	vote,
 	retry,
-	rubric,
+	prompt,
 	settings,
-	prepared: { cast, cwd, temp: parent },
+	prepared: { cast, temp: parent },
 	raw,
 	judges: { sessions, meter },
 	signal,
 }: BallotOptions) {
 	await using temp = await TemporaryDirectory.forVote(parent);
-	const scratch = toPosix(relative(cwd, temp.path));
 	let reported: JudgeOutcome;
 	try {
 		reported = await cast({
-			prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>\nPrivate temporary directory (already created): \`${scratch}/\``,
+			prompt,
 			settings,
 			temp: temp.path,
 			raw,
@@ -209,7 +208,7 @@ async function castVote({
 interface BallotOptions extends Pick<JudgeContext, 'judges' | 'signal'> {
 	readonly vote: Vote;
 	readonly retry: number;
-	readonly rubric: string;
+	readonly prompt: string;
 	readonly settings: AdapterSettings;
 	readonly prepared: PreparedJudge;
 	readonly raw: string;

@@ -60,7 +60,11 @@ async function castVote(
 			tools: TOOLS,
 			allowedTools,
 			mcpServers,
-			systemPrompt: instructions,
+			systemPrompt: {
+				type: 'preset',
+				preset: 'claude_code',
+				append: instructions,
+			},
 			// The CLI validates the schema with a draft 7 validator.
 			outputFormat: {
 				type: 'json_schema',

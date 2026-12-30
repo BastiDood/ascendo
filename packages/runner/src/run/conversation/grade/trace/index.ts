@@ -1,14 +1,11 @@
 import type { Agent, AgentInfo, EvidenceGap, SessionInfo, Step, Trace } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
-export interface SessionIndex {
+export interface TraceInput {
 	readonly session: SessionInfo;
 	readonly main?: string | undefined;
 	readonly agents: readonly AgentInfo[];
 	readonly gaps: readonly EvidenceGap[];
-}
-
-export interface TraceInput extends SessionIndex {
 	readonly transcript: readonly Step[];
 }
 

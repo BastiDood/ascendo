@@ -12,7 +12,6 @@ import { SessionDescription } from '#session/index.ts';
 import { StoredAgent, StoredGap, StoredStep } from './schema.ts';
 
 export { filesOf, type EvidenceFiles } from './files.ts';
-export { AGENT_ORDER, STEP_ORDER } from './schema.ts';
 export { StoredAgent, StoredGap, StoredStep };
 
 export type SessionManifest = z.infer<typeof Manifest>;

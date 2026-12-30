@@ -41,9 +41,6 @@ const Output = z.discriminatedUnion('type', [
 	Opaque,
 ]) satisfies z.ZodType<OutputPart>;
 
-export const STEP_ORDER =
-	'Step A came before step B of the same agent only if `A.order.end < B.order.start`. The agent then had the result of A when it started B. Otherwise, the two are unordered, such as two parallel calls. Never compare the numbers or the times of two different agents. Use `horizons` of the agent of B instead.';
-
 const Order = z
 	.strictObject({
 		start: z
@@ -60,7 +57,7 @@ const Order = z
 				'When the agent had the result. When the operation ended for a tool step without `requested`. Absent when the agent never got the final result.',
 			),
 	})
-	.describe(STEP_ORDER);
+	.describe('Step numbers local to this agent.');
 
 const Time = z
 	.string()
@@ -311,41 +308,38 @@ const StoredPeriod = z
 		'A time in which the agent worked. An agent can go on later. Two agents worked in parallel where their periods overlap.',
 	) satisfies z.ZodType<Period>;
 
-export const AGENT_ORDER =
-	'One agent. Step A of another agent came before step B of this agent only if the last entry of `horizons` with `order < B.order.start` has `agents[A.agentId] >= A.order.end`. This knowledge passes on when an agent starts another one, when a parent learns of the end of a subagent, and with each message. In every other case the two are unordered, whatever their numbers or times say. Never claim an order then.';
-
-export const StoredAgent = z
-	.strictObject({
-		id: z.string().describe('`agentId` of its steps.'),
-		name: z.string().exactOptional().describe('The kind of agent.'),
-		parentId: z.string().exactOptional(),
-		startedBy: z
-			.string()
-			.exactOptional()
-			.describe('`id` of the tool step of the parent that started the agent.'),
-		path: z.string().exactOptional(),
-		forkedFrom: z.string().exactOptional(),
-		effort: z.string().exactOptional(),
-		task: z.string().exactOptional(),
-		status: Status.exactOptional().describe('How its last period ended.'),
-		periods: z.array(StoredPeriod).exactOptional(),
-		model: z.string().exactOptional().describe('The model that it started with.'),
-		usage: z.record(z.string(), Tokens).exactOptional(),
-		reasoningTokens: z.number().exactOptional(),
-		replies: z.array(StoredReply).exactOptional(),
-		skills: z
-			.array(z.strictObject({ plugin: z.string().exactOptional(), name: z.string() }))
-			.describe('Each run of a skill.'),
-		horizons: z
-			.array(
-				z.strictObject({
-					order: z.int().nonnegative(),
-					agents: z.record(z.string(), z.int().positive()),
-				}),
-			)
-			.describe('What the agent could know of the others from its step `order` on.'),
-	})
-	.describe(AGENT_ORDER) satisfies z.ZodType<AgentInfo>;
+export const StoredAgent = z.strictObject({
+	id: z.string().describe('`agentId` of its steps.'),
+	name: z.string().exactOptional().describe('The kind of agent.'),
+	parentId: z.string().exactOptional(),
+	startedBy: z
+		.string()
+		.exactOptional()
+		.describe('`id` of the tool step of the parent that started the agent.'),
+	path: z.string().exactOptional(),
+	forkedFrom: z.string().exactOptional(),
+	effort: z.string().exactOptional(),
+	task: z.string().exactOptional(),
+	status: Status.exactOptional().describe('How its last period ended.'),
+	periods: z.array(StoredPeriod).exactOptional(),
+	model: z.string().exactOptional().describe('The model that it started with.'),
+	usage: z.record(z.string(), Tokens).exactOptional(),
+	reasoningTokens: z.number().exactOptional(),
+	replies: z.array(StoredReply).exactOptional(),
+	skills: z
+		.array(z.strictObject({ plugin: z.string().exactOptional(), name: z.string() }))
+		.describe('Each run of a skill.'),
+	horizons: z
+		.array(
+			z.strictObject({
+				order: z.int().nonnegative(),
+				agents: z.record(z.string(), z.int().positive()),
+			}),
+		)
+		.describe(
+			'What this agent could know about other agents after a launch, a completion notice, or a message.',
+		),
+}) satisfies z.ZodType<AgentInfo>;
 
 export const StoredGap = z
 	.discriminatedUnion('kind', [
