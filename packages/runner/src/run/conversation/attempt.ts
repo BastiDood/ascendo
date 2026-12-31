@@ -21,7 +21,7 @@ import type { Answers } from './answers.ts';
 import type { ScoreWriter } from './grade/index.ts';
 import type { ConversationGrades } from './grades.ts';
 import { messageAt, subjectAt, type Facts, type KnownReplies } from './known.ts';
-import type { Priorities } from './priority.ts';
+import { prioritiesOf } from './priority.ts';
 import {
 	finishRun,
 	interruptedRun,
@@ -66,7 +66,6 @@ export interface AttemptState {
 	readonly planned: PlannedConversation;
 	readonly known: KnownReplies;
 	readonly grades: ConversationGrades;
-	readonly priorities: Priorities;
 	/** The Resume Data of each reply that another message could follow. */
 	readonly resumes: Answers<ResumeData | undefined, boolean>;
 }
@@ -156,8 +155,7 @@ interface Reached {
 class OpenAttempt {
 	readonly #chains: AttemptChains;
 	readonly #stored: StoredAttempt | undefined;
-	/** The indexes of the messages of the Cases that need a Run. */
-	readonly #wanted: ReadonlySet<number>;
+	readonly #priorityAt;
 	readonly #shared: SharedParts;
 	readonly #reached = new Map<number, Promise<Reached>>();
 	/** The Attempt then finishes even when another one errors. */
@@ -166,7 +164,7 @@ class OpenAttempt {
 	constructor(chains: AttemptChains, { stored, cases }: PendingAttempt, shared: SharedParts) {
 		this.#chains = chains;
 		this.#stored = stored;
-		this.#wanted = new Set(cases.keys());
+		this.#priorityAt = prioritiesOf(shared.planned.messages, shared.scheduling.votes, cases);
 		this.#shared = shared;
 	}
 
@@ -180,7 +178,7 @@ class OpenAttempt {
 
 	/** Only a reply to the message of the Case itself has every Grader to run. */
 	async record(index: number, { standing, replies }: Reached, number: number) {
-		const { records, planned, grades, priorities } = this.#shared;
+		const { records, planned, grades } = this.#shared;
 		const message = messageAt(planned, index);
 		const { path } = message;
 
@@ -193,7 +191,7 @@ class OpenAttempt {
 			graders = blockedGrades(message.case, blocker.id);
 		} else if (replies.length === path.length) {
 			// The other Cases wait for the Blocking Graders. The other Graders of this Case can wait.
-			const downstream = priorities.after(index, this.#wanted);
+			const { after: downstream } = this.#priorityAt(index);
 			if (downstream > 0 && standing === 'completed') {
 				await this.#check(index, replies, downstream);
 			}
@@ -233,7 +231,7 @@ class OpenAttempt {
 	}
 
 	async #answer(index: number): Promise<Reached> {
-		const { planned, priorities } = this.#shared;
+		const { planned } = this.#shared;
 		const { path } = messageAt(planned, index);
 		const before = path.at(-2);
 		if (typeof before === 'undefined') {
@@ -244,7 +242,8 @@ class OpenAttempt {
 		const { standing, replies } = await this.reach(before);
 		if (standing !== 'completed') return { standing, replies };
 
-		const gate = await this.#check(before, replies, priorities.after(before, this.#wanted));
+		const { after } = this.#priorityAt(before);
+		const gate = await this.#check(before, replies, after);
 		if (gate !== 'open') return { standing: gate, replies };
 
 		const next = await this.#replyTo(index, lastOf(replies));
@@ -259,11 +258,11 @@ class OpenAttempt {
 	}
 
 	async #send(index: number, previous: StoredReply | undefined) {
-		const { store, sender, opening, planned, known, resumes, priorities, warmup } =
-			this.#shared;
+		const { store, sender, opening, planned, known, resumes, warmup } = this.#shared;
+		const { send } = this.#priorityAt(index);
 		const next: Writable<NextMessage> = {
 			index,
-			priority: priorities.send(index, this.#wanted),
+			priority: send,
 			starts: !this.#hasStarted,
 		};
 		if (typeof previous !== 'undefined') {

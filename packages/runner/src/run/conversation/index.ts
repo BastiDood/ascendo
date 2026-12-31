@@ -32,7 +32,7 @@ import {
 import { ConversationGrades, type GradingParts } from './grades.ts';
 import { KnownReplies, messageAt, subjectAt, type Facts } from './known.ts';
 import { pendingAttempts } from './pending.ts';
-import { Priorities } from './priority.ts';
+import { prioritiesOf } from './priority.ts';
 import { RunProgress, type ProgressEvents } from './progress.ts';
 import { interruptedRun, type UnnumberedRun } from './record.ts';
 
@@ -222,7 +222,7 @@ export class Conversation {
 		if (typeof this.#opened !== 'undefined') return this.#opened;
 
 		const { planned } = this;
-		const { graders, scheduling } = this.#parts;
+		const { graders } = this.#parts;
 		const scores = await planScores(graders, planned.messages);
 		const grades = new ConversationGrades(planned, scores, this.#parts);
 		const resumes = new Answers((data: ResumeData | undefined) => typeof data !== 'undefined');
@@ -230,7 +230,6 @@ export class Conversation {
 			planned,
 			grades,
 			resumes,
-			priorities: new Priorities(planned.messages, scheduling.votes),
 			known: new KnownReplies({
 				planned,
 				scores,
@@ -243,11 +242,8 @@ export class Conversation {
 	}
 
 	/** It runs a Blocking Grader whose score the Store lacks. */
-	#resolverOf(
-		{ known, grades, resumes, priorities }: OpenedConversation,
-		chains: ConversationChains,
-	) {
-		const { store, sender } = this.#parts;
+	#resolverOf({ known, grades, resumes }: OpenedConversation, chains: ConversationChains) {
+		const { store, sender, scheduling } = this.#parts;
 		const { planned } = this;
 		const selected = new Set(
 			planned.messages
@@ -255,16 +251,18 @@ export class Conversation {
 				.filter(([, { isSelected }]) => isSelected)
 				.map(([index]) => index),
 		);
+		const priorityAt = prioritiesOf(planned.messages, scheduling.votes, selected);
 		return new Resolver(() => known.facts, {
 			async resume(reply) {
 				await resumes.ask(reply.id, async () => await sender.resumeOf(store, reply));
 			},
 			async gate(index, replies) {
 				const { id } = lastOf(replies);
+				const { after } = priorityAt(index);
 				await grades.check(chains, {
 					message: messageAt(planned, index),
 					replies,
-					downstream: priorities.after(index, selected),
+					downstream: after,
 					label: { kind: 'message', session: id },
 				});
 			},
