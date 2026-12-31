@@ -181,7 +181,7 @@ export class ReplyGrader {
 								signal,
 								prepare,
 								slot: async (remaining, vote) =>
-									await this.#slots.run(downstream + remaining, vote),
+									await this.#slots.vote(downstream + remaining, vote),
 							},
 							{ ...ballot, logs: join(logs, digest) },
 						),

@@ -6,7 +6,7 @@ describe(forEachConcurrently, () => {
 	test('calls the work on each item once with at most the given number of calls at once', async () => {
 		expect.assertions(2);
 
-		const gate = Promise.withResolvers<undefined>();
+		const gate: PromiseWithResolvers<void> = Promise.withResolvers();
 		const taken: number[] = [];
 		let running = 0;
 		let most = 0;
@@ -18,7 +18,7 @@ describe(forEachConcurrently, () => {
 			await gate.promise;
 			--running;
 		});
-		gate.resolve(void 0);
+		gate.resolve();
 		await pool;
 
 		expect(most).toBe(2);
