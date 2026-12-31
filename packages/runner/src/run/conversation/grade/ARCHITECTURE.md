@@ -1,6 +1,6 @@
 # Grading
 
-A stored score requires no Evidence read. For a new grade, the declared Evidence determines both what must be available and what can be loaded lazily. Code Graders can share immutable snapshots. Votes can proceed independently. Each group retains its resources until all its readers finish even when a check fails.
+A stored score requires no Evidence read. For a new grade, the declared Evidence determines both what must be available and what can be loaded lazily. Code Graders can share immutable snapshots. Votes can proceed independently. All Judges requested together for one reply share one Evidence root. A Blocking Grader publishes its result as soon as its score is recorded. The group retains its resources until all its readers finish even when a check fails.
 
 ## Requirements
 
@@ -71,7 +71,9 @@ A failed read can mean a miscopied path. A denied shell command can leave a file
 
 Each `+index.json` describes its own `+transcript.jsonl`. The index gives the agents, the main agent when known, and gaps in that Session. Blob paths resolve from the directory of the Transcript. A combined stream loses these boundaries. Two Sessions can reuse an agent ID or a step number. Message order alone cannot establish that the later agent knew an earlier result.
 
-**Temporary copies.** The first Vote that needs a Session restores its paths and validates its Transcript and index. A single group of Judges needs only the copy in its Evidence root. Separate groups can grade overlapping branches or run Blocking Graders before the other Judges. Only their common prefix needs reusable files. The Invocation keeps those files until all groups finish. A stored score can eliminate a planned reader. Blobs need no restoration. The Runner requests copy-on-write for staged copies. An ordinary copy can cost the size of the entire prefix for each graded reply. A hard link could let a write through an unsandboxed shell change the Store or another Judge's Evidence.
+**Temporary copies.** One slot prepares the Evidence at the greatest depth of the Votes that need it. Other slots remain available until those Votes are ready. At equal depth a ready Vote precedes another preparation. This limits how many Evidence roots accumulate before a Judge can read them.
+
+Preparation restores paths and validates the Transcript and index. A single group of Judges needs only the copy in its Evidence root. Separate groups can grade overlapping branches or need the same reply in different Roles. Only their common prefix needs reusable files. The Invocation keeps those files until all groups finish. A stored score can eliminate a planned reader. Blobs need no restoration. The Runner requests copy-on-write for staged copies. An ordinary copy can cost the size of the entire prefix for each graded reply. A hard link could let a write through an unsandboxed shell change the Store or another Judge's Evidence.
 
 Only connected databases with nonblank generated or authored definitions qualify for inspection. Comments can explain encoded values. No database path reaches a Vote. Without eligible databases the Harness omits the Evidence server.
 

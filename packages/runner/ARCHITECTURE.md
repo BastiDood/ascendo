@@ -14,13 +14,19 @@ Each Harness runs every selected Case. A shared Invocation gives them one Suite,
 
 ## Scheduling and Stops
 
-Only ready Sessions compete for `concurrency` slots. A Vote costs a slot just like an agent Session. Code Graders have a separate processor-limited queue so that large Transcripts cannot accumulate without bound or keep Votes waiting. Priority favors the longest remaining dependency path. A Harness can delay other Attempts until the first Session ends or delay other Votes until the first succeeds. This can warm a provider cache. Neither policy enters a key or a Pin.
+Only ready Sessions compete for `concurrency` slots. A Vote costs a slot just like an agent Session. Code Graders have a separate processor-limited queue so that large Transcripts cannot accumulate without bound or keep Votes waiting.
+
+Priority favors the longest remaining dependency path. At equal depth a queued Vote precedes an agent Session on the assumption that a Vote usually frees its slot sooner. The Runner does not measure durations for scheduling. Ties within each kind keep queue order.
+
+Before filling available slots the Runner lets immediate continuations submit ready work. Otherwise a queued Vote could take the slot before a longer path that just became ready. A continuation that still needs I/O reserves no slot. Running Sessions keep their slots.
+
+A Harness can delay other Attempts until the first Session ends or delay other Votes until the first succeeds. This can warm a provider cache. Neither policy enters a key or a Pin.
 
 **Progress across Harnesses.** The Scheduler counts requested Runs as soon as it asks for them. A busy Conversation can accept them later. A Blocked or interrupted Run still supplies an outcome. Replacing an Attempt after a new Observation adds work even when its earlier outcomes disappear from the report.
 
 A stop cancels queued work without occupying slots. Active work keeps its slots through cleanup. The first reason for each Harness survives in `stopped`. An `interrupt` or `error` stops the Invocation. A `rate_limit` stops only the affected Harness and its Votes. A rejected Vote belongs to the Harness whose Runs it grades.
 
-A Code Grader exception or a Judge Session failure stops the Invocation. A missing or malformed Vote can instead leave just the affected Runs unscored. Independent work continues. The Scheduler cannot deepen a Role past a missing result. Omitting it could favor replies that were easier to grade. The affected report cannot establish a Verdict or a Pin.
+A Code Grader exception or a Judge Session failure stops the Invocation before queued Votes can start. The report retains other Grader Errors from the same batch that arrive during cleanup. A missing or malformed Vote can instead leave just the affected Runs unscored. Independent work continues. The Scheduler cannot deepen a Role past a missing result. Omitting it could favor replies that were easier to grade. The affected report cannot establish a Verdict or a Pin.
 
 An Errored Run differs from a stop. Attempts already underway can finish. No further Attempt starts for that Harness. The report keeps the grades and costs but gives no Verdict. A stopped report without an Errored Run can give provisional Verdicts from the Attempts that every Case of the Role finished. Unfinished Runs are `interrupted`. A later Invocation can reuse the completed work.
 
