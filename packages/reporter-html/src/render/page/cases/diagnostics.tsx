@@ -408,14 +408,17 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'text-right text-xs tabular-nums @max-3xl/cases:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
+					'w-full text-right text-xs tabular-nums @max-3xl/cases:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
 				)}
 			>
 				<caption class="sr-only">Grader Requirements</caption>
 				<thead class="border-b">
 					<tr class="h-7 text-muted-foreground *:font-medium">
-						<th scope="col" class="text-left">
+						<th scope="col" class="w-full text-left">
 							Grader
+						</th>
+						<th scope="col" class="pl-4 text-left">
+							Evidence
 						</th>
 						<th scope="col" class="pl-4 text-left">
 							Plugin Requirement
@@ -458,25 +461,24 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 							<Show when={position() === 0}>
 								<th
 									scope="rowgroup"
-									aria-label={id}
 									rowspan={allowances.length}
 									class="text-left font-normal"
 								>
-									<div class="flex items-center gap-2">
-										<div class="evidence flex shrink-0 items-center gap-1 empty:hidden">
-											<Show when={active} keyed>
-												{finding => (
-													<EvidencePills
-														id={target}
-														finding={finding}
-														runs={runs}
-													/>
-												)}
-											</Show>
-										</div>
-										<code class="wrap-anywhere">{id}</code>
-									</div>
+									<code class="wrap-anywhere">{id}</code>
 								</th>
+								<td rowspan={allowances.length} class="pl-4" data-label="Evidence">
+									<Show when={runs.length > 0 && active} keyed>
+										{finding => (
+											<div class="flex items-center gap-1">
+												<EvidencePills
+													id={target}
+													finding={finding}
+													runs={runs}
+												/>
+											</div>
+										)}
+									</Show>
+								</td>
 							</Show>
 							<td
 								class="pl-4 text-left text-muted-foreground"
@@ -579,13 +581,13 @@ export function ComparisonTable({
 			<table
 				class={cn(
 					DETAIL_TABLE,
-					'text-right text-xs tabular-nums @3xl/cases:[&_td]:py-2 @3xl/cases:[&_tr>:not(:first-child)]:pl-4',
+					'w-full text-right text-xs tabular-nums @3xl/cases:[&_td]:py-2 @3xl/cases:[&_tr>:not(:first-child)]:pl-4',
 				)}
 			>
 				<caption class="sr-only">Grader Comparisons</caption>
 				<thead class="border-b">
 					<tr class="h-7 text-muted-foreground *:font-medium">
-						<th scope="col" class="text-left">
+						<th scope="col" class="w-full text-left">
 							Grader
 						</th>
 						<th scope="col" class="text-left">
