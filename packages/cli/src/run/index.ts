@@ -33,18 +33,17 @@ export async function run(
 				case 'conflict':
 					stderr.write(`${pinConflictText(event.conflict)}\n\n`);
 					break;
-				case 'planned':
-					// The next finished run announces every change of the total at once.
-					break;
-				case 'finished': {
-					const { run, progress } = event;
-					const notice = totalNotice(previousTotal, progress.total);
-					previousTotal = progress.total;
-
+				case 'planned': {
+					const { total } = event.progress;
+					const notice = totalNotice(previousTotal, total);
+					previousTotal = total;
 					if (typeof notice !== 'undefined') {
 						stderr.write(`${paintError('yellow', notice)}\n`);
 					}
-
+					break;
+				}
+				case 'finished': {
+					const { run, progress } = event;
 					stdout.write(`${progressLine(run, progress, paint)}\n`);
 				}
 			}

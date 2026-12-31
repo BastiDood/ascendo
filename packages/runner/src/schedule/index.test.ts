@@ -120,8 +120,10 @@ describe(schedule, () => {
 	});
 
 	test('a deferred Canary Baseline at the limit is interrupted instead of skipped', async () => {
-		expect.assertions(4);
-		const { runs, deferred, verdicts } = await stopShared('baseline', 2, 3);
+		expect.assertions(5);
+		const { runs, deferred, verdicts, plannedBeforeStop } = await stopShared('baseline', 2, 3);
+		// Both Canaries need three Baselines before the busy Conversation can accept its own.
+		expect(plannedBeforeStop).toStrictEqual([18, 6]);
 		expect(deferred).toStrictEqual(
 			[1, 2, 3].map(attempt => ({
 				case: '0',
@@ -146,6 +148,7 @@ async function stopShared(condition: Condition, count: number, maxRuns: number) 
 	const busy = Promise.withResolvers<null>();
 	const release = Promise.withResolvers<null>();
 	const deferred: InterruptedRun[] = [];
+	const planned: number[] = [];
 	const cases = [
 		target('root'),
 		target('other'),
@@ -197,16 +200,25 @@ async function stopShared(condition: Condition, count: number, maxRuns: number) 
 		conversations,
 		limits: limitsOf('full', maxRuns),
 		signal: controller.signal,
+		onPlanned(count) {
+			planned.push(count);
+		},
 		onDeferredStop(run) {
 			deferred.push(run);
 		},
 	});
 	await busy.promise;
 	await settled();
+	const plannedBeforeStop = [...planned];
 	controller.abort();
 	release.resolve(null);
 	const runs = await finished;
-	return { runs, deferred, verdicts: judgeRoles(judgedCases(cases, runs), 3, maxRuns) };
+	return {
+		runs,
+		deferred,
+		plannedBeforeStop,
+		verdicts: judgeRoles(judgedCases(cases, runs), 3, maxRuns),
+	};
 }
 
 /** Each Case is a conversation of its own. `started` lists every step that one takes. */

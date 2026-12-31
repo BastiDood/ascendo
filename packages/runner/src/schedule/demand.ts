@@ -35,6 +35,8 @@ export function demandOf(
 	previous: Demand,
 ) {
 	const demand = { baseline: new Map(previous.baseline), plugin: new Map(previous.plugin) };
+	let added = 0;
+
 	for (const [role, members] of byRole(judgedCases(cases, runs))) {
 		const compare =
 			role === 'target' ||
@@ -54,9 +56,15 @@ export function demandOf(
 			}
 		}
 		for (const { id, needsBaseline } of members) {
-			demand.plugin.set(id, next);
-			if (compare || needsBaseline) demand.baseline.set(id, next);
+			request(demand.plugin, id, next);
+			if (compare || needsBaseline) request(demand.baseline, id, next);
 		}
 	}
-	return demand satisfies Demand;
+	return { demand, added };
+
+	function request(counts: Map<string, number>, id: string, next: number) {
+		const before = counts.get(id) ?? 0;
+		added += next - before;
+		counts.set(id, next);
+	}
 }

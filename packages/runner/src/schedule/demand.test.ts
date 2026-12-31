@@ -55,7 +55,10 @@ describe(demandOf, () => {
 			plugin: new Map(cases.map(({ id }) => [id, 1])),
 		};
 		const runs = cases.flatMap(({ id }) => runsOf(id, [0], [1]));
-		expect(demandOf(cases, runs, limitsOf('lite', LIMIT), last)).toStrictEqual(last);
+		expect(demandOf(cases, runs, limitsOf('lite', LIMIT), last)).toStrictEqual({
+			demand: last,
+			added: 0,
+		});
 	});
 
 	test('a gain that disappears before the `full` minimum cannot stop the Role', () => {
@@ -98,7 +101,7 @@ describe(demandOf, () => {
 		expect.assertions(1);
 		const last = { baseline: new Map([['a', 2]]), plugin: new Map([['a', 2]]) };
 		// A new Attempt took the place of the one that had lost credit.
-		const demand = demandOf(
+		const { demand } = demandOf(
 			[canary('a')],
 			runsOf('a', [], [1, 1]),
 			limitsOf('full', LIMIT),
@@ -112,7 +115,9 @@ describe(demandOf, () => {
 function demandFor(cases: readonly ScheduledCase[], runs: readonly ReadRun[], limit: number) {
 	const last = { baseline: new Map<string, number>(), plugin: new Map<string, number>() };
 	for (const { case: id, condition, attempt } of runs) last[condition].set(id, attempt);
-	return demandOf(cases, runs, limitsOf('full', limit), last);
+
+	const { demand } = demandOf(cases, runs, limitsOf('full', limit), last);
+	return demand;
 }
 
 function target(id: string) {

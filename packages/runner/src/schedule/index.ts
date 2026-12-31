@@ -28,6 +28,8 @@ export interface Schedule<Run extends ReadRun> {
 	readonly conversations: readonly ScheduledConversation<Run>[];
 	/** Asks for nothing more once it aborts. */
 	readonly signal?: AbortSignal;
+	/** Includes new Runs that a busy Conversation cannot start yet. */
+	readonly onPlanned?: (count: number) => void;
 	/** Runs requested while a Conversation was busy that it never got to start. */
 	readonly onDeferredStop?: (run: InterruptedRun) => void;
 }
@@ -94,6 +96,7 @@ export async function schedule<Run extends ReadRun = RunRecord>({
 	limits,
 	conversations,
 	signal,
+	onPlanned,
 	onDeferredStop,
 }: Schedule<Run>) {
 	const lanes = conversations.map(conversation => new Lane(conversation));
@@ -124,12 +127,14 @@ export async function schedule<Run extends ReadRun = RunRecord>({
 		turn = null;
 		if (signal?.aborted === true) return;
 
-		demand = demandOf(
+		const { demand: next, added } = demandOf(
 			cases,
 			lanes.values().flatMap(({ runs }) => runs),
 			limits,
 			demand,
 		);
+		demand = next;
+		if (added > 0) onPlanned?.(added);
 		await settleAll(
 			lanes
 				.filter(lane => lane.isDue(demand))

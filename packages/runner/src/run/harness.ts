@@ -214,10 +214,8 @@ export class HarnessRun {
 				};
 			}),
 			signal: AbortSignal.any([signal, this.#opening]),
-			onDeferredStop(run) {
-				progress.onPlanned(1);
-				progress.onFinished(run);
-			},
+			onPlanned: progress.onPlanned,
+			onDeferredStop: progress.onFinished,
 		});
 
 		/** An error that follows a stop is only its consequence. */

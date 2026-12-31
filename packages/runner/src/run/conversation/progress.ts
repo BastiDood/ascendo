@@ -33,7 +33,6 @@ export class RunProgress implements Disposable {
 		this.#planned = Math.max(0, runs - before);
 		this.#events = events;
 		this.#interrupt = interrupt;
-		if (this.#planned > 0) events.onPlanned(this.#planned);
 	}
 
 	/** Attempts that take the place of finished ones raise the plan. */

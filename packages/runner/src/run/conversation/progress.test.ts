@@ -4,20 +4,21 @@ import { expect, test } from 'vitest';
 import { RunProgress } from './progress.ts';
 
 test('an Attempt that replaces a finished one raises the plan', () => {
-	expect.assertions(3);
+	expect.assertions(4);
 	const planned: number[] = [];
 	const finished: number[] = [];
 	{
 		using progress = progressOf({ runs: 3, before: 0 }, { planned, finished });
 		progress.require(3);
-		expect(planned).toStrictEqual([3]);
+		expect(planned).toStrictEqual([]);
 
 		for (const attempt of [1, 2, 3]) progress.finish(interrupted(attempt));
 		// A new Session ruled out one of them.
 		progress.require(1);
+		expect(planned).toStrictEqual([1]);
 		progress.finish(interrupted(3));
 	}
-	expect(planned).toStrictEqual([3, 1]);
+	expect(planned).toStrictEqual([1]);
 	expect(finished).toStrictEqual([1, 2, 3, 3]);
 });
 
