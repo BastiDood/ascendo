@@ -174,7 +174,7 @@ Each evaluator receives the evidence selected for its check.
 
 - `runtime` identifies the agent runtime (`claude` or `codex`).
 - `trace`: what the agents did.
-  - `transcript` lists every step of every agent. A tool call is one step from its request to its result. Judges read the same list.
+  - `transcript` lists every step of every agent in the current session. A tool call is one step from its request to its result.
   - `agents` holds every agent by its ID. `main` is the ID of the one that got the prompt. `agents.get(id).transcript` gives only the steps of that agent.
   - `reply` is the final answer of the main agent.
   - `before(a, b)` tells whether one step came before another one. See [Order](#order).
@@ -445,7 +445,9 @@ Ascendo [reuses the score](/docs/cache-reuse/#grader-scores-and-judge-votes) of 
 
 ## Judges
 
-A `.md` grader is a judge. A model grades each run against the rubric in the file body. The judge has read-only access to the transcript, the final workspace, and an index of the agents and gaps. It receives the rules of [Order](#order) and can look up field definitions as needed.
+A `.md` grader is a judge. A model grades each run against the rubric in the file body. The judge can read the final workspace and every transcript on the same branch of the attempt through the reply being graded. Each session has its own index of agents and gaps. The rules of [Order](#order) apply within each session.
+
+Name the earlier message in your rubric when the answer depends on it. For example, ask whether the agent used the delivery address the user corrected in the second message. The judge can compare that correction with the tool call that placed the order.
 
 A judge can inspect the final database of a connected fake server, including changes from earlier messages. The server must have nonblank SQL generated from `+schema.ts` or nonblank text in `+schema.sql`. SQL comments count. If no server qualifies, the judge receives neither database tool. The `describe_database` tool provides definitions and SQL comments. The `query_database` tool runs a read-only SQLite query. Neither tool requires a shell or an installed interpreter. The judge can use a query error to correct the SQL and retry. A failed query does not prove that a row is absent. Ask the judge to cite the relevant rows when the rubric depends on persisted state. Use a code grader for exact row checks.
 
