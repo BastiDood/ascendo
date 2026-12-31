@@ -59,7 +59,7 @@ const ReportedJudge = z.strictObject({
 
 export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 
-/** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
+/** Every Judge of this Session reads the same prepared Evidence. */
 export async function prepareJudge(resources: AsyncDisposableStack, source: JudgeSource) {
 	const { judges, paths, session } = source;
 	const { home, cwd, state, temp } = paths;
@@ -123,7 +123,7 @@ async function stageEvidence(
 export interface JudgeContext {
 	readonly judges: StartedJudge;
 	readonly signal: AbortSignal;
-	readonly prepare: () => Promise<PreparedJudge>;
+	readonly prepared: PreparedJudge;
 	readonly order: Scheduling['votes'];
 	readonly slot: <T>(remaining: number, task: () => Promise<T>) => Promise<T>;
 }
@@ -158,7 +158,7 @@ async function castInSlot(
 				retry,
 				prompt,
 				settings,
-				prepared: await context.prepare(),
+				prepared: context.prepared,
 				raw: join(logs, `${vote}.retry-${retry}.jsonl`),
 			}),
 	);

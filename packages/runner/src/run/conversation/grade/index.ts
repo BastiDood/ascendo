@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
 import type { PathMap } from '@ascendo/adapter/locations';
-import { once, settledValue } from '@ascendo/adapter/settle';
+import { settleAll } from '@ascendo/adapter/settle';
 import type { Scheduling } from '@ascendo/core/harness';
 import type { JsonValue } from 'type-fest';
 import type { z } from 'zod';
@@ -16,14 +16,21 @@ import {
 	type Scored,
 } from '#grading/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from '#run/conversation/homes.ts';
+import { voteSteps } from '#run/conversation/priority.ts';
 import type { Privacy, Redaction } from '#run/privacy/index.ts';
 import type { Slots } from '#run/slots.ts';
 import type { StartedJudge } from '#run/usage.ts';
-import { WITHHELD, type LocalReply, type OpenChains, type StoredReply } from '#store/index.ts';
+import {
+	WITHHELD,
+	type LocalReply,
+	type OpenChains,
+	type StoredEvidence,
+	type StoredReply,
+} from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
 import {
-	GraderError,
+	stopOnFailure,
 	UnrecoverableScoreError,
 	withFailure,
 	type GradedReply,
@@ -35,32 +42,31 @@ import { InvalidVoteError } from './judge/votes.ts';
 import type { GradedSession } from './session.ts';
 
 export { InvalidVoteError };
-export { longestJudge } from './judge/votes.ts';
 export { FinalWorkspaces } from './workspaces/index.ts';
 export { EvidencePool };
 
 /** Only the holder of the lock writes scores. */
 export type ScoreWriter = Pick<OpenChains, 'writeScore' | 'logsOf'>;
 
-/** The messages of one Attempt up to that of the graded reply. */
-export type GradedConversation = Pick<PlannedConversation, 'condition' | 'start' | 'messages'>;
-
 /** One reply with the scores that it lacks. */
 export interface GradeRequest {
-	readonly conversation: GradedConversation;
+	readonly conversation: PlannedConversation;
+	readonly subject: string;
 	/** The replies of the Attempt up to the graded one. */
 	readonly replies: Replies<StoredReply>;
 	/** Length of the prefix that more than one group of Judges can read. */
 	readonly sharedTurns: number;
 	readonly missing: readonly PlannedScore[];
+	/** Release follow-ups as soon as their Blocking Graders finish. */
+	readonly onScore: (plan: PlannedScore, score: Scored | InvalidVoteError) => void;
 	/** The Sessions and Votes that wait for these grades. */
 	readonly downstream: number;
-	/** What a failure names. */
-	readonly reply: GradedReply;
+	readonly attempt: number | undefined;
 }
 
 /** Computes the scores that the Store lacks with the Code Graders and the Judges of one harness. */
 export class ReplyGrader {
+	readonly #failure: AbortController;
 	readonly #judges: StartedJudge;
 	readonly #order: Scheduling['votes'];
 	readonly #slots: Slots;
@@ -69,7 +75,8 @@ export class ReplyGrader {
 	readonly #evidence: EvidencePool;
 	readonly #privacy: Privacy;
 
-	constructor({ judges, order, slots, homes, evidence, privacy }: GraderParts) {
+	constructor({ judges, order, slots, homes, evidence, privacy, failure }: GraderParts) {
+		this.#failure = failure;
 		this.#judges = judges;
 		this.#order = order;
 		this.#slots = slots;
@@ -84,20 +91,37 @@ export class ReplyGrader {
 	 * grades with no other one again.
 	 */
 	async grade(chains: ScoreWriter, request: GradeRequest) {
-		const { conversation, missing, downstream, reply: graded } = request;
-		const { reply, index, earlier } = localReplyOf(request);
-		const { case: subject } = conversation.messages[index] ?? {};
-		if (typeof subject === 'undefined') throw new TypeError(`No message \`${index}\`.`);
-
+		const { conversation, missing, downstream, attempt, onScore } = request;
+		const { reply, earlier } = localReplyOf(request);
+		const own: GradedReply =
+			typeof attempt === 'undefined'
+				? { kind: 'message', session: reply.id }
+				: { kind: 'run', attempt };
+		const run = { case: request.subject, condition: conversation.condition, reply: own };
 		const paths = sessionPathsOf(join(this.#homes, nameOf(reply.id)), '+run');
 		const target = {
 			session: this.#evidence.session({ conversation, earlier, evidence: reply.evidence }),
-			run: { case: subject.id, condition: conversation.condition, reply: graded },
+			run,
+			blocking:
+				downstream > 0 && typeof attempt !== 'undefined'
+					? { ...run, reply: { kind: 'message', session: reply.id } }
+					: run,
+			guard: stopOnFailure(this.#failure, this.#slots.signal),
 			scores: new ScoreFiles(chains, reply, this.#privacy, paths),
 			downstream,
+			onScore,
 			paths,
 			logs: join(chains.logsOf(reply), '+votes'),
 		} satisfies GradeTarget;
+
+		if (missing.every(plan => plan.kind === 'check')) {
+			await this.#runChecks(missing, target);
+			return;
+		}
+		if (missing.every(plan => plan.kind === 'judge')) {
+			await this.#castVotes(missing, target, request.sharedTurns);
+			return;
+		}
 
 		const checks: PlannedCheck[] = [];
 		const judges: PlannedJudge[] = [];
@@ -106,59 +130,57 @@ export class ReplyGrader {
 			else judges.push(plan);
 		}
 
-		const [judged, checked] = await Promise.allSettled([
+		await settleAll([
 			this.#castVotes(judges, target, request.sharedTurns),
 			this.#runChecks(checks, target),
 		]);
-		const { values, errors: checkErrors } = settledValue(checked);
-		const { values: votes, errors: judgeErrors } = settledValue(judged);
-		throwFailures([...checkErrors, ...judgeErrors]);
-		return new Map<PlannedScore, Scored | InvalidVoteError>(
-			[...values, ...votes].map(scored => [
-				scored.plan,
-				'invalid' in scored ? scored.invalid : scored,
-			]),
-		);
 	}
 
 	/** Only as many Sessions as the machine runs in parallel hold their Transcript in memory. */
-	async #runChecks(
-		plans: readonly PlannedCheck[],
-		target: Pick<GradeTarget, 'session' | 'run' | 'scores' | 'downstream'>,
-	) {
-		if (plans.length === 0) return NONE;
-
-		const { session, run, scores, downstream } = target;
-		return await this.#evidence.use(session, downstream, async evidence => {
-			const checks = plans.map(async plan => {
+	async #runChecks(plans: readonly PlannedCheck[], target: GradeTarget) {
+		const { session, run, scores, downstream, onScore, guard } = target;
+		const priority = plans.some(({ named }) => named.grader.blockOnFailure) ? downstream : 0;
+		await this.#evidence.use(session, priority, async evidence => {
+			const checks = plans.values().map(async plan => {
 				const { named, digest, schema } = plan;
 				const { id, grader } = named;
-				const score = await withFailure(
-					{ ...run, kind: plan.kind, grader: id },
-					async () => {
-						const { value, rationale } = await grader.check.evaluate(evidence);
-						return { value, score: Number(value), rationale };
-					},
+				const score = await guard(
+					withFailure(
+						{
+							...(grader.blockOnFailure ? target.blocking : run),
+							kind: plan.kind,
+							grader: id,
+						},
+						async () => {
+							const { value, rationale } = await grader.check.evaluate(evidence);
+							return { value, score: Number(value), rationale };
+						},
+					),
 				);
 				const value =
 					digest === null
 						? score
-						: await scores.write({ digest, schema, scrub: scrubScore }, score);
-				return { kind: 'check', plan, value, reused: false } as const;
+						: await guard(scores.write({ digest, schema, scrub: scrubScore }, score));
+				onScore(plan, { kind: 'check', plan, value, reused: false });
 			});
-			return await collectGrades(checks);
+			await settleAll(checks);
 		});
 	}
 
 	/** A Vote never waits for a slot of the Code Graders. */
 	async #castVotes(plans: readonly PlannedJudge[], target: GradeTarget, sharedTurns: number) {
-		if (plans.length === 0) return NONE;
-
-		const { session, run, scores, downstream, paths, logs } = target;
+		const { session, run, scores, paths, logs, onScore, guard } = target;
 		const { signal } = this.#slots;
 		await using resources = new AsyncDisposableStack();
-		// The first Vote that gets a slot prepares the Judges.
-		const prepare = once(
+		// Only one slot prepares the shared Evidence. The other Votes become ready together.
+		let priority = 0;
+		for (const { judge, ballot } of plans) {
+			const after = judge.frontMatter.blockOnFailure ? target.downstream : 0;
+			priority = Math.max(priority, after + voteSteps(ballot.votes, this.#order));
+		}
+
+		const prepared = this.#slots.run(
+			priority,
 			async () =>
 				await prepareJudge(resources, {
 					judges: this.#judges,
@@ -168,38 +190,55 @@ export class ReplyGrader {
 					sharedTurns,
 				}),
 		);
-		return await collectGrades(
-			plans.map(async plan => {
+		await settleAll(
+			plans.values().map(async plan => {
 				const { digest, ballot, schema } = plan;
-				const cast = await withFailure(
-					{ ...run, kind: plan.kind, grader: ballot.id },
-					async () =>
-						await judge(
-							{
-								judges: this.#judges,
-								order: this.#order,
-								signal,
-								prepare,
-								slot: async (remaining, vote) =>
-									await this.#slots.vote(downstream + remaining, vote),
-							},
-							{ ...ballot, logs: join(logs, digest) },
-						),
-					signal,
-				);
-				if (cast instanceof InvalidVoteError) return { plan, invalid: cast };
+				let downstream = 0;
+				let source = run;
+				if (plan.judge.frontMatter.blockOnFailure) {
+					({ downstream, blocking: source } = target);
+				}
 
-				const value = await scores.write(
-					{ digest, schema, scrub: scrubJudgement },
-					{ version: this.#judges.version, ...cast },
+				const context = {
+					...source,
+					kind: plan.kind,
+					grader: ballot.id,
+				};
+				const cast = await judge(
+					{
+						judges: this.#judges,
+						order: this.#order,
+						signal,
+						prepared: await guard(
+							withFailure(context, async () => await prepared, signal),
+						),
+						slot: async (remaining, vote) =>
+							await this.#slots.vote(
+								downstream + remaining,
+								async () => await guard(withFailure(context, vote, signal)),
+							),
+					},
+					{ ...ballot, logs: join(logs, digest) },
 				);
-				return { kind: 'judge', plan, value, reused: false } as const;
+				if (cast instanceof InvalidVoteError) {
+					onScore(plan, cast);
+					return;
+				}
+
+				const value = await guard(
+					scores.write(
+						{ digest, schema, scrub: scrubJudgement },
+						{ version: this.#judges.version, ...cast },
+					),
+				);
+				onScore(plan, { kind: 'judge', plan, value, reused: false });
 			}),
 		);
 	}
 }
 
 interface GraderParts {
+	readonly failure: AbortController;
 	readonly judges: StartedJudge;
 	/** How the Votes of one Judge wait for each other. */
 	readonly order: Scheduling['votes'];
@@ -212,6 +251,9 @@ interface GraderParts {
 }
 
 interface GradeTarget {
+	readonly guard: <Value>(task: Promise<Value>) => Promise<Value>;
+	readonly onScore: GradeRequest['onScore'];
+	readonly blocking: GradedRun;
 	readonly session: GradedSession;
 	readonly run: GradedRun;
 	readonly scores: ScoreFiles;
@@ -225,19 +267,22 @@ interface GradeTarget {
 function localReplyOf({ replies, missing }: Pick<GradeRequest, 'replies' | 'missing'>) {
 	const reply = lastOf(replies);
 	const { evidence } = reply;
-	const before = replies.slice(0, -1).map(({ evidence }) => evidence);
-	const earlier = before.filter(evidence => typeof evidence !== 'undefined');
-	const isComplete = earlier.length === before.length;
-	if (
-		typeof evidence === 'undefined' ||
-		(!isComplete && missing.some(({ needsPriorWorkspace }) => needsPriorWorkspace))
-	) {
-		throw new UnrecoverableScoreError(reply.id);
+	if (typeof evidence === 'undefined') throw new UnrecoverableScoreError(reply.id);
+
+	const earlier: StoredEvidence[] = [];
+	for (const previous of replies) {
+		if (previous === reply) break;
+		if (typeof previous.evidence === 'undefined') {
+			if (missing.some(({ needsPriorWorkspace }) => needsPriorWorkspace)) {
+				throw new UnrecoverableScoreError(reply.id);
+			}
+			break;
+		}
+		earlier.push(previous.evidence);
 	}
 	return {
 		reply: { ...reply, evidence } satisfies LocalReply,
-		index: before.length,
-		earlier: isComplete ? earlier : null,
+		earlier: earlier.length === replies.length - 1 ? earlier : null,
 	};
 }
 
@@ -278,32 +323,4 @@ class ScoreFiles {
 		await this.#chains.writeScore(this.#reply, { digest, shared, full });
 		return schema.parse(JSON.parse(this.#restore(full)));
 	}
-}
-
-const NONE = { values: [], errors: [] } as const;
-
-/** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
-async function collectGrades<T>(tasks: Iterable<Promise<T>>) {
-	const values: T[] = [];
-	const errors: GraderError[] = [];
-	const settled = await Promise.allSettled(tasks);
-	for (const result of settled) {
-		if (result.status === 'fulfilled') {
-			values.push(result.value);
-		} else {
-			const error: unknown = result.reason;
-			if (!(error instanceof GraderError)) throw error;
-			errors.push(error);
-		}
-	}
-	return { values, errors };
-}
-
-/** A Grader exception stops the Invocation. */
-function throwFailures(errors: readonly GraderError[]) {
-	const [error, ...others] = errors;
-	if (typeof error === 'undefined') return;
-	throw others.length === 0
-		? error
-		: new AggregateError(errors, `${errors.length} Graders of one Run failed.`);
 }

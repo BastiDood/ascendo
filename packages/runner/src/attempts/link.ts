@@ -70,6 +70,6 @@ export function repliesTo<Session>(
 	return replies satisfies Replies<Session>;
 }
 
-export function lastOf<Item>([first, ...rest]: Readonly<NonEmptyTuple<Item>>) {
-	return rest.at(-1) ?? first;
+export function lastOf<Item>(items: Readonly<NonEmptyTuple<Item>>) {
+	return items.at(-1) ?? items[0];
 }

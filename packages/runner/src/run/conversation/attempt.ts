@@ -156,6 +156,7 @@ class OpenAttempt {
 	readonly #chains: AttemptChains;
 	readonly #stored: StoredAttempt | undefined;
 	readonly #priorityAt;
+	readonly #cases: PendingAttempt['cases'];
 	readonly #shared: SharedParts;
 	readonly #reached = new Map<number, Promise<Reached>>();
 	/** The Attempt then finishes even when another one errors. */
@@ -164,6 +165,7 @@ class OpenAttempt {
 	constructor(chains: AttemptChains, { stored, cases }: PendingAttempt, shared: SharedParts) {
 		this.#chains = chains;
 		this.#stored = stored;
+		this.#cases = cases;
 		this.#priorityAt = prioritiesOf(shared.planned.messages, shared.scheduling.votes, cases);
 		this.#shared = shared;
 	}
@@ -190,35 +192,42 @@ class OpenAttempt {
 			const { case: blocker } = messageAt(planned, path[replies.length - 1] ?? index);
 			graders = blockedGrades(message.case, blocker.id);
 		} else if (replies.length === path.length) {
-			// The other Cases wait for the Blocking Graders. The other Graders of this Case can wait.
-			const { after: downstream } = this.#priorityAt(index);
-			if (downstream > 0 && standing === 'completed') {
-				await this.#check(index, replies, downstream);
-			}
-
+			const { after } = this.#priorityAt(index);
 			const result = await grades.grade(this.#chains, {
 				message,
 				replies,
-				downstream: 0,
-				label: { kind: 'run', attempt: number },
+				downstream: standing === 'completed' ? after : 0,
+				attempt: number,
 			});
 			if ('voteError' in result) return unscored(result.voteError);
 
-			const { graders: own, ...cast } = result;
-			graders = own;
-			votes = cast;
+			({ graders } = result);
+			votes = result;
 		}
 
-		const [first, ...others] = replies;
-		const answers: Replies<Answer> = await Promise.all([
-			this.#describe(index, [first], votes),
-			...others.map(
-				async (_, place) =>
-					await this.#describe(index, [first, ...others.slice(0, place + 1)], votes),
-			),
-		]);
+		const { known } = this.#shared;
+		const answers: [Answer, ...Answer[]] = [describe(replies[0], 0)];
+		for (let place = 1; place < replies.length; ++place) {
+			const reply = replies[place];
+			if (typeof reply === 'undefined') throw new TypeError('Missing reply.');
+			answers.push(describe(reply, place));
+		}
+
 		const subject = subjectAt(planned, index);
 		return finishRun(records, subject, { standing, answers, graders });
+
+		function describe(reply: StoredReply, place: number): Answer {
+			const at = path[place];
+			if (typeof at === 'undefined') throw new TypeError('Missing message.');
+
+			const own = known.own.has(reply.id);
+			const message = messageAt(planned, at);
+
+			if (at === index || !reply.completed) return { message, reply, own, checks: [], votes };
+
+			const checked = grades.checked(reply.id);
+			return { message, reply, own, checks: checked.graders, votes: checked };
+		}
 
 		function unscored(voteError: VoteError) {
 			return {
@@ -247,8 +256,7 @@ class OpenAttempt {
 		if (gate !== 'open') return { standing: gate, replies };
 
 		const next = await this.#replyTo(index, lastOf(replies));
-		const [first, ...others] = replies;
-		return { standing: standingOf(next), replies: [first, ...others, next] };
+		return { standing: standingOf(next), replies: [...replies, next] };
 	}
 
 	/** The stored reply or that of a new Session. */
@@ -291,40 +299,13 @@ class OpenAttempt {
 	/** Runs the Blocking Graders on the last of `replies`, which answers the message at `index`. */
 	async #check(index: number, replies: Replies<StoredReply>, downstream: number) {
 		const { planned, grades } = this.#shared;
-		const { id } = lastOf(replies);
+		const attempt = this.#cases.get(index);
 		return await grades.check(this.#chains, {
 			message: messageAt(planned, index),
 			replies,
 			downstream,
-			label: { kind: 'message', session: id },
+			attempt,
 		});
-	}
-
-	/** The last of `replies` for a Run of the Case at `index`. `votes` are those on the reply to its own message. */
-	async #describe(index: number, replies: Replies<StoredReply>, votes: Answer['votes']) {
-		const { planned, known, grades } = this.#shared;
-		const { path } = messageAt(planned, index);
-		const message = messageAt(planned, path[replies.length - 1] ?? index);
-		const reply = lastOf(replies);
-		const { id, completed } = reply;
-		const own = known.own.has(id);
-		// An errored Session has no reply to check.
-		if (replies.length === path.length || !completed) {
-			return { message, reply, own, checks: [], votes } satisfies Answer;
-		}
-
-		const result = await grades.checked(this.#chains, {
-			message,
-			replies,
-			downstream: 0,
-			label: { kind: 'message', session: id },
-		});
-		if ('voteError' in result) {
-			throw new TypeError('A message followed an unscored Blocking Grader.');
-		}
-
-		const { graders: checks, ...cast } = result;
-		return { message, reply, own, checks, votes: cast } satisfies Answer;
 	}
 }
 

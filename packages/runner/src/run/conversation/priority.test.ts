@@ -44,7 +44,7 @@ test('counts every Blocking Judge on the path to the only requested Case', () =>
 	expect(parallel(0)).toStrictEqual({ send: 5, after: 3 });
 });
 
-test('only a requested follow-up separates Blocking Judges from the other Judges', () => {
+test('an independent Judge competes with the whole path through a Blocking Judge', () => {
 	expect.assertions(3);
 
 	const root = caseOf({
@@ -57,7 +57,7 @@ test('only a requested follow-up separates Blocking Judges from the other Judges
 	const both = prioritiesOf(messages, 'first-then-parallel', new Set([0, 1]));
 	const parent = prioritiesOf(messages, 'first-then-parallel', new Set([0]));
 	const child = prioritiesOf(messages, 'first-then-parallel', new Set([1]));
-	expect(both(0)).toStrictEqual({ send: 4, after: 2 });
+	expect(both(0)).toStrictEqual({ send: 3, after: 1 });
 	expect(parent(0)).toStrictEqual({ send: 3, after: 0 });
 	expect(child(0)).toStrictEqual({ send: 3, after: 1 });
 });

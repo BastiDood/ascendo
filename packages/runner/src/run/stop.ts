@@ -29,13 +29,17 @@ export function stopOf({ aborted, reason }: AbortSignal, interrupt: AbortSignal)
 	if (interrupt.aborted && reason === interrupt.reason) return { reason: 'interrupt' };
 	if (reason instanceof RateLimitedError) return { reason: 'rate_limit', ...reason.limit };
 
-	const message = formatError(reason);
 	const failures: readonly unknown[] =
 		reason instanceof AggregateError ? reason.errors : [reason];
+	let cause: unknown = reason;
 	const graderErrors: GraderFailure[] = [];
 	for (const error of failures) {
-		if (error instanceof GraderError) graderErrors.push(error.diagnostic());
+		if (!(error instanceof GraderError)) continue;
+		if (failures.length === 1) cause = error;
+		graderErrors.push(error.diagnostic());
 	}
+
+	const message = formatError(cause);
 	return graderErrors.length === 0
 		? { reason: 'error', message }
 		: { reason: 'error', message, graderErrors };

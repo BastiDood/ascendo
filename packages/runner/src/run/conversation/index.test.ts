@@ -1,7 +1,9 @@
+import { setImmediate } from 'node:timers/promises';
+
 import type { NonEmptyTuple } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
-import { codeDigests, judgeDigests, type PlannedScore, type Scored } from '#grading/index.ts';
+import { codeDigests, judgeDigests } from '#grading/index.ts';
 import type { StoredReply } from '#store/index.ts';
 import { ResumeData } from '#store/resume.ts';
 import { caseOf, checkOf, judgeOf } from '#suite/discover/cases/case.fixture.ts';
@@ -44,6 +46,68 @@ const RESUME = new ResumeData('resume', {
 });
 
 describe(Conversation, () => {
+	test('follow-ups need every Blocking Grader while the Run waits for all grades', async () => {
+		expect.assertions(5);
+		const gate: PromiseWithResolvers<void> = Promise.withResolvers();
+		const second: PromiseWithResolvers<void> = Promise.withResolvers();
+		const tone: PromiseWithResolvers<void> = Promise.withResolvers();
+		const ask = caseOf({
+			id: 'ask',
+			graders: [GATE, checkOf('second.ts', { blockOnFailure: true }), checkOf('tone.ts')],
+		});
+		const suite = new StubSuite(
+			[ask, caseOf({ id: 'yes', after: ask }), caseOf({ id: 'no', after: ask })],
+			{
+				wait: new Map([
+					['gate.ts', gate.promise],
+					['second.ts', second.promise],
+					['tone.ts', tone.promise],
+				]),
+			},
+		);
+		const pending = suite.run({ yes: 1, no: 1, ask: 1 });
+		await setImmediate();
+		expect(suite.graded.sort()).toStrictEqual(['gate.ts', 'second.ts', 'tone.ts']);
+		expect(suite.sent).toStrictEqual(['ask']);
+		gate.resolve();
+		await setImmediate();
+		expect(suite.sent).toStrictEqual(['ask']);
+		second.resolve();
+		await setImmediate();
+		expect(suite.sent.sort()).toStrictEqual(['ask', 'no', 'yes']);
+		tone.resolve();
+		const runs = await pending;
+		const parent = runs.find(({ case: id }) => id === 'ask');
+		expect(parent?.graders).toHaveLength(3);
+	});
+
+	test('a stored independent score cannot delay a missing Blocking Grader', async () => {
+		expect.assertions(3);
+		const read: PromiseWithResolvers<void> = Promise.withResolvers();
+		const suite = new StubSuite([ASK, YES], {
+			stored: [replyOf('old', { scores: ['tone.ts'] })],
+			read: read.promise,
+		});
+		const pending = suite.run({ ask: 1, yes: 1 });
+		await setImmediate();
+		expect(suite.graded).toContain('gate.ts');
+		expect(suite.sent).toStrictEqual(['yes']);
+		read.resolve();
+		const runs = await pending;
+		expect(runs).toHaveLength(2);
+	});
+
+	test('a prerequisite releases its follow-up before its Evidence closes', async () => {
+		expect.assertions(2);
+		const cleanup: PromiseWithResolvers<void> = Promise.withResolvers();
+		const suite = new StubSuite([ASK, YES], { cleanup: cleanup.promise });
+		const pending = suite.run({ yes: 1 });
+		await setImmediate();
+		expect(suite.sent).toStrictEqual(['ask', 'yes']);
+		cleanup.resolve();
+		await expect(pending).resolves.toHaveLength(1);
+	});
+
 	test('one Attempt sends the first message once for every Case that follows it', async () => {
 		expect.assertions(2);
 		const suite = new StubSuite([ASK, YES, NO]);
@@ -54,20 +118,22 @@ describe(Conversation, () => {
 	});
 
 	test('sends only the messages that lead to a wanted Case', async () => {
-		expect.assertions(2);
+		expect.assertions(3);
 		const suite = new StubSuite([ASK, YES, NO]);
 		await suite.run({ yes: 2 });
 		expect(suite.sent.sort()).toStrictEqual(['ask', 'ask', 'yes', 'yes']);
+		expect(suite.graded).not.toContain('tone.ts');
 		// The other Role reads the same Attempts.
 		await suite.run({ yes: 2, ask: 2 });
 		expect(suite.sent).toHaveLength(4);
 	});
 
 	test('a failed Blocking Grader ends the Attempt for every Case after it', async () => {
-		expect.assertions(3);
+		expect.assertions(4);
 		const suite = new StubSuite([ASK, YES, NO], { failing: ['gate.ts'] });
 		const runs = await suite.run({ ask: 1, yes: 1, no: 1 });
 		expect(suite.sent).toStrictEqual(['ask']);
+		expect(suite.graded.sort()).toStrictEqual(['gate.ts', 'tone.ts']);
 		expect(runs.map(({ case: id, status }) => [id, status])).toStrictEqual([
 			['yes', 'blocked'],
 			['no', 'blocked'],
@@ -198,7 +264,12 @@ describe(Conversation, () => {
 	});
 });
 
+type Pause = Promise<void>;
+
 interface Fixture {
+	readonly read?: Pause;
+	readonly cleanup?: Pause;
+	readonly wait?: ReadonlyMap<string, Pause>;
 	/** The replies to the first message. */
 	readonly stored?: readonly StoredReply[];
 	/** What each new Session ends with. */
@@ -279,6 +350,8 @@ class StubSuite {
 	get #parts() {
 		const {
 			cut,
+			read,
+			cleanup,
 			signal = cut?.stop.signal ?? NEVER,
 			failing = [],
 			order = 'parallel',
@@ -304,7 +377,7 @@ class StubSuite {
 					}),
 				readResume: unexpected,
 				async readScore({ scores }, { digest, schema }) {
-					await Promise.resolve();
+					await read;
 					if (scores.has(String(digest))) return schema.parse(PASSED);
 				},
 			},
@@ -314,32 +387,38 @@ class StubSuite {
 				resumeOf: async () => await Promise.resolve(RESUME),
 			},
 			grader: {
-				grade: async (_, { missing }) => {
-					const scores = new Map<PlannedScore, Scored | InvalidVoteError>();
-					for (const plan of missing) {
-						if (plan.kind === 'judge') {
-							this.graded.push(plan.judge.id);
-							scores.set(
-								plan,
-								new InvalidVoteError(
-									{
-										judge: plan.judge.id,
-										vote: 1,
-										retry: 1,
-										reason: 'missing_output',
-									},
-									{ errors: [] },
-								),
-							);
-							continue;
-						}
+				grade: async (_, { missing, onScore }) => {
+					await Promise.all(
+						missing.map(async plan => {
+							if (plan.kind === 'judge') {
+								this.graded.push(plan.judge.id);
+								onScore(
+									plan,
+									new InvalidVoteError(
+										{
+											judge: plan.judge.id,
+											vote: 1,
+											retry: 1,
+											reason: 'missing_output',
+										},
+										{ errors: [] },
+									),
+								);
+								return;
+							}
 
-						const { id } = plan.named;
-						this.graded.push(id);
-						const value = failing.includes(id) ? FAILED : PASSED;
-						scores.set(plan, { kind: 'check', plan, value, reused: false });
+							const { id } = plan.named;
+							this.graded.push(id);
+							await this.#fixture.wait?.get(id);
+							const value = failing.includes(id) ? FAILED : PASSED;
+							onScore(plan, { kind: 'check', plan, value, reused: false });
+						}),
+					);
+					if (
+						missing.some(plan => plan.kind === 'check' && plan.named.id === 'gate.ts')
+					) {
+						await cleanup;
 					}
-					return await Promise.resolve(scores);
 				},
 			},
 			graders: GRADERS,

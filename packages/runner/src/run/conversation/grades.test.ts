@@ -19,7 +19,7 @@ test('only overlapping Judge groups share preparation', () => {
 	expect(sharedTranscriptsOf([{ ...root, case: gate }, followup])).toStrictEqual(new Set([0]));
 });
 
-test('a Blocking Grader can stage the same prefix before the other Judges', () => {
+test('a follow-up without Judges needs no copy of the shared Evidence', () => {
 	expect.assertions(2);
 	const both = caseOf({
 		judges: [judgeOf('gate.md', { blockOnFailure: true }), judgeOf('answer.md')],
@@ -33,5 +33,5 @@ test('a Blocking Grader can stage the same prefix before the other Judges', () =
 			{ ...followup, case: both },
 			{ ...followup, case: caseOf(), path: [0, 1, 2] },
 		]),
-	).toStrictEqual(new Set([0, 1]));
+	).toStrictEqual(new Set<number>());
 });

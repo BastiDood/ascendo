@@ -6,7 +6,6 @@ import {
 	caseFacts,
 	decide,
 	endOf,
-	lastOf,
 	missingRecord,
 	repliesTo,
 	requestsFor,
@@ -32,7 +31,7 @@ import {
 import { ConversationGrades, type GradingParts } from './grades.ts';
 import { KnownReplies, messageAt, subjectAt, type Facts } from './known.ts';
 import { pendingAttempts } from './pending.ts';
-import { prioritiesOf } from './priority.ts';
+import { prioritiesOf, type PriorityAt } from './priority.ts';
 import { RunProgress, type ProgressEvents } from './progress.ts';
 import { interruptedRun, type UnnumberedRun } from './record.ts';
 
@@ -165,8 +164,10 @@ export class Conversation {
 
 		// Another invocation then waits for the sessions and their grades and reuses them.
 		using chains = await this.#openChains();
+		await using cleanup = new AsyncDisposableStack();
+		cleanup.defer(async () => await opened.grades.drain());
 		known.replace(await chains.read());
-		const resolver = this.#resolverOf(opened, chains);
+		const resolver = this.#resolverOf(opened, chains, progress);
 
 		while (!signal.aborted) {
 			// oxlint-disable-next-line no-await-in-loop -- each pass depends on the Sessions of the last one
@@ -179,6 +180,9 @@ export class Conversation {
 				runner.isRecorded.bind(runner, facts),
 			);
 			if (pending.length === 0) {
+				// A failed cleanup must not leave a Blocked record.
+				// oxlint-disable-next-line no-await-in-loop -- the loop ends here
+				await opened.grades.drain();
 				// oxlint-disable-next-line no-await-in-loop -- the loop ends here
 				await recordBlocked(chains, facts, decision);
 				break;
@@ -242,28 +246,25 @@ export class Conversation {
 	}
 
 	/** It runs a Blocking Grader whose score the Store lacks. */
-	#resolverOf({ known, grades, resumes }: OpenedConversation, chains: ConversationChains) {
+	#resolverOf(
+		{ known, grades, resumes }: OpenedConversation,
+		chains: ConversationChains,
+		requested: ReadonlyMap<number, RunProgress>,
+	) {
 		const { store, sender, scheduling } = this.#parts;
 		const { planned } = this;
-		const selected = new Set(
-			planned.messages
-				.entries()
-				.filter(([, { isSelected }]) => isSelected)
-				.map(([index]) => index),
-		);
-		const priorityAt = prioritiesOf(planned.messages, scheduling.votes, selected);
+		let priorityAt: PriorityAt | undefined;
 		return new Resolver(() => known.facts, {
 			async resume(reply) {
 				await resumes.ask(reply.id, async () => await sender.resumeOf(store, reply));
 			},
 			async gate(index, replies) {
-				const { id } = lastOf(replies);
+				priorityAt ??= prioritiesOf(planned.messages, scheduling.votes, requested);
 				const { after } = priorityAt(index);
 				await grades.check(chains, {
 					message: messageAt(planned, index),
 					replies,
 					downstream: after,
-					label: { kind: 'message', session: id },
 				});
 			},
 		});

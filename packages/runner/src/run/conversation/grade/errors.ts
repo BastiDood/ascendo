@@ -127,3 +127,20 @@ export async function withFailure<T>(
 			: new GraderError(failure, { cause: error });
 	}
 }
+
+/** Stop dispatch immediately. The report reads the accumulated failures after all readers settle. */
+export function stopOnFailure(failure: AbortController, signal: AbortSignal) {
+	let errors: AggregateError | undefined;
+	return async <Value>(task: Promise<Value>) => {
+		try {
+			return await task;
+		} catch (error) {
+			if (error instanceof GraderError) {
+				errors ??= new AggregateError([], 'Grading failed.');
+				errors.errors.push(error);
+			}
+			if (!signal.aborted) failure.abort(errors ?? error);
+			throw error;
+		}
+	};
+}

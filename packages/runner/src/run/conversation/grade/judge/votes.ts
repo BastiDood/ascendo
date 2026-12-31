@@ -5,7 +5,7 @@ import { VoteVerdict, voteErrorText, type VoteError } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { JudgeError, type VoteSession } from '#run/conversation/grade/errors.ts';
-import type { Judge } from '#suite/discover/index.ts';
+import { voteSteps } from '#run/conversation/priority.ts';
 
 /** Only invalid output permits another Session. Keep validation details out of the report. */
 export class InvalidVoteError extends AscendoError {
@@ -79,22 +79,4 @@ export async function castVotes<T>(
 			++retry;
 		}
 	}
-}
-
-/** The Votes of the slowest Judge that wait for each other. */
-export function longestJudge(
-	judges: Iterable<Pick<Judge, 'frontMatter'>>,
-	order: Scheduling['votes'],
-) {
-	let steps = 0;
-	for (const { frontMatter } of judges) {
-		steps = Math.max(steps, voteSteps(frontMatter.votes, order));
-	}
-	return steps;
-}
-
-/** The first Vote adds a dependency only when other Votes wait for it. */
-function voteSteps(count: number, order: Scheduling['votes']) {
-	if (count === 1) return 1;
-	return order === 'first-then-parallel' ? 2 : 1;
 }

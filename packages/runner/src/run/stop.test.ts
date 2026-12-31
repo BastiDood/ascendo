@@ -1,7 +1,7 @@
 import { AscendoError } from '@ascendo/core';
 import { describe, expect, test } from 'vitest';
 
-import { GraderError, JudgeError } from './conversation/grade/errors.ts';
+import { GraderError, JudgeError, stopOnFailure } from './conversation/grade/errors.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 
 const RESETS = '2026-12-01T07:00:00Z';
@@ -17,6 +17,30 @@ const FAILURE_STOP = { reason: 'error', message: 'Grader broke.' };
 const LIMIT_STOP = { reason: 'rate_limit', limit: 'five_hour', resetsAt: RESETS };
 
 describe(stopOf, () => {
+	test('the first Grader Error stops dispatch while later failures complete the report', async () => {
+		expect.assertions(4);
+		const failure = new AbortController();
+		const guard = stopOnFailure(failure, failure.signal);
+		const context = {
+			case: 'fruit',
+			condition: 'plugin',
+			reply: { kind: 'message', session: 'first' },
+			kind: 'check',
+		} as const;
+		const first = new GraderError({ ...context, grader: 'color' }, {});
+		const second = new GraderError({ ...context, grader: 'taste' }, {});
+		const later = Promise.withResolvers<never>();
+		const pending = guard(later.promise);
+		await expect(guard(Promise.reject(first))).rejects.toBe(first);
+		expect(failure.signal.aborted).toBe(true);
+		later.reject(second);
+		await expect(pending).rejects.toBe(second);
+		const { signal } = new AbortController();
+		expect(stopOf(failure.signal, signal)).toMatchObject({
+			graderErrors: [first.diagnostic(), second.diagnostic()],
+		});
+	});
+
 	test.for([
 		{ order: [INTERRUPT, LIMITED], expected: INTERRUPT_STOP },
 		{ order: [INTERRUPT, FAILURE], expected: INTERRUPT_STOP },

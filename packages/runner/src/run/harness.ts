@@ -140,6 +140,7 @@ export class HarnessRun {
 				opening,
 			}),
 			grader: new ReplyGrader({
+				failure: shared.failure,
 				judges,
 				order: scheduling.votes,
 				slots,

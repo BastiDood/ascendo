@@ -90,7 +90,7 @@ export async function planScores(
 	}
 }
 
-function blocks(score: PlannedScore) {
+export function blocks(score: PlannedScore) {
 	switch (score.kind) {
 		case 'check':
 			return score.named.grader.blockOnFailure;
