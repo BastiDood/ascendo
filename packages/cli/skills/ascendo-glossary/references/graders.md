@@ -107,7 +107,7 @@ The evaluator selects the evidence it needs:
 
 - `runtime`: the Agent Runtime that ran the Run (`claude` or `codex`).
 - `trace`: what the agents did.
-  - `transcript` lists every step of every agent. A tool call is one step from its request to its result. Judges read the same list.
+  - `transcript` lists every step of every agent in the current Session. A tool call is one step from its request to its result.
   - `agents` holds every agent by its ID. `main` is the ID of the one that got the prompt. `agents.get(id).transcript` gives only the steps of that agent.
   - `reply` is the final answer of the main agent.
   - `before(a, b)` tells whether one step came before another one. See [Order](#order).
@@ -304,7 +304,11 @@ const check = tool('lookup').withInput(input).requested;
 
 ## Judges
 
-A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric. Evidence is read-only. Each Vote has a private temporary directory for analysis scripts and their output. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. The Session index in `+index.json` identifies the agents and known gaps. The field reference in `+transcript.md` describes both the index and the Transcript. The Judge gets the rules of [Order](#order) in its instructions.
+A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric. Evidence is read-only. Each Vote has a private temporary directory for analysis scripts and their output.
+
+Use a Judge to compare the current reply with an earlier instruction, promise, or Tool call. Each Vote can inspect the Sessions from the Root Case through this reply on the same branch of the Attempt. Each `+transcripts/+turn-*/` directory holds a Transcript in `+transcript.jsonl`, its Session index in `+index.json`, and any referenced files in `+blobs/`. The highest number identifies the current Session. The Judge can also inspect the final Workspace in `+workspace/`.
+
+The field reference in `+transcript.md` describes the index and Transcript. Apply the rules of [Order](#order) within each Session. Agent IDs and step numbers can repeat across Sessions. Name the message when a rubric depends on a specific earlier action.
 
 A Judge can inspect a connected Fake Server when `+schema.ts` generates nonblank SQL or `+schema.sql` contains nonblank text. SQL comments count. Without a qualifying Fake Server the Judge receives neither database Tool. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier messages. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
 
