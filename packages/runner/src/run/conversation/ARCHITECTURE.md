@@ -21,6 +21,12 @@ The two answers to `refund/ask` must continue separate copies of the same reply.
 
 When only a descendant Case needs a reply, only its Blocking Graders run. When the reply also has its own Run, each grade serves both purposes and runs at most once in the Invocation. A failure or Unavailable result blocks every dependent message in either Condition. Continuing after a failed premise could produce an accidental pass. Failing the command for a Blocked Baseline Run would prevent a Plugin that fixes the premise from ever passing. A Grader Error cannot establish that a premise failed. An exhausted Vote of a Blocking Grader leaves the dependent Runs unscored. They send no further messages and publish no Blocked records. An exhausted Vote of any other Judge leaves later messages independent.
 
+## Session Priority
+
+Each message adds one Session to the longest path that depends on its reply. When a follow-up needs the reply, the Votes of Blocking Judges precede both the follow-ups and any remaining Judges of the reply itself. Only the longest of those parallel paths counts. A prerequisite without a requested Run needs no other Judges. Without a requested follow-up, all Judges of the reply can start together.
+
+Each group of concurrent Judges contributes the longest sequence of dependent Votes. Three Votes that can start together add one step. If the first must succeed before the other two start, they add two steps. A Blocking Judge gets credit for the work it can release even when another Blocking Judge could end the branch. This estimates dependencies assuming success. Reuse can shorten the path.
+
 ## Resuming After an Edit
 
 A changed message requires a new reply from that point on. A changed Blocking Grader can cut off a previously complete branch or reopen one without changing the earlier reply. If a merge offers two continuations of the same reply, the earliest one wins. Preferring the longest would discriminate against Blocked Attempts.
