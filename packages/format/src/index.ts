@@ -59,9 +59,9 @@ export function formatRate(rate: number) {
 
 export { formatPassRateChange as formatGain };
 
-/** Signed pass rate changes keep two decimal places throughout a Grader column. */
+/** Fractional pass rate changes keep two decimal places throughout a Grader column. */
 export function formatPassRateChange(change?: number) {
-	return typeof change === 'undefined' ? '' : PERCENT_CHANGE_FORMAT.hundredths.format(change);
+	return typeof change === 'undefined' ? '' : percentText(change, PERCENT_CHANGE_FORMAT, 2);
 }
 
 /** Both percentage formats round a change below half a hundredth of a percent to zero. */
@@ -75,11 +75,15 @@ export function formatChange(delta: number) {
 	return percentText(delta, PERCENT_CHANGE_FORMAT);
 }
 
-function percentText(value: number, { whole, tenths, hundredths }: PercentFormats) {
+function percentText(
+	value: number,
+	{ whole, tenths, hundredths }: PercentFormats,
+	minimumDigits: 1 | 2 = 1,
+) {
 	const percent = value * 100;
 	if (Math.abs(percent - Math.round(percent)) < EXACT) return whole.format(value);
 
-	const formatter = Math.abs(percent) < TENS ? hundredths : tenths;
+	const formatter = minimumDigits === 2 || Math.abs(percent) < TENS ? hundredths : tenths;
 	return formatter.format(value);
 }
 

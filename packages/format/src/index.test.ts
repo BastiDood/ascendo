@@ -20,21 +20,18 @@ describe('percent format', () => {
 		).toStrictEqual([
 			['-0.01%', -1],
 			['0.00%', 0],
-			['0.00%', 0],
+			['0%', 0],
 			['0.00%', 0],
 			['+0.01%', 1],
 		]);
 	});
 
-	test('shows signed pass rate changes to two decimal places and preserves a measured zero', () => {
+	test('distinguishes whole pass rate changes from rounded changes and missing values', () => {
 		expect.assertions(4);
 		expect(formatPassRateChange()).toBe('');
-		expect([0.01, 1 / 3, -0.25, 0].map(change => formatPassRateChange(change))).toStrictEqual([
-			'+1.00%',
-			'+33.33%',
-			'-25.00%',
-			'0.00%',
-		]);
+		expect(
+			[0.01, 1 / 3, -0.25, 0, 0.99999, 1, -1].map(change => formatPassRateChange(change)),
+		).toStrictEqual(['+1%', '+33.33%', '-25%', '0%', '+100.00%', '+100%', '-100%']);
 		expect(formatPassCount({ passes: 0, runs: 3 })).toBe('0/3');
 		expect(formatPassCount()).toBe('');
 	});
