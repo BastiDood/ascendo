@@ -16,6 +16,8 @@ Each Harness runs every selected Case. A shared Invocation gives them one Suite,
 
 Only ready Sessions compete for `concurrency` slots. A Vote costs a slot just like an agent Session. Code Graders have a separate processor-limited queue so that large Transcripts cannot accumulate without bound or keep Votes waiting. Priority favors the longest remaining dependency path. A Harness can delay other Attempts until the first Session ends or delay other Votes until the first succeeds. This can warm a provider cache. Neither policy enters a key or a Pin.
 
+**Progress across Harnesses.** The Scheduler counts requested Runs as soon as it asks for them. A busy Conversation can accept them later. A Blocked or interrupted Run still supplies an outcome. Replacing an Attempt after a new Observation adds work even when its earlier outcomes disappear from the report.
+
 A stop cancels queued work without occupying slots. Active work keeps its slots through cleanup. The first reason for each Harness survives in `stopped`. An `interrupt` or `error` stops the Invocation. A `rate_limit` stops only the affected Harness and its Votes. A rejected Vote belongs to the Harness whose Runs it grades.
 
 A Code Grader exception or a Judge Session failure stops the Invocation. A missing or malformed Vote can instead leave just the affected Runs unscored. Independent work continues. The Scheduler cannot deepen a Role past a missing result. Omitting it could favor replies that were easier to grade. The affected report cannot establish a Verdict or a Pin.

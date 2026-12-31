@@ -31,7 +31,9 @@ An omitted glob selects the whole Suite. An unmatched glob fails the Invocation.
 
 ## Output and Optional Packages
 
-`asc list` writes one Pending Case ID per line in Suite order. An empty selection of Pending Cases succeeds silently. `asc run` sends Pin conflicts and changes in planned totals to standard error. Progress covers all Harnesses. Each terminal report gives an eight-character ID prefix for `asc pin set`. A Pin that mixes Harness versions warrants a warning.
+`asc list` writes one Pending Case ID per line in Suite order. An empty selection of Pending Cases succeeds silently. Each terminal report gives an eight-character ID prefix for `asc pin set`. A Pin that mixes Harness versions warrants a warning.
+
+`asc run` writes Run outcomes to standard output. Standard error carries Pin conflicts and the planned Run count across all Harnesses. Announce the initial total and each change immediately. A busy Conversation can delay the next outcome.
 
 Missing `@ascendo/reporter-html` leaves terminal reporting available. A broken installed renderer must fail before paid Sessions start. HTML pages use the JSON basename at whole-second precision under `.ascendo/+local/+html/+harnesses/<harness>/`. Missing `@ascendo/mcp` prevents `asc mcp` itself. Diagnostics go to standard error so standard output remains a valid protocol stream.
 
