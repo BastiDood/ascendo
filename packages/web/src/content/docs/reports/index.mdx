@@ -16,6 +16,12 @@ A change to a skill can improve the average score while breaking a workflow that
 
 ## Triage a Report
 
+### Follow Progress
+
+`[Runs 3/4]` means three of the four runs currently planned have an outcome. Blocked and interrupted runs count too. A reused result counts even when the agent does no new work.
+
+`asc run` writes the initial plan and each change to standard error. For example, `Planned Runs: 8 (+4)` means the scheduler requested four more runs. It can request more even after the counter reaches its total. Wait for the report to see the verdict.
+
 ### Find the Report
 
 `asc run` prints a summary and the first eight characters of the report ID for each agent runtime. Keep the ID for later comparisons. If you installed `@ascendo/reporter-html`, open the HTML page at the path printed in the terminal.
