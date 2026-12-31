@@ -11,14 +11,14 @@ import type { FinalWorkspaces } from './workspaces/index.ts';
 export class EvidencePool {
 	readonly #slots: Slots;
 	readonly #runtime: Runtime;
-	readonly #restore: PathMap;
+	readonly restore: PathMap;
 	readonly #workspaces: FinalWorkspaces;
 
 	/** `slots` bounds the Sessions whose Transcripts the Code Graders hold in memory. */
 	constructor(slots: Slots, runtime: Runtime, restore: PathMap, workspaces: FinalWorkspaces) {
 		this.#slots = slots;
 		this.#runtime = runtime;
-		this.#restore = restore;
+		this.restore = restore;
 		this.#workspaces = workspaces;
 	}
 
@@ -26,7 +26,7 @@ export class EvidencePool {
 		return {
 			...session,
 			runtime: this.#runtime,
-			restore: this.#restore,
+			restore: this.restore,
 			workspaces: this.#workspaces,
 		} satisfies GradedSession;
 	}

@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
@@ -8,8 +8,7 @@ import type { JudgeOutcome, Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
-import { filesOf, type EvidenceFiles, readManifest, transcriptLines } from '#evidence/index.ts';
-import { copyTree, ifExists, writeJson } from '#files/index.ts';
+import { filesOf } from '#evidence/index.ts';
 import {
 	REFERENCE,
 	SYSTEM_PROMPT,
@@ -28,13 +27,18 @@ import { openStoredDatabase } from '#snapshots/index.ts';
 import { TemporaryDirectory } from '#temporary.ts';
 
 import { judgeDatabases } from './databases/index.ts';
+import { JudgeTranscripts } from './transcripts.ts';
 import { castVotes, InvalidVoteError, readVote, type VoteRequest } from './votes.ts';
+
+export { JudgeTranscripts };
 
 interface JudgeSource {
 	readonly judges: StartedHarness;
 	/** The directories that every Judge of the Session uses. */
 	readonly paths: SessionPaths;
 	readonly session: GradedSession;
+	readonly transcripts: JudgeTranscripts;
+	readonly sharedTurns: number;
 }
 
 const ReportedJudge = z.strictObject({
@@ -56,10 +60,8 @@ const ReportedJudge = z.strictObject({
 export type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 
 /** The first scheduled Vote opens the shared resources. Every Judge of this Session reuses them. */
-export async function prepareJudge(
-	resources: AsyncDisposableStack,
-	{ judges, paths, session }: JudgeSource,
-) {
+export async function prepareJudge(resources: AsyncDisposableStack, source: JudgeSource) {
+	const { judges, paths, session } = source;
 	const { home, cwd, state, temp } = paths;
 	await emptySessionDirectories(resources, paths);
 
@@ -69,10 +71,10 @@ export async function prepareJudge(
 			messages: [root],
 		},
 	} = session;
-	const files = filesOf(evidence.directory);
+	const { databases } = filesOf(evidence.directory);
 
 	try {
-		await stageEvidence(cwd, session, files);
+		await stageEvidence(cwd, source);
 	} catch (error) {
 		throw new EvidenceError('Could not stage Judge Evidence.', { cause: error });
 	}
@@ -85,7 +87,7 @@ export async function prepareJudge(
 		databases: judgeDatabases({
 			ddl: evidence.ddl,
 			world: root.case.world,
-			open: openStoredDatabase.bind(null, files.databases),
+			open: openStoredDatabase.bind(null, databases),
 		}),
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
@@ -95,24 +97,25 @@ export async function prepareJudge(
 
 async function stageEvidence(
 	cwd: string,
-	{ restore, workspaces, conversation, earlier, evidence }: GradedSession,
-	{ blobs, manifest, transcript }: Pick<EvidenceFiles, 'blobs' | 'manifest' | 'transcript'>,
+	{
+		session: { workspaces, conversation, earlier, evidence },
+		transcripts,
+		sharedTurns,
+	}: JudgeSource,
 ) {
+	if (earlier === null) {
+		throw new TypeError('This machine lacks the Evidence of an earlier message.');
+	}
+
 	const workspace = new SessionWorkspace(
 		workspaces,
 		{ start: conversation.start, earlier },
 		evidence,
 	);
-	const { servers: _, ...index } = await readManifest(manifest, restore);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
-		writeJson(join(cwd, '+index.json'), index),
+		transcripts.stage(join(cwd, '+transcripts'), [...earlier, evidence], sharedTurns),
 		writeFile(join(cwd, '+transcript.md'), REFERENCE),
-		writeFile(join(cwd, '+transcript.jsonl'), transcriptLines(transcript, restore)),
-		// Most sessions return no inline file.
-		ifExists(async () => {
-			await copyTree(blobs, join(cwd, basename(blobs)));
-		}),
 		workspace.copyTo(join(cwd, '+workspace')),
 	]);
 }

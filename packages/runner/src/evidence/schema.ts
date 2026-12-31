@@ -27,7 +27,7 @@ const Opaque = z
 const Blob = z
 	.strictObject({
 		type: z.literal('blob'),
-		path: z.string().describe('The file relative to the working directory.'),
+		path: z.string().describe('The file relative to the directory of this Transcript.'),
 		mediaType: z.string(),
 		name: z.string().exactOptional(),
 		bytes: z.int().nonnegative(),

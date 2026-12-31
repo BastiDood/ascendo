@@ -4,7 +4,7 @@ export const REFERENCE = `# Transcript Field Reference
 
 ## Session Index
 
-This schema describes the JSON object in \`+index.json\`.
+This schema describes the JSON object in each Session's \`+index.json\` under \`+transcripts/+turn-*/\`.
 
 \`\`\`json
 ${SESSION_SCHEMA}
@@ -12,7 +12,7 @@ ${SESSION_SCHEMA}
 
 ## Transcript Step
 
-This schema describes each line of \`+transcript.jsonl\`. A step's \`agentId\` identifies the entry in the session index whose \`id\` matches it.
+This schema describes each line of \`+transcript.jsonl\`. Use the index in the same directory to match a step's \`agentId\` to an agent's \`id\`. Resolve blob paths from that directory.
 
 \`\`\`json
 ${STEP_SCHEMA}

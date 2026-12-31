@@ -30,7 +30,7 @@ import {
 	type GradedRun,
 } from './errors.ts';
 import { EvidencePool } from './evidence.ts';
-import { judge, prepareJudge } from './judge/index.ts';
+import { judge, JudgeTranscripts, prepareJudge } from './judge/index.ts';
 import { InvalidVoteError } from './judge/votes.ts';
 import type { GradedSession } from './session.ts';
 
@@ -50,6 +50,8 @@ export interface GradeRequest {
 	readonly conversation: GradedConversation;
 	/** The replies of the Attempt up to the graded one. */
 	readonly replies: Replies<StoredReply>;
+	/** Length of the prefix that more than one group of Judges can read. */
+	readonly sharedTurns: number;
 	readonly missing: readonly PlannedScore[];
 	/** The Sessions and Votes that wait for these grades. */
 	readonly downstream: number;
@@ -63,6 +65,7 @@ export class ReplyGrader {
 	readonly #order: Scheduling['votes'];
 	readonly #slots: Slots;
 	readonly #homes: string;
+	readonly #transcripts: JudgeTranscripts;
 	readonly #evidence: EvidencePool;
 	readonly #privacy: Privacy;
 
@@ -71,6 +74,7 @@ export class ReplyGrader {
 		this.#order = order;
 		this.#slots = slots;
 		this.#homes = homes;
+		this.#transcripts = new JudgeTranscripts(join(homes, '+transcripts'), evidence.restore);
 		this.#evidence = evidence;
 		this.#privacy = privacy;
 	}
@@ -103,7 +107,7 @@ export class ReplyGrader {
 		}
 
 		const [judged, checked] = await Promise.allSettled([
-			this.#castVotes(judges, target),
+			this.#castVotes(judges, target, request.sharedTurns),
 			this.#runChecks(checks, target),
 		]);
 		const { values, errors: checkErrors } = settledValue(checked);
@@ -147,7 +151,7 @@ export class ReplyGrader {
 	}
 
 	/** A Vote never waits for a slot of the Code Graders. */
-	async #castVotes(plans: readonly PlannedJudge[], target: GradeTarget) {
+	async #castVotes(plans: readonly PlannedJudge[], target: GradeTarget, sharedTurns: number) {
 		if (plans.length === 0) return NONE;
 
 		const { session, run, scores, downstream, paths, logs } = target;
@@ -155,7 +159,14 @@ export class ReplyGrader {
 		await using resources = new AsyncDisposableStack();
 		// The first Vote that gets a slot prepares the Judges.
 		const prepare = once(
-			async () => await prepareJudge(resources, { judges: this.#judges, paths, session }),
+			async () =>
+				await prepareJudge(resources, {
+					judges: this.#judges,
+					paths,
+					session,
+					transcripts: this.#transcripts,
+					sharedTurns,
+				}),
 		);
 		return await collectGrades(
 			plans.map(async plan => {

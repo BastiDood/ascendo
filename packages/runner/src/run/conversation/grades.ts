@@ -50,6 +50,7 @@ export class ConversationGrades {
 	readonly #gates = new Map<string, Gate>();
 	readonly #known = new Map<string, KnownScores>();
 	readonly #planned: PlannedConversation;
+	readonly #sharedTranscripts: ReadonlySet<number>;
 	/** The scores that each message needs by its index. */
 	readonly #messages: Readonly<NonEmptyTuple<MessageScores>>;
 	readonly #parts: GradingParts;
@@ -61,6 +62,7 @@ export class ConversationGrades {
 	) {
 		this.gates = this.#gates;
 		this.#planned = planned;
+		this.#sharedTranscripts = sharedTranscriptsOf(planned.messages);
 		this.#messages = messages;
 		this.#parts = parts;
 	}
@@ -154,6 +156,8 @@ export class ConversationGrades {
 				start,
 				messages: [root, ...others.filter((_, index) => message.path.includes(index + 1))],
 			},
+			sharedTurns:
+				message.path.findLastIndex(index => this.#sharedTranscripts.has(index)) + 1,
 			replies,
 			missing,
 			downstream,
@@ -161,4 +165,30 @@ export class ConversationGrades {
 		});
 		for (const [plan, score] of fresh) scored.set(plan, score);
 	}
+}
+
+/** Only overlapping Judge requests need a reusable copy of their common prefix. */
+export function sharedTranscriptsOf(
+	messages: readonly Pick<PlannedMessage, 'case' | 'path' | 'isSelected'>[],
+) {
+	const parents = new Set(messages.values().map(({ path }) => path.at(-2)));
+	const seen = new Set<number>();
+	const shared = new Set<number>();
+	for (const {
+		case: { judges },
+		path,
+		isSelected,
+	} of messages) {
+		const blocking = judges.some(({ frontMatter }) => frontMatter.blockOnFailure);
+		const own = isSelected && !judges.every(({ frontMatter }) => frontMatter.blockOnFailure);
+		if (!blocking && !own) continue;
+
+		// A Blocking Grader can open the Evidence before the remaining Judges run.
+		const split = blocking && own && parents.has(lastOf(path));
+		for (const index of path) {
+			if (split || seen.has(index)) shared.add(index);
+			seen.add(index);
+		}
+	}
+	return shared;
 }
