@@ -11,10 +11,14 @@ import {
 
 import type { Paint } from './output/index.ts';
 
-/** One line per finished run; the details wait for the report, where no other run interleaves. */
-export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {
+/** One line per Run outcome. The Session counts can change independently. */
+export function progressLine(
+	run: RunRecord,
+	{ finished, total, harness }: Pick<Progress, 'finished' | 'total' | 'harness'>,
+	paint: Paint,
+) {
 	const { length: digits } = String(total);
-	const counter = paint('dim', `[${String(finished).padStart(digits)}/${total}]`);
+	const counter = paint('dim', `[Runs ${String(finished).padStart(digits)}/${total}]`);
 	return `${counter} \`${harness}\` \`${run.case}\` ${conditionLabel(run.condition)} #${run.attempt}: ${progressVerdict(run, paint)}`;
 }
 

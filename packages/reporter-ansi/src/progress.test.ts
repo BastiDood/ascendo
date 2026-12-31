@@ -54,6 +54,6 @@ test('progress preserves a Run score alongside an unavailable grade and a Versio
 	expect(
 		progressLine(run, { finished: 2, total: 3, harness: 'example' }, (_, text) => text),
 	).toBe(
-		'[2/3] `example` `check-invoice` Plugin #2: Failed 50%, 1 Unavailable, Reused Session and 1 of 2 Grades, Version Mismatch',
+		'[Runs 2/3] `example` `check-invoice` Plugin #2: Failed 50%, 1 Unavailable, Reused Session and 1 of 2 Grades, Version Mismatch',
 	);
 });
