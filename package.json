@@ -24,14 +24,14 @@
 	"devDependencies": {
 		"@ascendo/cli": "workspace:*",
 		"@astrojs/compiler-rs": "^0.6.0",
-		"@bastidood/eslint-plugin-slopstopper": "^0.24.0",
-		"@bastidood/oxfmt-config": "^0.8.1",
-		"@bastidood/oxlint-config": "^0.28.0",
+		"@bastidood/eslint-plugin-slopstopper": "^0.24.1",
+		"@bastidood/oxfmt-config": "^0.8.2",
+		"@bastidood/oxlint-config": "^0.29.0",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
-		"oxfmt": "^0.84.0",
-		"oxlint": "~1.99.0",
-		"oxlint-plugin-eslint": "~1.99.0",
+		"oxfmt": "^0.85.0",
+		"oxlint": "~1.100.0",
+		"oxlint-plugin-eslint": "~1.100.0",
 		"tsrs": "catalog:",
 		"vitest": "catalog:"
 	}
