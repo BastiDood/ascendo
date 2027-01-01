@@ -4,9 +4,13 @@ The question is the mean Change across Cases of a Role. A pass rate discards par
 
 ## Scores
 
-A Run scores the weighted mean of its Graders. Full credit is 1. An Assertion earns 1 for Pass. A Metric keeps its value. Unavailable earns zero but remains distinguishable from Fail. A Judge requires a strict majority of `PASS` Votes. A tie fails. A `zeroOnFailure` Grader below full credit zeroes the Run even at weight zero.
+A Run scores the weighted mean of its Graders. Full credit is 1. An Assertion earns 1 for Pass. A Metric keeps its value. An Unavailable Grader allows any credit from zero to one. A Judge earns one only for a confirmed Pass. Its tally contributes a single Grader outcome even if several Votes were Unavailable. A confirmed miss on a `zeroOnFailure` Grader zeroes the Run even at weight zero.
 
-Omitting a Blocked Target would select for Conversations that went well. It contributes zero. A Blocked Canary supplies no measurement of the behavior it protects. Its missing score is handled conservatively in the Verdict. Summary means include only Cases with Counted Runs. The report distinguishes the chance of at least one pass in $k$ Runs ([`pass@k`](https://arxiv.org/abs/2107.03374)) from the chance of all $k$ passing ([`pass^k`](https://arxiv.org/abs/2406.12045)). Each Case and Condition has a Wilson interval for its pass rate.
+The lower score gives every Unavailable Grader zero. The upper score gives each one full credit. Nonnegative weights make the mean monotone in every grade. An Unavailable required check can lower the entire score to zero. Its Pass leaves the other requirements intact. A confirmed miss on another required check therefore fixes both endpoints at zero. With no positive weights both endpoints are zero. Only a lower score of one establishes a Pass. Pass rates and reliability describe confirmed Passes.
+
+Omitting a Blocked Target would select for Conversations that went well. It contributes zero. A Blocked Canary supplies no measurement of the behavior it protects. Its missing score is handled conservatively in the Verdict. Summary means include only Cases with Counted Runs. A Saturated Target requires passes on every planned Run of both Conditions. One interrupted Attempt can hide a miss. The report distinguishes the chance of at least one pass in $k$ Runs ([`pass@k`](https://arxiv.org/abs/2107.03374)) from the chance of all $k$ passing ([`pass^k`](https://arxiv.org/abs/2406.12045)). Each Case and Condition has a Wilson interval for its pass rate.
+
+The choice of `zeroOnFailure` defines what the Verdict measures. A weighted mean lets credit on one Grader offset a loss on another. The [OECD and JRC handbook on composite indicators](https://doi.org/10.1787/9789264043466-en) calls this compensability. A Suite can rule it out for a necessary condition. A refund to the wrong account has no value even if the amount is correct. At weight zero the account check can invalidate the refund without adding credit for a Pass. Fix this choice before observing scores. The result stays in $[0,1]$. A Verdict concerns the resulting score. An Unavailable check can widen the bounds enough to prevent a decision.
 
 ## Verdicts
 
@@ -16,7 +20,7 @@ A Verdict describes only the Cases in the comparison.
 
 The advance advisory projects one perfect Plugin Attempt through `maxRuns` using the same Conversation weights and stakes. Every required Baseline scores zero. Skipped Baselines keep their conservative bounds. At the limit the report repeats the projection using the actual Baseline coverage of each Attempt. Catch-up can change that coverage even if a replacement removes the original loss. Neither projection changes the number of Attempts.
 
-An interruption leaves the affected Role inconclusive. A Baseline collected after a loss can make the preceding Attempts look decisive while the Attempt that exposed the loss is incomplete. The report retains the measurements without making that claim.
+An Unavailable prerequisite leaves the dependent Run unscored. Its Attempt contributes the full unit interval to the Verdict so later Attempts remain usable. An interrupted Invocation still leaves the affected Role inconclusive. A Baseline collected after a loss can make the preceding Attempts look decisive while the Attempt that exposed the loss is incomplete. The report retains the measurements without making that claim.
 
 ### Evidence
 
@@ -88,6 +92,8 @@ $B$ decides how much a single long Conversation weakens all others. With the lar
 - A loss can be proven and still be below the margin. The Verdict is then `REGRESSED`. `withinMargin` says that the loss is small.
 
 ### Missing Scores
+
+[Horowitz and Manski (1998)](https://doi.org/10.1016/S0304-4076%2897%2900077-8) describe how to bound a quantity when missing observations prevent a point estimate. For each missing Canary score the Verdict allows the whole unit interval. Each direction uses the endpoint least favorable to its claim. Every factor is nonnegative and monotone in that direction. Its product therefore cannot exceed the product for any completion of the same Attempts. This argument requires no assumption that missing scores resemble observed scores. The bounds describe missing information before accounting for sampling uncertainty. The same argument applies to a partially measured Run. A gain uses the lower Plugin score minus the upper reference score. A loss uses the upper Plugin score minus the lower reference score. The Scheduler uses these same bounds. A possible Canary loss requests Baseline catch-up.
 
 - **Blocked Target.** It scores 0.
 - **Blocked Canary.** The evidence uses the score that is worst for the Verdict in question. The reported means leave the Run out. A Canary that no Plugin Attempt reached prevents `SUSTAINED`.

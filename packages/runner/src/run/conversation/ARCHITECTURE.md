@@ -12,14 +12,15 @@ flowchart TB
     ask --> askrun["Every Grader of refund/ask scores its Run"]
     gate -->|"every one scores 1"| yes["Session 2 continues the reply: Yes"]
     gate -->|"every one scores 1"| no["Session 3 continues the reply: No"]
-    gate -->|"one scores below 1"| blocked["The Runs of refund/yes and refund/no are Blocked"]
+    gate -->|"one confirms a miss"| blocked["The Runs of refund/yes and refund/no are Blocked"]
+    gate -->|"no miss but a prerequisite is Unavailable"| gap["Both dependent Runs stay unscored"]
     yes --> yesrun["Every Grader of refund/yes scores its Run"]
     no --> norun["Every Grader of refund/no scores its Run"]
 ```
 
 The two answers to `refund/ask` must continue separate copies of the same reply. Repeating that reply would let the branches answer different questions. Sharing it with another Attempt would let one unlucky reply fail both samples. The Verdict therefore treats the branches as one result.
 
-When only a descendant Case needs a reply, only its Blocking Graders run. When the reply also has its own Run, each grade serves both purposes and runs at most once in the Invocation. A failure or Unavailable result blocks every dependent message in either Condition. Continuing after a failed premise could produce an accidental pass. Failing the command for a Blocked Baseline Run would prevent a Plugin that fixes the premise from ever passing. A Grader Error cannot establish that a premise failed. An exhausted Vote of a Blocking Grader leaves the dependent Runs unscored. They send no further messages and publish no Blocked records. An exhausted Vote of any other Judge leaves later messages independent.
+When only a descendant Case needs a reply, only its Blocking Graders run. When the reply also has its own Run, each grade serves both purposes and runs at most once in the Invocation. Only a confirmed miss makes a dependent Run Blocked. One miss is sufficient even when another Blocking Grader is Unavailable. Without a confirmed miss an Unavailable prerequisite stops the branch without scoring its descendants. They retain the prerequisite and its grades. This avoids spending Sessions on a premise that may be false or treating missing Evidence as a behavioral failure. Continuing after a failed premise could produce an accidental pass. Failing the command for a Blocked Baseline Run would prevent a Plugin that fixes the premise from ever passing. A Grader Error cannot establish that a premise failed. An exhausted Vote of a Blocking Grader leaves the dependent Runs unscored. They send no further messages and publish no Blocked records. An exhausted Vote of any other Judge leaves later messages independent.
 
 ## Session Priority
 

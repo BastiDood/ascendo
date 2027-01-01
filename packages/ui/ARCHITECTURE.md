@@ -1,6 +1,8 @@
 # Shared Presentation
 
-Examples and real reports must give the same meaning to a color, label, or mark. Components accept plain values so the site can illustrate a Role or Verdict without importing evaluation logic. A muted square with a horizontal stroke distinguishes Unavailable Evidence from a measured zero. Both light and dark themes follow the system.
+Examples and real reports must give the same meaning to a color, label, or mark. Components accept plain values so the site can illustrate a Role or Verdict without importing evaluation logic. An amber square with a horizontal stroke distinguishes Unavailable Evidence from a measured zero. Amber also marks other incomplete Evidence. An Unavailable Vote can coexist with a passing grade. Orange identifies an Unresolved decision separately from the Evidence that led to it. Both light and dark themes follow the system.
+
+Judge Votes use the same marks as Grader outcomes. A labeled badge starts each row. A divider separates Votes so a rationale that spans several lines stays with its Vote. A User can open the Votes in their original order even when the grade received full credit. This exposes Unavailable Votes that did not decide the result.
 
 A status badge precedes the text it describes. The User can scan the marks down the left edge even when names vary in length. A numeric Change that concludes a comparison has its own position after the two values.
 
