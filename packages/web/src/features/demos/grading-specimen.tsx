@@ -51,15 +51,19 @@ const FACETS = [
 export function GradingSpecimen() {
 	return (
 		<div class="not-prose my-4 overflow-x-auto rounded-md border p-2">
-			<table class="text-[0.8125rem] whitespace-nowrap">
+			<table class="w-full text-[0.8125rem] whitespace-nowrap [&>*>tr>:not(:last-child)]:pr-4">
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="h-7 border-b">
-						<th class="pr-4 font-medium">Condition</th>
-						<th class="pr-4 font-medium">Attempt</th>
-						<th class="pr-4 text-right font-medium">Score</th>
-						<th class="pr-4 font-mono font-normal">{REFUND}</th>
-						<th class="pr-4 font-mono font-normal">{TONE}</th>
-						<th class="font-medium">Triggers</th>
+					<tr class="h-7 border-b *:font-medium">
+						<th class="w-full">Condition</th>
+						<th>Attempt</th>
+						<th class="text-right">Score</th>
+						<th>
+							<code class="font-normal">{REFUND}</code>
+						</th>
+						<th>
+							<code class="font-normal">{TONE}</code>
+						</th>
+						<th>Triggers</th>
 					</tr>
 				</thead>
 				<For each={FACETS}>
@@ -93,27 +97,27 @@ export function GradingSpecimen() {
 													{condition}
 												</FacetCell>
 											</Show>
-											<td class="pr-4">
+											<td>
 												<span class="flex items-center gap-2">
 													<Cell fill={scoreFill(score)} />
 													{index() + 1}
 												</span>
 											</td>
-											<td class="pr-4 text-right">
+											<td class="text-right">
 												<span
 													class={score === 1 ? 'text-gain' : 'text-loss'}
 												>
 													{formatRate(score)}
 												</span>
 											</td>
-											<td class="pr-4">
+											<td>
 												<GraderScore
 													attempt={id}
 													grader={REFUND}
 													{...attempt.refund}
 												/>
 											</td>
-											<td class="pr-4">
+											<td>
 												<GraderScore
 													attempt={id}
 													grader={TONE}

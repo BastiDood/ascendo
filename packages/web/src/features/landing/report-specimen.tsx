@@ -134,36 +134,32 @@ function RoleResults({
 	return (
 		<>
 			<div class="grid grid-cols-1 @5xl/report:grid-cols-[minmax(0,1fr)_max-content]">
-				<div class="flex min-w-0 flex-col justify-center gap-3 border-b p-3 @2xl/report:px-5 @5xl/report:border-r @5xl/report:border-b-0">
-					<div class="flex items-center justify-between gap-2">
+				<div class="flex min-w-0 flex-col justify-center gap-3 border-b p-3 @2xl/report:px-5 @5xl/report:border-r @5xl/report:border-b-0 [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-2">
+					<div>
 						<span class={mark}>{verdict}</span>
 						<h2 class="text-sm font-medium">Mean Score</h2>
 					</div>
-					<div class="flex items-center justify-between gap-2">
-						<div>
-							<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+					<div class="text-xs [&_dt]:flex [&_dt]:items-center [&_dt]:gap-1.5 [&_dd]:text-3xl [&_dd]:font-semibold [&_dd]:tracking-tight">
+						<dl class="text-muted-foreground">
+							<dt>
 								<span class={DOT_REFERENCE} />
 								Baseline
-							</div>
-							<strong class="text-3xl font-semibold tracking-tight text-muted-foreground">
-								{formatRate(from)}
-							</strong>
-						</div>
+							</dt>
+							<dd>{formatRate(from)}</dd>
+						</dl>
 						<span
 							aria-hidden="true"
 							class="mt-4 icon-[lucide--move-right] size-5 text-muted-foreground"
 						/>
-						<div>
-							<div class="flex items-center gap-1.5 text-xs">
+						<dl>
+							<dt>
 								<span class={DOT_SUBJECT} />
 								Plugin
-							</div>
-							<strong class="text-3xl font-semibold tracking-tight">
-								{formatRate(to)}
-							</strong>
-						</div>
+							</dt>
+							<dd>{formatRate(to)}</dd>
+						</dl>
 					</div>
-					<div class="min-w-64 space-y-1">
+					<figure class="min-w-64 space-y-1">
 						<IntervalAxis domain={DOMAIN} />
 						<IntervalPlot
 							domain={DOMAIN}
@@ -172,26 +168,24 @@ function RoleResults({
 							fill={fill}
 							confidence={0.95}
 						/>
-					</div>
+					</figure>
 					<p class="text-xs leading-5 text-muted-foreground">{scoreNote}</p>
 				</div>
-				<div class="min-w-0 self-center overflow-x-auto px-3 py-2">
-					<table class="text-left text-xs @max-2xl/report:block @2xl/report:whitespace-nowrap @2xl/report:[&_tr>:not(:first-child)]:pl-4">
-						<thead class="text-xs text-muted-foreground @max-2xl/report:block">
-							<tr class="*:pb-1 *:font-medium @max-2xl/report:flex @max-2xl/report:justify-between">
-								<th>Case</th>
-								<th class="hidden @2xl/report:table-cell">Baseline</th>
-								<th class="hidden @2xl/report:table-cell">Plugin</th>
-								<th class="text-right">Score Change</th>
-								<th class="hidden text-right @2xl/report:table-cell">
-									Cost Change
-								</th>
+				<div class="flex min-w-0 flex-col gap-1.5 self-center overflow-x-auto px-3 py-2">
+					<table class="w-full text-left text-xs @max-2xl/report:block @max-2xl/report:*:block @2xl/report:whitespace-nowrap [&_tr>:nth-last-child(-n+2)]:text-right @max-2xl/report:[&_tr>:last-child]:hidden @2xl/report:[&_tr>:not(:first-child)]:pl-4">
+						<thead class="text-muted-foreground">
+							<tr class="*:pb-1 *:font-medium @max-2xl/report:[&>:not(:first-child,:nth-last-child(2))]:hidden @max-2xl/report:flex @max-2xl/report:justify-between">
+								<th class="@2xl/report:w-full">Case</th>
+								<th>Baseline</th>
+								<th>Plugin</th>
+								<th>Score Change</th>
+								<th>Cost Change</th>
 							</tr>
 						</thead>
-						<tbody class="@max-2xl/report:block">
+						<tbody>
 							<For each={rows}>
 								{({ id, baseline, plugin }) => (
-									<tr class="border-t hover:bg-muted/40 @max-2xl/report:grid @max-2xl/report:grid-cols-[1fr_auto] @max-2xl/report:gap-y-0.5 @max-2xl/report:py-1">
+									<tr class="border-t hover:bg-muted/40 @max-2xl/report:grid @max-2xl/report:grid-cols-[1fr_auto] @max-2xl/report:gap-y-0.5 @max-2xl/report:py-1 @max-2xl/report:[&>td:nth-child(-n+3)]:col-span-full">
 										<th scope="row" class="font-normal @2xl/report:py-1">
 											<Popover
 												id={`specimen-${id}`}
@@ -214,19 +208,19 @@ function RoleResults({
 												</p>
 											</Popover>
 										</th>
-										<td class="@max-2xl/report:col-span-full">
+										<td>
 											<RunStrip
 												condition="Baseline"
 												scores={baseline.scores}
 											/>
 										</td>
-										<td class="@max-2xl/report:col-span-full">
+										<td>
 											<RunStrip condition="Plugin" scores={plugin.scores} />
 										</td>
-										<td class="text-right @max-2xl/report:col-start-2 @max-2xl/report:row-start-1">
+										<td class="@max-2xl/report:col-start-2 @max-2xl/report:row-start-1">
 											<Change delta={plugin.score - baseline.score} />
 										</td>
-										<td class="hidden text-right @2xl/report:table-cell">
+										<td>
 											<Change
 												delta={plugin.Cost - baseline.Cost}
 												format={formatDollarChange}
@@ -238,11 +232,11 @@ function RoleResults({
 							</For>
 						</tbody>
 					</table>
-					<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5">
 						<span>Score per Run</span>
 						<For each={SCORE_SCALE}>
 							{({ fill, label }) => (
-								<span class="flex items-center gap-1.5">
+								<span>
 									<Cell fill={fill} />
 									{label}
 								</span>
@@ -251,11 +245,11 @@ function RoleResults({
 					</div>
 				</div>
 			</div>
-			<div class="border-t px-3 py-3">
+			<div class="flex flex-col gap-2 border-t p-3">
 				<RoleReliability curves={RELIABILITY[role]} x={K}>
 					<ShiftPlots role={role} views={views} />
 				</RoleReliability>
-				<p class="mt-2 text-center text-xs text-balance text-muted-foreground">
+				<p class="text-center text-xs text-balance text-muted-foreground">
 					{reliabilityNote}
 				</p>
 			</div>
