@@ -1,7 +1,16 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
-type Role = 'target' | 'canary';
+type Role = keyof typeof roleIcon.variants.role;
+const roleIcon = tv({
+	base: 'size-[1em] max-h-lh opacity-70',
+	variants: {
+		role: {
+			target: 'icon-[lucide--crosshair]',
+			canary: 'icon-[lucide--bird]',
+		},
+	},
+});
 
 interface RoleProps {
 	readonly role: Role;
@@ -21,22 +30,9 @@ export function RoleTag({ role, children }: RoleProps) {
 /** The name of a role after its icon. The icon scales with the text. */
 export function RoleLabel({ role, children }: RoleProps) {
 	return (
-		<span class="inline-flex items-center gap-1.5">
-			<span
-				aria-hidden="true"
-				class={cn(iconOf(role), 'size-[1em] max-h-lh shrink-0 opacity-70')}
-			/>
+		<span class="inline-flex items-center gap-1.5 *:shrink-0">
+			<span aria-hidden="true" class={roleIcon({ role })} />
 			{children}
 		</span>
 	);
-}
-
-/** The icon of a role: a crosshair for a target and a bird for a canary. */
-function iconOf(role: Role) {
-	switch (role) {
-		case 'target':
-			return 'icon-[lucide--crosshair]';
-		case 'canary':
-			return 'icon-[lucide--bird]';
-	}
 }

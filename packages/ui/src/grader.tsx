@@ -75,7 +75,7 @@ export function GraderScore({ attempt, grader, score, votes, rationale }: Grader
 /** Preserve the Judge's Vote order. */
 export function Votes({ votes }: { votes: readonly Vote[] }) {
 	return (
-		<ul class="grid max-w-lg grid-cols-[max-content_minmax(0,1fr)] gap-x-3 divide-y text-sm">
+		<ul class="grid max-w-lg grid-cols-[max-content_minmax(0,1fr)] gap-x-3 divide-y text-sm *:col-span-full *:grid *:grid-cols-subgrid *:items-start *:py-2 *:last:pb-0 [&>li>:first-child]:mt-0.5 [&>li>:first-child]:justify-self-start">
 			<For each={votes}>
 				{({ value, rationale }) => {
 					let decision: Decision;
@@ -91,8 +91,8 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 							break;
 					}
 					return (
-						<li class="col-span-full grid grid-cols-subgrid items-start py-2 last:pb-0">
-							<DecisionBadge decision={decision} class="mt-0.5 justify-self-start" />
+						<li>
+							<DecisionBadge decision={decision} />
 							<span class="min-w-0 whitespace-pre-line text-pretty wrap-anywhere text-foreground">
 								{rationale}
 							</span>
@@ -114,8 +114,8 @@ export function ScoreRationale({
 	text: string | undefined;
 }) {
 	return (
-		<p class="flex items-start gap-1.5">
-			<span aria-hidden="true" class="flex h-lh shrink-0 items-center" title={label}>
+		<p class="flex items-start gap-1.5 *:first:shrink-0">
+			<span aria-hidden="true" class="flex h-lh items-center" title={label}>
 				<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
 			</span>
 			<span class="min-w-0 whitespace-pre-line text-pretty wrap-anywhere text-muted-foreground">

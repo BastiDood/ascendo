@@ -78,29 +78,26 @@ export function Panel({
 	} satisfies Scales;
 	const rows = y.ticks.toReversed();
 	return (
-		<figure aria-label={label} class={cx(PANEL_GRID, 'pr-3')}>
+		<figure
+			aria-label={label}
+			class={cx(PANEL_GRID, 'pr-3 [&>figcaption]:col-start-3 [&>div~span]:col-start-3')}
+		>
 			<Show when={typeof title !== 'undefined'}>
-				<figcaption class="col-start-3">
+				<figcaption>
 					<h3 class="flex items-baseline justify-center gap-2 text-sm font-medium">
 						{title}
 					</h3>
 				</figcaption>
 			</Show>
-			<span class="col-start-1 flex rotate-180 items-center justify-center text-muted-foreground [writing-mode:vertical-rl]">
+			<span class="flex rotate-180 items-center justify-center text-muted-foreground [writing-mode:vertical-rl]">
 				{yLabel}
 			</span>
-			<span class="col-start-2 flex flex-col items-end justify-between text-muted-foreground">
-				<For each={rows}>
-					{tick => (
-						<span class="flex h-0 items-center whitespace-nowrap">
-							{y.format(tick)}
-						</span>
-					)}
-				</For>
+			<span class="flex flex-col items-end justify-between text-muted-foreground *:flex *:h-0 *:items-center *:whitespace-nowrap">
+				<For each={rows}>{tick => <span>{y.format(tick)}</span>}</For>
 			</span>
 			<div
 				class={cx(
-					'col-start-3 grid h-[clamp(11rem,50cqi,14rem)] grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1 [&>svg]:size-full [&>svg]:overflow-visible [&>div]:flex [&>div]:justify-between',
+					'grid h-[clamp(11rem,50cqi,14rem)] grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1 [&>svg]:size-full [&>svg]:overflow-visible [&>div]:flex [&>div]:justify-between',
 					plotClass,
 				)}
 			>
@@ -135,16 +132,16 @@ export function Panel({
 					)}
 				</For>
 			</div>
-			<span class="col-start-3 flex justify-between text-muted-foreground">
+			<span class="flex justify-between text-muted-foreground *:flex *:w-0 *:justify-center *:whitespace-nowrap *:last:translate-x-3 *:last:justify-end [&>span>span]:shrink-0">
 				<For each={x.ticks}>
 					{tick => (
-						<span class="flex w-0 justify-center whitespace-nowrap last:translate-x-3 last:justify-end">
-							<span class="min-w-6 shrink-0 text-center">{x.format(tick)}</span>
+						<span>
+							<span class="min-w-6 text-center">{x.format(tick)}</span>
 						</span>
 					)}
 				</For>
 			</span>
-			<span class="col-start-3 text-center text-muted-foreground">{xLabel}</span>
+			<span class="text-center text-muted-foreground">{xLabel}</span>
 		</figure>
 	);
 }
@@ -155,7 +152,7 @@ export const cardStyle = tv({
 	base: 'block w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md',
 	variants: {
 		side: {
-			above: '-translate-x-[var(--point,50%)] -mt-3 -translate-y-full',
+			above: '-translate-x-[var(--point,50%)] -translate-y-[calc(100%+0.75rem)]',
 			below: '-translate-x-[var(--point,50%)] translate-y-3',
 		},
 	},

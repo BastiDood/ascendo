@@ -35,11 +35,16 @@ interface ShiftView {
 export function ShiftPlots({ role, views }: { role: string; views: readonly ShiftView[] }) {
 	const initial = views[0]?.measure;
 	return (
-		<div class={cn(PANEL_GRID, 'group/shift pr-3')}>
+		<div
+			class={cn(
+				PANEL_GRID,
+				'group/shift pr-3 [&>fieldset]:col-start-3 [&>fieldset]:min-w-0 [&>fieldset]:justify-self-center',
+			)}
+		>
 			<Show when={views.length > 1}>
 				<fieldset
 					aria-label="Compare Mean Score by"
-					class="col-start-3 flex min-w-0 flex-wrap justify-center justify-self-center gap-0.5 rounded-md bg-muted p-0.5"
+					class="flex flex-wrap justify-center gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					<For each={views}>
 						{view => (
@@ -180,7 +185,7 @@ function ShiftCard({
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
-			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] items-center gap-1">
+			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] items-center gap-1 @max-sm:[&>.measure]:col-span-full">
 				<CardRow
 					term="Mean Score"
 					from={formatRate(baseline.score)}
@@ -231,7 +236,7 @@ function CardRow({
 }) {
 	return (
 		<>
-			<span class="col-span-full pr-2 text-muted-foreground @sm:col-span-1">{term}</span>
+			<span class="measure pr-2 text-muted-foreground">{term}</span>
 			<MetricValues from={from} to={to} />
 			{change}
 		</>

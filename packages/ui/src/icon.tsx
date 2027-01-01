@@ -10,7 +10,7 @@ interface IconProps {
 /** A Lucide icon that Tailwind draws as a mask in the current color. It has a label for screen readers. */
 export function Icon({ class: icon, label }: IconProps) {
 	return (
-		<span class="inline-flex shrink-0" title={label}>
+		<span class="inline-flex" title={label}>
 			<span aria-hidden="true" class={cn(icon, 'max-h-lh')} />
 			<span class="sr-only">{label}</span>
 		</span>

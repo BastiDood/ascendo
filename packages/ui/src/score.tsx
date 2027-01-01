@@ -19,11 +19,11 @@ export function scoreFill(score: number) {
 
 /** One attempt as a cell in a fill, such as the fill of its score. */
 export function Cell({ fill, title }: { fill: string; title?: string }) {
-	return <span class={cn('block size-2.5 shrink-0 rounded-xs', fill)} title={title} />;
+	return <span class={cn('block size-2.5 rounded-xs', fill)} title={title} />;
 }
 
 export const UNAVAILABLE_MARK =
-	'inline-grid size-2.5 shrink-0 place-items-center rounded-xs border border-current text-caution after:h-px after:w-1.5 after:bg-current';
+	'inline-grid size-2.5 place-items-center rounded-xs border border-current text-caution after:h-px after:w-1.5 after:bg-current';
 
 /** A check could not be evaluated with the available Evidence. */
 export function UnavailableMark() {

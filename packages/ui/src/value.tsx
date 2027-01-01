@@ -17,7 +17,7 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 		);
 	}
 	return Array.isArray(value) ? (
-		<span class="inline-flex flex-wrap gap-1">
+		<span class="inline-flex *:shrink-0 gap-1">
 			<For each={value}>
 				{item => (
 					<span class="rounded bg-muted px-1">
@@ -27,7 +27,7 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 			</For>
 		</span>
 	) : (
-		<span class="inline-flex flex-wrap gap-x-2">
+		<span class="inline-flex *:shrink-0 gap-x-2">
 			<For each={Object.entries(value)}>
 				{([key, item]) => (
 					<span>

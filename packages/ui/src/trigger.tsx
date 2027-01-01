@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
 import { Badge } from './badge.tsx';
 import { PopoverButton, PopoverPanel } from './popover.tsx';
@@ -9,9 +9,8 @@ import { TONE_POSITIVE, TONE_CAUTION } from './tone.ts';
 export const UNEXPECTED_TRIGGER_ICON = 'icon-[lucide--badge-alert]';
 
 /** How a trigger fared as its badge shows it. */
-
 interface TriggerBadgeProps {
-	readonly state: 'fired' | 'partial' | 'silent' | 'unexpected';
+	readonly state: TriggerState;
 	/** A sentence that explains the badge on hover. */
 	readonly title?: string;
 	readonly children?: JSX.Element;
@@ -45,7 +44,7 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 		<PopoverButton
 			id={id}
 			label={label.join(' ')}
-			class="-mx-1.5 flex h-7 items-center gap-1 justify-self-start px-1.5 hover:bg-muted"
+			class="flex h-7 items-center gap-1 px-1.5 hover:bg-muted"
 			trigger={
 				<>
 					<TriggerSummary {...totals} />
@@ -101,10 +100,10 @@ export function TriggerPanel({ id, results, runs, placement }: TriggerPanelProps
 	return (
 		<Show when={results.length > 0}>
 			<PopoverPanel id={id} placement={placement}>
-				<div class="grid grid-cols-[max-content_auto] items-center gap-x-2 gap-y-2">
+				<div class="grid grid-cols-[max-content_minmax(max-content,1fr)] items-center justify-items-start gap-2">
 					<For each={results}>
 						{({ name, fired, unexpected }) => {
-							let state: TriggerBadgeProps['state'];
+							let state: TriggerState;
 							let label: string;
 							if (unexpected === true) {
 								state = 'unexpected';
@@ -116,13 +115,11 @@ export function TriggerPanel({ id, results, runs, placement }: TriggerPanelProps
 
 							return (
 								<>
-									<span class="justify-self-start">
-										<TriggerBadge state={state}>
-											{label}
-											<Show when={runs > 1}>{` ${fired}/${runs}`}</Show>
-										</TriggerBadge>
-									</span>
-									<code class="text-xs wrap-anywhere">{name}</code>
+									<TriggerBadge state={state}>
+										{label}
+										<Show when={runs > 1}>{` ${fired}/${runs}`}</Show>
+									</TriggerBadge>
+									<code class="text-xs whitespace-nowrap">{name}</code>
 								</>
 							);
 						}}
@@ -138,24 +135,24 @@ export function firingState(fired: number, expected: number) {
 	return fired === 0 ? 'silent' : 'partial';
 }
 
-/** A trigger in the tone and with the icon of how it fared. */
+type TriggerState = keyof typeof triggerStyle.variants.state;
+const triggerStyle = tv({
+	slots: { badge: 'font-mono', icon: '' },
+	variants: {
+		state: {
+			fired: { badge: TONE_POSITIVE, icon: 'icon-[lucide--zap]' },
+			partial: { badge: TONE_CAUTION, icon: 'icon-[lucide--zap]' },
+			silent: { badge: TONE_CAUTION, icon: 'icon-[lucide--zap-off]' },
+			unexpected: { badge: TONE_CAUTION, icon: UNEXPECTED_TRIGGER_ICON },
+		},
+	},
+});
+
 export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
-	const tone = state === 'fired' ? TONE_POSITIVE : TONE_CAUTION;
-	const icon = triggerIcon(state);
+	const { badge, icon } = triggerStyle({ state });
 	return (
-		<Badge class={cn(tone, 'font-mono')} title={title} icon={icon}>
+		<Badge class={badge()} title={title} icon={icon()}>
 			{children}
 		</Badge>
 	);
-}
-function triggerIcon(state: TriggerBadgeProps['state']) {
-	switch (state) {
-		case 'fired':
-		case 'partial':
-			return 'icon-[lucide--zap]';
-		case 'silent':
-			return 'icon-[lucide--zap-off]';
-		case 'unexpected':
-			return UNEXPECTED_TRIGGER_ICON;
-	}
 }

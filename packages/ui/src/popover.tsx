@@ -3,7 +3,7 @@ import { cn, tv } from 'tailwind-variants';
 
 export const POPOVER_HEADING =
 	'border-b bg-muted px-3 py-2 text-left text-sm font-semibold text-balance text-foreground';
-export const POPOVER_TITLE = cn(POPOVER_HEADING, '-mx-3 -mt-3 mb-2');
+export const POPOVER_TITLE = cn(POPOVER_HEADING, 'popover-title');
 
 interface PopoverProps extends ButtonProps {
 	readonly placement?: Placement;
@@ -63,7 +63,8 @@ const panel = tv({
 		'inset-auto m-1 flex-col overflow-auto overscroll-contain open:flex',
 		'rounded-lg border bg-popover px-3 pb-3 text-left text-sm font-normal whitespace-normal text-foreground',
 		'shadow-lg shadow-black/5 dark:shadow-black/40 backdrop:pointer-events-none backdrop:bg-black/14',
-		'before:h-3 before:shrink-0',
+		'before:h-3 before:shrink-0 *:shrink-0',
+		'[&_.popover-title]:-mx-3 [&_.popover-title]:-mt-3 [&_.popover-title]:mb-2',
 		'[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered]',
 	),
 	variants: {
