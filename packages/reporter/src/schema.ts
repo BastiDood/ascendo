@@ -202,6 +202,19 @@ const JudgeGrade = z.strictObject({
 	votes: z.array(VoteVerdict).readonly(),
 });
 
+/** A strict majority must hold for every completion of the Unavailable Votes. A tie fails. */
+export function tally(votes: readonly { readonly value: boolean | null }[]) {
+	let passes = 0;
+	let unknown = 0;
+	for (const { value } of votes) {
+		if (value === true) ++passes;
+		else if (value === null) ++unknown;
+	}
+
+	if (passes * 2 > votes.length) return true;
+	return (passes + unknown) * 2 > votes.length ? null : false;
+}
+
 export type GraderOutcome = CheckGrade | JudgeGrade;
 
 const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
