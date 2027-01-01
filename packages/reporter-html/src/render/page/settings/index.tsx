@@ -8,11 +8,6 @@ import { cn } from 'tailwind-variants';
 
 import { flatten, type Leaf } from './flatten.ts';
 
-/** Every cell keeps the same height and inset. The rows then line up. */
-const CELL = 'h-7 px-2 whitespace-nowrap';
-const HEADING = cn(CELL, 'font-medium');
-const LABEL = cn(CELL, 'text-muted-foreground');
-
 interface SettingRow {
 	/** The path of the setting. A dot separates the keys. */
 	readonly path: string;
@@ -37,12 +32,12 @@ export function SettingsTable({ settings, versions, mode, plugins }: SettingsPro
 		.toSorted()
 		.map(path => ({ path, run: run.get(path), judge: judge.get(path) }) satisfies SettingRow);
 	return (
-		<table class="text-xs">
+		<table class="w-full text-xs whitespace-nowrap [&_tr>*]:h-7 [&_tr>*]:px-2">
 			<thead class="text-left text-xs text-muted-foreground">
-				<tr class="border-b">
-					<th class={HEADING}>Setting</th>
-					<th class={HEADING}>Run</th>
-					<th class={HEADING}>
+				<tr class="border-b *:font-medium *:first:w-full">
+					<th>Setting</th>
+					<th>Run</th>
+					<th>
 						<span class="flex items-center gap-2">
 							<Show when={settings.judge.harness !== settings.run.harness}>
 								<Badge class={cn(TONE_NEUTRAL, 'font-mono font-normal')}>
@@ -54,61 +49,57 @@ export function SettingsTable({ settings, versions, mode, plugins }: SettingsPro
 					</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-border">
+			<tbody class="divide-y divide-border [&_td:first-child]:text-muted-foreground">
 				<For each={rows}>
 					{({ path, run, judge }) => (
 						<tr>
-							<td class={cn(LABEL, 'font-mono')}>{path}</td>
-							<td class={CELL}>
+							<td class="font-mono">{path}</td>
+							<td>
 								<Value value={run} />
 							</td>
-							<td class={CELL}>
+							<td>
 								<Value value={judge} />
 							</td>
 						</tr>
 					)}
 				</For>
 				<tr>
-					<td class={LABEL}>Runtime</td>
-					<td class={CELL}>
+					<td>Runtime</td>
+					<td>
 						<Value value={settings.run.runtime} />
 					</td>
-					<td class={CELL}>
+					<td>
 						<Value value={settings.judge.runtime} />
 					</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>Harness Version</td>
-					<td class={CELL}>
+					<td>Harness Version</td>
+					<td>
 						<Value value={versions.run} />
 					</td>
-					<td class={CELL}>
+					<td>
 						<Value value={versions.judge} />
 					</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>Mode</td>
-					<td class={CELL} colspan={2}>
-						{mode === 'full' ? 'Full' : 'Lite'}
-					</td>
+					<td>Mode</td>
+					<td colspan={2}>{mode === 'full' ? 'Full' : 'Lite'}</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>Concurrency</td>
-					<td class={CELL} colspan={2}>
+					<td>Concurrency</td>
+					<td colspan={2}>
 						<Value value={settings.concurrency} />
 					</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>Default Judge Votes</td>
-					<td class={CELL} colspan={2}>
+					<td>Default Judge Votes</td>
+					<td colspan={2}>
 						<Value value={settings.votes} />
 					</td>
 				</tr>
 				<tr>
-					<td class={LABEL}>maxRuns</td>
-					<td class={CELL} colspan={2}>
-						{settings.maxRuns}
-					</td>
+					<td>maxRuns</td>
+					<td colspan={2}>{settings.maxRuns}</td>
 				</tr>
 				<For each={Object.entries(plugins)}>
 					{([name, digests]) => <PluginRow name={name} digests={digests} />}
@@ -134,11 +125,11 @@ function PluginRow({
 	const { length: count } = Object.keys(dependencies);
 	return (
 		<tr>
-			<td class={LABEL}>
+			<td>
 				Plugin <span class="font-mono">{name}</span>
 			</td>
-			<td class={CELL} colspan={2}>
-				<span class="flex flex-wrap gap-2">
+			<td colspan={2}>
+				<span class="flex gap-2 *:shrink-0">
 					<DigestPill kind="full" digest={full} />
 					<DigestPill kind="surface" digest={surface} />
 					<DigestPill kind="scope" digest={scope} />

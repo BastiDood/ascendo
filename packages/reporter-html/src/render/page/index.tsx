@@ -25,7 +25,7 @@ interface CasesProps extends ReportProps, Pick<CaseData, 'rows'> {}
 export function Page({ report }: ReportProps) {
 	const { rows, issues } = rowsOf(report);
 	return (
-		<div class="min-h-screen bg-background text-pretty text-foreground tabular-nums">
+		<div class="@container/report min-h-screen bg-background text-pretty text-foreground tabular-nums">
 			<Header report={report} issues={issues} />
 			<main class="space-y-2 px-3 py-2">
 				<Verdicts report={report} />
@@ -40,7 +40,7 @@ function Header({ report, issues }: HeaderProps) {
 	const { id, settings, globs, stopped, stale } = report;
 	return (
 		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
-			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs @2xl/header:gap-x-2">
+			<div class="relative flex items-center gap-1.5 overflow-x-auto px-3 py-2 text-xs whitespace-nowrap *:shrink-0 [&>span]:max-w-none @max-4xl/header:flex-wrap @max-4xl/header:*:last:basis-full @4xl/header:gap-x-2 @4xl/header:*:last:ml-auto">
 				<h1 class="flex">
 					<Pill kind="Report" tone="neutral">
 						<span class="font-mono font-semibold">{shortReportId(id)}</span>
@@ -52,20 +52,16 @@ function Header({ report, issues }: HeaderProps) {
 						tone="caution"
 						title={`Only the cases that match ${globs.join(', ')} ran.`}
 					>
-						<span class="max-w-96 truncate font-mono font-semibold">
-							{globs.join(', ')}
-						</span>
+						<span class="font-mono font-semibold">{globs.join(', ')}</span>
 					</Pill>
 				</Show>
 				<Popover
 					id="settings"
 					label="Open the settings of the run."
-					class="flex max-w-full hover:bg-muted"
+					class="flex hover:bg-muted"
 					trigger={
 						<Pill kind="Harness" tone="neutral">
-							<span class="truncate font-mono font-semibold">
-								{settings.run.harness}
-							</span>
+							<span class="font-mono font-semibold">{settings.run.harness}</span>
 							<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 						</Pill>
 					}
@@ -110,7 +106,7 @@ function Header({ report, issues }: HeaderProps) {
 function Settings({ report: { settings, startedAt, versions, mode, inputs } }: ReportProps) {
 	return (
 		<>
-			<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
+			<div class={cn(POPOVER_TITLE, 'flex gap-2 text-nowrap')}>
 				<span class="text-muted-foreground">Started</span>
 				<Timestamp value={startedAt} />
 			</div>
@@ -158,7 +154,7 @@ function StopNotice({ stop, report }: StopNoticeProps) {
 		case 'error':
 			return (
 				<Notice {...shared} tone="negative" title={stop.message}>
-					<span class="whitespace-pre-line text-pretty">{`Ascendo hit an error: ${stop.message}`}</span>{' '}
+					<span class="whitespace-pre-wrap @2xl/header:whitespace-pre">{`Ascendo hit an error: ${stop.message}`}</span>{' '}
 					{rest}
 				</Notice>
 			);
@@ -169,11 +165,9 @@ function StopNotice({ stop, report }: StopNoticeProps) {
 function Notice({ tone, icon, label, title, children }: NoticeProps) {
 	return (
 		<div class={notice({ tone })}>
-			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs @2xl/header:flex-nowrap @2xl/header:whitespace-nowrap">
+			<div class="relative flex items-center gap-2 overflow-x-auto px-2 py-1 text-xs *:first:shrink-0 *:last:grow @max-2xl/header:items-start @max-2xl/header:wrap-anywhere @2xl/header:whitespace-nowrap">
 				<Icon class={icon} label={label} />
-				<span class="min-w-0 flex-1 wrap-anywhere @2xl/header:truncate" title={title}>
-					{children}
-				</span>
+				<span title={title}>{children}</span>
 			</div>
 		</div>
 	);
@@ -232,8 +226,11 @@ function Cases({ report, rows }: CasesProps) {
 function Section({ title, aside, summary, detached, flush, children }: SectionProps) {
 	return (
 		<>
-			<details open class="group/section overflow-hidden rounded-md border bg-card">
-				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 border-b border-transparent group-open/section:border-border [&>span]:flex [&>span]:flex-wrap [&>span]:items-center [&>span]:gap-2 group-open/section:*:last:hidden">
+			<details
+				open
+				class="group/section @container/section overflow-hidden rounded-md border bg-card"
+			>
+				<summary class="flex min-h-9 cursor-pointer list-none items-center gap-2 overflow-x-auto *:shrink-0 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 border-b border-transparent group-open/section:border-border [&>span]:flex [&>span]:items-center [&>span]:gap-2 group-open/section:*:last:hidden">
 					<span class="text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
 						<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />

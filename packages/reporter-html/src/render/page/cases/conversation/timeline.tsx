@@ -5,14 +5,14 @@ import { PopoverButton, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { TONE_INFO, TONE_NEUTRAL, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { AttemptBadges, RunCell } from '#render/page/cases/marks.tsx';
+import { TABLE_SUBGRID } from '#render/page/ui/marks.ts';
 import { Prose } from '#render/page/ui/prose.tsx';
 
-import { appearanceOf, type TimelineMark } from './marks.ts';
+import { MARK_LABEL, timelineMark, type TimelineMark } from './marks.ts';
 import type { CaseCells, Reason, Step } from './steps.ts';
-import { Track } from './track.tsx';
 
 interface Lane extends CaseCells {
 	readonly condition: Condition;
@@ -33,156 +33,110 @@ interface TimelineProps {
  */
 export function Timeline({ id, before, lanes }: TimelineProps) {
 	const rows = before.map((owner, index) => ({ owner, index }));
-	// The Plugin is the subject of the report.
-	const initial = lanes.at(-1);
 	return (
-		<div class="group/lanes flex flex-col gap-3 text-xs">
-			<Show when={lanes.length > 1}>
-				<fieldset
-					aria-label="Condition"
-					class="sticky top-0 z-2 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 @4xl/cases:hidden"
-				>
+		<table
+			class={cn(
+				TABLE_SUBGRID,
+				'grid w-full min-w-max gap-x-3 text-xs whitespace-nowrap',
+				lanes.length > 1
+					? 'grid-cols-[minmax(max-content,1fr)_max-content_max-content]'
+					: 'grid-cols-[minmax(max-content,1fr)_max-content]',
+			)}
+		>
+			<caption class="sr-only">Conversation of {id}</caption>
+			<thead>
+				<tr class="*:pb-1.5">
+					<th
+						scope="col"
+						class="text-left align-bottom font-medium text-muted-foreground"
+					>
+						Message
+					</th>
 					<For each={lanes}>
-						{({ condition, steps, preview }) => (
-							<label class="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 @max-md/cases:flex-col @max-md/cases:gap-1 rounded-sm px-2 py-1.5 text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
-								<input
-									type="radio"
-									name={`timeline:${id}`}
-									value={condition}
-									checked={condition === initial?.condition}
-									class="absolute inset-0 size-full cursor-pointer opacity-0"
-								/>
-								{conditionLabel(condition)}
-								<Track steps={steps} preview={preview} />
-							</label>
+						{({ condition, runs }) => (
+							<th scope="col" class="grid gap-2 text-center font-normal">
+								<span class="font-semibold">{conditionLabel(condition)}</span>
+								<span class={cn(TRACKS, 'text-muted-foreground tabular-nums')}>
+									<For each={runs}>
+										{({ attempt }) => (
+											<span>
+												<span class="sr-only">Attempt </span>
+												{attempt}
+											</span>
+										)}
+									</For>
+								</span>
+							</th>
 						)}
 					</For>
-				</fieldset>
-			</Show>
-			<table
-				class={cn(
-					TABLE,
-					lanes.length > 1
-						? '@4xl/cases:grid-cols-[fit-content(20%)_fit-content(50%)_1fr]'
-						: '@4xl/cases:grid-cols-[fit-content(20%)_1fr]',
-				)}
-			>
-				<caption class="sr-only">Conversation of {id}</caption>
-				<thead class={cn(GROUP, '@max-4xl/cases:static!')}>
-					<tr class={cn(GROUP, '*:pb-1.5')}>
-						<th
-							scope="col"
-							class="text-left align-bottom font-medium text-muted-foreground @max-4xl/cases:hidden"
-						>
-							Message
-						</th>
-						<For each={lanes}>
-							{({ condition, runs }) => (
-								<th
-									scope="col"
-									class={cn(selectedClass(condition), 'text-center font-normal')}
-								>
-									<span class="mb-2 block font-semibold @max-4xl/cases:sr-only">
-										{conditionLabel(condition)}
-									</span>
-									<span class="flex text-muted-foreground tabular-nums">
-										<For each={runs}>
-											{({ attempt }) => (
-												<span class={TRACK}>
-													<span class="sr-only">Attempt </span>
-													{attempt}
-												</span>
-											)}
-										</For>
-									</span>
-								</th>
-							)}
-						</For>
-					</tr>
-				</thead>
-				<tbody class={cn(GROUP, '*:border-t *:border-border/60')}>
-					<For each={rows}>
-						{({ owner, index }) => (
-							<tr class={GROUP}>
-								<th
-									scope="row"
-									class={cn(NAME, 'font-normal text-muted-foreground')}
-								>
-									<code>{owner}</code>
-								</th>
-								<For each={lanes}>
-									{({ condition, steps }) => (
-										<Show when={steps[index]} keyed>
-											{step => (
-												<td class={cn(selectedClass(condition), LANE)}>
-													<Stops step={step} isFirst={index === 0} />
-													<Details step={step} name={owner} />
-												</td>
-											)}
-										</Show>
-									)}
-								</For>
-							</tr>
+				</tr>
+			</thead>
+			<tbody class="*:border-t *:border-border/60 [&_td]:flex [&_td]:gap-3 [&_td]:text-left [&_td>*]:shrink-0 [&_td>div]:grow [&_th]:pt-1.5 [&_th]:text-left [&_th]:leading-4">
+				<For each={rows}>
+					{({ owner, index }) => (
+						<tr>
+							<th scope="row" class="font-normal text-muted-foreground">
+								<code>{owner}</code>
+							</th>
+							<For each={lanes}>
+								{({ steps }) => (
+									<Show when={steps[index]} keyed>
+										{step => (
+											<td>
+												<Stops step={step} isFirst={index === 0} />
+												<Details step={step} />
+											</td>
+										)}
+									</Show>
+								)}
+							</For>
+						</tr>
+					)}
+				</For>
+				<tr>
+					<th scope="row" class="font-semibold">
+						<code>{id}</code>
+					</th>
+					<For each={lanes}>
+						{({ condition, cells }) => (
+							<td aria-label={`${conditionLabel(condition)} Runs for ${id}`}>
+								<span class={TRACKS}>
+									<For each={cells}>
+										{run => (
+											<span>
+												<Show when={run} keyed>
+													{sent => (
+														<>
+															<span
+																aria-hidden="true"
+																class={cn(LINE, 'h-2.25')}
+															/>
+															<RunCell run={sent} />
+														</>
+													)}
+												</Show>
+											</span>
+										)}
+									</For>
+								</span>
+							</td>
 						)}
 					</For>
-					<tr class={GROUP}>
-						<th scope="row" class={cn(NAME, 'font-semibold')}>
-							<code>{id}</code>
-						</th>
-						<For each={lanes}>
-							{({ condition, cells }) => (
-								<td class={cn(selectedClass(condition), LANE)}>
-									<span class="flex shrink-0">
-										<For each={cells}>
-											{run => (
-												<span class={TRACK}>
-													<Show when={run} keyed>
-														{sent => (
-															<>
-																<span
-																	aria-hidden="true"
-																	class={cn(LINE, 'h-2.25')}
-																/>
-																<RunCell run={sent} />
-															</>
-														)}
-													</Show>
-												</span>
-											)}
-										</For>
-									</span>
-									<code class="pt-1.5 pl-3 leading-4 font-semibold wrap-anywhere @4xl/cases:hidden">
-										{id}
-									</code>
-								</td>
-							)}
-						</For>
-					</tr>
-				</tbody>
-			</table>
-		</div>
+				</tr>
+			</tbody>
+		</table>
 	);
-}
-
-/** Hides the timeline of the Condition whose tab is off. */
-function selectedClass(condition: Condition) {
-	switch (condition) {
-		case 'baseline':
-			return '@max-4xl/cases:group-has-[input[value=plugin]:checked]/lanes:hidden';
-		case 'plugin':
-			return '@max-4xl/cases:group-has-[input[value=baseline]:checked]/lanes:hidden';
-	}
 }
 
 function Stops({ step: { stops }, isFirst }: StopsProps) {
 	return (
-		<span class="flex shrink-0 self-stretch">
+		<span class={cn(TRACKS, '[&>span>*]:shrink-0')}>
 			<For each={stops}>
 				{stop => (
-					<span class={cn(TRACK, '*:shrink-0')}>
+					<span>
 						<Show when={stop.mark} keyed>
 							{mark => {
-								const { icon, color, label } = appearanceOf(mark);
+								const label = MARK_LABEL[mark];
 								return (
 									<>
 										<span
@@ -190,12 +144,15 @@ function Stops({ step: { stops }, isFirst }: StopsProps) {
 											class={cn('h-1.75', { [LINE]: !isFirst })}
 										/>
 										<span
-											class={cn('flex', color)}
+											class="flex"
 											title={`Attempt ${stop.attempt}: ${label}`}
 										>
 											<span
 												aria-hidden="true"
-												class={cn(icon, 'size-3.5 @max-md/cases:size-2.5')}
+												class={timelineMark.icon({
+													mark,
+													class: 'size-3.5',
+												})}
 											/>
 											<span class="sr-only">
 												Attempt {stop.attempt}: {label}.{' '}
@@ -227,18 +184,16 @@ function continues(mark: TimelineMark) {
 	}
 }
 
-/** What happened at one message. A narrow panel names the message here. */
-function Details({ step: { checks, triggers, errors }, name }: { step: Step; name: string }) {
+function Details({ step: { checks, triggers, errors } }: { step: Step }) {
 	return (
-		<div class="flex min-h-10 min-w-0 flex-1 flex-col items-start gap-2 py-2 pl-3 @max-md/cases:pl-2 wrap-anywhere">
-			<code class="text-muted-foreground @4xl/cases:hidden">{name}</code>
+		<div class="flex min-h-10 flex-col items-start gap-2 py-2">
 			<For each={checks}>
 				{({ id, failures, unavailable }) => (
 					<>
 						<Show when={failures.length === 0 && unavailable.length === 0}>
-							<div class="flex flex-wrap items-center gap-2">
+							<div class="flex items-center gap-2">
 								<DecisionBadge decision="passed" />
-								<code class="min-w-0">{id}</code>
+								<code>{id}</code>
 							</div>
 						</Show>
 						<Reasons id={id} reasons={failures} status="failed" />
@@ -249,11 +204,11 @@ function Details({ step: { checks, triggers, errors }, name }: { step: Step; nam
 			<Reasons reasons={errors} status="errored" />
 			<For each={triggers}>
 				{({ name, kind, fired, runs }) => (
-					<Badge class={cn(TONE_INFO, PILL)} title="Fired" icon={triggerIcon(kind)}>
+					<Badge class={cn(TONE_INFO, PILL)} title="Fired" icon={triggerIcon({ kind })}>
 						<span class="sr-only">Fired </span>
 						<code>{name}</code>
 						<Show when={fired < runs}>
-							<span class="shrink-0" title={`Fired in ${fired} of ${runs} Attempts`}>
+							<span title={`Fired in ${fired} of ${runs} Attempts`}>
 								{fired}/{runs}
 							</span>
 						</Show>
@@ -281,7 +236,7 @@ function Reasons({
 			<h4
 				class={cn(
 					POPOVER_HEADING,
-					'flex flex-wrap items-center gap-2 rounded-t-md border-none text-xs',
+					'flex items-center gap-2 text-nowrap *:shrink-0 [&>code]:grow rounded-t-md border-none text-xs',
 				)}
 			>
 				{status === 'errored' ? (
@@ -290,13 +245,13 @@ function Reasons({
 					<DecisionBadge decision={status} />
 				)}
 				<Show when={id}>
-					<code class="min-w-0 flex-auto">{id}</code>
+					<code>{id}</code>
 				</Show>
 				<Show when={common} keyed>
 					{({ attempts }) => <AttemptBadges attempts={attempts} tone={TONE_NEUTRAL} />}
 				</Show>
 			</h4>
-			<ul class="divide-y *:flex *:flex-wrap *:items-baseline *:gap-x-3 *:gap-y-1 *:py-2">
+			<ul class="divide-y *:flex *:items-baseline *:gap-3 *:py-2 [&>li>span]:shrink-0">
 				<For each={reasons}>
 					{({ attempts, text }) => {
 						if (common !== null && text === '') return null;
@@ -304,7 +259,7 @@ function Reasons({
 						let content: JSX.Element;
 						if (typeof text === 'string') {
 							content = (
-								<p class="min-w-0 whitespace-pre-line text-pretty text-muted-foreground">
+								<p class="max-w-lg whitespace-pre-line text-pretty wrap-anywhere text-muted-foreground">
 									<Prose text={text} />
 								</p>
 							);
@@ -335,29 +290,21 @@ function Reasons({
 	);
 }
 
-function triggerIcon(kind: Step['triggers'][number]['kind']) {
-	switch (kind) {
-		case 'skill':
-			return 'icon-[lucide--zap]';
-		case 'agent':
-			return 'icon-[lucide--bot]';
-		case 'file':
-			return 'icon-[lucide--file-text]';
-	}
-}
+const triggerIcon = tv({
+	variants: {
+		kind: {
+			skill: 'icon-[lucide--zap]',
+			agent: 'icon-[lucide--bot]',
+			file: 'icon-[lucide--file-text]',
+		},
+	},
+});
 
 interface StopsProps {
 	readonly step: Step;
 	readonly isFirst: boolean;
 }
 
-/** The columns of every row stay aligned. A narrow panel shows the timeline of one Condition. */
-const TABLE = 'block w-full @4xl/cases:grid @4xl/cases:gap-x-3';
-const GROUP = 'block @4xl/cases:col-span-full @4xl/cases:grid @4xl/cases:grid-cols-subgrid';
-const LANE = 'flex min-w-0 items-start text-left';
-const NAME = 'min-w-0 pt-1.5 text-left leading-4 wrap-anywhere @max-4xl/cases:sr-only';
-/** The column of one Attempt. */
-const TRACK =
-	'flex w-5 @max-5xl/cases:w-4 @max-md/cases:w-3 @max-md/cases:text-[0.625rem] shrink-0 flex-col items-center';
+const TRACKS = 'flex *:flex *:w-5 *:shrink-0 *:flex-col *:items-center';
 const LINE = 'border-l border-muted-foreground/50';
-const PILL = 'max-w-full leading-tight whitespace-normal [&>[aria-hidden]]:shrink-0';
+const PILL = 'leading-tight *:shrink-0';

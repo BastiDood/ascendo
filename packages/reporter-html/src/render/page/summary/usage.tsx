@@ -69,7 +69,7 @@ export function Usage({ report }: { report: Report }) {
 												{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
 												<span
 													class={cn(
-														'flex h-3 overflow-hidden rounded-xs',
+														'flex h-3 overflow-hidden rounded-xs *:min-w-0 *:basis-0',
 														{
 															'gap-px':
 																tokenCount(totals) / largest >=
@@ -135,7 +135,7 @@ function Segment({ kind, fill, tokens, share }: SegmentProps) {
 	return (
 		<span
 			class={cn(
-				'group/segment flex min-w-0 basis-0 justify-center hover:ring-2 hover:ring-foreground/60 hover:ring-inset',
+				'group/segment flex justify-center hover:ring-2 hover:ring-foreground/60 hover:ring-inset',
 				fill,
 			)}
 			style={{ 'flex-grow': String(tokens) }}

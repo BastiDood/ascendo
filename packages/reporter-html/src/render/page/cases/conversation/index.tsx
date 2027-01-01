@@ -6,7 +6,7 @@ import { caseCells, stepOf } from './steps.ts';
 import { Timeline } from './timeline.tsx';
 import { Track } from './track.tsx';
 
-export { appearanceOf, TIMELINE_MARKS } from './marks.ts';
+export { MARK_LABEL, timelineMark, TIMELINE_MARKS } from './marks.ts';
 
 interface ConversationProps {
 	readonly id: string;
@@ -37,7 +37,7 @@ export function ConversationButton({ id, before, runs }: ConversationProps) {
 		<Popover
 			id={`conversation-${id}`}
 			placement="across"
-			panelClass="m-2 w-fit max-h-[calc(100dvh-1.5rem)] justify-self-center @2xl/cases:m-3 @2xl/cases:px-4 @2xl/cases:pb-4"
+			panelClass="m-2 w-fit max-w-[calc(100dvw-1.5rem)] max-h-[calc(100dvh-1.5rem)] justify-self-center @2xl/cases:m-3 @2xl/cases:px-4 @2xl/cases:pb-4"
 			label={label.join(' ')}
 			class="flex min-h-7 items-center rounded-md border px-1.5 hover:bg-muted"
 			trigger={

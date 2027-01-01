@@ -45,7 +45,12 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 								</Badge>
 							}
 						>
-							<div class={cn(POPOVER_TITLE, 'flex flex-wrap items-center gap-2')}>
+							<div
+								class={cn(
+									POPOVER_TITLE,
+									'flex items-center gap-2 text-nowrap *:shrink-0',
+								)}
+							>
 								<Show when={common} keyed>
 									{({ attempts }) => (
 										<AttemptBadges attempts={attempts} tone={tone} />
@@ -53,14 +58,14 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 								</Show>
 								<span>{kind}</span>
 							</div>
-							<ul class="max-w-lg divide-y text-xs">
+							<ul class="max-w-lg divide-y text-xs *:flex *:items-baseline *:gap-3 *:py-2 *:first:pt-0 *:last:pb-0 [&_li>span]:shrink-0">
 								<For each={details}>
 									{({ attempts, status, grade }) => (
-										<li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+										<li>
 											<Show when={details.length > 1}>
 												<AttemptBadges attempts={attempts} tone={tone} />
 											</Show>
-											<div class="min-w-0 text-muted-foreground whitespace-pre-line text-pretty wrap-anywhere">
+											<div class="text-muted-foreground whitespace-pre-line text-pretty wrap-anywhere [&>span]:mr-1">
 												<AttemptEvidence status={status} grade={grade} />
 											</div>
 										</li>
@@ -105,7 +110,7 @@ function AttemptEvidence({
 											(outcome.value !== null && rationale === '')
 										}
 									>
-										<span class="mr-1 font-medium text-foreground">
+										<span class="font-medium text-foreground">
 											{formatRate(Number(outcome.value))}
 										</span>
 									</Show>

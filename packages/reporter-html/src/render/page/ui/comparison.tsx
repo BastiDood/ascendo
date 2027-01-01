@@ -9,7 +9,7 @@ interface ComparisonLabelProps {
 
 export function ComparisonLabel({ title, scope, compares, compact = false }: ComparisonLabelProps) {
 	return (
-		<span class="flex shrink-0 items-center gap-3">
+		<span class="flex items-center gap-3 *:shrink-0">
 			<Pill compact={compact} kind={scope} tone="neutral">
 				<span class="font-medium text-foreground">{compares}</span>
 			</Pill>

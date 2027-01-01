@@ -11,7 +11,7 @@ import { Badge } from '@ascendo/ui/badge.tsx';
 import { changeText, Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { TONE_CAUTION, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
@@ -94,7 +94,7 @@ export function VerdictTable({
 	);
 	return (
 		<div class="overflow-x-auto">
-			<table class="w-full text-xs whitespace-nowrap [&_tr>:first-child]:pl-3 [&_tr>*]:pr-3 [&_tr>:nth-last-child(2)]:px-14">
+			<table class="w-full text-xs whitespace-nowrap [&_tr>:first-child]:pl-3 [&_tr>*]:pr-3 [&_tr>:nth-last-child(2)]:px-3 @case-table/section:[&_tr>:nth-last-child(2)]:px-14">
 				<caption class="caption-bottom pt-1.5">
 					<IntervalKey confidence={report.confidence} />
 				</caption>
@@ -237,8 +237,8 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 	const { label, title, tone, icon } = stateOf(verdict, report);
 	const excluded = excludedOf(verdict);
 	return (
-		<div class="flex flex-col gap-3 text-xs [&>div]:flex [&>div:not(:first-child)]:flex-wrap [&>div:not(:first-child)]:gap-1.5">
-			<div class={cn(POPOVER_TITLE, 'mb-0 items-center gap-2')}>
+		<div class="flex min-w-max flex-col gap-3 [&>div:first-child]:-mx-3 [&>div:first-child]:-mt-3 text-xs whitespace-nowrap [&>div]:flex [&>div>*]:shrink-0 [&>div:not(:first-child)]:gap-1.5">
+			<div class={cn(POPOVER_HEADING, 'items-center gap-2')}>
 				<Badge class={tone} icon={icon} title={title}>
 					{label}
 				</Badge>

@@ -6,21 +6,23 @@ import { Badge } from './badge.tsx';
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
 export const SHIFT_GRID =
-	'flex flex-wrap items-center gap-1.5 @max-xs:ml-auto @case-table:contents';
-export const SHIFT_VALUES =
-	'grid grid-cols-[repeat(3,max-content)] gap-0.5 @case-table:col-span-3 @case-table:grid-cols-subgrid @case-table:ms-4 @case-table:me-1.5 @case-table:gap-x-0.75';
+	'contents *:first:self-center [&>.shift-values]:col-span-3 [&>.shift-values]:ms-4 [&>.shift-values]:me-1.5';
+export const SHIFT_VALUES = 'shift-values grid grid-cols-subgrid gap-x-0.75';
 export const RATE_GRID = 'inline-grid grid-cols-[repeat(3,max-content)] items-baseline gap-x-0.75';
 
 const shift = tv({
-	slots: { layout: '', track: 'h-3 w-20 shrink-0 self-center overflow-visible', values: '' },
+	slots: { layout: '', track: 'h-3 w-20 overflow-visible', values: '' },
 	variants: {
 		change: {
 			true: {
 				layout: SHIFT_GRID,
-				track: '@case-table:w-full @max-case-table:me-1 @max-xl:w-14 @2xl:@max-case-table:w-16',
+				track: 'w-32',
 				values: SHIFT_VALUES,
 			},
-			false: { layout: 'flex items-baseline gap-2', values: RATE_GRID },
+			false: {
+				layout: 'flex items-baseline gap-2 *:shrink-0 *:first:self-center',
+				values: RATE_GRID,
+			},
 		},
 	},
 	defaultVariants: { change: false },
@@ -82,9 +84,9 @@ export function Shift({ from, to, change }: ShiftProps) {
 export function MetricValues({ from, to }: { from: string; to: string }) {
 	return (
 		<>
-			<span class="justify-self-end text-muted-foreground">{from}</span>
-			<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
-			<span class="justify-self-start">{to}</span>
+			<span class="text-right text-muted-foreground">{from}</span>
+			<span class="text-center text-muted-foreground">{'\u2192'}</span>
+			<span class="text-left">{to}</span>
 		</>
 	);
 }

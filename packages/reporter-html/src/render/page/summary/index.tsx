@@ -29,7 +29,7 @@ import {
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 import { For, Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { PILL_BUTTON, CRITICAL, OUTCOME_BLOCKED_ICON } from '#render/page/ui/marks.ts';
 import { tokenCount } from '#render/page/ui/tokens.ts';
@@ -84,7 +84,7 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 	const harnesses = new Set(kinds.values().map(({ harness }) => harness));
 
 	return (
-		<div class="contents @2xl/header:ml-auto @2xl/header:flex @2xl/header:flex-wrap @2xl/header:items-center @2xl/header:justify-end @2xl/header:gap-1.5">
+		<div class="flex items-center gap-1.5 *:shrink-0 @max-4xl/header:flex-wrap">
 			<Figure label="Cases" value={cases} count={excluded} id="summary-case-totals">
 				<Breakdown
 					title="Plugin Cases"
@@ -125,23 +125,9 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 				</Breakdown>
 				<For each={conditions}>
 					{({ condition, groups }) => (
-						<For each={statuses}>
+						<For each={['Errored', 'Vote Error', 'Interrupted'] as const}>
 							{status => {
-								let tone: string;
-								switch (status) {
-									case 'Completed':
-									case 'Blocked':
-									case 'Unavailable':
-										return null;
-									case 'Interrupted':
-										tone = TONE_CAUTION;
-										break;
-									case 'Errored':
-									case 'Vote Error':
-										tone = TONE_NEGATIVE;
-										break;
-								}
-
+								const tone = runTone({ status });
 								const entries = groups.get(status);
 								return typeof entries === 'undefined' ? null : (
 									<Breakdown
@@ -178,7 +164,7 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 				</For>
 				<Show when={baselinePrerequisites} keyed>
 					{groups => (
-						<div class="grid gap-2">
+						<div class="grid gap-2 @4xl/header:min-w-max">
 							<h2 class="border-b pb-1.5 font-semibold">Baseline Blocking Graders</h2>
 							<PrerequisiteBreakdown groups={groups} />
 						</div>
@@ -209,7 +195,7 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 				</Popover>
 			</Show>
 
-			<div class="flex flex-wrap gap-1 empty:hidden">
+			<div class="flex gap-1 empty:hidden">
 				<IssueSummary
 					id="failed"
 					label="Grader Requirements Failed"
@@ -281,6 +267,16 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 	);
 }
 
+const runTone = tv({
+	variants: {
+		status: {
+			Interrupted: TONE_CAUTION,
+			Errored: TONE_NEGATIVE,
+			'Vote Error': TONE_NEGATIVE,
+		},
+	},
+});
+
 function runKind(run: RunRecord) {
 	switch (run.status) {
 		case 'completed':
@@ -297,17 +293,17 @@ function runKind(run: RunRecord) {
 
 function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[] }) {
 	return (
-		<div class="w-72 max-w-full space-y-2 text-xs wrap-anywhere">
+		<div class="grid gap-x-4 gap-y-2 text-xs *:col-span-full *:grid *:grid-cols-subgrid @4xl/header:min-w-max @4xl/header:grid-cols-[max-content_minmax(max-content,1fr)_max-content_max-content] @4xl/header:whitespace-nowrap">
 			<For each={groups}>
 				{({ case: owner, graders, cases, runs, status }) => {
 					const blocked = status === 'blocked';
 					return (
-						<details class="group/cause rounded-md border">
-							<summary class="cursor-pointer list-none grid gap-2 rounded-md px-3 py-2 select-none hover:bg-muted/40 *:flex *:not-first:pl-5">
-								<span class="items-center gap-2">
+						<details class="group/cause rounded-md border [&::details-content]:col-span-full [&>summary]:col-span-full @4xl/header:[&>summary]:grid-cols-subgrid">
+							<summary class="grid cursor-pointer list-none items-center rounded-md px-3 py-2 select-none hover:bg-muted/40 @max-4xl/header:grid-cols-[1fr_auto] @max-4xl/header:gap-2 @max-4xl/header:wrap-anywhere @max-4xl/header:[&>code]:col-span-full @max-4xl/header:[&>span:nth-child(3)]:col-span-full @max-4xl/header:*:last:col-start-2 @max-4xl/header:*:last:row-start-1">
+								<span class="flex items-center gap-2 *:shrink-0">
 									<span
 										aria-hidden="true"
-										class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/cause:rotate-90"
+										class="icon-[lucide--chevron-right] text-muted-foreground group-open/cause:rotate-90"
 									/>
 									{blocked ? (
 										<Badge class={TONE_NEGATIVE} icon={OUTCOME_BLOCKED_ICON}>
@@ -318,21 +314,21 @@ function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[
 											Unscored
 										</Badge>
 									)}
-									<code class="min-w-0 font-semibold">{owner}</code>
 								</span>
-								<span class="flex-col gap-1">
+								<code class="font-semibold">{owner}</code>
+								<span class="flex items-center gap-4 text-muted-foreground *:flex *:items-center *:gap-2 @max-4xl/header:flex-wrap @max-4xl/header:gap-2 @4xl/header:*:shrink-0">
 									<For each={graders}>
 										{id => (
-											<span class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+											<span>
 												<Show when={!blocked}>
 													<DecisionBadge decision="unavailable" />
 												</Show>
-												<code class="min-w-0">{id}</code>
+												<code>{id}</code>
 											</span>
 										)}
 									</For>
 								</span>
-								<span class="flex-wrap gap-1.5 tabular-nums">
+								<span class="flex justify-end gap-1.5 tabular-nums *:shrink-0">
 									<Pill
 										compact
 										kind={cases.size === 1 ? 'Case' : 'Cases'}
@@ -345,17 +341,17 @@ function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[
 									</Pill>
 								</span>
 							</summary>
-							<ul class="divide-y border-t">
+							<ul class="divide-y border-t *:flex *:items-center *:gap-2 *:px-3 *:py-2 [&_a]:grow @max-4xl/header:*:flex-wrap @max-4xl/header:wrap-anywhere @max-4xl/header:[&_li>span]:flex-wrap @4xl/header:[&_li>*]:shrink-0">
 								<For each={cases.entries().toArray()}>
 									{([id, attempts]) => (
-										<li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+										<li>
 											<a
-												class="min-w-0 underline underline-offset-2"
+												class="underline underline-offset-2"
 												href={`#case-${encodeURIComponent(id)}`}
 											>
 												<code>{id}</code>
 											</a>
-											<span class="flex flex-wrap gap-1 tabular-nums">
+											<span class="flex gap-1 tabular-nums">
 												<For each={attempts}>
 													{({ attempt }) => (
 														<Badge
@@ -440,13 +436,13 @@ function IssueRow({ issue }: { issue: EnforcementIssue }) {
 			<>
 				{policyLabel(policy)}
 				<Show when={reason} keyed>
-					{cause => <div class="text-muted-foreground">{comparisonReason(cause)}</div>}
+					{cause => <span class="text-muted-foreground">{comparisonReason(cause)}</span>}
 				</Show>
 				<Show when={typeof ceiling === 'number' && formatChange(ceiling)} keyed>
 					{limit => (
-						<div class="text-muted-foreground">
+						<span class="text-muted-foreground">
 							The maximum possible Change is {limit}.
-						</div>
+						</span>
 					)}
 				</Show>
 			</>
@@ -459,7 +455,7 @@ function IssueRow({ issue }: { issue: EnforcementIssue }) {
 			<td>
 				<code>{issue.grader}</code>
 			</td>
-			<td>{evidence}</td>
+			<td class="*:ml-2">{evidence}</td>
 		</tr>
 	);
 }
@@ -518,8 +514,8 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
-			<caption class={POPOVER_TITLE}>{title}</caption>
+		<table class="w-full text-right text-xs whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+			<caption class={cn(POPOVER_TITLE, 'text-nowrap')}>{title}</caption>
 			<thead class="text-muted-foreground capitalize">
 				<tr class="*:pb-1.5 *:font-medium *:first:w-full">
 					<For each={headings}>{heading => <th scope="col">{heading}</th>}</For>
@@ -533,7 +529,7 @@ function Breakdown({
 function ListCell({ children }: { children: JSX.Element }) {
 	return (
 		<td>
-			<span class="flex flex-wrap justify-end gap-1">{children}</span>
+			<span class="flex justify-end gap-1 *:shrink-0">{children}</span>
 		</td>
 	);
 }

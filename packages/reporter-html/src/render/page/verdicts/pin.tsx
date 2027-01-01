@@ -59,7 +59,7 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 	return (
 		<Show when={pin.changes.length + pin.changed.length > 0}>
 			<PopoverPanel id={CHANGES}>
-				<div class="flex flex-wrap items-center gap-2 text-xs">
+				<div class="flex min-w-max flex-col items-start gap-2 text-xs whitespace-nowrap [&>details]:order-last [&>details]:w-full [&>details:only-child]:-mt-3 [&>details:last-of-type:not([open])]:-mb-3">
 					<For each={pin.changes}>{change => <ChangeChip change={change} />}</For>
 					<For each={pin.changed}>
 						{id => (
@@ -120,18 +120,18 @@ function ListChange({ change: { key, from, to } }: { change: SettingChange }) {
 	const label = key === 'allowedDomains' ? 'Allowed Domains' : setting;
 
 	return (
-		<details class="group/setting order-last min-w-0 basis-full only:-mt-3 last-of-type:not-open:-mb-3">
+		<details class="group/setting [&>summary]:-mx-3 [&_table]:mt-2">
 			<summary
 				class={cn(
 					POPOVER_HEADING,
-					'-mx-3 flex cursor-pointer list-none items-center gap-2 border-t select-none hover:bg-muted/60',
+					'flex cursor-pointer *:shrink-0 list-none items-center gap-2 border-t select-none hover:bg-muted/60',
 				)}
 				title={setting}
 			>
-				<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/setting:rotate-90" />
+				<span class="icon-[lucide--chevron-right] text-muted-foreground group-open/setting:rotate-90" />
 				{label}
 			</summary>
-			<table class="mt-2 text-xs whitespace-nowrap">
+			<table class="w-full text-xs whitespace-nowrap">
 				<thead class="border-b">
 					<tr class="h-7 text-center *:font-semibold">
 						<th scope="col">Pin</th>

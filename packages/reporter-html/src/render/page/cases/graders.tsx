@@ -11,7 +11,7 @@ import { cn, tv } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
-import { PILL_BUTTON } from '#render/page/ui/marks.ts';
+import { PILL_BUTTON, TABLE_SUBGRID } from '#render/page/ui/marks.ts';
 
 import {
 	changeSample,
@@ -30,29 +30,23 @@ interface GraderProps {
 
 export function GraderDots({ graders }: Pick<GraderProps, 'graders'>) {
 	return (
-		<span class="flex max-w-42 flex-wrap gap-1">
+		<span class="flex gap-1 *:shrink-0">
 			<For each={graders}>{grader => <GraderDot grader={grader} />}</For>
 		</span>
 	);
 }
 
-const SUBGRID = 'col-span-full grid grid-cols-subgrid';
 const singleValue = tv({
-	base: 'text-muted-foreground',
+	base: 'contents text-muted-foreground',
 	variants: {
-		onlyTo: { true: 'col-start-3 justify-self-start', false: 'justify-self-end' },
+		onlyTo: { true: 'text-left *:first:col-start-3', false: 'text-right' },
 	},
 });
 
 const HISTORY = cn(
-	SUBGRID,
 	'group-has-[input[value=Baseline]:checked]/history:[&_td:not([data-comparison=Baseline])]:hidden',
 	'group-has-[input[value=Plugin]:checked]/history:[&_td:not([data-comparison=Plugin])]:hidden',
 	'group-has-[input[value="Plugin_Effect"]:checked]/history:[&_td:not([data-comparison="Plugin_Effect"])]:hidden',
-);
-const GRADER_ROW = cn(
-	SUBGRID,
-	'min-h-8 items-center border-t @max-xl/cases:gap-y-2 @max-xl/cases:py-3 @xl/cases:min-h-11',
 );
 
 type Comparison = (typeof COMPARISONS)[number];
@@ -69,11 +63,11 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const [first] = graders;
 
 	return (
-		<div class="grader-panel flex min-h-0 flex-col gap-2 text-xs">
+		<div class="grader-panel flex min-w-max flex-col gap-2 *:shrink-0 text-xs whitespace-nowrap">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader Comparison"
-					class="peer flex w-fit max-w-full items-center gap-0.5 rounded-md bg-muted p-0.5"
+					class="peer flex w-fit items-center gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					<For each={views}>
 						{view => (
@@ -94,14 +88,14 @@ export function GraderTable({ id, graders }: GraderProps) {
 			<For each={views}>
 				{view => {
 					let rows: readonly GraderComparison[];
-					let body: string;
+					let body: string | undefined;
 					let visibility: string;
 					let heading: JSX.Element;
 					let cells: (grader: GraderComparison, index: number) => JSX.Element;
 					if (view === 'Changes Since Pin') {
 						rows = history;
 						heading = (
-							<div class="flex flex-wrap items-center gap-3">
+							<div class="flex items-center gap-3">
 								<span>{PINNED_TO_CURRENT}</span>
 								<fieldset
 									aria-label="Compare with Pin"
@@ -165,68 +159,54 @@ export function GraderTable({ id, graders }: GraderProps) {
 								change={change}
 							/>
 						);
-						body = SUBGRID;
+
 						visibility = 'peer-has-[label:last-child_input:checked]:hidden';
 					}
 
 					return (
 						<section
 							data-view={view}
-							class={cn('group/history flex min-h-0 flex-col', visibility)}
+							class={cn(
+								'group/history [&>div]:-mx-3 [&>div]:grid [&>div]:items-center',
+								visibility,
+								{ '[&>div]:-mt-3': !hasHistory },
+							)}
 						>
-							<div
+							<div class={cn(POPOVER_HEADING, 'text-nowrap')}>{heading}</div>
+
+							<table
 								class={cn(
-									POPOVER_HEADING,
-									'-mx-3 grid items-center @max-xl/cases:[&>span]:flex-wrap @max-xl/cases:[&>span]:gap-2',
-									{ '-mt-3': !hasHistory },
+									TABLE_SUBGRID,
+									'[&_td>button]:col-start-4',
+									'[&_td]:grid [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right tabular-nums',
+									'[&_td>:nth-child(4)]:ms-1.25 [&_tr>:not(:first-child)]:col-span-4 [&_tr>:not(:first-child)]:pl-5',
 								)}
 							>
-								{heading}
-							</div>
-							<div class="overflow-auto overscroll-contain">
-								<table
-									class={cn(
-										'[&_td]:grid [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max min-w-full grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
-										'@max-xl/cases:grid-cols-2 @max-xl/cases:w-auto @max-xl/cases:gap-x-4',
-										'@max-xl/cases:[&_td]:gap-1 @xl/cases:[&_td>:nth-child(4)]:ms-1.25 @xl/cases:[&_tr>:not(:first-child)]:col-span-4 @xl/cases:[&_tr>:not(:first-child)]:pl-5',
-										'@[22rem]/cases:@max-xl/cases:[&_td]:flex @[22rem]/cases:@max-xl/cases:[&_td]:flex-wrap',
-										'@max-[22rem]/cases:[&_td]:grid-cols-[repeat(3,max-content)] @max-[22rem]/cases:[&_td]:justify-center @max-[22rem]/cases:[&_td>:nth-child(4)]:col-span-full @max-[22rem]/cases:[&_td>:nth-child(4)]:justify-self-center',
-									)}
-								>
-									<caption class="sr-only">
-										{view} Grader mean scores and pass rates
-									</caption>
-									<thead class={cn(SUBGRID, 'text-muted-foreground')}>
-										<tr
-											class={cn(
-												SUBGRID,
-												'min-h-8 items-center *:font-medium *:not-first:text-center',
-											)}
-										>
-											<th scope="col" class="text-left @max-xl/cases:hidden">
-												Grader
-											</th>
-											<th scope="col">Mean Score</th>
-											<th scope="col">Pass Rate</th>
-										</tr>
-									</thead>
-									<tbody class={body}>
-										<For each={rows}>
-											{(grader, index) => (
-												<tr class={GRADER_ROW}>
-													<th
-														scope="row"
-														class="min-w-0 text-left font-normal @max-xl/cases:col-span-full"
-													>
-														<GraderName grader={grader} />
-													</th>
-													{cells(grader, index())}
-												</tr>
-											)}
-										</For>
-									</tbody>
-								</table>
-							</div>
+								<caption class="sr-only">
+									{view} Grader mean scores and pass rates
+								</caption>
+								<thead class="text-muted-foreground">
+									<tr class="min-h-8 items-center *:font-medium *:not-first:text-center">
+										<th scope="col" class="text-left">
+											Grader
+										</th>
+										<th scope="col">Mean Score</th>
+										<th scope="col">Pass Rate</th>
+									</tr>
+								</thead>
+								<tbody class={cn('*:min-h-11 *:items-center *:border-t', body)}>
+									<For each={rows}>
+										{(grader, index) => (
+											<tr>
+												<th scope="row" class="text-left font-normal">
+													<GraderName grader={grader} />
+												</th>
+												{cells(grader, index())}
+											</tr>
+										)}
+									</For>
+								</tbody>
+							</table>
 						</section>
 					);
 				}}
@@ -286,11 +266,9 @@ function HistoricalCells({
 
 function GraderName({ grader }: { grader: GraderComparison }) {
 	return (
-		<span class="flex items-center gap-1.5">
+		<span class="flex items-center gap-1.5 *:shrink-0">
 			<GraderDot grader={grader} />
-			<code class="@max-xl/cases:wrap-anywhere @max-xl/cases:whitespace-normal">
-				{grader.id}
-			</code>
+			<code>{grader.id}</code>
 		</span>
 	);
 }
@@ -319,7 +297,7 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 	}
 	if (unavailable > 0) label += ` \u00B7 ${unavailable} Unavailable`;
 
-	return <span title={`${id} · ${label}`} class={cn('size-2.5 shrink-0 rounded-full', fill)} />;
+	return <span title={`${id} · ${label}`} class={cn('size-2.5 rounded-full', fill)} />;
 }
 
 function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
@@ -364,7 +342,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 		<Popover
 			id={id}
 			label="Show Possible Pass Rates"
-			class={cn(PILL_BUTTON, 'col-start-4')}
+			class={PILL_BUTTON}
 			trigger={
 				<Badge
 					class={cn(TONE_CAUTION, 'w-full justify-center rounded-md px-1 py-1')}
@@ -375,8 +353,8 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 			}
 		>
 			<div class={POPOVER_TITLE}>Possible Pass Rates</div>
-			<div class="space-y-3 text-xs tabular-nums">
-				<div class="flex flex-wrap gap-2">
+			<div class="min-w-max space-y-3 text-xs whitespace-nowrap tabular-nums">
+				<div class="flex gap-2">
 					<For each={rows}>
 						{({ label, lower, upper }) => (
 							<Pill kind={label} tone="neutral">
@@ -406,49 +384,45 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 
 export function Metric({ delta, track, ...props }: MetricProps) {
 	const pair = comparisonOf(props);
-	if (pair === null) {
-		if (track !== true) return null;
-	} else if (!('text' in pair)) {
+	let value: JSX.Element = null;
+	if (pair !== null && !('text' in pair)) {
 		const { from, to } = pair;
-		if (from.bounded || to.bounded) {
+		if (!from.bounded && !to.bounded) {
+			if (track === true) return <Shift from={from.value} to={to.value} change />;
+
+			let badge: JSX.Element;
+			if (typeof delta === 'number') badge = <Change delta={delta} />;
 			return (
-				<span class="whitespace-nowrap text-caution">
+				<>
 					<MetricValues from={from.text} to={to.text} />
-				</span>
+					{badge}
+				</>
 			);
 		}
-		if (track === true) return <Shift from={from.value} to={to.value} change />;
-
-		let badge: JSX.Element;
-		if (typeof delta === 'number') {
-			badge = <Change delta={delta} />;
-		}
-
-		return (
-			<>
+		value = (
+			<span class="contents text-caution">
 				<MetricValues from={from.text} to={to.text} />
-				{badge}
-			</>
+			</span>
+		);
+	} else if (pair !== null) {
+		const { text, title, onlyTo } = pair;
+		value = (
+			<span class={singleValue({ onlyTo })}>
+				<span aria-hidden="true" title={title}>
+					{text}
+				</span>
+				<span class="sr-only">{title}</span>
+			</span>
 		);
 	}
 
-	const value = (
-		<Show when={pair} keyed>
-			{({ text, title, onlyTo }) => (
-				<span class={singleValue({ onlyTo })} title={title}>
-					<span aria-hidden="true">{text}</span>
-					<span class="sr-only">{title}</span>
-				</span>
-			)}
-		</Show>
-	);
-	return (
-		<Show when={track} fallback={value}>
-			<div class={SHIFT_GRID}>
-				<div aria-hidden="true" class="h-px self-center bg-border @max-case-table:hidden" />
-				<span class={SHIFT_VALUES}>{value}</span>
-			</div>
-		</Show>
+	return track === true ? (
+		<div class={SHIFT_GRID}>
+			<div aria-hidden="true" class="h-px w-32 bg-border" />
+			<span class={SHIFT_VALUES}>{value}</span>
+		</div>
+	) : (
+		value
 	);
 }
 

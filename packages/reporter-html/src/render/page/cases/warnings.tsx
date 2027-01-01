@@ -10,7 +10,7 @@ import {
 import { Icon } from '@ascendo/ui/icon.tsx';
 
 /** The session observed a plugin whole. It lost its reuse by excerpt. */
-const PESSIMIZED = 'icon-[lucide--unlink]';
+const PESSIMIZED = 'icon-[lucide--unlink] text-caution';
 
 /**
  * Each plugin that a session of the run observed whole. Its label gives one warning for each plugin and reason.
@@ -27,15 +27,11 @@ export function PessimizedIcon({
 	const label = pessimizationWarnings(pessimized)
 		.map(warning => warningLabel(pessimizationText(warning), warning))
 		.toArray();
-	return (
-		<span class="flex text-caution">
-			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
-		</span>
-	);
+	return <Icon class={PESSIMIZED} label={label.join('\n\n')} />;
 }
 
 /** The reuse trusts what `dangerouslyDeclaredReads` declares for scripts or hooks. */
-const DISCLOSED = 'icon-[lucide--file-key]';
+const DISCLOSED = 'icon-[lucide--file-key] text-muted-foreground';
 
 /**
  * The declarations that the reuse of a run trusts. Its label gives one warning for each plugin and
@@ -52,11 +48,7 @@ export function DisclosedIcon({
 	const label = disclosureWarnings(disclosed)
 		.map(warning => warningLabel(disclosureText(warning), warning))
 		.toArray();
-	return (
-		<span class="flex text-muted-foreground">
-			<Icon class={DISCLOSED} label={label.join('\n\n')} />
-		</span>
-	);
+	return <Icon class={DISCLOSED} label={label.join('\n\n')} />;
 }
 
 /** The text of a warning, then each call and each line of an output that caused it. */

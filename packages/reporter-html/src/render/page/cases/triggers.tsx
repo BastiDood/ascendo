@@ -38,8 +38,7 @@ export function TriggerPills({ id, name, rows }: TriggerPillsProps) {
 					<Popover
 						id={`${label}-${name}`}
 						label={`${label} for ${id}`}
-						panelClass="@max-3xl/cases:max-w-[min(100cqw,100dvw-1.5rem)]"
-						class={cn(PILL_BUTTON, 'min-h-7 gap-1 @max-case-table:min-h-8.5')}
+						class={cn(PILL_BUTTON, 'min-h-7 gap-1')}
 						trigger={
 							<>
 								<TriggerSummary {...totals} />
@@ -71,12 +70,7 @@ function TriggerDetails({
 		),
 	};
 	return (
-		<table
-			class={cn(
-				DETAIL_TABLE,
-				'trigger-details @3xl/cases:[&_tr>:not(:last-child)]:pr-4 @max-3xl/cases:[&_th]:order-first',
-			)}
-		>
+		<table class={cn(DETAIL_TABLE, 'trigger-details [&_tr>:not(:last-child)]:pr-4')}>
 			<caption class="sr-only">Trigger Details for {id}</caption>
 			<thead class="border-b">
 				<tr class="h-7 *:font-semibold">
@@ -157,15 +151,15 @@ function TriggerCells({
 
 	return (
 		<>
-			<td data-label="Fired">{count}</td>
+			<td>{count}</td>
 			<th scope="row" class="text-left font-normal">
-				<code class="wrap-anywhere">{label}</code>
+				<code>{label}</code>
 			</th>
 			<Show when={means.fired}>
-				<td data-label="Mean When Fired">{firedRate}</td>
+				<td>{firedRate}</td>
 			</Show>
 			<Show when={means.skipped}>
-				<td data-label="Mean When Skipped">{skippedRate}</td>
+				<td>{skippedRate}</td>
 			</Show>
 		</>
 	);
