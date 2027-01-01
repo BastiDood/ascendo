@@ -98,7 +98,7 @@ export function GradingSpecimen() {
 												</FacetCell>
 											</Show>
 											<td>
-												<span class="flex items-center gap-2">
+												<span class="flex items-center gap-2 *:shrink-0">
 													<Cell fill={scoreFill(score)} />
 													{index() + 1}
 												</span>
@@ -125,7 +125,7 @@ export function GradingSpecimen() {
 													votes={attempt.votes}
 												/>
 											</td>
-											<td>
+											<td class="[&>button]:-mx-1.5 [&>button]:justify-self-start">
 												<Show when={triggers} keyed>
 													{triggers => (
 														<>

@@ -232,7 +232,7 @@ function RoleResults({
 							</For>
 						</tbody>
 					</table>
-					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5 [&>span>span]:shrink-0">
 						<span>Score per Run</span>
 						<For each={SCORE_SCALE}>
 							{({ fill, label }) => (
@@ -283,7 +283,7 @@ function conditionOf({ scores, tokens, duration, turns }: SampleCondition) {
 
 function RunStrip({ condition, scores }: { condition: string; scores: readonly number[] }) {
 	return (
-		<span class="flex items-center gap-px">
+		<span class="flex items-center gap-px *:shrink-0">
 			<span class="w-14 text-xs text-muted-foreground @2xl/report:hidden">{condition}</span>
 			<For each={scores}>
 				{(score, index) => (

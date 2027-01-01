@@ -83,7 +83,7 @@ export function GradingCalculator() {
 				</div>
 				<div>
 					<dt class="text-xs text-muted-foreground">Run Result</dt>
-					<dd class="flex items-center gap-1.5 font-medium">
+					<dd class="flex items-center gap-1.5 font-medium *:shrink-0">
 						<Cell fill={scoreFill(score)} />
 						{score >= 1 ? 'Pass' : 'Fail'}
 					</dd>
