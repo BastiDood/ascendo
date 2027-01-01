@@ -140,6 +140,7 @@ export {
 	lastMessage,
 	MESSAGE_MARKS,
 	messageResult,
+	prerequisiteText,
 	ownMessage,
 	sessionTotal,
 	unavailableChecks,

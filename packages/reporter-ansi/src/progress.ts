@@ -1,9 +1,10 @@
-import { formatRate } from '@ascendo/format';
+import { formatScore } from '@ascendo/format';
 import {
+	creditOf,
 	conditionLabel,
 	isReused,
 	lastMessage,
-	unavailableChecks,
+	prerequisiteText,
 	type FinishedRun,
 	type Progress,
 	type RunRecord,
@@ -25,7 +26,13 @@ export function progressLine(
 function progressVerdict(run: RunRecord, paint: Paint) {
 	switch (run.status) {
 		case 'interrupted':
-			return paint('yellow', 'Interrupted');
+			if (run.reason !== 'prerequisite') {
+				return run.reason === 'vote-error'
+					? paint('red', 'Vote Error')
+					: paint('yellow', 'Interrupted');
+			}
+
+			return `${paint('yellow', 'Unscored')} ${prerequisiteText(run.prerequisite)}`;
 		case 'errored':
 			return withOrigin(run, paint('red', 'Errored'), paint);
 		case 'blocked': {
@@ -40,7 +47,11 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 /** What the run reuses and whether it has a Version Mismatch. The text follows the verdict of the run. */
 function withOrigin(run: FinishedRun, verdict: string, paint: Paint) {
 	const { stale, graders } = run;
-	const { length: unavailable } = unavailableChecks(run);
+	let unavailable = 0;
+	if (run.status !== 'blocked') {
+		for (const grade of graders) if (creditOf(grade) === null) ++unavailable;
+	}
+
 	let result = verdict;
 	if (unavailable > 0) result += paint('dim', `, ${unavailable} Unavailable`);
 	if (isReused(run)) result += paint('dim', `, Reused ${reuseText(graders)}`);
@@ -50,14 +61,24 @@ function withOrigin(run: FinishedRun, verdict: string, paint: Paint) {
 
 /** Only a reused session has reused grades. */
 function reuseText(graders: FinishedRun['graders']) {
-	const reused = graders.filter(({ reused }) => reused);
-	if (reused.length === 0) return 'Session';
-	return reused.length === graders.length
+	let count = 0;
+	for (const { reused } of graders) if (reused) ++count;
+
+	if (count === 0) return 'Session';
+	return count === graders.length
 		? 'Session and Grades'
-		: `Session and ${reused.length} of ${graders.length} Grades`;
+		: `Session and ${count} of ${graders.length} Grades`;
 }
 
-function scoredVerdict({ score }: Pick<FinishedRun, 'score'>, paint: Paint) {
-	const outcome = score === 1 ? paint('green', 'Passed') : paint('red', 'Failed');
-	return `${outcome} ${formatRate(score)}`;
+function scoredVerdict({ score, scoreUpper, graders }: FinishedRun, paint: Paint) {
+	const rate = formatScore(score, scoreUpper);
+
+	if (score === 1) return `${paint('green', 'Passed')} ${rate}`;
+
+	const failed = graders.some(grade => {
+		const credit = creditOf(grade);
+		return credit !== null && credit < 1;
+	});
+	const label = failed ? paint('red', 'Failed') : 'Scored';
+	return `${label} ${rate}`;
 }

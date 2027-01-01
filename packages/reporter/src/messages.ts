@@ -1,7 +1,13 @@
 import type { NonEmptyTuple } from 'type-fest';
 
 import type { Role } from './role.ts';
-import { creditOf, type AnsweredMessage, type FinishedRun, type RunRecord } from './schema.ts';
+import {
+	creditOf,
+	type AnsweredMessage,
+	type FinishedRun,
+	type RunRecord,
+	type InterruptedRun,
+} from './schema.ts';
 import { knownTotal } from './totals.ts';
 
 /** The message whose Session ended the Run. */
@@ -82,6 +88,22 @@ export function isCounted(status: FinishedRun['status'], role: Role) {
 		case 'errored':
 			return false;
 	}
+}
+
+export function prerequisiteText({
+	case: owner,
+	checks,
+}: NonNullable<InterruptedRun['prerequisite']>) {
+	let names = '';
+	for (const grade of checks) {
+		if (creditOf(grade) !== null) continue;
+
+		const { id } = grade;
+
+		if (names.length > 0) names += ', ';
+		names += `\`${id}\``;
+	}
+	return `after \`${owner}\`: Unavailable ${names}`;
 }
 
 /**
