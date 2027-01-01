@@ -165,7 +165,12 @@ export class StoredConversation {
 				? { lacks: 'score', run }
 				: {
 						lacks: 'nothing',
-						run: { ...run, status: 'interrupted', prerequisite: standing.prerequisite },
+						run: {
+							...run,
+							status: 'interrupted',
+							reason: 'prerequisite',
+							prerequisite: standing.prerequisite,
+						},
 					};
 		}
 		switch (standing) {
@@ -184,8 +189,11 @@ export class StoredConversation {
 				const { graders, isComplete } = await this.#scoresOf(lastOf(replies), scores);
 				if (!isComplete) return { lacks: 'score', run };
 
-				const { score } = scoreRun(graders);
-				return { lacks: 'nothing', run: { ...run, status: 'completed', score } };
+				const { score, scoreUpper } = scoreRun(graders);
+				return {
+					lacks: 'nothing',
+					run: { ...run, status: 'completed', score, scoreUpper },
+				};
 			}
 		}
 	}

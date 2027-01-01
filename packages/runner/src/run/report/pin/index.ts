@@ -1,4 +1,4 @@
-import type { FinishedRun, PinInputs, PlannedInputs } from '@ascendo/reporter';
+import type { RunRecord, FinishedRun, PinInputs, PlannedInputs } from '@ascendo/reporter';
 
 import type { Pin } from '#pin/file.ts';
 import { observationsOf } from '#pin/observed.ts';
@@ -12,6 +12,7 @@ export type { Pin };
 interface Comparison {
 	readonly shared: PlannedInputs;
 	readonly finished: readonly FinishedRun[];
+	readonly runs: readonly RunRecord[];
 	readonly cases: readonly ReadCase[];
 	readonly pinned: Pin | undefined;
 	/** The Runs support a Verdict. */
@@ -19,7 +20,7 @@ interface Comparison {
 }
 
 /** Record the inputs of every report even when there is no current Pin. */
-export function compareWithPin({ shared, finished, cases, pinned, isJudged }: Comparison) {
+export function compareWithPin({ shared, finished, runs, cases, pinned, isJudged }: Comparison) {
 	const inputs = {
 		...shared,
 		versions: versionsOf(finished),
@@ -28,7 +29,7 @@ export function compareWithPin({ shared, finished, cases, pinned, isJudged }: Co
 
 	return typeof pinned === 'undefined'
 		? { inputs }
-		: { inputs, pin: comparePin(pinned, { inputs, cases, runs: finished, isJudged }) };
+		: { inputs, pin: comparePin(pinned, { inputs, cases, runs, isJudged }) };
 }
 
 /** The harness versions behind the runs of each condition without an error, which a pin holds. */

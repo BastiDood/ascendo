@@ -8,10 +8,9 @@ const FAILED = { checks: [checkOf(0)] };
 
 function checkOf(score: number) {
 	return {
-		kind: 'check',
+		kind: 'metric',
 		id: 'order.ts',
 		value: score,
-		score,
 		rationale: 'It names no order.',
 		reused: false,
 		weight: 1,
@@ -25,7 +24,13 @@ describe(stepOf, () => {
 		const runs = [
 			run(1, 'completed', PASSED, {}),
 			run(2, 'blocked', FAILED),
-			{ case: 'yes', condition: 'plugin', attempt: 3, status: 'interrupted' } as const,
+			{
+				case: 'yes',
+				condition: 'plugin',
+				attempt: 3,
+				status: 'interrupted',
+				reason: 'stopped',
+			} as const,
 		];
 		const { stops: first } = stepOf(runs, 0);
 		expect(first).toStrictEqual([
@@ -68,7 +73,7 @@ describe(stepOf, () => {
 });
 
 describe(caseCells, () => {
-	const passed = { ...run(1, 'completed', PASSED, {}), passed: true, score: 1 };
+	const passed = { ...run(1, 'completed', PASSED, {}), score: 1 };
 	const partial = { ...run(2, 'completed', PASSED, {}), score: 0.6 };
 	const blocked = run(3, 'blocked', FAILED);
 
@@ -79,7 +84,13 @@ describe(caseCells, () => {
 			[
 				blocked,
 				run(2, 'errored', {}),
-				{ case: 'yes', condition: 'plugin', attempt: 1, status: 'interrupted' },
+				{
+					case: 'yes',
+					condition: 'plugin',
+					attempt: 1,
+					status: 'interrupted',
+					reason: 'stopped',
+				},
 			],
 			1,
 		);
@@ -131,12 +142,12 @@ test('a failure stands for every other mark of a message', () => {
 
 type Reply = Partial<Pick<FinishedRun['messages'][number], 'checks' | 'triggers'>>;
 
-function run(
+function run<Status extends FinishedRun['status']>(
 	attempt: number,
-	status: FinishedRun['status'],
+	status: Status,
 	first: Reply,
 	...others: Reply[]
-): FinishedRun {
+) {
 	return {
 		case: 'yes',
 		condition: 'plugin',
@@ -146,10 +157,9 @@ function run(
 		versions: { run: ['1.0.0'], judge: [] },
 		stale: false,
 		score: 0,
-		passed: false,
 		graders: [],
 		observed: {},
-	};
+	} as const;
 }
 
 function answer({ checks = [], triggers = [] }: Reply): FinishedRun['messages'][number] {

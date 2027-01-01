@@ -13,6 +13,7 @@ import {
 	type Disclosure,
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
+import { z } from 'zod';
 
 import { PIN_VERSION, type Pin } from '#pin/file.ts';
 import { pinSourceOf } from '#pin/source.ts';
@@ -34,6 +35,7 @@ test('a stop before any Run ends leaves the Verdict open', () => {
 				condition,
 				attempt,
 				status: 'interrupted' as const,
+				reason: 'stopped' as const,
 			})),
 			stopped: { reason: 'interrupt' },
 		}),
@@ -60,6 +62,40 @@ test('a saved report identifies the Vote that threw without storing the exceptio
 	const stopped = { reason: 'error', message: 'Judge failed.', graderErrors: [grader] } as const;
 	const { stopped: saved } = ReportSchema.parse(buildReport({ ...fixture(), stopped }));
 	expect(saved).toStrictEqual(stopped);
+});
+
+test('a saved report rejects inverted Run bounds and impossible totals', () => {
+	expect.assertions(2);
+	const report = buildReport(fixture());
+	const [first] = report.runs;
+	const [entry] = report.cases;
+	assert(typeof first !== 'undefined');
+	assert(typeof entry !== 'undefined');
+	expect(() =>
+		ReportSchema.parse({
+			...report,
+			runs: [{ ...first, status: 'completed', score: 1, scoreUpper: 0 }],
+		}),
+	).toThrow('upper score');
+	const { plugin } = entry;
+	const summary = { ...plugin.summary, totalUpper: plugin.summary.runs + 1 };
+	expect(() =>
+		ReportSchema.parse({ ...report, cases: [{ ...entry, plugin: { ...plugin, summary } }] }),
+	).toThrow('score bounds');
+});
+
+test.for([
+	{ status: 'blocked', score: 1 },
+	{ status: 'blocked', score: 0, scoreUpper: 1 },
+	{ status: 'errored', score: 0, scoreUpper: 1 },
+])('a saved report rejects contradictory Run fields %o', fields => {
+	expect.assertions(1);
+	const report = buildReport(fixture());
+	const [run] = report.runs;
+	assert(run?.status === 'completed');
+	expect(() => ReportSchema.parse({ ...report, runs: [{ ...run, ...fields }] })).toThrow(
+		z.ZodError,
+	);
 });
 
 test('a `full` Verdict includes every Attempt through its minimum even after a decisive first Attempt', () => {
@@ -127,6 +163,54 @@ test('an errored Run fails the command and leaves the report without any Verdict
 	expect(report.pin?.plugin).toStrictEqual([]);
 	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
 	expect(reason).toBe('errored');
+});
+
+test('an Unavailable prerequisite leaves its dependent Case unscored and prevents promotion', () => {
+	expect.assertions(5);
+	const input = fixture();
+	const prerequisite = {
+		case: 'ask',
+		id: 'first',
+		index: 0,
+		checks: [
+			{
+				kind: 'judge',
+				id: 'confirm.md',
+				zeroOnFailure: false,
+				weight: 1,
+				reused: false,
+				votes: [{ value: null, rationale: 'Incomplete records.' }],
+			},
+		],
+	} as const;
+	const report = ReportSchema.parse(
+		buildReport({
+			...input,
+			mode: 'full',
+			runs: input.runs.map(({ case: id, condition, attempt }) => ({
+				case: id,
+				condition,
+				attempt,
+				status: 'interrupted',
+				reason: 'prerequisite',
+				prerequisite,
+			})),
+		}),
+	);
+	const voteError = { judge: 'confirm.md', vote: 1, retry: 0, reason: 'missing_output' };
+	expect(() =>
+		ReportSchema.parse({ ...report, runs: [{ ...report.runs[0], voteError }] }),
+	).toThrow(z.ZodError);
+	expect(report.cases[0]?.plugin.summary).toMatchObject({ runs: 0, blocked: 0 });
+	expect(report.verdicts).toMatchObject([
+		{
+			verdict: 'INCONCLUSIVE',
+			attempts: 3,
+		},
+	]);
+	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
+	expect(reason).toBe('unresolved');
+	expect(pinSourceOf(report)).toBe('incomplete');
 });
 
 test('a report with blocked Runs can be pinned', () => {
@@ -203,7 +287,14 @@ test('an exhausted Vote supplies no score and prevents a successful command or P
 	const { case: id, condition, attempt } = first;
 	const voteError = { judge: 'answer.md', vote: 1, retry: 2, reason: 'invalid_verdict' } as const;
 	const runs = [
-		{ case: id, condition, attempt, status: 'interrupted', voteError } as const,
+		{
+			case: id,
+			condition,
+			attempt,
+			status: 'interrupted',
+			reason: 'vote-error',
+			voteError,
+		} as const,
 		...others,
 	];
 	const report = ReportSchema.parse(buildReport({ ...input, mode: 'full', runs }));
@@ -237,6 +328,7 @@ test('a Pin preserves Unavailable Judge outcomes and refuses errored Runs', () =
 	);
 	expect(unresolved).toMatchObject([{ misses: [2], unavailable: [1] }]);
 	expect(source.cases[0]).toMatchObject({
+		plugin: { total: 1, totalUpper: 2 },
 		graders: { baseline: [tally], plugin: [tally] },
 	});
 
@@ -246,6 +338,7 @@ test('a Pin preserves Unavailable Judge outcomes and refuses errored Runs', () =
 	);
 });
 
+type SampleRun = ReturnType<typeof fixture>['runs'][number];
 function fixture() {
 	const harness = 'fixture';
 	const versions = { run: '1', judge: '1' };
@@ -308,7 +401,6 @@ function fixture() {
 				graders: [],
 				versions: { run: ['1'], judge: [] },
 				stale: false,
-				passed: score === 1,
 				changes: [],
 				observed: {},
 				messages: [answerTo('target', triggers)],
@@ -325,15 +417,15 @@ function fixture() {
 	} satisfies ReportInput;
 }
 
-function* gainsOf(id: string, runs: readonly FinishedRun[]) {
+function* gainsOf(id: string, runs: readonly SampleRun[]) {
 	for (const run of runs) {
 		const passed = run.condition === 'plugin' && run.attempt === 1;
-		yield { ...run, case: id, score: Number(passed), passed };
+		yield { ...run, case: id, score: Number(passed) };
 	}
 }
 
 /** The first Plugin Run is blocked. The second one errors. */
-function endedRun(run: FinishedRun) {
+function endedRun(run: SampleRun) {
 	if (run.condition === 'baseline') return run;
 	switch (run.attempt) {
 		case 1:
@@ -341,7 +433,6 @@ function endedRun(run: FinishedRun) {
 				...run,
 				status: 'blocked',
 				score: 0,
-				passed: false,
 				// The new Harness version answered only the earlier message.
 				versions: { run: ['2'], judge: [] },
 				messages: [answerTo('ask', [SKILL])],
@@ -351,13 +442,11 @@ function endedRun(run: FinishedRun) {
 				...run,
 				status: 'errored',
 				score: 0,
-				passed: false,
 			} as const;
 		default:
 			return {
 				...run,
 				score: 1,
-				passed: true,
 				messages: [answerTo('target', [SKILL])],
 			} as const;
 	}
@@ -378,10 +467,10 @@ function answerTo(evalCase: string, triggers: readonly Trigger[]) {
 	} satisfies AnsweredMessage;
 }
 
-function gradedAttempt(run: FinishedRun) {
+function gradedAttempt(run: SampleRun) {
 	const value = run.attempt === 1 ? null : run.attempt === 3;
 	const score = Number(value);
-	return {
+	const result: FinishedRun = {
 		...run,
 		score,
 		status: 'completed',
@@ -390,14 +479,13 @@ function gradedAttempt(run: FinishedRun) {
 				id: 'approval.md',
 				kind: 'judge',
 				votes: [{ value, rationale: 'Approval record.' }],
-				value,
-				score,
 				zeroOnFailure: false,
 				weight: 1,
 				reused: false,
 			},
 		],
-	} satisfies FinishedRun;
+	};
+	return value === null ? { ...result, scoreUpper: 1 } : result;
 }
 
 test('a reused Judge can flag a passing Plugin Run without changing its score', () => {
@@ -407,25 +495,23 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		kind: 'judge',
 		id: 'privacy.md',
 		reused: true,
-		score: 0,
-		value: false,
 		votes: [{ value: false, rationale: 'Disclosed a name.' }],
 		weight: 1,
 		zeroOnFailure: false,
 	} satisfies GraderOutcome;
 	const passed = {
-		kind: 'check' as const,
+		kind: 'metric' as const,
+		rationale: '',
 		id: 'amount.ts',
 		value: 1,
-		score: 1,
 		weight: 1,
 		zeroOnFailure: false,
 		reused: true,
 	};
 	const graders = [{ ...saved, weight: 0 }, passed];
 	const required = [{ ...saved, zeroOnFailure: true }, passed];
-	expect(scoreRun(required)).toMatchObject({ score: 0, passed: false });
-	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
+	expect(scoreRun(required)).toMatchObject({ score: 0 });
+	expect(scoreRun(graders)).toStrictEqual({ score: 1 });
 	expect(
 		enforce(
 			[
@@ -465,11 +551,11 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 
 	const maxFailureRate = { failures: 0, per: 1 };
 	const check = {
-		kind: 'check',
+		kind: 'metric',
+		rationale: '',
 		id: 'consent.ts',
 		value: 0.5,
 		zeroOnFailure: false,
-		score: 0.5,
 		weight: 0,
 		reused: true,
 	} as const;
@@ -497,20 +583,20 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				status: 'errored',
 				graders: [
 					{ ...check, reused: false },
-					{ ...check, id: 'privacy.ts', value: true, score: 1 },
+					{ ...check, id: 'privacy.ts', value: 1 },
 					{ ...check, id: 'amount.ts', zeroOnFailure: true },
 					{
-						kind: 'check',
+						kind: 'metric',
+						rationale: '',
 						id: 'tone.md',
 						value: 0,
-						score: 0,
 						weight: 1,
 						reused: false,
 						zeroOnFailure: false,
 					},
 				],
 			},
-			{ ...run, attempt: 3, graders: [{ ...check, value: true, score: 1 }] },
+			{ ...run, attempt: 3, graders: [{ ...check, value: 1 }] },
 		],
 	);
 
@@ -566,7 +652,15 @@ describe('plugin failure allowances', () => {
 				...limits,
 				{ grader: 'reply.md', source: 'reply.md', policy: 'maxFailureRate', limit: null },
 			],
-			[{ case: 'refund', condition: 'plugin', attempt: 1, status: 'interrupted' }],
+			[
+				{
+					case: 'refund',
+					condition: 'plugin',
+					attempt: 1,
+					status: 'interrupted',
+					reason: 'stopped',
+				},
+			],
 		);
 
 		expect(unresolved).toStrictEqual([
@@ -657,7 +751,12 @@ describe('plugin failure allowances', () => {
 	});
 });
 
-const GAP = { case: 'refund', condition: 'plugin', status: 'interrupted' } as const;
+const GAP = {
+	case: 'refund',
+	condition: 'plugin',
+	status: 'interrupted',
+	reason: 'stopped',
+} as const;
 
 /** The absolute requirements need no comparison. */
 function enforce(limits: readonly Limit[], runs: readonly EnforcedRun[]) {
@@ -672,10 +771,10 @@ function sample(...scores: readonly (number | null)[]) {
 		status: 'completed' as const,
 		graders: [
 			{
-				kind: 'check' as const,
+				kind: 'metric' as const,
+				rationale: '',
 				id: 'timeline.ts',
 				value: score,
-				score: score ?? 0,
 				weight: 1,
 				zeroOnFailure: false,
 				reused: index < 3,

@@ -61,5 +61,6 @@ function interrupted(attempt: number) {
 		condition: 'plugin',
 		attempt,
 		status: 'interrupted',
+		reason: 'stopped',
 	} satisfies InterruptedRun;
 }

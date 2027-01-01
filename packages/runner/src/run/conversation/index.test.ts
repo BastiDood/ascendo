@@ -14,8 +14,8 @@ import { InvalidVoteError } from './grade/index.ts';
 import { Conversation, type ConversationParts } from './index.ts';
 
 const LIMIT = 12;
-const PASSED = { value: true, score: 1 };
-const FAILED = { value: false, score: 0 };
+const PASSED = { kind: 'assertion' as const, rationale: '', value: true } as const;
+const FAILED = { kind: 'assertion' as const, rationale: '', value: false } as const;
 const { signal: NEVER } = new AbortController();
 
 const GATE = checkOf('gate.ts', { blockOnFailure: true });
@@ -158,6 +158,7 @@ describe(Conversation, () => {
 			const runs = await suite.records({ ask: 1, yes: 1, no: 1 });
 			expect(runs.find(({ case: id }) => id === 'ask')).toMatchObject({
 				status: 'interrupted',
+				reason: 'vote-error',
 				voteError: { judge: 'answer.md', vote: 1, retry: 1, reason: 'missing_output' },
 			});
 			expect(

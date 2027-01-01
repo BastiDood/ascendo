@@ -54,11 +54,11 @@ export async function pendingCases(
 								break;
 							case 'session':
 								pending.add(run.case);
-								runs.push({ ...run, status: 'interrupted' });
+								runs.push({ ...run, status: 'interrupted', reason: 'stopped' });
 								break;
 							// `asc run` only grades the reply. The new score can still ask for more Attempts.
 							case 'score':
-								runs.push({ ...run, status: 'interrupted' });
+								runs.push({ ...run, status: 'interrupted', reason: 'stopped' });
 								break;
 						}
 					}

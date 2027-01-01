@@ -109,7 +109,13 @@ describe(schedule, () => {
 		expect.assertions(4);
 		const { runs, deferred, verdicts } = await stopShared('plugin', 12, 4);
 		expect(deferred).toStrictEqual([
-			{ case: '0', condition: 'plugin', attempt: 4, status: 'interrupted' },
+			{
+				case: '0',
+				condition: 'plugin',
+				attempt: 4,
+				status: 'interrupted',
+				reason: 'stopped',
+			},
 		]);
 		expect(runs.filter(run => run.status === 'interrupted')).toStrictEqual(deferred);
 		expect(runs.filter(run => run.condition === 'baseline')).toHaveLength(56);
@@ -130,6 +136,7 @@ describe(schedule, () => {
 				condition: 'baseline',
 				attempt,
 				status: 'interrupted',
+				reason: 'stopped',
 			})),
 		);
 		expect(runs.filter(run => run.status === 'interrupted')).toStrictEqual(deferred);
@@ -248,7 +255,7 @@ function suiteOf(...cases: readonly Subject[]) {
 					const run = { case: id, condition, attempt: index + 1 };
 					const credit = condition === 'baseline' ? (baseline?.[index] ?? score) : score;
 					return credit === null
-						? { ...run, status: 'interrupted' }
+						? { ...run, status: 'interrupted', reason: 'stopped' }
 						: { ...run, status: 'completed', score: credit };
 				});
 			},

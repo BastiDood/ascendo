@@ -28,9 +28,8 @@ test('only identical checks with the same Run status share an explanation', () =
 	expect.assertions(4);
 	const grade = {
 		id: 'files.ts',
-		kind: 'check',
+		kind: 'assertion',
 		value: null,
-		score: 0,
 		weight: 1,
 		reused: false,
 		zeroOnFailure: false,
@@ -74,9 +73,8 @@ test('only current Plugin gaps raise an uncertain comparison in the Case row', (
 	expect.assertions(6);
 	const grade = {
 		id: COMPARISON.grader,
-		kind: 'check',
+		kind: 'assertion',
 		value: false,
-		score: 0,
 		weight: 1,
 		reused: false,
 		zeroOnFailure: false,
@@ -84,9 +82,9 @@ test('only current Plugin gaps raise an uncertain comparison in the Case row', (
 	} as const;
 	const run = { attempt: 1, status: 'errored', graders: [grade] } as const;
 	expect(hasPluginGap(COMPARISON, [run], 1)).toBe(false);
-	expect(
-		hasPluginGap(COMPARISON, [{ ...run, graders: [{ ...grade, value: true, score: 1 }] }], 1),
-	).toBe(true);
+	expect(hasPluginGap(COMPARISON, [{ ...run, graders: [{ ...grade, value: true }] }], 1)).toBe(
+		true,
+	);
 	const unavailable = {
 		...run,
 		status: 'completed',

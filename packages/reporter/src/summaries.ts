@@ -67,15 +67,37 @@ export const ComparedRoleSummary = z.strictObject({
 	baseline: SuiteSummary,
 });
 
-export type ConditionSummary = Readonly<z.infer<typeof ConditionSummary>>;
-const ConditionSummary = z.strictObject({
-	...Summary.shape,
-	/** Every Run that ended. The errored ones are neither completed nor blocked. */
-	finished: Count,
-	completed: Count,
-	blocked: Count,
-	interval: Interval.exactOptional(),
+type Totals = z.infer<typeof Totals>;
+export const Totals = z.strictObject({
+	runs: Count,
+	total: z.number().nonnegative(),
+	totalUpper: z.number().nonnegative().exactOptional(),
 });
+
+export type ConditionSummary = Readonly<z.infer<typeof ConditionSummary>>;
+const ConditionSummary = z
+	.strictObject({
+		...Totals.shape,
+		...Summary.shape,
+		/** Every Run that ended. The errored ones are neither completed nor blocked. */
+		finished: Count,
+		completed: Count,
+		blocked: Count,
+		interval: Interval.exactOptional(),
+	})
+	.transform(parseTotals);
+
+export function parseTotals<T extends Totals>(value: T, { issues }: z.RefinementCtx) {
+	const upper = value.totalUpper ?? value.total;
+	if (value.total <= upper && upper <= value.runs) return value;
+	issues.push({
+		code: 'custom',
+		path: ['total'],
+		message: 'Invalid score bounds for counted Runs.',
+		input: value.total,
+	});
+	return z.NEVER;
+}
 
 export type MeasuredSummary = Readonly<z.infer<typeof MeasuredSummary>>;
 const MeasuredSummary = z.strictObject({

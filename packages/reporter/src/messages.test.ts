@@ -4,15 +4,16 @@ import { isReused, messageResult, sessionTotal, unavailableChecks } from './mess
 import type { AnsweredMessage, FinishedRun } from './schema.ts';
 
 const GRADE = {
-	kind: 'check',
+	kind: 'assertion',
 	id: 'asks.ts',
+	rationale: '',
 	weight: 1,
 	zeroOnFailure: false,
 	reused: false,
 } as const;
-const PASS = { ...GRADE, value: true, score: 1 };
-const FAIL = { ...GRADE, value: false, score: 0 };
-const UNAVAILABLE = { ...GRADE, value: null, score: 0 };
+const PASS = { ...GRADE, value: true } as const;
+const FAIL = { ...GRADE, value: false } as const;
+const UNAVAILABLE = { ...GRADE, value: null } as const;
 
 describe(messageResult, () => {
 	test.for([
@@ -42,7 +43,16 @@ describe(messageResult, () => {
 test('an interrupted Attempt does not claim that a message was never sent', () => {
 	expect.assertions(1);
 	expect(
-		messageResult({ case: 'yes', condition: 'plugin', attempt: 1, status: 'interrupted' }, 0),
+		messageResult(
+			{
+				case: 'yes',
+				condition: 'plugin',
+				attempt: 1,
+				status: 'interrupted',
+				reason: 'stopped',
+			},
+			0,
+		),
 	).toStrictEqual({ mark: 'interrupted', checks: [] });
 });
 
@@ -64,10 +74,11 @@ test('a blocked Run lacks no Evidence', () => {
 	expect.assertions(2);
 	const graders = [UNAVAILABLE, PASS];
 	const messages = [answerTo('yes')] as const;
-	expect(unavailableChecks({ ...run('completed', messages), graders })).toStrictEqual([
+	const blocked = run('blocked', messages);
+	expect(unavailableChecks({ ...blocked, status: 'completed', graders })).toStrictEqual([
 		UNAVAILABLE,
 	]);
-	expect(unavailableChecks({ ...run('blocked', messages), graders })).toStrictEqual([]);
+	expect(unavailableChecks(blocked)).toStrictEqual([]);
 });
 
 function answerTo(owner: string, checks: AnsweredMessage['checks'] = []) {
@@ -94,7 +105,6 @@ function run(status: FinishedRun['status'], messages: FinishedRun['messages']) {
 		status,
 		messages,
 		score: 0,
-		passed: false,
 		graders: [],
 		versions: { run: [], judge: [] },
 		stale: false,

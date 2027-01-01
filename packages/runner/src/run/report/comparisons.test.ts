@@ -198,9 +198,9 @@ describe(decideComparison, () => {
 describe('comparison evidence', () => {
 	const FRESH = { baseline: 1, plugin: 1 };
 	const grade = {
-		kind: 'check',
+		kind: 'assertion',
+		rationale: '',
 		id: MINIMUM.grader,
-		score: 1,
 		value: true,
 		reused: true,
 		weight: 1,
@@ -240,11 +240,15 @@ describe('comparison evidence', () => {
 
 	test('a Condition without a new Run did not change since the Pin', () => {
 		expect.assertions(2);
-		const failed = { ...run, attempt: 2, graders: [{ ...grade, value: false, score: 0 }] };
+		const failed = {
+			...run,
+			attempt: 2,
+			graders: [{ ...grade, value: false }],
+		} as const;
 		const blocked = {
 			...run,
 			condition: 'baseline',
-			graders: [{ ...grade, value: null, score: 0 }],
+			graders: [{ ...grade, value: null }],
 		} as const;
 		const pin = {
 			cases: { refund: { runs: 2, total: 1, fresh: { baseline: 0, plugin: 0 } } },
@@ -262,7 +266,12 @@ describe('comparison evidence', () => {
 		expect(comparisons).toMatchObject([same, same]);
 
 		// The interrupted Run could have been a new one.
-		const interrupted = { ...run, attempt: 3, status: 'interrupted' } as const;
+		const interrupted = {
+			...run,
+			attempt: 3,
+			status: 'interrupted',
+			reason: 'stopped',
+		} as const;
 		const { comparisons: open } = caseEnforcement([], [interrupted], input);
 		expect(open).toMatchObject([{ decision: 'unresolved' }, { decision: 'unresolved' }]);
 	});
@@ -313,7 +322,13 @@ describe('comparison evidence', () => {
 		expect.assertions(3);
 		const input = { id: 'refund', requirements: [DROP] };
 		const interrupted = [
-			{ case: 'refund', attempt: 1, condition: 'plugin', status: 'interrupted' },
+			{
+				case: 'refund',
+				attempt: 1,
+				condition: 'plugin',
+				status: 'interrupted',
+				reason: 'stopped',
+			},
 		] as const;
 		const { comparisons: absent } = caseEnforcement([], interrupted, input);
 		const { comparisons: unmatched } = caseEnforcement([], runs, {

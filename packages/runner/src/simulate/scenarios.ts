@@ -25,10 +25,10 @@ const PARTIAL_PASS = [partialScore(1, 0.5), partialScore(1, 1)] as const;
 function partialScore(required: number, optional: number) {
 	const { score } = scoreRun(
 		[required, optional].map((value, index) => ({
-			kind: 'check',
+			kind: 'metric',
+			rationale: '',
 			id: String(index),
 			zeroOnFailure: index === 0,
-			score: value,
 			value,
 			weight: 1,
 			reused: false,
@@ -37,7 +37,40 @@ function partialScore(required: number, optional: number) {
 	return score;
 }
 
+const UNAVAILABLE = scoreRun([
+	{
+		kind: 'metric',
+		rationale: '',
+		id: 'consent',
+		weight: 0,
+		zeroOnFailure: true,
+		value: null,
+		reused: false,
+	},
+	{
+		kind: 'metric',
+		rationale: '',
+		id: 'amount',
+		weight: 1,
+		zeroOnFailure: false,
+		value: 1,
+		reused: false,
+	},
+]);
+
 export const SCENARIOS: readonly Scenario[] = [
+	{
+		name: 'Equal Targets with an Unavailable prerequisite check on 15% of Plugin Runs',
+		falseVerdict: 'REGRESSED',
+		sample: async random => ({
+			full: await runTrial({
+				role: 'target',
+				cases: UNIFORM,
+				draw: (_, condition) =>
+					condition === 'plugin' && random() < 0.15 ? UNAVAILABLE : { score: 1 },
+			}),
+		}),
+	},
 	{
 		name: 'Canary at the margin (40 Cases, Plugin 0.90, Baseline 1.00)',
 		falseVerdict: 'SUSTAINED',

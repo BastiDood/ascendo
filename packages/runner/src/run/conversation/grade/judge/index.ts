@@ -5,7 +5,7 @@ import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { AdapterSettings } from '@ascendo/core';
 import type { JudgeOutcome, Scheduling } from '@ascendo/core/harness';
-import { VoteVerdict } from '@ascendo/reporter';
+import { VoteOutput, type VoteVerdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { filesOf } from '#evidence/index.ts';
@@ -90,7 +90,7 @@ export async function prepareJudge(resources: AsyncDisposableStack, source: Judg
 			open: openStoredDatabase.bind(null, databases),
 		}),
 		instructions: SYSTEM_PROMPT,
-		output: VoteVerdict,
+		output: VoteOutput,
 	});
 	return { cast, temp };
 }

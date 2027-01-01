@@ -222,7 +222,9 @@ export function Outcome({ run }: { run: RunRecord }) {
 			);
 		case 'completed':
 			return (
-				<span class={run.passed ? 'text-gain' : 'text-loss'}>{formatRate(run.score)}</span>
+				<span class={run.score === 1 ? 'text-gain' : 'text-loss'}>
+					{formatRate(run.score)}
+				</span>
 			);
 	}
 }

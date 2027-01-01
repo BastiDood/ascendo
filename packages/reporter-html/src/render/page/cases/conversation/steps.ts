@@ -1,8 +1,9 @@
 import {
+	creditOf,
 	messageResult,
 	triggerName,
 	type FinishedRun,
-	type GraderOutcome,
+	type EvaluatedGrade,
 	type MessageMark,
 	type RunRecord,
 	type Trigger,
@@ -97,7 +98,8 @@ function checksOf(answers: readonly Answer[]) {
 	for (const { attempt, message } of answers) {
 		for (const check of message.checks) {
 			const own = failures.getOrInsertComputed(check.id, () => []);
-			if (check.score < 1) own.push({ attempt, text: reasonOf(check) });
+			const credit = creditOf(check);
+			if (credit !== 1) own.push({ attempt, text: reasonOf(check, credit) });
 		}
 	}
 	return failures
@@ -107,12 +109,14 @@ function checksOf(answers: readonly Answer[]) {
 }
 
 /** Judges often give the same reason in several Votes. */
-function reasonOf(outcome: GraderOutcome) {
+function reasonOf(outcome: EvaluatedGrade, credit: number | null) {
 	switch (outcome.kind) {
-		case 'check':
-			return outcome.rationale ?? '';
+		case 'assertion':
+		case 'metric':
+			return outcome.rationale;
 		case 'judge': {
-			const failed = outcome.votes.filter(({ value }) => value === outcome.value);
+			const decision = credit === null ? null : false;
+			const failed = outcome.votes.filter(({ value }) => value === decision);
 			return [...new Set(failed.map(({ rationale }) => rationale))].join('\n');
 		}
 	}
@@ -172,7 +176,8 @@ export function caseCells(runs: readonly RunRecord[], index: number) {
 		else if (typeof lowest === 'undefined' || run.score < lowest.score) lowest = run;
 	}
 
-	const preview = typeof lowest === 'undefined' || lowest.passed ? (errored ?? lowest) : lowest;
+	const preview =
+		typeof lowest === 'undefined' || lowest.score === 1 ? (errored ?? lowest) : lowest;
 	return { cells, preview };
 }
 

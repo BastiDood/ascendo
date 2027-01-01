@@ -1,9 +1,9 @@
+import type { CheckScore } from '@ascendo/reporter';
 import type { z } from 'zod';
 
 import type { Judge, NamedGrader } from '#suite/discover/index.ts';
 
 import type { DigestedJudge, StoredJudgement } from './judge.ts';
-import type { Score } from './score.ts';
 
 /** One score of a Session: where the Store keeps it and what a fresh one needs. */
 interface PlannedValue<Value> {
@@ -12,7 +12,7 @@ interface PlannedValue<Value> {
 	readonly needsPriorWorkspace: boolean;
 }
 
-export interface PlannedCheck extends PlannedValue<Score> {
+export interface PlannedCheck extends PlannedValue<CheckScore> {
 	readonly kind: 'check';
 	/** Null for a Code Grader that runs on every Invocation. */
 	readonly digest: string | null;

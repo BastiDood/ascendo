@@ -5,16 +5,14 @@ import type {
 	AnsweredMessage,
 	Condition,
 	FinishedRun,
-	GraderOutcome,
 	HarnessVersions,
 	InterruptedRun,
 } from '@ascendo/reporter';
-import type { Writable } from 'type-fest';
+import type { DistributedPick, DistributedOmit, Writable } from 'type-fest';
 
-import { lastOf, type FinalStanding, type Replies } from '#attempts/index.ts';
+import { lastOf, type Replies } from '#attempts/index.ts';
 import type { SessionGrades } from '#grading/index.ts';
 import { unionOf } from '#reuse/index.ts';
-import { scoreRun } from '#score/index.ts';
 import type { StoredReply } from '#store/index.ts';
 import { triggersFor, type Case } from '#suite/discover/index.ts';
 import type { PlannedMessage } from '#suite/index.ts';
@@ -40,15 +38,8 @@ export interface Answer {
 	/** This Invocation ran the Session. */
 	readonly own: boolean;
 	/** The grades that decide whether the next message follows. Empty for the message of the Case itself. */
-	readonly checks: readonly GraderOutcome[];
+	readonly checks: SessionGrades['graders'];
 	readonly votes: Pick<SessionGrades, 'judgeSessions' | 'judgeVersions'>;
-}
-
-/** An Attempt that ended with the grades of its Case. */
-export interface GradedAttempt {
-	readonly standing: FinalStanding;
-	readonly answers: Replies<Answer>;
-	readonly graders: readonly GraderOutcome[];
 }
 
 /** What a Run evaluates. */
@@ -58,16 +49,17 @@ export interface Subject {
 }
 
 /** A finished Run without its number. An edit can change which Attempts count before it. */
-type Finished = Omit<FinishedRun, 'attempt'>;
-export type UnnumberedRun = Finished | Omit<InterruptedRun, 'attempt'>;
+type Finished = DistributedOmit<FinishedRun, 'attempt'>;
+export type RunResult = DistributedPick<FinishedRun, 'status' | 'graders' | 'score' | 'scoreUpper'>;
+export type UnnumberedRun = Finished | DistributedOmit<InterruptedRun, 'attempt'>;
 
 export function finishRun(
 	context: RecordContext,
 	{ case: { id }, condition }: Subject,
-	{ standing, answers, graders }: GradedAttempt,
+	answers: Replies<Answer>,
+	result: RunResult,
 ) {
 	const { reply } = lastOf(answers);
-	const { score, passed } = scoreRun(graders);
 	const versions = {
 		run: [reply.session.version],
 		judge: sortVersions(new Set(answers.flatMap(({ votes }) => votes.judgeVersions))),
@@ -75,18 +67,15 @@ export function finishRun(
 
 	const [first, ...others] = answers;
 	const run: Writable<Finished> = {
+		...result,
 		case: id,
 		condition,
-		status: standing,
 		messages: [
 			describeMessage(context, first),
 			...others.map(answer => describeMessage(context, answer)),
 		],
 		versions,
 		stale: isStale(versions, context.versions),
-		score,
-		passed,
-		graders,
 		// The messages before the last one put their reads into its context. A pin depends on them too.
 		observed: unionOf(answers.map(({ reply: { session } }) => session.observed)),
 	};
@@ -115,5 +104,11 @@ function describeMessage(
 }
 
 export function interruptedRun({ case: { id }, condition }: Subject, attempt: number) {
-	return { case: id, condition, attempt, status: 'interrupted' } satisfies InterruptedRun;
+	return {
+		case: id,
+		condition,
+		attempt,
+		status: 'interrupted',
+		reason: 'stopped',
+	} satisfies InterruptedRun;
 }

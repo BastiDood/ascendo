@@ -1,5 +1,6 @@
 import { Memo } from '@ascendo/adapter/memo';
 import {
+	creditOf,
 	absoluteEvidence,
 	difference,
 	type ComparisonDecision,
@@ -194,8 +195,10 @@ function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
 function resultOf(grader: string, { graders, status }: Exclude<EnforcedRun, InterruptedRun>) {
 	const grade = graders.find(({ id }) => id === grader);
 	if (typeof grade === 'undefined') return 'incomplete';
-	if (grade.value === null) return 'unavailable';
-	if (grade.score < 1) return 'failed';
+
+	const credit = creditOf(grade);
+	if (credit === null) return 'unavailable';
+	if (credit < 1) return 'failed';
 	return status === 'completed' ? 'passed' : 'incomplete';
 }
 

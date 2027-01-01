@@ -27,7 +27,7 @@ export interface FullSource extends Pick<Report, 'id' | 'startedAt'> {
 }
 
 /** Why a `full` report cannot be pinned. */
-type Unpinnable = 'unreadable' | 'stopped' | 'subset' | 'errored';
+type Unpinnable = 'unreadable' | 'stopped' | 'subset' | 'errored' | 'incomplete';
 
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
@@ -81,6 +81,8 @@ function reasonText(rejection: Rejection) {
 			return `Report \`${rejection.prefix}\` is a lite report. It stops after at most ${LITE_RUNS} Attempts. Only a full report can be pinned.`;
 		case 'stopped':
 			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
+		case 'incomplete':
+			return `Report \`${rejection.prefix}\` has an Unavailable prerequisite. Check the Blocking Grader before running \`asc run full\` again.`;
 		case 'errored':
 			return `Report \`${rejection.prefix}\` has errored runs. Run \`asc run full\` again.`;
 		case 'subset':
@@ -187,7 +189,7 @@ export function pinSourceOf({
 
 	const sessions = new Map<string, Set<string>>();
 	for (const run of runs) {
-		if (run.status === 'interrupted') continue;
+		if (run.status === 'interrupted') return 'incomplete';
 
 		const own = sessions.getOrInsertComputed(run.case, () => new Set<string>());
 		for (const { id } of run.messages) own.add(id);
@@ -207,7 +209,6 @@ export function pinSourceOf({
 		}
 
 		const { runs, total, passes } = plugin.summary;
-		if (total > runs || baseline.summary.total > baseline.summary.runs) return 'unreadable';
 
 		const tallies = {
 			baseline: graderTallies(baseline.graders),
@@ -222,7 +223,7 @@ export function pinSourceOf({
 			throw error;
 		}
 
-		cases.push({
+		const entry: Pin['cases'][number] = {
 			id,
 			definition: definition.digest,
 			observed,
@@ -230,7 +231,15 @@ export function pinSourceOf({
 			graders,
 			baseline: { runs: baseline.summary.runs, total: baseline.summary.total },
 			plugin: { runs, total, details: { passes, triggers } },
-		});
+		};
+
+		if (typeof baseline.summary.totalUpper !== 'undefined') {
+			entry.baseline.totalUpper = baseline.summary.totalUpper;
+		}
+		if (typeof plugin.summary.totalUpper !== 'undefined') {
+			entry.plugin.totalUpper = plugin.summary.totalUpper;
+		}
+		cases.push(entry);
 	}
 
 	return { id, startedAt, inputs, verdicts, cases } satisfies FullSource;

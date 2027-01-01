@@ -103,6 +103,23 @@ describe(comparePin, () => {
 		]);
 	});
 
+	test('a gain must beat the upper bound of the pinned score', () => {
+		expect.assertions(2);
+		const definitions = Object.fromEntries(CASES.map(id => [id, 'same']));
+		const report = reportOf(
+			definitions,
+			CASES.map(id => runOf(id, 1, 1)),
+		);
+		const pin = pinWith(
+			CASES.map(id => entryOf(id, { plugin: { runs: 3, total: 0, totalUpper: 3 } })),
+		);
+		const { plugin: uncertain } = comparePin(pin, report);
+		expect(uncertain[0]?.verdict).toBe('INCONCLUSIVE');
+		const known = pinWith(CASES.map(id => entryOf(id, { plugin: { runs: 3, total: 0 } })));
+		const { plugin: exact } = comparePin(known, report);
+		expect(exact[0]?.verdict).toBe('IMPROVED');
+	});
+
 	test('a new reply after a pinned one is a new Run of its Case alone', () => {
 		expect.assertions(1);
 		const conversations = CASES.map(id => ({ ask: `${id}-ask`, yes: `${id}-yes` }));
@@ -261,12 +278,21 @@ function reportOf(digests: Readonly<Record<string, string>>, runs: ComparedRepor
 	} satisfies ComparedReport;
 }
 
-function entryOf(id: string, { sessions = [] }: { readonly sessions?: readonly string[] } = {}) {
+function entryOf(
+	id: string,
+	{
+		sessions = [],
+		plugin = TALLY,
+	}: {
+		readonly sessions?: readonly string[];
+		readonly plugin?: Pin['cases'][number]['plugin'];
+	} = {},
+) {
 	return {
 		id,
 		definition: 'same',
 		baseline: TALLY,
-		plugin: TALLY,
+		plugin,
 		observed: NOTHING,
 		sessions,
 	} satisfies Pin['cases'][number];

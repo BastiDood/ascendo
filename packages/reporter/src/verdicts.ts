@@ -1,4 +1,4 @@
-import type { InterruptedRun, Report, RunRecord, VoteError } from './schema.ts';
+import type { InterruptedRun, Report, FinishedRun, VoteError } from './schema.ts';
 import type { RoleVerdict } from './summaries.ts';
 
 /** Why a report has no Verdict. An agent Session or a Vote can fail. */
@@ -14,12 +14,19 @@ export function erroredRuns(runs: Iterable<RunStatus>) {
 	let voteError: VoteError | undefined;
 	for (const run of runs) {
 		++total;
-		if (typeof run.voteError === 'undefined') {
-			if (run.status === 'errored') ++errored;
-			continue;
+		switch (run.status) {
+			case 'errored':
+				++errored;
+				break;
+			case 'interrupted':
+				if (run.reason !== 'vote-error') break;
+				++errored;
+				voteError ??= run.voteError;
+				break;
+			case 'completed':
+			case 'blocked':
+				break;
 		}
-		++errored;
-		voteError ??= run.voteError;
 	}
 
 	if (errored === 0) return;
@@ -58,7 +65,7 @@ export interface ErroredRuns {
 	readonly total: number;
 }
 
-export interface RunStatus extends Pick<RunRecord, 'status'>, Pick<InterruptedRun, 'voteError'> {}
+export type RunStatus = Pick<FinishedRun, 'status'> | InterruptedRun;
 
 /** What a Mode allows and what `full` would. */
 export interface VerdictLimits extends Pick<Report, 'mode' | 'attemptLimit'> {

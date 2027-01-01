@@ -1,5 +1,6 @@
 import { formatRate } from '@ascendo/format';
 import {
+	creditOf,
 	lastMessage,
 	type AnsweredMessage,
 	type FinishedRun,
@@ -81,7 +82,7 @@ function isClean(run: RunRecord, expected: readonly string[]) {
 		case 'completed': {
 			const { triggers } = lastMessage(run);
 			const silent = silentOf(triggers, expected);
-			return run.passed && silent.length === 0;
+			return run.score === 1 && silent.length === 0;
 		}
 	}
 }
@@ -95,7 +96,7 @@ function scoreCell(run: RunRecord) {
 		case 'blocked':
 			return { text: 'Blocked', format: 'red' } satisfies Cell;
 		case 'completed':
-			return run.passed
+			return run.score === 1
 				? { text: formatRate(run.score) }
 				: ({ text: formatRate(run.score), format: 'red' } satisfies Cell);
 	}
@@ -126,23 +127,28 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 
 /** A judge has one line per vote. Its later lines indent under the first. */
 function failingGraderLines(graders: FinishedRun['graders']) {
-	return graders
-		.filter(({ score }) => score < 1)
-		.flatMap(outcome => {
-			const status = outcome.value === null ? UNAVAILABLE : formatRate(outcome.score);
-			const label = `\`${outcome.id}\` ${status}  `;
-			const indent = ' '.repeat(label.length);
-			return reasonLines(outcome).map((line, index) =>
-				index === 0 ? `${label}${line}`.trimEnd() : `${indent}${line}`,
-			);
-		});
+	const lines: string[] = [];
+	for (const outcome of graders) {
+		const credit = creditOf(outcome);
+		if (credit === 1) continue;
+
+		const status = credit === null ? UNAVAILABLE : formatRate(credit);
+		const label = `\`${outcome.id}\` ${status}  `;
+		const indent = ' '.repeat(label.length);
+		for (const [index, line] of reasonLines(outcome).entries()) {
+			lines.push(index === 0 ? `${label}${line}`.trimEnd() : `${indent}${line}`);
+		}
+	}
+	return lines;
 }
 
 /** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
 function reasonLines(outcome: FinishedRun['graders'][number]) {
 	switch (outcome.kind) {
-		case 'check':
-			return outcome.rationale?.split('\n') ?? [''];
+		case 'assertion':
+		case 'metric':
+		case 'blocked':
+			return outcome.rationale.split('\n');
 		case 'judge':
 			return outcome.votes.flatMap(({ value, rationale }) => {
 				let label = 'Unavailable';

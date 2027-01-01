@@ -11,18 +11,23 @@ import {
 	type CaseInput,
 } from './index.ts';
 
-const GRADER_DEFAULTS = { kind: 'check', zeroOnFailure: false, reused: false } as const;
+const GRADER_DEFAULTS = {
+	kind: 'metric',
+	rationale: '',
+	zeroOnFailure: false,
+	reused: false,
+} as const;
 
 describe('run scoring', () => {
 	test('takes the weighted mean of the grader scores', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ ...GRADER_DEFAULTS, id: 'cites-issue', weight: 1, score: 1, value: 1 },
-			{ ...GRADER_DEFAULTS, id: 'fetches-once', weight: 3, score: 0, value: 0 },
+			{ ...GRADER_DEFAULTS, id: 'cites-issue', weight: 1, value: 1 },
+			{ ...GRADER_DEFAULTS, id: 'fetches-once', weight: 3, value: 0 },
 		]);
 
-		expect(run).toStrictEqual({ score: 0.25, passed: false });
+		expect(run).toStrictEqual({ score: 0.25 });
 	});
 
 	test.for([
@@ -33,17 +38,35 @@ describe('run scoring', () => {
 		expect(
 			scoreRun([
 				{
-					kind: 'check',
+					kind: 'metric',
+					rationale: '',
 					id: 'consent',
 					weight: 0,
 					...policy,
-					score: 0.5,
 					value: 0.5,
 					reused: true,
 				},
-				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, score: 1, value: 1 },
+				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, value: 1 },
 			]),
-		).toStrictEqual({ score: expected, passed: expected === 1 });
+		).toStrictEqual({ score: expected });
+	});
+
+	test('an Unavailable Grader can earn only its weight unless a confirmed failure zeroes the Run', () => {
+		expect.assertions(2);
+		const unknown = {
+			...GRADER_DEFAULTS,
+			id: 'amount',
+			weight: 2,
+			value: null,
+		} as const;
+		const known = { ...GRADER_DEFAULTS, id: 'refund', weight: 3, value: 0.5 };
+		expect(scoreRun([unknown, known])).toStrictEqual({
+			score: 0.3,
+			scoreUpper: 0.7,
+		});
+		expect(scoreRun([unknown, { ...known, zeroOnFailure: true }])).toStrictEqual({
+			score: 0,
+		});
 	});
 
 	test('counts unavailable outcomes separately and applies zeroOnFailure even at zero weight', () => {
@@ -54,12 +77,11 @@ describe('run scoring', () => {
 				id: 'consent',
 				weight: 0,
 				value: null,
-				score: 0,
 				zeroOnFailure: true,
 			},
-			{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, value: true, score: 1 },
-		];
-		expect(scoreRun(graders)).toStrictEqual({ score: 0, passed: false });
+			{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, value: 1 },
+		] as const;
+		expect(scoreRun(graders)).toStrictEqual({ score: 0, scoreUpper: 1 });
 		const cases = summarized(
 			[
 				{ ...run('a', 'plugin', 0), graders },
@@ -76,7 +98,7 @@ describe('run scoring', () => {
 	test('scores a run without graders as 0', () => {
 		expect.assertions(1);
 
-		expect(scoreRun([])).toStrictEqual({ score: 0, passed: false });
+		expect(scoreRun([])).toStrictEqual({ score: 0 });
 	});
 });
 
@@ -178,7 +200,7 @@ describe(compareRoles, () => {
 describe('the Plugin Condition of a Case', () => {
 	test('includes a Grader mean of zero and omits Graders with only errored Runs', () => {
 		expect.assertions(2);
-		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, score: 0, value: 0 }];
+		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, value: 0 }];
 		const [entry] = summarized(
 			[
 				{ ...run('a', 'baseline', 0), graders, status: 'errored' },
@@ -382,12 +404,36 @@ describe(compareCases, () => {
 		expect.assertions(1);
 		const runs = [
 			run('a', 'plugin', 1),
-			{ ...run('a', 'plugin', 0), status: 'blocked' },
+			{ ...run('a', 'plugin', 0), status: 'blocked', score: 0 },
 		] satisfies ScoredRun[];
 		const [entry] = summarized(runs, [
 			{ id: 'a', role, triggers: { checked: [], expected: [] } },
 		]);
 		expect(entry?.plugin.summary).toMatchObject(expected);
+	});
+
+	test('a Target with an unscored Attempt can still improve', () => {
+		expect.assertions(1);
+		const [entry] = compareCases(
+			new Map([
+				[
+					'a',
+					[
+						run('a', 'baseline', 1),
+						run('a', 'plugin', 1),
+						{
+							case: 'a',
+							condition: 'plugin',
+							attempt: 2,
+							status: 'interrupted',
+							reason: 'stopped',
+						} as const,
+					],
+				],
+			]),
+			[{ id: 'a', role: 'target', triggers: { checked: [], expected: [] } }],
+		);
+		expect(entry?.summary.flags).toStrictEqual([]);
 	});
 
 	test('leaves the difference out without a counted run in each condition', () => {
@@ -409,7 +455,10 @@ describe(compareCases, () => {
 });
 
 function summarized(runs: readonly ScoredRun[], cases: readonly CaseInput[]) {
-	return compareCases(runs, cases).map(({ summary }) => summary);
+	return compareCases(
+		Map.groupBy(runs, ({ case: id }) => id),
+		cases,
+	).map(({ summary }) => summary);
 }
 
 function runsIn(id: string, which: ScoredRun['condition'], ...scores: readonly number[]) {

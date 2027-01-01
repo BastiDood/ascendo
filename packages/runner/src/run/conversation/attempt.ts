@@ -15,6 +15,7 @@ import {
 	type Replies,
 } from '#attempts/index.ts';
 import { blockedGrades, type SessionGrades } from '#grading/index.ts';
+import { scoreRun } from '#score/index.ts';
 import type { OpenChains, ResumeData, Store, StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
@@ -28,6 +29,7 @@ import {
 	interruptedRun,
 	type Answer,
 	type RecordContext,
+	type RunResult,
 	type UnnumberedRun,
 } from './record.ts';
 import type { MessageSender, NextMessage } from './send/index.ts';
@@ -183,27 +185,40 @@ class OpenAttempt {
 						case: message.case.id,
 						condition: planned.condition,
 						status: 'interrupted',
+						reason: 'prerequisite',
 						prerequisite: standing.prerequisite,
 					} as const);
 		}
 
-		let graders: SessionGrades['graders'] = [];
+		let result: RunResult;
 		let votes: Answer['votes'] = NO_VOTES;
 		if (standing === 'blocked') {
 			const { case: blocker } = messageAt(planned, path[replies.length - 1] ?? index);
-			graders = blockedGrades(message.case, blocker.id);
-		} else if (replies.length === path.length) {
-			const { after } = this.#priorityAt(index);
-			const result = await grades.grade(this.#chains, {
-				message,
-				replies,
-				downstream: standing === 'completed' ? after : 0,
-				attempt: number,
-			});
-			if ('voteError' in result) return unscored(result.voteError);
+			result = {
+				status: standing,
+				score: 0,
+				graders: blockedGrades(message.case, blocker.id),
+			};
+		} else {
+			let graders: SessionGrades['graders'] = [];
+			if (replies.length === path.length) {
+				const { after } = this.#priorityAt(index);
+				const graded = await grades.grade(this.#chains, {
+					message,
+					replies,
+					downstream: standing === 'completed' ? after : 0,
+					attempt: number,
+				});
+				if ('voteError' in graded) return unscored(graded.voteError);
+				({ graders } = graded);
+				votes = graded;
+			}
 
-			({ graders } = result);
-			votes = result;
+			const credit = scoreRun(graders);
+			result =
+				standing === 'errored'
+					? { status: standing, score: credit.score, graders }
+					: { status: standing, ...credit, graders };
 		}
 
 		const { known } = this.#shared;
@@ -215,7 +230,7 @@ class OpenAttempt {
 		}
 
 		const subject = subjectAt(planned, index);
-		return finishRun(records, subject, { standing, answers, graders });
+		return finishRun(records, subject, answers, result);
 
 		function describe(reply: StoredReply, place: number): Answer {
 			const at = path[place];
@@ -235,6 +250,7 @@ class OpenAttempt {
 				case: message.case.id,
 				condition: planned.condition,
 				status: 'interrupted',
+				reason: 'vote-error',
 				voteError,
 			} as const;
 		}

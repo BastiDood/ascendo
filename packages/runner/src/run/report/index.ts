@@ -113,7 +113,7 @@ export function buildReport({
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const { harness } = settings.run;
 	const compared = compareCases(
-		finished,
+		byCase,
 		cases.map(({ triggers, ...evalCase }) => {
 			const { checked } = triggers;
 			const expected = triggersFor(harness, triggers).toArray();
@@ -128,7 +128,14 @@ export function buildReport({
 	});
 	// An error says nothing about the Plugin. The other Runs are no longer the planned sample.
 	const isJudged = typeof erroredRuns(sorted) === 'undefined';
-	const { inputs, pin } = compareWithPin({ shared, finished, cases: read, pinned, isJudged });
+	const { inputs, pin } = compareWithPin({
+		shared,
+		finished,
+		runs: sorted,
+		cases: read,
+		pinned,
+		isJudged,
+	});
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,

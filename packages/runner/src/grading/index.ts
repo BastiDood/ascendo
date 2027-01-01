@@ -1,4 +1,5 @@
 import type { EvidenceSource } from '@ascendo/core';
+import { CheckScore } from '@ascendo/reporter';
 import type { NonEmptyTuple } from 'type-fest';
 
 import type { Case, CaseGraders } from '#suite/discover/index.ts';
@@ -6,7 +7,6 @@ import type { Case, CaseGraders } from '#suite/discover/index.ts';
 import type { CodeDigests } from './digest.ts';
 import type { JudgeDigests } from './judge.ts';
 import type { PlannedCheck, PlannedScore } from './plan.ts';
-import { SCORE } from './score.ts';
 
 export { codeDigests, graderSources } from './digest.ts';
 export {
@@ -27,9 +27,7 @@ export {
 	type SessionGrades,
 } from './outcomes.ts';
 export { REFERENCE } from './reference/index.ts';
-export { scrubScore } from './score.ts';
 export type { CodeDigests, JudgeDigests, PlannedCheck, PlannedScore };
-export type { Score } from './score.ts';
 export type { PlannedJudge } from './plan.ts';
 
 /** The digests of the Graders for one Harness. The Votes come from its judge harness. */
@@ -68,7 +66,7 @@ export async function planScores(
 				return {
 					kind: 'check',
 					digest: digested?.digest ?? null,
-					schema: SCORE,
+					schema: CheckScore[named.grader.check.kind],
 					needsPriorWorkspace: named.grader.check.sources.some(needsPriorWorkspace),
 					named,
 				} satisfies PlannedCheck;

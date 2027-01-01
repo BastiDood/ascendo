@@ -3,7 +3,7 @@
 import { Memo } from '@ascendo/adapter/memo';
 import type { AdapterSettings, AssertionResult } from '@ascendo/core';
 import { VoteVerdict } from '@ascendo/reporter';
-import type { Except } from 'type-fest';
+import type { Except, SetFieldType } from 'type-fest';
 import { z } from 'zod';
 
 import { digestValue } from '#digest.ts';
@@ -29,14 +29,16 @@ export type StoredJudgement = z.infer<typeof StoredJudgement>;
 export const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
 	version: z.string(),
-	verdicts: z.array(VoteVerdict),
+	verdicts: z.tuple([VoteVerdict], VoteVerdict),
 	sessions: z.array(
 		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),
 	),
 }) satisfies z.ZodType<Judged>;
 
+type RawJudgement = SetFieldType<StoredJudgement, 'verdicts', VoteVerdict[]>;
+
 export function scrubJudgement(
-	{ version, verdicts, sessions }: StoredJudgement,
+	{ version, verdicts, sessions }: RawJudgement,
 	scrub: (text: string) => string,
 ) {
 	return {

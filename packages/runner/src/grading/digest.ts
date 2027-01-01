@@ -15,7 +15,7 @@ import {
 } from '#sources/index.ts';
 import type { Case, NamedGrader } from '#suite/discover/index.ts';
 
-const CHECK_VERSION = 1;
+const CHECK_VERSION = 2;
 /** A change of what the trace or the Transcript tells a Grader invalidates its scores. */
 export const NORMALIZATION_VERSION = 6;
 

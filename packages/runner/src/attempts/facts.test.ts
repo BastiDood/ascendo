@@ -43,15 +43,17 @@ test('a confirmed miss takes precedence over an Unavailable prerequisite', () =>
 	expect.assertions(3);
 	const check = {
 		id: 'exists.ts',
-		kind: 'check',
+		kind: 'assertion',
+		rationale: '',
 		value: null,
-		score: 0,
 		reused: false,
 		weight: 1,
 		zeroOnFailure: false,
 	} as const;
 	const judge = {
-		...check,
+		weight: 1,
+		reused: false,
+		zeroOnFailure: false,
 		id: 'approval.md',
 		kind: 'judge',
 		votes: [{ value: null, rationale: 'Missing records.' }],
@@ -60,7 +62,7 @@ test('a confirmed miss takes precedence over an Unavailable prerequisite', () =>
 	expect(gateOf('ask', 'reply', 0, checks)).toStrictEqual({
 		prerequisite: { case: 'ask', id: 'reply', index: 0, checks },
 	});
-	const partial = { ...check, value: 0.5, score: 0.5 };
+	const partial = { ...check, kind: 'metric', rationale: '', value: 0.5 } as const;
 	expect(gateOf('ask', 'reply', 0, [judge, partial])).toBe('blocked');
-	expect(gateOf('ask', 'reply', 0, [{ ...check, value: true, score: 1 }])).toBe('open');
+	expect(gateOf('ask', 'reply', 0, [{ ...check, value: true }])).toBe('open');
 });

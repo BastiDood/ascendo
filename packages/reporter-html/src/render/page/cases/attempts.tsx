@@ -1,5 +1,6 @@
 import { formatDollars, formatDuration, formatSeconds } from '@ascendo/format';
 import {
+	creditOf,
 	conditionLabel,
 	triggerName,
 	isReused,
@@ -447,7 +448,7 @@ function AttemptGrade({ attempt, outcome }: { attempt: string; outcome: GraderOu
 		...outcome,
 		attempt,
 		grader: outcome.id,
-		score: outcome.value === null ? null : outcome.score,
+		score: creditOf(outcome),
 	};
 	return (
 		<span class="flex items-center gap-1.5">

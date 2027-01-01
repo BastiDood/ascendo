@@ -110,17 +110,18 @@ describe('a Verdict against the Baseline', () => {
 						condition: 'plugin',
 						attempt: 2,
 						status: 'interrupted',
+						reason: 'prerequisite',
 						prerequisite: {
 							case: 'ask',
 							id: 'reply',
 							index: 0,
 							checks: [
 								{
-									kind: 'check',
+									kind: 'assertion',
+									rationale: '',
 									id: 'gate',
 									value: null,
 									weight: 1,
-									score: 0,
 									zeroOnFailure: false,
 									reused: true,
 								},

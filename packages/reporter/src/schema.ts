@@ -1,9 +1,11 @@
-import type { JsonValue, NonEmptyTuple } from 'type-fest';
+import type { DistributedPick, JsonValue, NonEmptyTuple, SetFieldType } from 'type-fest';
 import { z } from 'zod';
 
 import { ComparisonDecision } from './comparisons.ts';
 import { CONDITIONS } from './condition.ts';
 import {
+	Totals,
+	parseTotals,
 	ComparedCaseSummary,
 	ComparedRoleSummary,
 	Count,
@@ -162,8 +164,7 @@ const HookDisclosure = z.strictObject({ plugin: z.string(), reason: z.literal('h
 export type Disclosure = Readonly<z.infer<typeof Disclosure>>;
 export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 
-export type VoteVerdict = z.infer<typeof VoteVerdict>;
-export const VoteVerdict = z
+export const VoteOutput = z
 	.strictObject({
 		value: z
 			.boolean()
@@ -173,16 +174,6 @@ export const VoteVerdict = z
 			),
 		rationale: z
 			.string()
-			.check(({ value, issues }) => {
-				const text = value.trim();
-				if (text.length === 0) {
-					issues.push({
-						code: 'custom',
-						message: 'A Vote requires a rationale.',
-						input: value,
-					});
-				}
-			})
 			.describe(
 				'Briefly explain your conclusion and cite supporting observations. If you return `null`, identify the missing information and the alternatives you checked.',
 			),
@@ -191,50 +182,107 @@ export const VoteVerdict = z
 		'Your decision on whether the agent met the grading criteria and the reasons for it.',
 	);
 
+export type VoteVerdict = z.infer<typeof VoteVerdict>;
+export const VoteVerdict = z.strictObject({
+	...VoteOutput.shape,
+	rationale: VoteOutput.shape.rationale.trim().min(1, { error: 'A Vote requires a rationale.' }),
+});
+
 const Grade = {
 	zeroOnFailure: z.boolean(),
 	id: z.string(),
 	weight: z.number().nonnegative(),
-	score: Probability,
 	reused: z.boolean(),
 };
-export type CheckGrade = Readonly<z.infer<typeof CHECK_GRADE>>;
-const CHECK_GRADE = z
-	.strictObject({
-		...Grade,
-		kind: z.literal('check'),
-		value: z.union([z.boolean(), Probability, z.null()]),
-		rationale: z.string().exactOptional(),
-	})
-	.check(({ value: grade, issues }) => {
-		const score = typeof grade.value === 'number' ? grade.value : Number(grade.value === true);
-		if (grade.score !== score) {
-			issues.push({
-				code: 'custom',
-				path: ['score'],
-				message: 'Check score does not match its value.',
-				input: grade.score,
-			});
-		}
-	});
+
+type AssertionScore = z.infer<typeof AssertionScore>;
+const AssertionScore = z.strictObject({
+	kind: z.literal('assertion'),
+	value: z.boolean().nullable(),
+	rationale: z.string(),
+});
+type MetricScore = z.infer<typeof MetricScore>;
+const MetricScore = z.strictObject({
+	kind: z.literal('metric'),
+	value: Probability.nullable(),
+	rationale: z.string(),
+});
+
+export type CheckScore = AssertionScore | MetricScore;
+export const CheckScore = { assertion: AssertionScore, metric: MetricScore } as const;
+
+export type CheckGrade = Readonly<z.infer<typeof CheckGrade>>;
+const CheckGrade = z.discriminatedUnion('kind', [
+	z.strictObject({ ...Grade, ...AssertionScore.shape }),
+	z.strictObject({ ...Grade, ...MetricScore.shape }),
+]);
 
 export type JudgeGrade = Readonly<z.infer<typeof JudgeGrade>>;
-const JudgeGrade = z
-	.strictObject({
-		...Grade,
-		kind: z.literal('judge'),
-		value: VoteVerdict.shape.value,
-		votes: z.array(VoteVerdict).min(1).readonly(),
-	})
-	.check(({ value: grade, issues }) => {
-		if (grade.value !== tally(grade.votes) || grade.score !== Number(grade.value === true)) {
-			issues.push({
-				code: 'custom',
-				message: 'Judge result does not match its Votes.',
-				input: grade,
-			});
-		}
-	});
+const JudgeGrade = z.strictObject({
+	...Grade,
+	kind: z.literal('judge'),
+	votes: z.tuple([VoteVerdict], VoteVerdict).readonly(),
+});
+
+type BlockedGrade = Readonly<z.infer<typeof BlockedGrade>>;
+const BlockedGrade = z.strictObject({
+	...Grade,
+	kind: z.literal('blocked'),
+	rationale: z.string(),
+	reused: z.literal(false),
+});
+
+export type EvaluatedGrade = CheckGrade | JudgeGrade;
+const EvaluatedGrade = z.discriminatedUnion('kind', [CheckGrade, JudgeGrade]);
+export type GraderOutcome = EvaluatedGrade | BlockedGrade;
+
+const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
+
+export type VoteError = Readonly<z.infer<typeof VoteError>>;
+const VoteError = z.strictObject({
+	...VoteIdentity,
+	reason: z.enum([
+		'missing_output',
+		'invalid_json',
+		'structured_output_retries',
+		'invalid_verdict',
+	]),
+});
+
+const Grades = z.array(EvaluatedGrade).readonly();
+const Prerequisite = z.strictObject({
+	case: z.string(),
+	id: z.string(),
+	index: z.int().nonnegative(),
+	checks: Grades.transform((checks, { issues }) => {
+		if (gateStatus(checks) === 'unavailable') return checks;
+		issues.push({
+			code: 'custom',
+			message: 'A prerequisite must be Unavailable.',
+			input: checks,
+		});
+		return z.NEVER;
+	}),
+});
+
+/** A confirmed failure settles the premise even if another Blocking Grader lacks Evidence. */
+export function gateStatus(checks: readonly EvaluatedGrade[]) {
+	let unavailable = false;
+	for (const check of checks) {
+		const credit = creditOf(check);
+		if (credit === null) unavailable = true;
+		else if (credit < 1) return 'blocked';
+	}
+	return unavailable ? 'unavailable' : 'open';
+}
+
+/** Only a known result determines credit. */
+export function creditOf(grade: GraderOutcome) {
+	if (grade.kind === 'blocked') return null;
+
+	const value = grade.kind === 'judge' ? tally(grade.votes) : grade.value;
+	return value === null ? null : Number(value);
+}
 
 /** A strict majority must hold for every completion of the Unavailable Votes. A tie fails. */
 export function tally(votes: readonly Pick<VoteVerdict, 'value'>[]) {
@@ -249,59 +297,29 @@ export function tally(votes: readonly Pick<VoteVerdict, 'value'>[]) {
 	return (passes + unknown) * 2 > votes.length ? null : false;
 }
 
-export type GraderOutcome = CheckGrade | JudgeGrade;
-
-const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
-export type VoteError = Readonly<z.infer<typeof VoteError>>;
-const VoteError = z.strictObject({
-	...VoteIdentity,
-	reason: z.enum([
-		'missing_output',
-		'invalid_json',
-		'structured_output_retries',
-		'invalid_verdict',
-	]),
-});
-
-const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();
-const Prerequisite = z.strictObject({
-	case: z.string(),
-	id: z.string(),
-	index: z.int().nonnegative(),
-	checks: Grades,
-});
-
+const Absent = z.never().exactOptional();
+const Interrupted = { ...Run, status: z.literal('interrupted') };
 export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
-const InterruptedRun = z
-	.strictObject({
-		...Run,
-		status: z.literal('interrupted'),
-		voteError: VoteError.exactOptional(),
-		prerequisite: Prerequisite.exactOptional(),
-	})
-	.check(({ value: run, issues }) => {
-		if (typeof run.prerequisite === 'undefined') return;
-
-		if (typeof run.voteError !== 'undefined') {
-			issues.push({
-				code: 'custom',
-				message: 'A Run has only one interruption cause.',
-				input: run,
-			});
-		}
-
-		const { checks } = run.prerequisite;
-		if (
-			!checks.some(({ value }) => value === null) ||
-			checks.some(({ value, score }) => value !== null && score < 1)
-		) {
-			issues.push({
-				code: 'custom',
-				message: 'A prerequisite must be Unavailable.',
-				input: checks,
-			});
-		}
-	});
+const InterruptedRun = z.discriminatedUnion('reason', [
+	z.strictObject({
+		...Interrupted,
+		reason: z.literal('stopped'),
+		voteError: Absent,
+		prerequisite: Absent,
+	}),
+	z.strictObject({
+		...Interrupted,
+		reason: z.literal('vote-error'),
+		voteError: VoteError,
+		prerequisite: Absent,
+	}),
+	z.strictObject({
+		...Interrupted,
+		reason: z.literal('prerequisite'),
+		voteError: Absent,
+		prerequisite: Prerequisite,
+	}),
+]);
 
 export type AnsweredMessage = Readonly<z.infer<typeof AnsweredMessage>>;
 /** The Session of a Run that answered the message of one Case. */
@@ -331,21 +349,13 @@ const AnsweredMessage = z.strictObject({
 	directory: z.string(),
 });
 
-export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
-const FinishedRun = z.strictObject({
+const Finished = {
 	...Run,
-	/**
-	 * A failed Grader of an earlier message blocks the Run. One of a Target then counts as 0. No summary
-	 * counts one of a Canary or a Run whose last Session errored.
-	 */
-	status: z.enum(['completed', 'blocked', 'errored']),
 	/** From the root Case on. A Run that ended early has no message of its own Case. */
 	messages: z.tuple([AnsweredMessage], AnsweredMessage).readonly(),
-	score: z.number(),
 	graders: Grades,
 	versions: RunVersions,
 	stale: z.boolean(),
-	passed: z.boolean(),
 	/** Absent when another machine ran the last Session and shared only its results. */
 	changes: z
 		.array(
@@ -358,18 +368,54 @@ const FinishedRun = z.strictObject({
 		.exactOptional(),
 	/** Covers every Session of the Run. */
 	observed: ObservedDigests,
-});
+};
 
-export interface ScoredRun extends Pick<
-	FinishedRun,
-	'case' | 'condition' | 'status' | 'score' | 'graders'
-> {
-	readonly messages: NonEmptyTuple<ScoredMessage>;
-}
+export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
+const FinishedRun = z.discriminatedUnion('status', [
+	z
+		.strictObject({
+			...Finished,
+			status: z.literal('completed'),
+			score: Probability,
+			scoreUpper: Probability.exactOptional(),
+		})
+		.transform((run, { issues }) => {
+			if (typeof run.scoreUpper === 'undefined' || run.scoreUpper > run.score) return run;
+			issues.push({
+				code: 'custom',
+				path: ['scoreUpper'],
+				message: 'An upper score must exceed the lower score of a Completed Run.',
+				input: run.scoreUpper,
+			});
+			return z.NEVER;
+		}),
+	z.strictObject({
+		...Finished,
+		status: z.literal('blocked'),
+		graders: z.array(BlockedGrade).readonly(),
+		score: z.literal(0),
+		scoreUpper: Absent,
+	}),
+	z.strictObject({
+		...Finished,
+		status: z.literal('errored'),
+		score: Probability,
+		scoreUpper: Absent,
+	}),
+]);
+
+export type ScoredRun = SetFieldType<
+	DistributedPick<
+		FinishedRun,
+		'case' | 'condition' | 'status' | 'score' | 'scoreUpper' | 'graders' | 'messages'
+	>,
+	'messages',
+	NonEmptyTuple<ScoredMessage>
+>;
 
 type ScoredMessage = Pick<AnsweredMessage, 'triggers'>;
 
-const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
+const RunRecord = z.discriminatedUnion('status', [FinishedRun, InterruptedRun]);
 export type RunRecord = InterruptedRun | FinishedRun;
 
 export type Reuse = Readonly<z.infer<typeof Reuse>>;
@@ -537,14 +583,14 @@ const PinChange = z.discriminatedUnion('input', [
 	SettingChange,
 ]);
 
-export const PinTally = z
-	.strictObject({ runs: Count, total: z.number().nonnegative() })
-	.check(checkTally);
-
 export const PluginDetails = z.strictObject({
 	passes: Count,
 	triggers: TriggerReading,
 });
+
+export const PinTally = Totals.transform(parseTotals);
+const PluginTotals = { ...Totals.shape, details: PluginDetails.exactOptional() };
+export const PluginTally = z.strictObject(PluginTotals).transform(parseTotals);
 
 export const ConditionGraders = z
 	.array(
@@ -563,7 +609,7 @@ export const ConditionGraders = z
 				return z.NEVER;
 			}),
 	)
-	.check(uniqueIds('Grader'));
+	.transform(uniqueIds('Grader'));
 
 export const GraderTallies = z.strictObject({
 	baseline: ConditionGraders,
@@ -580,33 +626,18 @@ const PinComparison = z.strictObject({
 		z.string(),
 		z
 			.strictObject({
-				...PinTally.shape,
-				details: PluginDetails.exactOptional(),
+				...PluginTotals,
 				/** The finished Runs of each Condition that did not end with a pinned Session. */
 				fresh: z.record(z.enum(CONDITIONS), Count),
 			})
-			.check(checkTally),
+			.transform(parseTotals),
 	),
 	/** A Role is absent when the Pin has no Run of its Cases in the Condition. */
 	baseline: z.array(PinVerdict).readonly(),
 	plugin: z.array(PinVerdict).readonly(),
 });
-export function checkTally({
-	value,
-	issues,
-}: z.core.ParsePayload<{ runs: number; total: number }>) {
-	if (value.total > value.runs) {
-		issues.push({
-			code: 'custom',
-			path: ['total'],
-			message: 'Total score exceeds counted Runs.',
-			input: value.total,
-		});
-	}
-}
-
 /** The current saved report format. */
-export const REPORT_VERSION = 12;
+export const REPORT_VERSION = 13;
 
 export type Mode = z.infer<typeof Mode>;
 const Mode = z.enum(['lite', 'full']);
@@ -627,7 +658,7 @@ export const ReportSchema = z
 		stopped: Stop.exactOptional(),
 		runs: z.array(RunRecord).readonly(),
 		cost: CostTotals,
-		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),
+		cases: z.array(ReportedCase).transform(uniqueIds('Case')).readonly(),
 		roles: z.array(ComparedRoleSummary).readonly(),
 		/** Empty when an agent Session errored or a Vote reached its retry limit. */
 		verdicts: z.array(RoleVerdict).readonly(),
@@ -641,7 +672,7 @@ export const ReportSchema = z
 
 /** A lookup by ID must select the same entry regardless of file order. */
 export function uniqueIds(kind: 'Case' | 'Grader') {
-	return ({ value, issues }: z.core.ParsePayload<readonly { id: string }[]>) => {
+	return <T extends { id: string }>(value: T[], { issues }: z.RefinementCtx) => {
 		const seen = new Set<string>();
 		for (const [index, { id }] of value.entries()) {
 			if (seen.has(id)) {
@@ -651,10 +682,11 @@ export function uniqueIds(kind: 'Case' | 'Grader') {
 					message: `Duplicate ${kind} ID: \`${id}\`.`,
 					input: id,
 				});
-				return;
+				return z.NEVER;
 			}
 			seen.add(id);
 		}
+		return value;
 	};
 }
 

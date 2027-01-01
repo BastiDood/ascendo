@@ -4,8 +4,7 @@ import {
 	GraderTallies,
 	PinInputs,
 	PinTally,
-	PluginDetails,
-	checkTally,
+	PluginTally,
 	uniqueIds,
 } from '@ascendo/reporter';
 import { z } from 'zod';
@@ -14,7 +13,7 @@ export { ConditionGraders, type PlannedInputs } from '@ascendo/reporter';
 export { CaseObservations, PinInputs };
 
 /** The version of the pin format. */
-export const PIN_VERSION = 7;
+export const PIN_VERSION = 8;
 
 const { shape: SharedInputs } = PinInputs.omit({
 	definitions: true,
@@ -40,19 +39,14 @@ export const Pin = z.strictObject({
 				id: z.string(),
 				definition: z.string(),
 				baseline: PinTally,
-				plugin: z
-					.strictObject({
-						...PinTally.shape,
-						details: PluginDetails.exactOptional(),
-					})
-					.check(checkTally),
+				plugin: PluginTally,
 				observed: CaseObservations,
 				/** The IDs of the Sessions behind its Runs. A Run that shares one with the Pin confirms nothing. */
 				sessions: z.array(z.string()).readonly(),
 				graders: GraderTallies.exactOptional(),
 			}),
 		)
-		.check(uniqueIds('Case')),
+		.transform(uniqueIds('Case')),
 });
 
 type Problem = 'selection' | 'missing' | 'mismatch' | 'immutable' | 'syntax' | 'schema';

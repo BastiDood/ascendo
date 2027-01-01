@@ -18,8 +18,8 @@ const GRADERS = {
 	judgeDigests: judgeDigests({ harness: 'stub', runtime: 'stub', settings: {} }),
 };
 type Score = typeof PASSED;
-const PASSED = { value: true, score: 1 };
-const FAILED = { value: false, score: 0 };
+const PASSED = { kind: 'assertion' as const, rationale: '', value: true };
+const FAILED = { kind: 'assertion' as const, rationale: '', value: false };
 
 describe(StoredConversation, () => {
 	test.for([

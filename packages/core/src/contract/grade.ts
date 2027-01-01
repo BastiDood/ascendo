@@ -71,11 +71,15 @@ export interface GradeContext<Handle = Database> {
 	readonly load?: (sources: readonly EvidenceSource[]) => Promise<void> | undefined;
 }
 
-export interface Score {
-	readonly value: boolean | number | null;
-	/** From 0 to 1. */
-	readonly score: number;
-	readonly rationale?: string;
+/** The result stored for a Code Grader. */
+export type Score = RecordedAssertion | RecordedMetric;
+
+interface RecordedAssertion extends AssertionResult {
+	readonly kind: 'assertion';
+}
+
+interface RecordedMetric extends MetricResult {
+	readonly kind: 'metric';
 }
 
 export interface GraderSettings {

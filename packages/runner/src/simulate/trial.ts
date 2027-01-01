@@ -15,6 +15,7 @@ export type Random = () => number;
 /** What one synthetic Run gives. Null for a Blocked Run. */
 export interface Draw {
 	readonly score: number | null;
+	readonly scoreUpper?: number;
 	/** The Store already had it. */
 	readonly reused?: boolean;
 	readonly triggered?: boolean;
@@ -80,7 +81,11 @@ export async function runTrial<Subject>({
 
 					const before = known.get(id) ?? 0;
 					for (let attempt = before + 1; attempt <= count; ++attempt) {
-						const { score, reused, triggered } = draw(subject, condition, attempt);
+						const { score, scoreUpper, reused, triggered } = draw(
+							subject,
+							condition,
+							attempt,
+						);
 						if (reused !== true) ++paid;
 						if (typeof triggered !== 'undefined') {
 							triggers ??= 0;
@@ -91,7 +96,7 @@ export async function runTrial<Subject>({
 						drawn.push(
 							score === null
 								? { ...run, status: 'blocked' }
-								: { ...run, status: 'completed', score },
+								: { ...run, status: 'completed', score, scoreUpper },
 						);
 					}
 					known.set(id, count);

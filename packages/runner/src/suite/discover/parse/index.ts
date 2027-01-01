@@ -16,7 +16,7 @@ import {
 } from '@ascendo/core';
 import { Row, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
-import { type Policy, ROLES } from '@ascendo/reporter';
+import { CheckScore, type Policy, ROLES } from '@ascendo/reporter';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Except, UnknownRecord } from 'type-fest';
 import { z } from 'zod';
@@ -493,7 +493,12 @@ const ASSERTION = z.object({
 	}),
 	evaluate: z.function({
 		input: [CONTEXT],
-		output: z.promise(z.object({ value: z.boolean().nullable(), rationale: z.string() })),
+		output: z.promise(
+			z.object({
+				...CheckScore.assertion.shape,
+				kind: CheckScore.assertion.shape.kind.default('assertion'),
+			}),
+		),
 	}),
 });
 
@@ -503,7 +508,10 @@ const METRIC = z.object({
 	evaluate: z.function({
 		input: [CONTEXT],
 		output: z.promise(
-			z.object({ value: z.number().min(0).max(1).nullable(), rationale: z.string() }),
+			z.object({
+				...CheckScore.metric.shape,
+				kind: CheckScore.metric.shape.kind.default('metric'),
+			}),
 		),
 	}),
 });

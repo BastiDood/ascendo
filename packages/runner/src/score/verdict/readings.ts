@@ -32,7 +32,7 @@ export interface JudgedCase extends ReadCase {
 }
 
 /** A Run as a Verdict reads it. */
-export type ReadRun = CompletedRun | UnscoredRun;
+export type ReadRun = CompletedRun | InterruptedRun | UnscoredRun;
 
 type RunIdentity = Pick<RunRecord, 'case' | 'condition' | 'attempt'>;
 
@@ -42,8 +42,8 @@ interface CompletedRun extends RunIdentity {
 	readonly scoreUpper?: number | undefined;
 }
 
-interface UnscoredRun extends RunIdentity, Pick<InterruptedRun, 'prerequisite'> {
-	readonly status: 'blocked' | 'errored' | 'interrupted';
+interface UnscoredRun extends RunIdentity {
+	readonly status: 'blocked' | 'errored';
 }
 
 /** The Scheduler and the report both read the Runs through it. They thus see the same Verdict. */
@@ -91,7 +91,7 @@ export function readingsOf(role: Role, runs: Iterable<ReadRun>) {
 				readings.push(role === 'target' ? 0 : null);
 				break;
 			case 'interrupted':
-				if (typeof run.prerequisite !== 'undefined') {
+				if (run.reason === 'prerequisite') {
 					readings.push(WITHHELD);
 					break;
 				}

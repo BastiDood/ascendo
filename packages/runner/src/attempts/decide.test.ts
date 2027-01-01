@@ -268,9 +268,9 @@ describe(endOf, () => {
 				index: 0,
 				checks: [
 					{
-						kind: 'check',
+						kind: 'assertion',
+						rationale: '',
 						id: 'gate',
-						score: 0,
 						value: null,
 						weight: 1,
 						reused: true,

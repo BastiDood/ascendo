@@ -1,5 +1,6 @@
 import type { Trigger } from '@ascendo/core';
 import {
+	creditOf,
 	isCounted,
 	lastMessage,
 	type AnsweredMessage,
@@ -7,11 +8,11 @@ import {
 	type ComparedRoleSummary,
 	type ConditionResult,
 	type ConditionSummary,
-	type Flag,
-	type GraderOutcome,
+	type EvaluatedGrade,
 	type GraderSummary,
 	type MeasuredSummary,
 	type ScoredRun,
+	type InterruptedRun,
 	type SuiteSummary,
 	type Summary,
 	type TriggerCount,
@@ -19,7 +20,7 @@ import {
 	type Role,
 } from '@ascendo/reporter';
 import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
-import { fsum, mean, min } from 'd3-array';
+import { Adder, fsum, mean, min } from 'd3-array';
 import type { NonEmptyTuple, Writable } from 'type-fest';
 
 import { byRole } from './roles.ts';
@@ -50,16 +51,31 @@ export {
 /** A run or a grader passes only with a perfect score. */
 const THRESHOLD = 1;
 
-export function scoreRun(outcomes: readonly GraderOutcome[]) {
-	const zeroed = outcomes.some(({ zeroOnFailure, score }) => zeroOnFailure && score < THRESHOLD);
-	const score = zeroed ? 0 : weightedMean(outcomes);
-	return { score, passed: score >= THRESHOLD };
-}
+export function scoreRun(outcomes: readonly EvaluatedGrade[]) {
+	const weights = new Adder();
+	const earned = new Adder();
+	const possible = new Adder();
+	let zeroed = false;
+	for (const outcome of outcomes) {
+		const { weight, zeroOnFailure } = outcome;
+		const credit = creditOf(outcome);
+		if (credit === null) {
+			if (zeroOnFailure) zeroed = true;
+			possible.add(weight);
+		} else {
+			if (zeroOnFailure && credit < THRESHOLD) return { score: 0 };
+			earned.add(weight * credit);
+			possible.add(weight * credit);
+		}
+		weights.add(weight);
+	}
 
-function weightedMean(outcomes: readonly GraderOutcome[]) {
-	const weight = fsum(outcomes, ({ weight }) => weight);
-	// Without weight, nothing showed that the run succeeded.
-	return weight === 0 ? 0 : fsum(outcomes, ({ weight, score }) => weight * score) / weight;
+	const total = weights.valueOf();
+	if (total === 0) return { score: 0 };
+
+	const score = zeroed ? 0 : earned.valueOf() / total;
+	const scoreUpper = possible.valueOf() / total;
+	return scoreUpper > score ? { score, scoreUpper } : { score };
 }
 
 export interface CaseInput {
@@ -81,10 +97,9 @@ export interface ComparedCase<Definition extends CaseInput> {
 }
 
 export function compareCases<Definition extends CaseInput>(
-	runs: Iterable<ScoredRun>,
+	byCase: ReadonlyMap<string, readonly (ScoredRun | InterruptedRun)[]>,
 	cases: readonly Definition[],
 ) {
-	const byCase = Map.groupBy(runs, ({ case: id }) => id);
 	return cases.map((definition): ComparedCase<Definition> => {
 		const { id, role, triggers } = definition;
 		const { baseline: baselineRuns = [], plugin: pluginRuns = [] } = Object.groupBy(
@@ -93,6 +108,13 @@ export function compareCases<Definition extends CaseInput>(
 		);
 		const baseline = summarizeRuns(baselineRuns, role);
 		const plugin = summarizeRuns(pluginRuns, role);
+		// Every planned Run must pass. An interruption can hide a miss.
+		const saturated =
+			role === 'target' &&
+			baselineRuns.length > 0 &&
+			pluginRuns.length > 0 &&
+			baseline.summary.passes === baselineRuns.length &&
+			plugin.summary.passes === pluginRuns.length;
 		const summary: Writable<ComparedCaseSummary> = {
 			id,
 			role,
@@ -103,17 +125,22 @@ export function compareCases<Definition extends CaseInput>(
 				pluginRuns.reduce<TriggerSample[]>((samples, run) => {
 					if (run.status === 'completed') {
 						const { triggers } = lastMessage(run);
-						samples.push({ score: run.score, triggers });
+						samples.push({ score: run.score, scoreUpper: run.scoreUpper, triggers });
 					}
 					return samples;
 				}, []),
 				triggers,
 			),
-			flags: flagsOf(role, [baseline.summary, plugin.summary]),
+			flags: saturated ? [{ kind: 'SATURATED' }] : [],
 		};
 		const { mean } = plugin.summary;
 		const { mean: from } = baseline.summary;
-		if (typeof mean !== 'undefined' && typeof from !== 'undefined') {
+		if (
+			typeof mean !== 'undefined' &&
+			typeof from !== 'undefined' &&
+			typeof plugin.summary.totalUpper === 'undefined' &&
+			typeof baseline.summary.totalUpper === 'undefined'
+		) {
 			summary.difference = mean - from;
 		}
 		return { definition, summary };
@@ -121,7 +148,9 @@ export function compareCases<Definition extends CaseInput>(
 }
 
 /** A Run that could fire a Trigger. */
-interface TriggerSample extends Pick<ScoredRun, 'score'>, Pick<AnsweredMessage, 'triggers'> {}
+interface TriggerSample extends Pick<ScoredRun, 'score'>, Pick<AnsweredMessage, 'triggers'> {
+	readonly scoreUpper: number | undefined;
+}
 
 interface FiredTrigger {
 	readonly trigger: Trigger;
@@ -172,21 +201,39 @@ function triggerCount(
 	fired: ReadonlySet<TriggerSample>,
 ) {
 	const result: Writable<TriggerCount> = { plugin, kind, name, fired: fired.size };
-	const firedMean = mean(fired, ({ score }) => score);
-	const skippedMean = mean(samples, sample => (fired.has(sample) ? null : sample.score));
-	if (typeof firedMean !== 'undefined') result.firedMean = firedMean;
-	if (typeof skippedMean !== 'undefined') result.skippedMean = skippedMean;
+	let hit: number | null = 0;
+	let missed: number | null = 0;
+	for (const sample of samples) {
+		if (fired.has(sample)) {
+			if (typeof sample.scoreUpper === 'number') hit = null;
+			else if (typeof hit === 'number') hit += sample.score;
+		} else if (typeof sample.scoreUpper === 'number') {
+			missed = null;
+		} else if (typeof missed === 'number') {
+			missed += sample.score;
+		}
+	}
+
+	if (fired.size > 0 && typeof hit === 'number') result.firedMean = hit / fired.size;
+
+	const skipped = samples.length - fired.size;
+	if (skipped > 0 && typeof missed === 'number') result.skippedMean = missed / skipped;
 	return result;
 }
 
 /** Summarizes the counted runs of one condition of one case; `finished` counts the errored runs too. */
-function summarizeRuns(finished: readonly ScoredRun[], role: Role) {
+function summarizeRuns(runs: readonly (ScoredRun | InterruptedRun)[], role: Role) {
+	let finished = 0;
 	let completed = 0;
 	let blocked = 0;
 	const scores: number[] = [];
+	let bounded = false;
 	const graderScores = new Map<string, Writable<NonEmptyTuple<number>>>();
 	const unavailable = new Map<string, number>();
-	for (const { status, score, graders } of finished) {
+	for (const run of runs) {
+		if (run.status === 'interrupted') continue;
+		++finished;
+		const { status, score, graders } = run;
 		switch (status) {
 			case 'completed':
 				++completed;
@@ -199,11 +246,13 @@ function summarizeRuns(finished: readonly ScoredRun[], role: Role) {
 		}
 		if (!isCounted(status, role)) continue;
 
+		if (typeof run.scoreUpper === 'number') bounded = true;
 		scores.push(score);
 		for (const grader of graders) {
-			const { id, score } = grader;
-
-			if (grader.value === null) {
+			const { id } = grader;
+			let score = creditOf(grader);
+			if (score === null) {
+				score = 0;
 				const count = unavailable.get(id) ?? 0;
 				unavailable.set(id, count + 1);
 			}
@@ -216,10 +265,15 @@ function summarizeRuns(finished: readonly ScoredRun[], role: Role) {
 
 	const summary: Writable<ConditionSummary> = {
 		...summarize(scores),
-		finished: finished.length,
+		finished,
 		completed,
 		blocked,
 	};
+	if (bounded) {
+		summary.totalUpper = fsum(runs, run =>
+			run.status === 'completed' ? (run.scoreUpper ?? run.score) : 0,
+		);
+	}
 	if (summary.runs > 0) {
 		summary.interval = wilson({ successes: summary.passes, runs: summary.runs });
 	}
@@ -241,11 +295,14 @@ export function summarize(scores: NonEmptyTuple<number>): MeasuredSummary;
 export function summarize(scores: readonly number[]): Summary;
 export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
-	const { length: passes } = scores.filter(score => score >= THRESHOLD);
+	let passes = 0;
+	for (const score of scores) if (score >= THRESHOLD) ++passes;
+
 	const total = fsum(scores);
 	const passAtK: number[] = [];
 	const passHatK: number[] = [];
 	const summary: Writable<Summary> = { runs, passes, total, passAtK, passHatK };
+
 	if (runs === 0) return summary;
 	summary.mean = total / runs;
 	const rate = passes / runs;
@@ -257,24 +314,6 @@ export function summarize(scores: readonly number[]) {
 		passHatK.push(hypergeometric(k, runs, passes, k));
 	}
 	return summary;
-}
-
-/**
- * A Target is saturated when every Run of both Conditions passed. The Plugin cannot improve it. Any
- * other Run says that the Case still has something to show.
- */
-function flagsOf(
-	role: Role,
-	conditions: readonly Pick<ConditionSummary, 'passes' | 'finished'>[],
-): readonly Flag[] {
-	switch (role) {
-		case 'target':
-			return conditions.every(({ passes, finished }) => finished > 0 && passes === finished)
-				? [{ kind: 'SATURATED' }]
-				: [];
-		case 'canary':
-			return [];
-	}
 }
 
 export interface SuiteCondition {
@@ -303,7 +342,7 @@ export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 /** Each case counts equally, whatever its number of runs. */
 export function summarizeSuite(conditions: Iterable<SuiteCondition>) {
 	const cases: Summary[] = [];
-	const means: number[] = [];
+	let bounded = false;
 	const excluded: string[] = [];
 	for (const { id, summary } of conditions) {
 		const { mean } = summary;
@@ -311,7 +350,7 @@ export function summarizeSuite(conditions: Iterable<SuiteCondition>) {
 			excluded.push(id);
 		} else {
 			cases.push(summary);
-			means.push(mean);
+			if ('totalUpper' in summary) bounded = true;
 		}
 	}
 
@@ -322,7 +361,10 @@ export function summarizeSuite(conditions: Iterable<SuiteCondition>) {
 		passAtK: ratesUpTo(depth, 'passAtK', cases),
 		passHatK: ratesUpTo(depth, 'passHatK', cases),
 	};
-	const average = mean(means);
+
+	if (bounded) return suite;
+
+	const average = mean(cases, ({ mean }) => mean);
 	if (typeof average !== 'undefined') suite.mean = average;
 	return suite;
 }

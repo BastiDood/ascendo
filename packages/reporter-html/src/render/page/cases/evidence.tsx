@@ -105,8 +105,11 @@ function AttemptEvidence({
 					switch (outcome.kind) {
 						case 'judge':
 							return <Votes votes={outcome.votes} />;
-						case 'check': {
-							const rationale = outcome.rationale ?? '';
+						case 'blocked':
+							return outcome.rationale;
+						case 'assertion':
+						case 'metric': {
+							const { rationale } = outcome;
 							return (
 								<>
 									<Show
@@ -116,7 +119,7 @@ function AttemptEvidence({
 										}
 									>
 										<span class="mr-1 font-medium text-foreground">
-											{formatRate(outcome.score)}
+											{formatRate(Number(outcome.value))}
 										</span>
 									</Show>
 									{rationale}

@@ -9,7 +9,6 @@ import type { z } from 'zod';
 import { lastOf, type Replies } from '#attempts/index.ts';
 import {
 	scrubJudgement,
-	scrubScore,
 	type PlannedCheck,
 	type PlannedJudge,
 	type PlannedScore,
@@ -151,16 +150,25 @@ export class ReplyGrader {
 							kind: plan.kind,
 							grader: id,
 						},
-						async () => {
-							const { value, rationale } = await grader.check.evaluate(evidence);
-							return { value, score: Number(value), rationale };
-						},
+						async () => await grader.check.evaluate(evidence),
 					),
 				);
 				const value =
 					digest === null
 						? score
-						: await guard(scores.write({ digest, schema, scrub: scrubScore }, score));
+						: await guard(
+								scores.write(
+									{
+										digest,
+										schema,
+										scrub: (result, scrub) => ({
+											...result,
+											rationale: scrub(result.rationale),
+										}),
+									},
+									score,
+								),
+							);
 				onScore(plan, { kind: 'check', plan, value, reused: false });
 			});
 			await settleAll(checks);
@@ -286,9 +294,9 @@ function localReplyOf({ replies, missing }: Pick<GradeRequest, 'replies' | 'miss
 	};
 }
 
-interface ScoreEntry<Value> {
+interface ScoreEntry<Value, Parsed extends Value> {
 	readonly digest: string;
-	readonly schema: z.ZodType<Value>;
+	readonly schema: z.ZodType<Parsed>;
 	/** Applies the map to each text that a grader or a model wrote. */
 	readonly scrub: (value: Value, map: PathMap) => Value;
 }
@@ -313,8 +321,8 @@ class ScoreFiles {
 	}
 
 	/** Returns the value as a later Invocation reads it. */
-	async write<Value extends JsonValue>(
-		{ digest, schema, scrub }: ScoreEntry<Value>,
+	async write<Value extends JsonValue, Parsed extends Value>(
+		{ digest, schema, scrub }: ScoreEntry<Value, Parsed>,
 		score: Value,
 	) {
 		const value = scrub(score, this.#redaction.scrub);

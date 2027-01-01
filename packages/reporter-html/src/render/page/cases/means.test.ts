@@ -66,7 +66,6 @@ function run(status: FinishedRun['status'], [first, ...others]: NonEmptyTuple<Us
 		status,
 		messages: [answer(first), ...others.map(usage => answer(usage))],
 		score: 0,
-		passed: false,
 		graders: [],
 		versions: { run: [], judge: [] },
 		stale: false,

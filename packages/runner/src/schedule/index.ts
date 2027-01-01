@@ -81,6 +81,7 @@ class Lane<Run extends ReadRun> {
 					condition,
 					attempt,
 					status: 'interrupted',
+					reason: 'stopped',
 				} satisfies InterruptedRun;
 			}
 		}

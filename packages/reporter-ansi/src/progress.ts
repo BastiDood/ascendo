@@ -57,7 +57,7 @@ function reuseText(graders: FinishedRun['graders']) {
 		: `Session and ${reused.length} of ${graders.length} Grades`;
 }
 
-function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>, paint: Paint) {
-	const outcome = passed ? paint('green', 'Passed') : paint('red', 'Failed');
+function scoredVerdict({ score }: Pick<FinishedRun, 'score'>, paint: Paint) {
+	const outcome = score === 1 ? paint('green', 'Passed') : paint('red', 'Failed');
 	return `${outcome} ${formatRate(score)}`;
 }

@@ -1,4 +1,10 @@
-import type { ComparisonDecision, Finding, GraderOutcome, RunRecord } from '@ascendo/reporter';
+import {
+	creditOf,
+	type ComparisonDecision,
+	type Finding,
+	type GraderOutcome,
+	type RunRecord,
+} from '@ascendo/reporter';
 
 /** Unavailable Attempts are a subset of incomplete Attempts. Show each Attempt once. */
 export function* evidenceGroups<T extends Pick<RunRecord, 'attempt'>>(
@@ -35,13 +41,13 @@ export function attemptDetails(grader: string, attempts: readonly AttemptGrades[
 	}));
 
 	const [first, ...rest] = runs;
-	if (typeof first !== 'undefined' && first.grade?.kind === 'check') {
+	if (typeof first?.grade !== 'undefined' && 'value' in first.grade) {
 		const { status, grade } = first;
 		if (
 			rest.every(
 				run =>
 					run.status === status &&
-					run.grade?.kind === 'check' &&
+					run.grade?.kind === grade.kind &&
 					run.grade.value === grade.value &&
 					run.grade.rationale === grade.rationale,
 			)
@@ -77,11 +83,10 @@ export function hasPluginGap(
 
 				const grade = graders?.find(({ id }) => id === comparison.grader);
 				// A miss is conclusive even when the Session errored.
-				return (
-					typeof grade === 'undefined' ||
-					grade.value === null ||
-					(status !== 'completed' && grade.score === 1)
-				);
+				if (typeof grade === 'undefined') return true;
+
+				const credit = creditOf(grade);
+				return credit === null || (status !== 'completed' && credit === 1);
 			});
 		}
 	}

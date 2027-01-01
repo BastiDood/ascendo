@@ -1,4 +1,9 @@
-import type { InterruptedRun, GraderOutcome, VoteError } from '@ascendo/reporter';
+import {
+	gateStatus,
+	type InterruptedRun,
+	type EvaluatedGrade,
+	type VoteError,
+} from '@ascendo/reporter';
 import type { NonEmptyTuple } from 'type-fest';
 
 import {
@@ -52,14 +57,12 @@ export function gateOf(
 	subject: string,
 	id: string,
 	index: number,
-	checks: readonly GraderOutcome[],
+	checks: readonly EvaluatedGrade[],
 ): Gate {
-	let unavailable = false;
-	for (const { score, value } of checks) {
-		if (value === null) unavailable = true;
-		else if (score < 1) return 'blocked';
-	}
-	return unavailable ? { prerequisite: { case: subject, id, index, checks } } : 'open';
+	const status = gateStatus(checks);
+	return status === 'unavailable'
+		? { prerequisite: { case: subject, id, index, checks } }
+		: status;
 }
 
 interface Unscored {

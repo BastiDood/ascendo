@@ -1,11 +1,10 @@
-import { tally, type GraderOutcome } from '@ascendo/reporter';
+import type { CheckScore, EvaluatedGrade, GraderOutcome } from '@ascendo/reporter';
 
 import type { Store, StoredRecord } from '#store/index.ts';
 import { gradersOf, type CaseGraders } from '#suite/discover/index.ts';
 
 import type { JudgeSession, StoredJudgement } from './judge.ts';
 import type { PlannedCheck, PlannedJudge, PlannedScore } from './plan.ts';
-import type { Score } from './score.ts';
 
 /** A planned score with its value. */
 export type Scored = ScoredCheck | ScoredJudge;
@@ -13,7 +12,7 @@ export type Scored = ScoredCheck | ScoredJudge;
 interface ScoredCheck {
 	readonly kind: 'check';
 	readonly plan: PlannedCheck;
-	readonly value: Score;
+	readonly value: CheckScore;
 	/** It came from the Store. */
 	readonly reused: boolean;
 }
@@ -27,7 +26,7 @@ interface ScoredJudge {
 
 /** The grades of one Session with the Votes behind them. */
 export interface SessionGrades {
-	readonly graders: readonly GraderOutcome[];
+	readonly graders: readonly EvaluatedGrade[];
 	readonly judgeSessions: readonly JudgeSession[];
 	readonly judgeVersions: readonly string[];
 }
@@ -53,7 +52,7 @@ export async function readScored(
 
 /** The current settings of the Case apply even when the Store supplied the value. */
 export function gradesOf(scores: Iterable<Scored>) {
-	const graders: GraderOutcome[] = [];
+	const graders: EvaluatedGrade[] = [];
 	const judgeSessions: JudgeSession[] = [];
 	const judgeVersions: string[] = [];
 	for (const { kind, plan, value, reused } of scores) {
@@ -63,7 +62,7 @@ export function gradesOf(scores: Iterable<Scored>) {
 					id,
 					grader: { weight, zeroOnFailure },
 				} = plan.named;
-				graders.push({ kind, id, ...value, reused, weight, zeroOnFailure });
+				graders.push({ id, ...value, reused, weight, zeroOnFailure });
 				break;
 			}
 			case 'judge': {
@@ -72,12 +71,9 @@ export function gradesOf(scores: Iterable<Scored>) {
 					frontMatter: { weight, zeroOnFailure },
 				} = plan.judge;
 				const { verdicts, sessions, version } = value;
-				const majority = tally(verdicts);
 				graders.push({
 					kind,
 					id,
-					value: majority,
-					score: Number(majority === true),
 					votes: verdicts,
 					reused,
 					weight,
@@ -97,12 +93,10 @@ export function blockedGrades(graders: CaseGraders, blocker: string) {
 		gradersOf(graders),
 		({ id, settings: { weight, zeroOnFailure } }) =>
 			({
-				kind: 'check',
+				kind: 'blocked',
 				id,
 				weight,
 				zeroOnFailure,
-				score: 0,
-				value: null,
 				reused: false,
 				rationale: `A Grader of Case \`${blocker}\` ended the conversation before this message.`,
 			}) satisfies GraderOutcome,

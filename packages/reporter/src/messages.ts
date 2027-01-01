@@ -1,7 +1,7 @@
 import type { NonEmptyTuple } from 'type-fest';
 
 import type { Role } from './role.ts';
-import type { AnsweredMessage, FinishedRun, RunRecord } from './schema.ts';
+import { creditOf, type AnsweredMessage, type FinishedRun, type RunRecord } from './schema.ts';
 import { knownTotal } from './totals.ts';
 
 /** The message whose Session ended the Run. */
@@ -95,6 +95,6 @@ export function unavailableChecks(run: RunRecord) {
 			return [];
 		case 'completed':
 		case 'errored':
-			return run.graders.filter(grade => grade.value === null);
+			return run.graders.filter(grade => creditOf(grade) === null);
 	}
 }

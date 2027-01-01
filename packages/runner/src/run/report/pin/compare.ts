@@ -6,10 +6,11 @@ import {
 	lastMessage,
 	type Condition,
 	type FinishedRun,
+	type InterruptedRun,
 	type PinVerdict,
 } from '@ascendo/reporter';
 import { ascending, descending } from 'd3-array';
-import type { NonEmptyTuple } from 'type-fest';
+import type { DistributedPick, NonEmptyTuple, SetFieldType } from 'type-fest';
 
 import { sameValue } from '#digest.ts';
 import type { Pin, PinInputs } from '#pin/file.ts';
@@ -23,12 +24,15 @@ import {
 import { PARTS } from '#versions/index.ts';
 
 /** A Run with the Sessions that it used. */
-interface ComparedRun extends Pick<
-	FinishedRun,
-	'case' | 'condition' | 'attempt' | 'status' | 'score'
-> {
-	readonly messages: Readonly<NonEmptyTuple<Pick<FinishedRun['messages'][number], 'id'>>>;
-}
+type ComparedRun = ComparedReply | InterruptedRun;
+type ComparedReply = SetFieldType<
+	DistributedPick<
+		FinishedRun,
+		'case' | 'condition' | 'attempt' | 'status' | 'score' | 'scoreUpper' | 'messages'
+	>,
+	'messages',
+	Readonly<NonEmptyTuple<Pick<FinishedRun['messages'][number], 'id'>>>
+>;
 
 /** What a report compares with the Pin. */
 export interface ComparedReport {
@@ -56,7 +60,9 @@ export function comparePin(pin: Pin, { inputs, cases, runs, isJudged }: Compared
 				const own = fresh.get(id);
 				const counts = { baseline: 0, plugin: 0 };
 				if (typeof own !== 'undefined') {
-					for (const { condition } of own) ++counts[condition];
+					for (const run of own) {
+						if (run.status !== 'interrupted') ++counts[run.condition];
+					}
 				}
 				return [id, { ...plugin, fresh: counts }];
 			}),
@@ -82,6 +88,8 @@ function newRunsOf(matched: Iterable<MatchedCase>, runs: readonly ComparedRun[])
 	}
 	return Map.groupBy(
 		runs.values().filter(run => {
+			if (run.status === 'interrupted') return run.reason === 'prerequisite';
+
 			const { id } = lastMessage(run);
 			return !pinned.has(id);
 		}),
@@ -185,14 +193,17 @@ function pinVerdicts(
 ) {
 	const measured: PinnedCase[] = [];
 	for (const { entry, reference } of matched) {
-		const { total, runs } = reference[condition];
+		const { total, totalUpper, runs } = reference[condition];
 		if (runs === 0) continue;
 
 		const own = fresh.get(entry.id)?.filter(run => run.condition === condition) ?? [];
 		measured.push({
 			entry,
 			role: entry.role,
-			mean: total / runs,
+			mean:
+				typeof totalUpper === 'undefined'
+					? total / runs
+					: { score: total / runs, scoreUpper: totalUpper / runs },
 			subject: readingsOf(entry.role, own),
 		});
 	}
@@ -211,6 +222,7 @@ function pinVerdicts(
 				const last = subject.slice(-depth);
 				members.push({ ...entry, subject: last, reference: last.map(() => mean) });
 			}
+
 			return Object.assign(judgeAgainstPin(role, members), {
 				excluded,
 			}) satisfies PinVerdict;
@@ -221,7 +233,7 @@ function pinVerdicts(
 /** A Case that the Pin measured with its new Runs in one Condition. */
 interface PinnedCase extends Pick<ReadCase, 'role'> {
 	readonly entry: ReadCase;
-	readonly mean: number;
+	readonly mean: JudgedCase['reference'][number];
 	readonly subject: JudgedCase['subject'];
 }
 

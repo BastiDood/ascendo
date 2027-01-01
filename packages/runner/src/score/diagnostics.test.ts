@@ -321,7 +321,7 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 		}
 	}
 
-	const [entry] = compareCases(runs, [
+	const [entry] = compareCases(new Map([[id, runs]]), [
 		{ id, role: 'target', triggers: { checked: ['skill'], expected: [SKILL] } },
 	]);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
