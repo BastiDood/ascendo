@@ -8,9 +8,9 @@ Ascendo defaults to `claude-sonnet-5-6` at `medium` effort for agent Sessions an
 
 Set `model` to a full ID such as `claude-opus-5-6`. Full IDs are pinned. Replace the aliases `opus`, `sonnet`, `haiku`, `best`, and `default` wherever you find them. They [move to newer models](https://code.claude.com/docs/en/model-config). Ascendo sees only the unchanged alias and reuses Runs of the older model. Without `model`, an upgrade of Ascendo can change the default. Before you change the model, follow the recalibration steps of `Skill(ascendo-triage-report)`.
 
-The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs.md). It reports `error_max_structured_output_retries` in that case. Ascendo retries the affected Vote in a fresh Session.
+The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs.md). It reports `error_max_structured_output_retries` in that case. Ascendo retries the affected Vote in a fresh Session. A valid Vote with `value: null` is Unavailable and is not retried.
 
-Set `maxJudgeVoteRetries` on the `claude()` that casts Votes in `+config.ts`. It permits `1` extra Session per Vote by default. Set it to `0` to disable retries by Ascendo. It leaves SDK retries and the required number of Votes unchanged.
+Set `maxJudgeVoteRetries` on the `claude()` that casts Votes in `+config.ts`. It permits `1` extra Session per Vote by default when the SDK returns invalid structured output. Set it to `0` to disable retries by Ascendo. It leaves SDK retries and the required number of Votes unchanged.
 
 For both roles, you can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`. Only agents accept `tools` and `allowedDomains`. A Judge can use `Write` and `Edit` only in the private temporary directory of its Vote. Run saved scripts with `Bash`.
 

@@ -42,7 +42,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Saturated Target**: a Target whose Runs all pass in both Conditions. The plugin cannot improve it.
 - **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior. It runs without the plugin only after a Canary loses credit with it or when its own Grader requirement reads the Baseline.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
-- **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
+- **Judge**: a Markdown Grader with nullable Boolean Votes. A strict majority of `true` values scores 1. A `null` Vote means Unavailable. If it could change the majority, the Judge outcome is Unavailable.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
 - **Reliability** describes how often at least one of `k` Runs passes (`pass@k`) and how often all `k` pass (`pass^k`). Each Case uses all its Counted Runs in each Condition.
 - **Enforcement Policy** applies Grader requirements to the final results of each Case. Its findings affect the exit code and reporter advisories. They never request another Attempt.
@@ -61,7 +61,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Workspace**: the files in the working directory of the agent when a Run starts.
 - **Conversation**: a Root Case with every Case that follows it through `after`. Each Case adds one message.
 - **Session**: the answer of the agent to one message. A Judge Vote is a Session of its own.
-- **Blocked Run**: a Run that a Grader with `blockOnFailure` ended at an earlier message. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run`.
+- **Blocked Run**: a Run that a Grader with `blockOnFailure` ended at an earlier message after a confirmed failure. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run`. An Unavailable prerequisite leaves later Runs unscored and Unresolved.
 - **Trigger**: a skill or agent of the plugin that a Session fired or a plugin file that a tool call named. A Case can list the ones it expects from its own message.
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/+pins/`. Every later `asc run` compares its new Attempts with the current Pin of each Agent Runtime.
 - **Reuse**: Ascendo keeps stored Sessions until something that they used changes. Ascendo tracks each plugin file on its own. An edit of one reruns the Plugin Condition of each Case that ever used it or declares it in `triggers`.

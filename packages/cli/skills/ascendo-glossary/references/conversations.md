@@ -22,13 +22,14 @@ One Attempt sends each message of the Conversation at most once. Every Case afte
 
 After each earlier reply, Ascendo runs only the Graders of that Case with `blockOnFailure: true` for the later Cases. The Graders of each Case score its own Run.
 
-| What Happens                                 | Status of the Run | Score                                                  |
-| -------------------------------------------- | ----------------- | ------------------------------------------------------ |
-| Every message up to the Case gets a reply    | `completed`       | From the Graders of the Case                           |
-| A Grader with `blockOnFailure` fails earlier | `blocked`         | 0 for a Target. None for a Canary.                     |
-| A Session ends with an error                 | `errored`         | None. The report has no Verdict and the command fails. |
+| What Happens                                                | Status of the Run | Score                                                  |
+| ----------------------------------------------------------- | ----------------- | ------------------------------------------------------ |
+| Every message up to the Case gets a reply                   | `completed`       | From the Graders of the Case                           |
+| A Grader with `blockOnFailure` confirms a failure earlier   | `blocked`         | 0 for a Target. None for a Canary.                     |
+| No blocking Grader fails, but a prerequisite is Unavailable | `interrupted`     | None. The gate stays Unresolved.                       |
+| A Session ends with an error                                | `errored`         | None. The report has no Verdict and the command fails. |
 
-An Unavailable check blocks too. The Graders of the Case count as Unavailable in a Blocked Run. [Grader requirements](./graders.md) on them can then stay Unresolved. A Blocked Plugin Run also fails `asc run`. A Blocked Baseline Run does not. A failed Grader without `blockOnFailure` never stops a Conversation.
+Only a confirmed failure below 1 blocks a Conversation. If no blocking Grader confirms failure and any blocking Grader is Unavailable, Ascendo does not send the later message. Its Run is unscored and names the prerequisite Case, Grader ID, and checks. This leaves a gate Unresolved without making a false Blocked Run. If one blocking Grader confirms failure while another is Unavailable, the confirmed failure takes precedence and the later Run is Blocked. Fix the source of missing evidence and regrade stored replies. A Blocked Plugin Run also fails `asc run`. A Blocked Baseline Run does not. A failed Grader without `blockOnFailure` never stops a Conversation.
 
 ## Reruns after an Edit
 
@@ -59,7 +60,7 @@ A short message like "Yes" assumes something about the reply before it. If no bl
 
 1. Name what the prompt or a Grader takes for granted, such as a question, a permission, or a file.
 2. Open the Evidence of the earlier Session and check it. Compare the state that the message inherited with what the last Session did itself.
-3. If the premise did not hold in some Runs, add a Grader with `blockOnFailure` for it to the earlier Case. The stored replies stay. Ascendo only grades them.
+3. If the premise did not hold in some Runs, add a Grader with `blockOnFailure` for it to the earlier Case. The stored replies stay. Ascendo grades them again. If prerequisite Evidence is Unavailable, fix its source and regrade before relying on later messages.
 
 <authorization_examples>
 

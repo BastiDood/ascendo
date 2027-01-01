@@ -1,8 +1,10 @@
 # Graders
 
-A Grader scores one finished Run from 0 to 1. An Unavailable check earns zero credit. Its outcome stays Unresolved for enforcement.
+A Grader scores one finished Run from 0 to 1. An Unavailable check allows credit from zero to one. Its outcome stays Unresolved for enforcement.
 
 Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `blockOnFailure: true` when no later message makes sense after a failure. The Attempt then ends there for every Case that follows this one with `after`. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run`. It defaults to `false`. `Skill(ascendo-eval-suite-designs)` shows when to use it. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
+
+Use `weight: 0` with `zeroOnFailure: true` for a prerequisite that earns no credit of its own. A Pass leaves the other Graders' weighted mean unchanged. A confirmed score below 1 zeroes the Run in either Condition. An Unavailable grade lowers the minimum possible Run Score to zero. Keep at least one other Grader at positive weight or every Run scores zero.
 
 ## Failure Tolerance Recipes
 
@@ -49,7 +51,7 @@ enforcement:
 
 For `plugin.maxFailureRate`, `failures` must be from zero through `per`. This requirement uses every Plugin Attempt of the Case. Incomplete evidence can leave the requirement unresolved. The Baseline and Pin do not enter its count. Choose either `plugin.minPassRate` with `{ passes, per }` or `plugin.maxFailureRate` with `{ failures, per }`. They replace the same inherited rule. Set either to `null` to clear it. Add `plugin.minResolutionRate` with `{ resolved, per }` independently to require enough conclusive outcomes.
 
-Suppose three of five Attempts pass, one fails, and one lacks evidence. The pass rate can be 60% through 80%. `{ passes: 3, per: 5 }` passes. `{ passes: 4, per: 5 }` is unresolved. `{ passes: 5, per: 5 }` fails. The resolution rate is exactly 80%. An unavailable check on a completed run earns zero credit but leaves its outcome unknown for enforcement. An interrupted attempt or a passing check on an errored run also leaves the outcome unknown. So does a Blocked Run for every Grader of its Case. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
+Suppose three of five Attempts pass, one fails, and one lacks evidence. The pass rate can be 60% through 80%. `{ passes: 3, per: 5 }` passes. `{ passes: 4, per: 5 }` is Unresolved. `{ passes: 5, per: 5 }` fails. The resolution rate is exactly 80%. An Unavailable check on a Completed Run leaves its credit uncertain and its outcome Unresolved for enforcement. An interrupted Attempt or a passing check on an Errored Run also leaves the outcome Unresolved. So does an unscored Run behind an unavailable prerequisite. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
 
 ### Probability of a Blocked Suite
 
@@ -90,13 +92,14 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one 
 
 A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
 
-For a read-only issue review, check that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
+For a read-only issue review, give the review itself positive weight. Require that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
 
 ```ts
 import type { Grader } from '@ascendo/core';
 import { tool } from '@ascendo/core/presets';
 
 export default {
+	weight: 0,
 	zeroOnFailure: true,
 	enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } },
 	check: tool({ server: 'tracker', name: 'delete_issue' }).received.times(0),
@@ -160,7 +163,7 @@ export default {
 
 ### Combining Assertions
 
-An assertion returns true (pass), false (fail), or null (unavailable) with a rationale. Unavailable means the evidence could not answer the question. A missing file cannot prove that a word was omitted. Both failure and unavailable earn zero credit. Only a confirmed failure counts toward a failure limit. A thrown exception is a grader error.
+An assertion returns true (pass), false (fail), or null (unavailable) with a rationale. Unavailable means the evidence could not answer the question. A missing file cannot prove that a word was omitted. A Fail earns zero credit. Unavailable leaves the credit unknown. Only a confirmed failure counts toward a failure limit. A thrown exception is a grader error.
 
 The combinators use Strong Kleene three-valued logic (K3). They evaluate left to right. The first decisive result stops evaluation.
 
@@ -316,7 +319,7 @@ Each Judge inherits the Case's effective `judge.votes`. For example, set `judge:
 
 The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, and `enforcement`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
-A Judge scores 1 when more than half of its Votes are `PASS`. A tie fails.
+A Vote is `{ value: boolean | null, rationale: string }`. `true` means `PASS`, `false` means `FAIL`, and `null` means Unavailable. Ascendo does not retry a valid Vote. A Judge scores 1 only when `true` is a strict majority of all Votes. A tie is a confirmed failure. If Unavailable Votes could change whether there is a strict majority, the Judge outcome is Unavailable. For example, two true values, two false values, and one null value are Unresolved. One true value, three false values, and one null value are a confirmed failure.
 
 By default, the Agent Runtime that runs the agent casts the Votes. It uses the Judge defaults independently of the agent settings. Set `judge` on the agent's Harness in `+config.ts` to choose its Agent Runtime or override its defaults. For example, `claude({ judge: codex() })` runs the agent on Claude Code and uses the Codex Judge defaults. Settings passed to the `codex()` call override those defaults. The Judge's front matter takes precedence under the ID of the Harness that casts the Votes.
 

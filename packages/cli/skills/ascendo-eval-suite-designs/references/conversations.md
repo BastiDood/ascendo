@@ -12,7 +12,7 @@ A Case with `after` answers the reply of another Case. One Attempt sends each me
 
 ## Choose the Blocking Graders
 
-`blockOnFailure: true` says that no later message makes sense when the Grader scores below 1. The Attempt then ends there for every later Case. Their Runs are **Blocked**. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run` with exit code 3.
+`blockOnFailure: true` says that no later message makes sense when the Grader confirms a failure below 1. The Attempt then ends there for every later Case. Their Runs are **Blocked**. A Blocked Target scores 0. A Blocked Canary has no score. A Blocked Plugin Run also fails `asc run` with exit code 3. If every blocking Grader is either passing or Unavailable and at least one is Unavailable, later messages stay unscored behind an Unresolved prerequisite. If a blocking Grader confirms failure, that failure takes precedence.
 
 Use it only when the next message makes no sense after that failure:
 
@@ -26,7 +26,7 @@ Use it only when the next message makes no sense after that failure:
 
 - **Ask one question.** Would a user still send the next message after this failure? If so, leave the setting out. The next Case then shows how the agent recovers.
 - **Block only on what must hold every time.** One failure in any Plugin Run fails the command. With 100 such Runs and a 1% chance each, about 63% of the commands fail. For anything that may fail sometimes, use `enforcement` with a limit.
-- **Block on facts.** Prefer a Code Grader on a row, a file, or an order ID. A Judge that votes wrong ends a good Conversation and fails the command. If only a Judge can decide, ask it one narrow question and use an odd number of Votes above one.
+- **Block on facts.** Prefer a Code Grader on a row, a file, or an order ID. A Judge that confirms a failure ends a good Conversation and fails the command. If only a Judge can decide, give it clear criteria and named evidence sources. It should inspect another source when the first is incomplete. Use an odd number of Votes above one.
 - **Do not block on what only the plugin can do unless the next message depends on it.** Suppose that the reply must cite a policy that only the plugin knows. "Yes" makes sense without the citation. The agent might refund the order correctly without the plugin. Blocking hides that. Every Baseline Run of the later Target scores 0 before the agent gets to try. The later Case then reports a gain for a refund that the agent could already do.
 - **Do not set it as a Suite default.** Most Graders check quality. Set it on the single Grader that carries the premise.
 

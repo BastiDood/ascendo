@@ -11,7 +11,7 @@ For example, four passes in five Runs give ten choices of three Runs. All ten co
 Comparisons use the Attempts of each Grader and Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
 
 - `enforcement.plugin.minPassRate: { passes, per }` and `enforcement.plugin.maxFailureRate: { failures, per }` are alternative spellings of the same constraint. Choose one. A confirmed Fail counts even on an errored Run.
-- `enforcement.plugin.minResolutionRate: { resolved, per }` limits uncertainty independently. A Completed Run with an Unavailable check earns zero credit but leaves that outcome Unresolved.
+- `enforcement.plugin.minResolutionRate: { resolved, per }` limits uncertainty independently. An Unavailable check remains Unresolved. For a Completed Run, read `score` as guaranteed credit and `scoreUpper` as possible credit. An omitted upper bound means the score is exact. Use the least favorable Change in each direction when interpreting a Verdict.
 - `enforcement.baseline.minPassRateChange: { passes, per }` passes when $P-B \ge \text{passes}/\text{per}$. If $B+\text{passes}/\text{per}>1$, the requirement is unattainable for the observed Baseline rate.
 - `enforcement.pin.maxPassRateDrop: { passes, per }` passes when $P_0-P \le \text{passes}/\text{per}$.
 - `enforcement.pin.maxEffectDrop: { passes, per }` passes when $(P_0-B_0)-(P-B) \le \text{passes}/\text{per}$. If $1-B$ is below the pinned Plugin Effect minus the allowed Drop, even a perfect Plugin cannot pass.
@@ -144,7 +144,7 @@ A Role in `lite` can stop after one or two Attempts. A skill, agent, or file tha
 
 ## Judge Votes
 
-Let $n$ be the odd number of votes of a Judge, $e$ the chance that a single vote is wrong, and $j$ a number of wrong votes. If votes err independently, the majority fails when more than half of them err:
+Let $n$ be the odd number of available votes of a Judge, $e$ the chance that a single vote is wrong, and $j$ a number of wrong votes. If votes err independently and none is Unavailable, the majority fails when more than half of them err:
 
 $$
 \Pr(\text{majority wrong}) = \sum_{j = (n + 1) / 2}^{n} \binom{n}{j} e^j (1 - e)^{n - j}
