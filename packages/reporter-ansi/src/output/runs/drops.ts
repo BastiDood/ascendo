@@ -6,11 +6,11 @@ import type { Paint } from '#output/table.ts';
 
 /** Each Case whose mean score fell with its scores by Attempt and how often each Condition reached it. */
 export function dropLines(drops: readonly ScoreDrop[], paint: Paint) {
-	if (drops.length === 0) return [];
-
-	const lines = [paint('bold', 'Score Drops')];
+	const lines: string[] = [];
 	for (const drop of drops) {
 		const { id, to, baseline, pin, reached } = drop;
+		if (reached.plugin.completed === 0) continue;
+
 		const mark = isRepeated(drop)
 			? paint(['bold', 'yellow'], '\u2198 Repeated Drop')
 			: paint('yellow', '\u2193');
@@ -22,6 +22,11 @@ export function dropLines(drops: readonly ScoreDrop[], paint: Paint) {
 		);
 
 		const details: string[] = [];
+		if (drop.bounded) {
+			details.push(
+				'The minimum drop compares the lowest possible reference score with the highest possible Plugin score.',
+			);
+		}
 		if (typeof baseline !== 'undefined' && baseline.pairs.length > 0) {
 			const scores = baseline.pairs.map(pair => pairText(pair)).join(', ');
 			details.push(`Baseline -> Plugin by Attempt: ${scores}`);
@@ -32,6 +37,8 @@ export function dropLines(drops: readonly ScoreDrop[], paint: Paint) {
 		);
 		lines.push(paint('dim', `${INDENT}${INDENT}${details.join(' \u00B7 ')}`));
 	}
+
+	if (lines.length > 0) lines.unshift(paint('bold', 'Score Drops'));
 	return lines;
 }
 

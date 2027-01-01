@@ -260,9 +260,19 @@ export function diagnosticsOf(
 }
 
 /** The means of one drop, how often each Condition reached the Case, and the scores of each Attempt that both ran. */
-function DropRows({ drop: { to, baseline, pin, reached } }: { drop: ScoreDrop }) {
+function DropRows({ drop: { to, baseline, pin, reached, bounded } }: { drop: ScoreDrop }) {
 	return (
 		<>
+			<Show when={bounded}>
+				<tr>
+					<td colspan={2} class="text-muted-foreground">
+						<p class="max-w-78">
+							The minimum drop compares the lowest possible reference score with the
+							highest possible Plugin score.
+						</p>
+					</td>
+				</tr>
+			</Show>
 			<Show when={baseline} keyed>
 				{fall => <FallRow source="Baseline" fall={fall} to={to} />}
 			</Show>

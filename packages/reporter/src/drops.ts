@@ -34,6 +34,7 @@ export interface ScoreDrop {
 	readonly id: string;
 	/** The mean score with the Plugin. */
 	readonly to: number;
+	readonly bounded?: true;
 	readonly baseline?: BaselineFall;
 	readonly pin?: Fall;
 	readonly reached: Readonly<Record<Condition, Reached>>;
@@ -47,7 +48,7 @@ const REPEATED = 3;
 /** A Run with what its score pairs need. */
 type PairedRun =
 	| Pick<InterruptedRun, 'case' | 'condition' | 'attempt' | 'status'>
-	| Pick<FinishedRun, 'case' | 'condition' | 'attempt' | 'status' | 'score'>;
+	| Pick<FinishedRun, 'case' | 'condition' | 'attempt' | 'status' | 'score' | 'scoreUpper'>;
 
 interface DropReport {
 	readonly cases: readonly ComparedCaseSummary[];
@@ -60,7 +61,8 @@ export function scoreDrops({ cases, runs, pin }: DropReport) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
 	const drops: ScoreDrop[] = [];
 	for (const { id, role, baseline, plugin } of cases) {
-		const { mean: to } = plugin.summary;
+		const { mean: observed, totalUpper, runs } = plugin.summary;
+		const to = typeof totalUpper === 'undefined' ? observed : totalUpper / runs;
 		if (typeof to === 'undefined') continue;
 
 		const drop: Writable<ScoreDrop> = {
@@ -80,7 +82,15 @@ export function scoreDrops({ cases, runs, pin }: DropReport) {
 			if (to < mean) drop.pin = { from: mean, change: to - mean };
 		}
 
-		if ('baseline' in drop || 'pin' in drop) drops.push(drop);
+		if (!('baseline' in drop || 'pin' in drop)) continue;
+		if (
+			typeof totalUpper === 'number' ||
+			('baseline' in drop && typeof baseline.summary.totalUpper === 'number') ||
+			('pin' in drop && typeof pinned?.totalUpper === 'number')
+		) {
+			drop.bounded = true;
+		}
+		drops.push(drop);
 	}
 	return drops.sort((a, b) => {
 		const repeated = Number(isRepeated(b)) - Number(isRepeated(a));
@@ -117,7 +127,9 @@ function pairsOf(runs: Iterable<PairedRun>, role: Role) {
 			case 'completed':
 			case 'blocked': {
 				const scores = attempts.getOrInsertComputed(run.attempt, () => ({}));
-				scores[run.condition] = isCounted(run.status, role) ? run.score : null;
+				const score =
+					run.condition === 'plugin' ? (run.scoreUpper ?? run.score) : run.score;
+				scores[run.condition] = isCounted(run.status, role) ? score : null;
 				break;
 			}
 			case 'errored':
