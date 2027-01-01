@@ -85,7 +85,6 @@ function CurveMarks({ scales, condition, points }: CurveMarksProps) {
 				stroke-width="2"
 				stroke-linejoin="round"
 				stroke-linecap="round"
-				class="size-full overflow-visible"
 			>
 				<polygon
 					points={[...any, ...every.toReversed()].join(' ')}
@@ -104,7 +103,7 @@ function CurveMarks({ scales, condition, points }: CurveMarksProps) {
 					class="stroke-score-pass"
 				/>
 			</svg>
-			<svg aria-hidden="true" class="size-full overflow-visible">
+			<svg aria-hidden="true">
 				<For each={marks}>
 					{({ x, any, every }) => {
 						const [outer, inner] = any === every ? [5, 2.5] : [3.5, 3.5];

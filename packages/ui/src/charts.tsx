@@ -5,7 +5,8 @@ import { cn, tv } from 'tailwind-variants';
 import { Badge } from './badge.tsx';
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
-export const SHIFT_GRID = 'flex flex-wrap items-center gap-1 @max-xs:ml-auto @case-table:contents';
+export const SHIFT_GRID =
+	'flex flex-wrap items-center gap-1.5 @max-xs:ml-auto @case-table:contents';
 export const SHIFT_VALUES =
 	'grid grid-cols-[repeat(3,max-content)] gap-0.5 @case-table:col-span-3 @case-table:grid-cols-subgrid @case-table:ms-4 @case-table:me-1.5 @case-table:gap-x-0.75';
 export const RATE_GRID = 'inline-grid grid-cols-[repeat(3,max-content)] items-baseline gap-x-0.75';
@@ -71,7 +72,7 @@ export function Shift({ from, to, change }: ShiftProps) {
 				<MetricValues from={formatRate(from)} to={formatRate(to)} />
 			</span>
 			<Show when={change}>
-				<Change delta={to - from} class="@max-case-table:ms-0.5" />
+				<Change delta={to - from} />
 			</Show>
 		</div>
 	);
@@ -107,7 +108,7 @@ export function Change({
 type DeltaStyle = typeof deltaStyle.text;
 const deltaStyle = tv({
 	slots: {
-		badge: 'ms-1.25 justify-self-stretch justify-center rounded-md px-1 [corner-shape:squircle]',
+		badge: 'justify-center rounded-md px-1 [corner-shape:squircle]',
 		text: '',
 	},
 	variants: {

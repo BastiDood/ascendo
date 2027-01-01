@@ -73,13 +73,13 @@ function CurveReading({ condition, label, domain, point: { k, any, every } }: Re
 		<div
 			ref={setBoundary}
 			class={cx(
-				'@container pointer-events-none absolute top-[anchor(top)] left-[anchor(left)] h-[anchor-size(height)] w-[anchor-size(width)]',
+				'@container pointer-events-none absolute *:absolute *:inset-0 top-[anchor(top)] left-[anchor(left)] h-[anchor-size(height)] w-[anchor-size(width)]',
 				condition === 'baseline'
 					? '[position-anchor:--baseline]'
 					: '[position-anchor:--plugin]',
 			)}
 		>
-			<svg class="absolute inset-0 size-full">
+			<svg class="size-full">
 				<rect
 					{...interactions?.getReferenceProps()}
 					ref={setReference}
@@ -93,17 +93,14 @@ function CurveReading({ condition, label, domain, point: { k, any, every } }: Re
 			</svg>
 			<span
 				aria-hidden="true"
-				class="invisible absolute inset-0 group-has-focus-visible/column:visible group-not-has-focus-visible/plots:group-hover/column:visible"
+				class="invisible *:absolute *:top-0 group-has-focus-visible/column:visible group-not-has-focus-visible/plots:group-hover/column:visible"
 			>
-				<span
-					class="absolute inset-y-0 w-px bg-foreground/40"
-					style={{ left: `${left}%` }}
-				/>
+				<span class="bottom-0 w-px bg-foreground/40" style={{ left: `${left}%` }} />
 				<span
 					ref={setCard}
 					class={cx(
 						cardStyle(),
-						'absolute top-0 left-0 [transform:var(--pointer-position,var(--column-position))] group-has-focus-visible/plots:[transform:var(--column-position)]',
+						'left-0 [transform:var(--pointer-position,var(--column-position))] group-has-focus-visible/plots:[transform:var(--column-position)]',
 					)}
 					style={{
 						'--pointer-position': transform?.(),
@@ -119,13 +116,13 @@ function CurveReading({ condition, label, domain, point: { k, any, every } }: Re
 							</math>
 							<Show when={single}> (One Run per Case)</Show>
 						</span>
-						<span class="grid grid-cols-[auto_auto] gap-x-3">
+						<span class="grid grid-cols-[auto_auto] gap-x-3 *:even:text-right *:even:font-medium">
 							<span>Any Pass</span>
-							<span class="text-right font-medium">{anyPass}</span>
+							<span>{anyPass}</span>
 							<span>All Pass</span>
-							<span class="text-right font-medium">{allPass}</span>
+							<span>{allPass}</span>
 							<span>Mixed</span>
-							<span class="text-right font-medium">{mixed}</span>
+							<span>{mixed}</span>
 						</span>
 					</span>
 				</span>

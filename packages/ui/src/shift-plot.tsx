@@ -158,11 +158,11 @@ function tokenTick(value: number) {
 
 function Corners({ less, more }: { less: string; more: string }) {
 	return (
-		<span class="grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5">
+		<span class="grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5 *:flex *:even:justify-end *:nth-[n+3]:items-end">
 			<span class="bg-gain/15 text-gain">Better &amp; {less}</span>
-			<span class="bg-gain/5 text-right">Better &amp; {more}</span>
-			<span class="flex items-end bg-loss/5">Worse &amp; {less}</span>
-			<span class="flex items-end justify-end bg-loss/15 text-loss">Worse &amp; {more}</span>
+			<span class="bg-gain/5">Better &amp; {more}</span>
+			<span class="bg-loss/5">Worse &amp; {less}</span>
+			<span class="bg-loss/15 text-loss">Worse &amp; {more}</span>
 		</span>
 	);
 }
@@ -180,7 +180,7 @@ function ShiftCard({
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
-			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] items-center gap-x-1 gap-y-1">
+			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] items-center gap-1">
 				<CardRow
 					term="Mean Score"
 					from={formatRate(baseline.score)}

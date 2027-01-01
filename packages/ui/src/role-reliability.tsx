@@ -33,9 +33,9 @@ export function RoleReliability(props: RoleReliabilityProps) {
 	});
 
 	return (
-		<div class="flex w-full flex-col items-center gap-2">
-			<span class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
-				<span class="inline-flex items-center gap-1.5" title="At least one Run passes.">
+		<div class="flex w-full flex-col items-center gap-2 *:flex *:flex-wrap *:justify-center *:text-xs">
+			<span class="items-center gap-x-4 gap-y-1 *:inline-flex *:items-center *:gap-1.5">
+				<span title="At least one Run passes.">
 					<span aria-hidden="true" class="h-0.5 w-4 rounded-full bg-series-1" />
 					Any Pass
 					<math class="text-muted-foreground">
@@ -44,20 +44,17 @@ export function RoleReliability(props: RoleReliabilityProps) {
 						<mi>k</mi>
 					</math>
 				</span>
-				<span class="inline-flex items-center gap-1.5" title="Every Run passes.">
+				<span title="Every Run passes.">
 					<span aria-hidden="true" class="h-0.5 w-4 rounded-full bg-score-pass" />
 					All Pass
 					<PassHatK k={<mi>k</mi>} />
 				</span>
-				<span
-					class="inline-flex items-center gap-1.5"
-					title="Some Runs pass and some fail."
-				>
+				<span title="Some Runs pass and some fail.">
 					<span aria-hidden="true" class="h-2.5 w-4 rounded-sm bg-series-4/35" />
 					Mixed
 				</span>
 			</span>
-			<div class="reliability-plots group/plots relative flex w-full flex-wrap justify-center gap-x-6 gap-y-3 text-xs [anchor-scope:--baseline,--plugin] *:max-w-[64ch] *:flex-[1_1_40ch]">
+			<div class="reliability-plots group/plots relative w-full gap-x-6 gap-y-3 [anchor-scope:--baseline,--plugin] *:max-w-[64ch] *:flex-[1_1_40ch]">
 				<For each={panels}>{panel => <CurvePlot {...panel} x={props.x} />}</For>
 				<CurveReadings panels={panels} domain={props.x.domain} />
 				{props.children}

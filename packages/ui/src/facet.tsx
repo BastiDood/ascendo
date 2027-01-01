@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 /** The first cell of a facet: its name, which spans every row of the facet. */
 export function FacetCell({ span, children }: { span: number; children: JSX.Element }) {
 	return (
-		<th class="pr-4 text-left align-middle font-medium" rowspan={span} scope="rowgroup">
+		<th class="text-left align-middle font-medium" rowspan={span} scope="rowgroup">
 			{children}
 		</th>
 	);

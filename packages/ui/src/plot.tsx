@@ -100,11 +100,11 @@ export function Panel({
 			</span>
 			<div
 				class={cx(
-					'col-start-3 grid h-[clamp(11rem,50cqi,14rem)] grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1',
+					'col-start-3 grid h-[clamp(11rem,50cqi,14rem)] grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1 [&>svg]:size-full [&>svg]:overflow-visible [&>div]:flex [&>div]:justify-between',
 					plotClass,
 				)}
 			>
-				<span class="flex flex-col justify-between">
+				<div class="flex-col">
 					<For each={rows}>
 						{tick => (
 							<span
@@ -115,8 +115,8 @@ export function Panel({
 							/>
 						)}
 					</For>
-				</span>
-				<span class="flex justify-between">
+				</div>
+				<div>
 					<For each={x.ticks}>
 						{tick => (
 							<span
@@ -127,7 +127,7 @@ export function Panel({
 							/>
 						)}
 					</For>
-				</span>
+				</div>
 				{marks(scales)}
 				<For each={points}>
 					{({ x, y, label, card }) => (
@@ -149,7 +149,7 @@ export function Panel({
 	);
 }
 
-const TARGET_LAYER = 'pointer-events-none size-full overflow-visible hover:z-10 focus-within:z-10';
+const TARGET_LAYER = 'pointer-events-none hover:z-10 focus-within:z-10';
 const CARD_LAYER = 'invisible overflow-visible peer-hover:visible peer-focus-visible:visible';
 export const cardStyle = tv({
 	base: 'block w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md',
