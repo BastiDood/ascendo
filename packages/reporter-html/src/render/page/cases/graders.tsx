@@ -189,7 +189,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 							<div class="overflow-auto overscroll-contain">
 								<table
 									class={cn(
-										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max grid-cols-[repeat(9,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
+										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max min-w-full grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
 										'@max-xl/cases:grid-cols-2 @max-xl/cases:w-auto @max-xl/cases:gap-x-4',
 										'@max-xl/cases:[&_td]:col-auto @max-xl/cases:[&_td]:p-0 @max-xl/cases:[&_td]:gap-1 @xl/cases:[&_td]:pl-5',
 										'@[22rem]/cases:@max-xl/cases:[&_td]:flex @[22rem]/cases:@max-xl/cases:[&_td]:flex-wrap',

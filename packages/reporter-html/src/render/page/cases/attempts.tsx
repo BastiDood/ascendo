@@ -100,10 +100,10 @@ export function Attempts({ id, row }: AttemptsProps) {
 	);
 	return (
 		<div class="text-xs">
-			<table class="attempt-summary whitespace-nowrap text-[0.8125rem] @max-2xl/cases:block @max-2xl/cases:text-xs @2xl/cases:[&_tr]:h-9.5">
+			<table class="attempt-summary w-full whitespace-nowrap @2xl/cases:[&_tr>:last-child]:pr-0 text-[0.8125rem] @max-2xl/cases:block @max-2xl/cases:text-xs @2xl/cases:[&_tr]:h-9.5">
 				<thead class="text-left text-xs @max-2xl/cases:sr-only">
 					<tr class="h-7 border-b">
-						<th class="pr-4 font-semibold">Condition</th>
+						<th class="w-full pr-4 font-semibold">Condition</th>
 						{headings}
 					</tr>
 				</thead>
@@ -112,7 +112,7 @@ export function Attempts({ id, row }: AttemptsProps) {
 						<tbody
 							class={cn(
 								'empty:hidden',
-								'@max-2xl/cases:relative @max-2xl/cases:grid @max-2xl/cases:grid-flow-col @max-2xl/cases:grid-cols-[max-content] @max-2xl/cases:auto-cols-max',
+								'@max-2xl/cases:relative @max-2xl/cases:grid @max-2xl/cases:grid-flow-col @max-2xl/cases:grid-cols-[minmax(max-content,1fr)] @max-2xl/cases:auto-cols-max',
 								'@max-2xl/cases:grid-rows-[repeat(7,auto)] @max-2xl/cases:pt-8 @max-2xl/cases:mb-3.5 @max-2xl/cases:overflow-x-auto',
 								'@max-2xl/cases:[&_th[scope=rowgroup]]:absolute @max-2xl/cases:[&_th[scope=rowgroup]]:top-0 @max-2xl/cases:[&_th[scope=rowgroup]]:left-0',
 								'@max-2xl/cases:[&:not(:has(td[data-label=Triggers]:not(:empty)))_[data-label=Triggers]]:hidden!',
@@ -193,10 +193,10 @@ function Grades({
 
 	return (
 		<Show when={grades.size > 0}>
-			<table class="attempt-grades mt-3 text-xs tabular-nums @max-2xl/cases:block @2xl/cases:[&_tr]:h-9.5">
+			<table class="attempt-grades mt-3 w-full text-xs tabular-nums @max-2xl/cases:block @2xl/cases:[&_tr]:h-9.5">
 				<thead class="border-b text-left @max-2xl/cases:static @max-2xl/cases:block">
 					<tr class="h-7 *:font-semibold @max-2xl/cases:flex @max-2xl/cases:justify-between">
-						<th scope="col" class="pr-4">
+						<th scope="col" class="pr-4 @2xl/cases:w-full">
 							{conditionLabel(condition)} Graders
 						</th>
 						<th scope="colgroup" colspan={attempts.length} class="text-center">
@@ -262,7 +262,7 @@ function Grades({
 /** Narrow panels align the labels and each Attempt on the same metric rows. */
 const ATTEMPT_COLUMN = cn(
 	'@max-2xl/cases:grid @max-2xl/cases:grid-rows-subgrid @max-2xl/cases:row-span-full @max-2xl/cases:h-auto @max-2xl/cases:border-0',
-	'@max-2xl/cases:*:flex @max-2xl/cases:*:items-center @max-2xl/cases:*:min-h-8 @max-2xl/cases:*:border-b @max-2xl/cases:*:py-1 @max-2xl/cases:*:px-1.5',
+	'@max-2xl/cases:*:flex @max-2xl/cases:*:items-center @max-2xl/cases:*:min-h-8 @max-2xl/cases:*:border-b @max-2xl/cases:*:py-1 @max-2xl/cases:*:px-1.5 @max-md/cases:*:px-0.5',
 );
 function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 	const finished = run.status === 'interrupted' ? null : run;
@@ -272,7 +272,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 			class={cn(
 				FACET_ROW,
 				ATTEMPT_COLUMN,
-				'@max-2xl/cases:*:justify-center @max-2xl/cases:[&>th]:border-0 @max-2xl/cases:[&>th]:p-0 @max-2xl/cases:[&>th]:min-h-0',
+				'@max-2xl/cases:min-w-12 @max-2xl/cases:*:justify-center @max-2xl/cases:[&>th]:border-0 @max-2xl/cases:[&>th]:p-0 @max-2xl/cases:[&>th]:min-h-0',
 			)}
 		>
 			{lead}

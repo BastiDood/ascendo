@@ -60,7 +60,7 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 				class={cn(
 					TABLE,
 					lanes.length > 1
-						? '@4xl/cases:grid-cols-[fit-content(20%)_auto_auto] @4xl/cases:has-[p]:grid-cols-[fit-content(20%)_1fr_1fr]'
+						? '@4xl/cases:grid-cols-[fit-content(20%)_fit-content(50%)_1fr]'
 						: '@4xl/cases:grid-cols-[fit-content(20%)_1fr]',
 				)}
 			>

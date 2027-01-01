@@ -185,7 +185,7 @@ export function CaseList({ report }: { report: Report }) {
 								'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
 								columns.has('measured')
 									? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
-									: '@case-table:grid-cols-[repeat(18,max-content)]',
+									: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
 							)}
 						>
 							<ColumnHeader columns={columns} />

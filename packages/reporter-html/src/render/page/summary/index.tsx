@@ -352,7 +352,7 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="self-start text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
 			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>
@@ -360,7 +360,7 @@ function Breakdown({
 						{heading => (
 							<th
 								scope="col"
-								class="pb-1.5 font-medium text-muted-foreground capitalize"
+								class="pb-1.5 font-medium text-muted-foreground capitalize first:w-full"
 							>
 								{heading}
 							</th>

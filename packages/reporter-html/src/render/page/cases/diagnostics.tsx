@@ -230,7 +230,7 @@ export function diagnosticsOf(
 										{trigger.fired}/{triggers.runs}
 									</TriggerBadge>
 								</td>
-								<td class="text-left">
+								<td class="w-full text-left">
 									<code class="wrap-anywhere">{triggerName(trigger)}</code>
 								</td>
 							</tr>
@@ -272,7 +272,9 @@ function DropRows({ drop: { to, baseline, pin, reached } }: { drop: ScoreDrop })
 				{fall => <FallRow source="Pinned Plugin" fall={fall} to={to} />}
 			</Show>
 			<tr>
-				<td title="Attempts that reached this case">Reached</td>
+				<td class="w-full" title="Attempts that reached this case">
+					Reached
+				</td>
 				<td aria-label="Reached Attempts">
 					<div class="flex justify-end gap-1.5">
 						<For each={CONDITIONS}>
@@ -320,7 +322,7 @@ interface FallRowProps {
 function FallRow({ source, fall: { from, change }, to }: FallRowProps) {
 	return (
 		<tr>
-			<td>{source}</td>
+			<td class="w-full">{source}</td>
 			<td class="pass-drop" title={`Mean Score: ${source} \u2192 Current Plugin`}>
 				<div class="grid grid-cols-[1fr_repeat(3,max-content)] items-center gap-x-0.75 whitespace-nowrap">
 					<Metric from={scoreSample(from)} to={scoreSample(to)} delta={change} />
@@ -711,7 +713,7 @@ function Observed({
 	} = comparison;
 	if (lower !== upper) {
 		return (
-			<span class="flex items-center justify-end gap-1.5 text-muted-foreground">
+			<span class="inline-flex w-max items-center gap-1.5 whitespace-nowrap text-muted-foreground">
 				<span class={changeText(percentChangeSign(lower))}>
 					{formatPassRateChange(lower)}
 				</span>
@@ -751,7 +753,7 @@ function Observed({
 	}
 
 	return (
-		<span class="flex items-center flex-wrap justify-end gap-2">
+		<span class="inline-flex w-max items-center gap-2 whitespace-nowrap">
 			<span class={RATE_GRID} title={title}>
 				<Metric from={from} to={to} historical={policy !== 'minPassRateChange'} />
 			</span>

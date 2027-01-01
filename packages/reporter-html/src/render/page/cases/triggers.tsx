@@ -74,7 +74,7 @@ function TriggerDetails({
 		<table
 			class={cn(
 				DETAIL_TABLE,
-				'trigger-details text-right text-xs @max-3xl/cases:[&_th]:order-first',
+				'trigger-details w-full text-right text-xs @max-3xl/cases:[&_th]:order-first',
 			)}
 		>
 			<caption class="sr-only">Trigger Details for {id}</caption>
@@ -86,7 +86,7 @@ function TriggerDetails({
 					<th scope="col" class="pr-4">
 						Fired
 					</th>
-					<th scope="col" class="text-left">
+					<th scope="col" class="w-full text-left">
 						Trigger
 					</th>
 					<Show when={means.fired}>
