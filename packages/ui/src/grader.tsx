@@ -16,7 +16,7 @@ import {
 } from './tone.ts';
 
 interface Vote {
-	readonly verdict: 'PASS' | 'FAIL';
+	readonly value: boolean | null;
 	readonly rationale: string;
 }
 
@@ -40,7 +40,7 @@ export function GraderScore({ attempt, grader, score, votes, rationale }: Grader
 			</span>
 		);
 
-	if (score === 1) return mark;
+	if (score === 1 && typeof votes === 'undefined') return mark;
 
 	let details: JSX.Element;
 	if (typeof votes !== 'undefined') {
@@ -72,40 +72,36 @@ export function GraderScore({ attempt, grader, score, votes, rationale }: Grader
 	);
 }
 
-/** Preserve the Judge's Vote order. Each dot represents one Vote. */
+/** Preserve the Judge's Vote order. */
 export function Votes({ votes }: { votes: readonly Vote[] }) {
 	return (
-		<ul class="max-w-lg space-y-1.5 text-sm">
+		<ul class="grid max-w-lg grid-cols-[max-content_minmax(0,1fr)] gap-x-3 divide-y text-sm">
 			<For each={votes}>
-				{({ verdict, rationale }) => (
-					<li>
-						<Rationale result={verdict} text={rationale} />
-					</li>
-				)}
+				{({ value, rationale }) => {
+					let decision: Decision;
+					switch (value) {
+						case true:
+							decision = 'pass';
+							break;
+						case false:
+							decision = 'fail';
+							break;
+						case null:
+							decision = 'unavailable';
+							break;
+					}
+					return (
+						<li class="col-span-full grid grid-cols-subgrid items-start py-2 last:pb-0">
+							<DecisionBadge decision={decision} class="mt-0.5 justify-self-start" />
+							<span class="min-w-0 whitespace-pre-line text-pretty wrap-anywhere text-foreground">
+								{rationale}
+							</span>
+						</li>
+					);
+				}}
 			</For>
 		</ul>
 	);
-}
-
-export function Rationale({
-	result,
-	text,
-}: {
-	result: Vote['verdict'] | 'ERROR';
-	text: string | undefined;
-}) {
-	let label: string;
-	switch (result) {
-		case 'PASS':
-			label = 'Pass';
-			break;
-		case 'FAIL':
-			label = 'Fail';
-			break;
-		case 'ERROR':
-			label = 'Error';
-	}
-	return <ScoreRationale score={result === 'PASS' ? 1 : 0} label={label} text={text} />;
 }
 
 export function ScoreRationale({
@@ -135,6 +131,8 @@ const decisionStyle = tv({
 	slots: { badge: 'capitalize', icon: '' },
 	variants: {
 		decision: {
+			pass: { badge: TONE_POSITIVE, icon: 'size-2 rounded-full bg-score-pass' },
+			fail: { badge: TONE_NEGATIVE, icon: 'size-2 rounded-full bg-score-fail' },
 			passed: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
 			failed: { badge: TONE_NEGATIVE, icon: 'icon-[lucide--circle-x]' },
 			unresolved: { badge: ELEVATED_BADGE, icon: UNRESOLVED },

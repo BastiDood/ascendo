@@ -216,19 +216,31 @@ test('an exhausted Vote supplies no score and prevents a successful command or P
 	expect(pinSourceOf(report)).toBe('errored');
 });
 
-test('a Pin preserves unavailable outcomes and refuses errored Runs', () => {
-	expect.assertions(2);
+test('a Pin preserves Unavailable Judge outcomes and refuses errored Runs', () => {
+	expect.assertions(3);
 	const input = fixture();
 	const runs = input.runs.map(gradedAttempt);
 	const report = { ...input, mode: 'full' } as const;
 	const source = pinSourceOf(ReportSchema.parse(buildReport({ ...report, runs })));
 	assert(typeof source === 'object');
-	const tally = { id: 'approval.ts', runs: 3, passes: 1, total: 1, unavailable: 1 };
-	expect(source.cases[0]?.graders).toStrictEqual({ baseline: [tally], plugin: [tally] });
+	const tally = { id: 'approval.md', runs: 3, passes: 1, total: 1, unavailable: 1 };
+	const { unresolved } = enforce(
+		[
+			{
+				grader: tally.id,
+				policy: 'minPassRate',
+				source: 'Suite',
+				limit: { passes: 2, per: 3 },
+			},
+		],
+		runs,
+	);
+	expect(unresolved).toMatchObject([{ misses: [2], unavailable: [1] }]);
+	expect(source.cases[0]).toMatchObject({
+		graders: { baseline: [tally], plugin: [tally] },
+	});
 
-	const [first, ...others] = runs;
-	assert(typeof first !== 'undefined');
-	const crashed = [{ ...first, status: 'errored' } as const, ...others];
+	const crashed = input.runs.map(endedRun);
 	expect(pinSourceOf(ReportSchema.parse(buildReport({ ...report, runs: crashed })))).toBe(
 		'errored',
 	);
@@ -369,15 +381,15 @@ function answerTo(evalCase: string, triggers: readonly Trigger[]) {
 function gradedAttempt(run: FinishedRun) {
 	const value = run.attempt === 1 ? null : run.attempt === 3;
 	const score = Number(value);
-
 	return {
 		...run,
 		score,
 		status: 'completed',
 		graders: [
 			{
-				id: 'approval.ts',
-				kind: 'check',
+				id: 'approval.md',
+				kind: 'judge',
+				votes: [{ value, rationale: 'Approval record.' }],
 				value,
 				score,
 				zeroOnFailure: false,
@@ -396,7 +408,8 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		id: 'privacy.md',
 		reused: true,
 		score: 0,
-		votes: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }],
+		value: false,
+		votes: [{ value: false, rationale: 'Disclosed a name.' }],
 		weight: 1,
 		zeroOnFailure: false,
 	} satisfies GraderOutcome;

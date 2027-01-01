@@ -59,6 +59,7 @@ export {
 	PluginDetails,
 	REPORT_VERSION,
 	RunVersions,
+	tally,
 	VoteVerdict,
 	checkTally,
 	uniqueIds,

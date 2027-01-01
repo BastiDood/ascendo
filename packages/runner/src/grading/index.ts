@@ -14,7 +14,6 @@ export {
 	scrubJudgement,
 	StoredJudgement,
 	SYSTEM_PROMPT,
-	tally,
 	type Ballot,
 	type Judged,
 	type JudgeSession,

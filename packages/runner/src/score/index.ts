@@ -203,7 +203,7 @@ function summarizeRuns(finished: readonly ScoredRun[], role: Role) {
 		for (const grader of graders) {
 			const { id, score } = grader;
 
-			if (grader.kind === 'check' && grader.value === null) {
+			if (grader.value === null) {
 				const count = unavailable.get(id) ?? 0;
 				unavailable.set(id, count + 1);
 			}

@@ -8,7 +8,6 @@ import {
 	type Enforcement,
 	type Finding,
 	type FinishedRun,
-	type GraderOutcome,
 	type InterruptedRun,
 	type PassCount,
 	type PinComparison,
@@ -194,12 +193,8 @@ function sampleOf(grader: string, runs: readonly EnforcedRun[]) {
 
 function resultOf(grader: string, { graders, status }: Exclude<EnforcedRun, InterruptedRun>) {
 	const grade = graders.find(({ id }) => id === grader);
-	return typeof grade === 'undefined' ? 'incomplete' : gradeResult(grade, status);
-}
-
-/** An errored Run can establish a failure. It cannot establish a pass. */
-function gradeResult(grade: GraderOutcome, status: FinishedRun['status']) {
-	if (grade.kind === 'check' && grade.value === null) return 'unavailable';
+	if (typeof grade === 'undefined') return 'incomplete';
+	if (grade.value === null) return 'unavailable';
 	if (grade.score < 1) return 'failed';
 	return status === 'completed' ? 'passed' : 'incomplete';
 }

@@ -1,9 +1,9 @@
-import type { GraderOutcome } from '@ascendo/reporter';
+import { tally, type GraderOutcome } from '@ascendo/reporter';
 
 import type { Store, StoredRecord } from '#store/index.ts';
 import { gradersOf, type CaseGraders } from '#suite/discover/index.ts';
 
-import { tally, type JudgeSession, type StoredJudgement } from './judge.ts';
+import type { JudgeSession, StoredJudgement } from './judge.ts';
 import type { PlannedCheck, PlannedJudge, PlannedScore } from './plan.ts';
 import type { Score } from './score.ts';
 
@@ -72,10 +72,12 @@ export function gradesOf(scores: Iterable<Scored>) {
 					frontMatter: { weight, zeroOnFailure },
 				} = plan.judge;
 				const { verdicts, sessions, version } = value;
+				const majority = tally(verdicts);
 				graders.push({
 					kind,
 					id,
-					score: tally(verdicts),
+					value: majority,
+					score: Number(majority === true),
 					votes: verdicts,
 					reused,
 					weight,

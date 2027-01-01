@@ -95,6 +95,6 @@ export function unavailableChecks(run: RunRecord) {
 			return [];
 		case 'completed':
 		case 'errored':
-			return run.graders.filter(grade => grade.kind === 'check' && grade.value === null);
+			return run.graders.filter(grade => grade.value === null);
 	}
 }

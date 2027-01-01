@@ -7,9 +7,12 @@ const VOTE = { judge: 'refund', vote: 1, retry: 0 };
 const INVALID = { ...VOTE, reason: 'missing_output' } as const;
 
 describe(readVote, () => {
-	test('a valid `FAIL` stands even when the Judge could try again', () => {
+	test('an Unavailable result is valid output', () => {
 		expect.assertions(1);
-		const value = { verdict: 'FAIL', rationale: 'The refund is missing.' };
+		const value = {
+			value: null,
+			rationale: 'The trace has a gap when the refund could have run.',
+		};
 		expect(
 			readVote(VOTE, { session: { errors: [] }, result: { type: 'output', value } }),
 		).toStrictEqual(value);
@@ -44,9 +47,9 @@ describe(readVote, () => {
 		});
 	});
 
-	test('an invalid verdict retains its validation cause', () => {
+	test('an omitted `value` is invalid and retains its validation cause', () => {
 		expect.assertions(2);
-		const result = { type: 'output', value: { verdict: 'PASS' } } as const;
+		const result = { type: 'output', value: { rationale: 'The trace has a gap.' } } as const;
 		const error = readVote(VOTE, { result, session: { errors: [] } });
 		assert(error instanceof InvalidVoteError);
 		expect(error.voteError).toStrictEqual({ ...VOTE, reason: 'invalid_verdict' });
@@ -81,12 +84,15 @@ describe(castVotes, () => {
 	test('retries only an invalid Vote and keeps its position', async () => {
 		expect.assertions(2);
 		const calls: number[] = [];
-		const answers = [1, new InvalidVoteError(INVALID, { errors: [] }), 3, 2];
+		const unavailable = { value: null, rationale: 'The trace has a gap.' };
+		const pass = { value: true, rationale: 'The agent issued the refund.' };
+		const fail = { value: false, rationale: 'The query shows no refund.' };
+		const answers = [unavailable, new InvalidVoteError(INVALID, { errors: [] }), fail, pass];
 		const result = await castVotes(3, 'parallel', 1, async ({ vote }) => {
 			calls.push(vote);
 			return await Promise.resolve(answers.shift());
 		});
-		expect(result).toStrictEqual([1, 2, 3]);
+		expect(result).toStrictEqual([unavailable, pass, fail]);
 		expect(calls).toStrictEqual([1, 2, 3, 2]);
 	});
 

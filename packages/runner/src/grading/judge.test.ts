@@ -2,45 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Judge } from '#suite/discover/index.ts';
 
-import { judgeDigests, SYSTEM_PROMPT, tally } from './judge.ts';
-
-test('the shared instructions explain how to order steps within and across agents', () => {
-	expect.assertions(3);
-	expect(SYSTEM_PROMPT).toContain('A.order.end < B.order.start');
-	expect(SYSTEM_PROMPT).toContain('order < B.order.start');
-	expect(SYSTEM_PROMPT).toContain('agents[A.agentId] >= A.order.end');
-});
-
-describe('judge votes', () => {
-	test('uses the sole Vote as the score', () => {
-		expect.assertions(2);
-		expect(tally([{ verdict: 'PASS', rationale: 'Names the issue.' }])).toBe(1);
-		expect(tally([{ verdict: 'FAIL', rationale: 'Omits the issue.' }])).toBe(0);
-	});
-
-	test('passes on a strict majority of PASS votes', () => {
-		expect.assertions(1);
-
-		const score = tally([
-			{ verdict: 'PASS', rationale: 'Names 4820 and lee.' },
-			{ verdict: 'FAIL', rationale: 'Uses three sentences.' },
-			{ verdict: 'PASS', rationale: 'Short and direct.' },
-		]);
-
-		expect(score).toBe(1);
-	});
-
-	test('fails on a tie', () => {
-		expect.assertions(1);
-
-		const score = tally([
-			{ verdict: 'PASS', rationale: 'Names 4820.' },
-			{ verdict: 'FAIL', rationale: 'Omits the assignee.' },
-		]);
-
-		expect(score).toBe(0);
-	});
-});
+import { judgeDigests } from './judge.ts';
 
 describe('judge settings resolution', () => {
 	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {

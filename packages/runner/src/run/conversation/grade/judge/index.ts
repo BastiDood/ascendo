@@ -5,7 +5,7 @@ import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { AdapterSettings } from '@ascendo/core';
 import type { JudgeOutcome, Scheduling } from '@ascendo/core/harness';
-import { VoteVerdict as Verdict } from '@ascendo/reporter';
+import { VoteVerdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { filesOf } from '#evidence/index.ts';
@@ -90,7 +90,7 @@ export async function prepareJudge(resources: AsyncDisposableStack, source: Judg
 			open: openStoredDatabase.bind(null, databases),
 		}),
 		instructions: SYSTEM_PROMPT,
-		output: Verdict,
+		output: VoteVerdict,
 	});
 	return { cast, temp };
 }
@@ -135,12 +135,15 @@ export async function judge(context: JudgeContext, ballot: Ballot) {
 		context.judges.maxRetries,
 		async request => await castInSlot(context, ballot, request),
 	);
-	return ballots instanceof InvalidVoteError
-		? ballots
-		: ({
-				verdicts: ballots.map(({ verdict }) => verdict),
-				sessions: ballots.map(({ session }) => session),
-			} satisfies Judged);
+	if (ballots instanceof InvalidVoteError) return ballots;
+
+	const verdicts: VoteVerdict[] = [];
+	const sessions: JudgeSession[] = [];
+	for (const { verdict, session } of ballots) {
+		verdicts.push(verdict);
+		sessions.push(session);
+	}
+	return { verdicts, sessions } satisfies Judged;
 }
 
 async function castInSlot(

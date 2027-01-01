@@ -1,8 +1,8 @@
 /// <reference types="./text.d.ts" />
 
 import { Memo } from '@ascendo/adapter/memo';
-import type { AdapterSettings } from '@ascendo/core';
-import { VoteVerdict as Verdict } from '@ascendo/reporter';
+import type { AdapterSettings, AssertionResult } from '@ascendo/core';
+import { VoteVerdict } from '@ascendo/reporter';
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
@@ -17,7 +17,7 @@ import SYSTEM_PROMPT from './system.md' with { type: 'text' };
 
 export { SYSTEM_PROMPT };
 
-const JUDGE_RENDERING = 8;
+const JUDGE_RENDERING = 9;
 
 export interface Vote {
 	readonly judge: string;
@@ -29,7 +29,7 @@ export type StoredJudgement = z.infer<typeof StoredJudgement>;
 export const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
 	version: z.string(),
-	verdicts: z.array(Verdict),
+	verdicts: z.array(VoteVerdict),
 	sessions: z.array(
 		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),
 	),
@@ -41,8 +41,8 @@ export function scrubJudgement(
 ) {
 	return {
 		version,
-		verdicts: verdicts.map(({ verdict, rationale }) => ({
-			verdict,
+		verdicts: verdicts.map(({ value, rationale }) => ({
+			value,
 			rationale: scrub(rationale),
 		})),
 		sessions: sessions.map(({ judge, vote, session }) => ({
@@ -53,9 +53,9 @@ export function scrubJudgement(
 	};
 }
 
-/** The verdicts, not their tally, so that a change of the vote rule applies to stored votes. */
+/** Store the Votes so a change to the tally applies to them. */
 export interface Judged {
-	readonly verdicts: readonly Verdict[];
+	readonly verdicts: readonly AssertionResult[];
 	readonly sessions: readonly JudgeSession[];
 }
 
@@ -126,10 +126,4 @@ export function judgeDigests(harness: HarnessSettings) {
 			digest: digestValue({ context, ...ballot }),
 		} satisfies DigestedJudge;
 	});
-}
-
-/** A strict majority of PASS votes passes, so that a tie fails. */
-export function tally(verdicts: readonly Verdict[]) {
-	const { length: passes } = verdicts.filter(({ verdict }) => verdict === 'PASS');
-	return passes * 2 > verdicts.length ? 1 : 0;
 }

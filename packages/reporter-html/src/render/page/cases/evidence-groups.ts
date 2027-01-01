@@ -79,7 +79,7 @@ export function hasPluginGap(
 				// A miss is conclusive even when the Session errored.
 				return (
 					typeof grade === 'undefined' ||
-					(grade.kind === 'check' && grade.value === null) ||
+					grade.value === null ||
 					(status !== 'completed' && grade.score === 1)
 				);
 			});

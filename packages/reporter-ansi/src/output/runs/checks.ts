@@ -129,10 +129,7 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
 		.flatMap(outcome => {
-			const status =
-				outcome.kind === 'check' && outcome.value === null
-					? UNAVAILABLE
-					: formatRate(outcome.score);
+			const status = outcome.value === null ? UNAVAILABLE : formatRate(outcome.score);
 			const label = `\`${outcome.id}\` ${status}  `;
 			const indent = ' '.repeat(label.length);
 			return reasonLines(outcome).map((line, index) =>
@@ -147,9 +144,11 @@ function reasonLines(outcome: FinishedRun['graders'][number]) {
 		case 'check':
 			return outcome.rationale?.split('\n') ?? [''];
 		case 'judge':
-			return outcome.votes.flatMap(({ verdict, rationale }) =>
-				`${verdict}: ${rationale}`.split('\n'),
-			);
+			return outcome.votes.flatMap(({ value, rationale }) => {
+				let label = 'Unavailable';
+				if (value !== null) label = value ? 'Pass' : 'Fail';
+				return `${label}: ${rationale}`.split('\n');
+			});
 	}
 }
 

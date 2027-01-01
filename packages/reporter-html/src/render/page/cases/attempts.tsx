@@ -447,7 +447,7 @@ function AttemptGrade({ attempt, outcome }: { attempt: string; outcome: GraderOu
 		...outcome,
 		attempt,
 		grader: outcome.id,
-		score: outcome.kind === 'check' && outcome.value === null ? null : outcome.score,
+		score: outcome.value === null ? null : outcome.score,
 	};
 	return (
 		<span class="flex items-center gap-1.5">

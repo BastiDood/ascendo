@@ -112,7 +112,7 @@ function reasonOf(outcome: GraderOutcome) {
 		case 'check':
 			return outcome.rationale ?? '';
 		case 'judge': {
-			const failed = outcome.votes.filter(({ verdict }) => verdict === 'FAIL');
+			const failed = outcome.votes.filter(({ value }) => value === outcome.value);
 			return [...new Set(failed.map(({ rationale }) => rationale))].join('\n');
 		}
 	}

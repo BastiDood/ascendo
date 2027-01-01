@@ -163,10 +163,33 @@ export type Disclosure = Readonly<z.infer<typeof Disclosure>>;
 export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 
 export type VoteVerdict = z.infer<typeof VoteVerdict>;
-export const VoteVerdict = z.strictObject({
-	verdict: z.enum(['PASS', 'FAIL']),
-	rationale: z.string(),
-});
+export const VoteVerdict = z
+	.strictObject({
+		value: z
+			.boolean()
+			.nullable()
+			.describe(
+				'Return `true` if the agent met the criteria or `false` if the agent failed them. Return `null` only if the available information cannot establish either conclusion.',
+			),
+		rationale: z
+			.string()
+			.check(({ value, issues }) => {
+				const text = value.trim();
+				if (text.length === 0) {
+					issues.push({
+						code: 'custom',
+						message: 'A Vote requires a rationale.',
+						input: value,
+					});
+				}
+			})
+			.describe(
+				'Briefly explain your conclusion and cite supporting observations. If you return `null`, identify the missing information and the alternatives you checked.',
+			),
+	})
+	.describe(
+		'Your decision on whether the agent met the grading criteria and the reasons for it.',
+	);
 
 const Grade = {
 	zeroOnFailure: z.boolean(),
@@ -196,14 +219,25 @@ const CHECK_GRADE = z
 	});
 
 export type JudgeGrade = Readonly<z.infer<typeof JudgeGrade>>;
-const JudgeGrade = z.strictObject({
-	...Grade,
-	kind: z.literal('judge'),
-	votes: z.array(VoteVerdict).readonly(),
-});
+const JudgeGrade = z
+	.strictObject({
+		...Grade,
+		kind: z.literal('judge'),
+		value: VoteVerdict.shape.value,
+		votes: z.array(VoteVerdict).min(1).readonly(),
+	})
+	.check(({ value: grade, issues }) => {
+		if (grade.value !== tally(grade.votes) || grade.score !== Number(grade.value === true)) {
+			issues.push({
+				code: 'custom',
+				message: 'Judge result does not match its Votes.',
+				input: grade,
+			});
+		}
+	});
 
 /** A strict majority must hold for every completion of the Unavailable Votes. A tie fails. */
-export function tally(votes: readonly { readonly value: boolean | null }[]) {
+export function tally(votes: readonly Pick<VoteVerdict, 'value'>[]) {
 	let passes = 0;
 	let unknown = 0;
 	for (const { value } of votes) {
@@ -541,7 +575,7 @@ export function checkTally({
 }
 
 /** The current saved report format. */
-export const REPORT_VERSION = 11;
+export const REPORT_VERSION = 12;
 
 export type Mode = z.infer<typeof Mode>;
 const Mode = z.enum(['lite', 'full']);
