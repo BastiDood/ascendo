@@ -281,8 +281,8 @@ function IssueRow({ issue }: { issue: EnforcementIssue }) {
 		evidence = (
 			<>
 				{policyLabel(policy)}
-				<Show when={reason === 'unattainable'}>
-					<div class="text-muted-foreground">{comparisonReason('unattainable')}</div>
+				<Show when={reason} keyed>
+					{cause => <div class="text-muted-foreground">{comparisonReason(cause)}</div>}
 				</Show>
 			</>
 		);

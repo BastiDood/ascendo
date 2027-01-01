@@ -1,6 +1,7 @@
 import { formatChange, formatPassRateChange, formatRate, percentChangeSign } from '@ascendo/format';
 import {
 	absoluteLabel,
+	comparisonReason,
 	policyLabel,
 	absoluteEvidence,
 	conditionLabel,
@@ -12,7 +13,6 @@ import {
 	triggerName,
 	type PluginReading,
 	type ScoreDrop,
-	type ReportedCase,
 	type Finding as Requirement,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
@@ -45,9 +45,11 @@ import {
 	OUTCOME_ERRORED_TEXT,
 } from '#render/page/ui/marks.ts';
 
+import { hasPluginGap } from './evidence-groups.ts';
 import { EvidencePills } from './evidence.tsx';
 import { Metric } from './graders.tsx';
 import { changeSample, passSample, scoreSample, type MetricSample } from './metrics.ts';
+import type { CaseRow } from './runs.ts';
 
 const CRITICAL_RANK = 0;
 const ELEVATED_RANK = 1;
@@ -67,7 +69,7 @@ const BLOCKED_FINDING = {
 } as const;
 const ERRORS_FINDING = {
 	severity: CRITICAL_RANK,
-	label: 'Errored / Finished Runs',
+	label: 'Errored / Finished Plugin Runs',
 	icon: cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT),
 } as const;
 const UNRESOLVED_FINDING = {
@@ -133,34 +135,33 @@ export interface Finding {
 /** The first pill sets the Case order and the color of its ID. */
 export function diagnosticsOf(
 	{
-		enforcement,
-		flags,
-		triggers,
-		plugin: {
-			summary: { runs, passes },
-		},
-		baseline: {
-			summary: {
-				finished,
-				completed,
-				blocked: baselineBlocked,
-				passes: baselinePasses,
-				runs: baselineRuns,
+		summary: {
+			enforcement,
+			flags,
+			triggers,
+			plugin: {
+				summary: { runs, passes },
+			},
+			baseline: {
+				summary: { passes: baselinePasses, runs: baselineRuns },
 			},
 		},
-	}: Pick<ReportedCase, 'enforcement' | 'flags' | 'triggers' | 'plugin' | 'baseline'>,
-	readings: readonly PluginReading[],
+		runs: pluginRuns,
+	}: Pick<CaseRow, 'summary' | 'runs'>,
+	current: PluginReading | undefined,
+	freshPlugin: number | undefined,
 	drop: ScoreDrop | undefined,
 ) {
 	let failed = enforcement.failed.length > 0;
 	let unresolved = enforcement.unresolved.length > 0;
-	for (const { decision } of enforcement.comparisons) {
-		switch (findingOf(decision)) {
+	for (const comparison of enforcement.comparisons) {
+		switch (comparison.decision) {
+			case 'unattainable':
 			case 'failed':
 				failed = true;
 				break;
 			case 'unresolved':
-				unresolved = true;
+				unresolved ||= hasPluginGap(comparison, pluginRuns, freshPlugin);
 				break;
 			case 'passed':
 			case 'cleared':
@@ -188,23 +189,13 @@ export function diagnosticsOf(
 			),
 		});
 	}
-	for (const { source, errors, finished: total } of [
-		{ source: 'Baseline', errors: finished - completed - baselineBlocked, finished },
-		...readings,
-	]) {
-		if (errors === 0) continue;
-
-		let condition = 'Plugin';
-		let prefix = '';
-		if (source !== 'Current') {
-			condition = source;
-			prefix = `${source} `;
-		}
+	if (typeof current !== 'undefined' && current.errors > 0) {
+		const { errors, finished: total } = current;
 
 		findings.push({
 			...ERRORS_FINDING,
-			label: `${condition} Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
-			count: `${prefix}${errors}/${total}`,
+			label: `Plugin Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
+			count: `${errors}/${total}`,
 		});
 	}
 
@@ -663,10 +654,26 @@ export function ComparisonTable({
 										</Show>
 									</td>
 									<td data-label="Result">
-										<DecisionBadge
-											decision={decision}
-											explanation={explanation}
-										/>
+										<div>
+											<DecisionBadge
+												decision={decision}
+												explanation={explanation}
+											/>
+											<Show
+												when={
+													comparison.decision === 'unresolved'
+														? comparison.reason
+														: null
+												}
+												keyed
+											>
+												{reason => (
+													<div class="max-w-48 whitespace-normal text-muted-foreground">
+														{comparisonReason(reason)}
+													</div>
+												)}
+											</Show>
+										</div>
 									</td>
 								</tr>
 							);
@@ -676,11 +683,6 @@ export function ComparisonTable({
 			</table>
 		</div>
 	);
-}
-
-/** An unattainable requirement failed. */
-function findingOf(decision: ComparisonDecision['decision']) {
-	return decision === 'unattainable' ? 'failed' : decision;
 }
 
 function metricLabel(policy: ComparisonDecision['policy']) {
