@@ -10,86 +10,60 @@
  * from green through gray to red. Each step differs from its neighbors in lightness, so that it stays
  * distinct under color blindness. The series colors tell the kinds of tokens apart.
  */
-:root {
-	--background: #ffffff;
-	--foreground: #09090b;
-	--card: #ffffff;
-	--popover: #ffffff;
-	--muted: #f4f4f5;
-	--muted-foreground: #5b5b66;
-	--border: #e0e0e4;
-	--primary: #18181b;
-	--primary-foreground: #fafafa;
-	--ring: #a1a1aa;
-	--score-pass: #085c29;
-	--score-high: #62c47f;
-	--score-mid: #d48d12;
-	--score-low: #f7b0b0;
-	--score-fail: #e85050;
-	--gain: #087a36;
-	--loss: #be123c;
-	--caution: #905906;
-	--info: #075985;
-	--series-1: #2a78d6;
-	--series-2: #eb6834;
-	--series-3: #1baf7a;
-	--series-4: #eda100;
+@theme {
+	--container-case-table: 68rem;
+	--text-title: 0.9375rem;
+	--color-background: #ffffff;
+	--color-foreground: #09090b;
+	--color-card: #ffffff;
+	--color-popover: #ffffff;
+	--color-muted: #f4f4f5;
+	--color-muted-foreground: #5b5b66;
+	--color-border: #e0e0e4;
+	--color-primary: #18181b;
+	--color-primary-foreground: #fafafa;
+	--color-ring: #a1a1aa;
+	--color-score-pass: #085c29;
+	--color-score-high: #62c47f;
+	--color-score-mid: #d48d12;
+	--color-score-low: #f7b0b0;
+	--color-score-fail: #e85050;
+	--color-gain: #087a36;
+	--color-loss: #be123c;
+	--color-caution: #905906;
+	--color-info: #075985;
+	--color-series-1: #2a78d6;
+	--color-series-2: #eb6834;
+	--color-series-3: #1baf7a;
+	--color-series-4: #eda100;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--background: #09090b;
-		--foreground: #fafafa;
-		--card: #111113;
-		--popover: #18181b;
-		--muted: #232327;
-		--muted-foreground: #b4b4bd;
-		--border: #2c2c31;
-		--primary: #fafafa;
-		--primary-foreground: #18181b;
-		--ring: #52525b;
-		--score-pass: #2fb35a;
-		--score-high: #b4f0c4;
-		--score-mid: #e8a62a;
-		--score-low: #f5a3a3;
-		--score-fail: #c93030;
-		--gain: #4cc777;
-		--loss: #f87171;
-		--caution: #fcd34d;
-		--info: #7dd3fc;
-		--series-1: #3987e5;
-		--series-2: #d95926;
-		--series-3: #199e70;
-		--series-4: #c98500;
+		--color-background: #09090b;
+		--color-foreground: #fafafa;
+		--color-card: #111113;
+		--color-popover: #18181b;
+		--color-muted: #232327;
+		--color-muted-foreground: #b4b4bd;
+		--color-border: #2c2c31;
+		--color-primary: #fafafa;
+		--color-primary-foreground: #18181b;
+		--color-ring: #52525b;
+		--color-score-pass: #2fb35a;
+		--color-score-high: #b4f0c4;
+		--color-score-mid: #e8a62a;
+		--color-score-low: #f5a3a3;
+		--color-score-fail: #c93030;
+		--color-gain: #4cc777;
+		--color-loss: #f87171;
+		--color-caution: #fcd34d;
+		--color-info: #7dd3fc;
+		--color-series-1: #3987e5;
+		--color-series-2: #d95926;
+		--color-series-3: #199e70;
+		--color-series-4: #c98500;
 	}
-}
-
-@theme inline {
-	--container-case-table: 68rem;
-	--text-title: 0.9375rem;
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
-	--color-card: var(--card);
-	--color-popover: var(--popover);
-	--color-muted: var(--muted);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-border: var(--border);
-	--color-primary: var(--primary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-ring: var(--ring);
-	--color-score-pass: var(--score-pass);
-	--color-score-high: var(--score-high);
-	--color-score-mid: var(--score-mid);
-	--color-score-low: var(--score-low);
-	--color-score-fail: var(--score-fail);
-	--color-gain: var(--gain);
-	--color-loss: var(--loss);
-	--color-caution: var(--caution);
-	--color-info: var(--info);
-	--color-series-1: var(--series-1);
-	--color-series-2: var(--series-2);
-	--color-series-3: var(--series-3);
-	--color-series-4: var(--series-4);
 }
 
 @position-try --popover-across {
@@ -109,12 +83,12 @@
 
 @layer base {
 	* {
-		border-color: var(--border);
+		border-color: var(--color-border);
 	}
 
 	body {
-		background-color: var(--background);
-		color: var(--foreground);
+		background-color: var(--color-background);
+		color: var(--color-foreground);
 		-webkit-font-smoothing: antialiased;
 		font-feature-settings: 'cv11', 'ss01';
 	}
@@ -136,11 +110,11 @@
 		position: sticky;
 		top: 0;
 		z-index: 1;
-		background-color: var(--popover);
+		background-color: var(--color-popover);
 	}
 
 	:focus-visible {
-		outline: 2px solid var(--ring);
+		outline: 2px solid var(--color-ring);
 		outline-offset: 1px;
 	}
 }
