@@ -188,7 +188,7 @@ function chainOf(sessions: readonly ReusableSession[]) {
 
 /** Three completed sessions that ran in one plugin state and read the same files. */
 function wave(prefix: string, state: ReusableSession['state'], ...reads: readonly string[]) {
-	return [1, 2, 3].map(index => session(`${prefix}${index}`, state, reads));
+	return Array.from({ length: 3 }, (_, index) => session(`${prefix}${index + 1}`, state, reads));
 }
 
 function session(

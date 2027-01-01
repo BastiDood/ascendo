@@ -145,7 +145,9 @@ describe(comparePin, () => {
 	test('a Case with few new Runs is left out instead of the new Runs of the others', () => {
 		expect.assertions(1);
 		const definitions = { a: 'same', b: 'same', late: 'same' };
-		const runs = ['a', 'b'].flatMap(id => [1, 2, 3].map(attempt => runOf(id, attempt, 0)));
+		const runs = ['a', 'b'].flatMap(id =>
+			Array.from({ length: 3 }, (_, index) => runOf(id, index + 1, 0)),
+		);
 		const { plugin } = comparePin(
 			pinWith(Object.keys(definitions).map(id => entryOf(id))),
 			reportOf(definitions, [...runs, runOf('late', 1, 1)]),

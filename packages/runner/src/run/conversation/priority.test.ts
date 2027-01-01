@@ -17,7 +17,7 @@ test('ranks a message by the longest path to a Case that waits for it', () => {
 	] as const;
 	const all = prioritiesOf(messages, 'first-then-parallel', new Set([0, 1, 2, 3]));
 	const short = prioritiesOf(messages, 'first-then-parallel', new Set([3]));
-	expect([0, 1, 2, 3].map(index => all(index))).toStrictEqual([
+	expect(Array.from({ length: messages.length }, (_, index) => all(index))).toStrictEqual([
 		{ send: 5, after: 4 },
 		{ send: 4, after: 3 },
 		{ send: 3, after: 0 },

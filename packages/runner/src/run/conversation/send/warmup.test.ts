@@ -39,10 +39,11 @@ function startThree(runs: 'first-then-parallel' | 'parallel') {
 		started.push(1);
 		return await first.promise;
 	});
-	const others = [2, 3].map(
-		async id =>
+	const others = Array.from(
+		{ length: 2 },
+		async (_, index) =>
 			await warmup.run(async () => {
-				started.push(id);
+				started.push(index + 2);
 				return await Promise.resolve('done');
 			}),
 	);
