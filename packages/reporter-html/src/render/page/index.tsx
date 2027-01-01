@@ -233,16 +233,14 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 	return (
 		<>
 			<details open class="group/section overflow-hidden rounded-md border bg-card">
-				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 border-b border-transparent group-open/section:border-border">
-					<span class="flex text-muted-foreground">
+				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 border-b border-transparent group-open/section:border-border [&>span]:flex [&>span]:flex-wrap [&>span]:items-center [&>span]:gap-2 group-open/section:*:last:hidden">
+					<span class="text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
 						<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />
 					</span>
 					<h2 class="text-sm font-medium">{title}</h2>
-					<span class="flex flex-wrap items-center gap-2">{aside}</span>
-					<span class="flex flex-wrap items-center gap-2 group-open/section:hidden">
-						{summary}
-					</span>
+					<span>{aside}</span>
+					<span>{summary}</span>
 				</summary>
 				<div class={cn({ 'p-2': flush !== true })}>{children}</div>
 			</details>

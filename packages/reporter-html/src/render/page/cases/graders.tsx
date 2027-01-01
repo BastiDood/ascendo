@@ -54,8 +54,6 @@ const GRADER_ROW = cn(
 	SUBGRID,
 	'min-h-8 items-center border-t @max-xl/cases:gap-y-2 @max-xl/cases:py-3 @xl/cases:min-h-11',
 );
-const HEADING =
-	'col-span-4 pl-2 text-center @max-xl/cases:col-auto @max-xl/cases:p-0 @xl/cases:pl-5';
 
 type Comparison = (typeof COMPARISONS)[number];
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
@@ -71,15 +69,15 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const [first] = graders;
 
 	return (
-		<div class="grader-panel flex min-h-0 flex-col text-xs">
+		<div class="grader-panel flex min-h-0 flex-col gap-2 text-xs">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader Comparison"
-					class="peer mb-2 flex w-fit max-w-full gap-0.5 rounded-md bg-muted p-0.5"
+					class="peer flex w-fit max-w-full items-center gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					<For each={views}>
 						{view => (
-							<label class="relative self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+							<label class="relative cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
 								<input
 									type="radio"
 									name={id}
@@ -188,9 +186,9 @@ export function GraderTable({ id, graders }: GraderProps) {
 							<div class="overflow-auto overscroll-contain">
 								<table
 									class={cn(
-										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max min-w-full grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
+										'[&_td]:grid [&_td]:grid-cols-subgrid [&_td]:items-center grid w-max min-w-full grid-cols-[minmax(max-content,1fr)_repeat(8,max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
 										'@max-xl/cases:grid-cols-2 @max-xl/cases:w-auto @max-xl/cases:gap-x-4',
-										'@max-xl/cases:[&_td]:col-auto @max-xl/cases:[&_td]:p-0 @max-xl/cases:[&_td]:gap-1 @xl/cases:[&_td]:pl-5',
+										'@max-xl/cases:[&_td]:gap-1 @xl/cases:[&_td>:nth-child(4)]:ms-1.25 @xl/cases:[&_tr>:not(:first-child)]:col-span-4 @xl/cases:[&_tr>:not(:first-child)]:pl-5',
 										'@[22rem]/cases:@max-xl/cases:[&_td]:flex @[22rem]/cases:@max-xl/cases:[&_td]:flex-wrap',
 										'@max-[22rem]/cases:[&_td]:grid-cols-[repeat(3,max-content)] @max-[22rem]/cases:[&_td]:justify-center @max-[22rem]/cases:[&_td>:nth-child(4)]:col-span-full @max-[22rem]/cases:[&_td>:nth-child(4)]:justify-self-center',
 									)}
@@ -202,18 +200,14 @@ export function GraderTable({ id, graders }: GraderProps) {
 										<tr
 											class={cn(
 												SUBGRID,
-												'min-h-8 items-center *:font-medium',
+												'min-h-8 items-center *:font-medium *:not-first:text-center',
 											)}
 										>
 											<th scope="col" class="text-left @max-xl/cases:hidden">
 												Grader
 											</th>
-											<th scope="col" class={HEADING}>
-												Mean Score
-											</th>
-											<th scope="col" class={HEADING}>
-												Pass Rate
-											</th>
+											<th scope="col">Mean Score</th>
+											<th scope="col">Pass Rate</th>
 										</tr>
 									</thead>
 									<tbody class={body}>
@@ -370,7 +364,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 		<Popover
 			id={id}
 			label="Show Possible Pass Rates"
-			class={cn(PILL_BUTTON, 'col-start-4 ms-1.25 justify-self-stretch @max-xl/cases:ms-0.5')}
+			class={cn(PILL_BUTTON, 'col-start-4')}
 			trigger={
 				<Badge
 					class={cn(TONE_CAUTION, 'w-full justify-center rounded-md px-1 py-1')}
@@ -381,7 +375,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 			}
 		>
 			<div class={POPOVER_TITLE}>Possible Pass Rates</div>
-			<div class="text-xs tabular-nums">
+			<div class="space-y-3 text-xs tabular-nums">
 				<div class="flex flex-wrap gap-2">
 					<For each={rows}>
 						{({ label, lower, upper }) => (
@@ -399,8 +393,8 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 				</div>
 				<Show when={change} keyed>
 					{({ passRateChange }) => (
-						<div class="mt-3 flex items-center gap-2 border-t pt-3">
-							<Change class="ms-0" delta={passRateChange} />
+						<div class="flex items-center gap-2 border-t pt-3">
+							<Change delta={passRateChange} />
 							<span>Change in Confirmed Pass Rate</span>
 						</div>
 					)}
@@ -427,7 +421,7 @@ export function Metric({ delta, track, ...props }: MetricProps) {
 
 		let badge: JSX.Element;
 		if (typeof delta === 'number') {
-			badge = <Change class="@max-xl/cases:ms-0.5" delta={delta} />;
+			badge = <Change delta={delta} />;
 		}
 
 		return (

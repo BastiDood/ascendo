@@ -94,29 +94,29 @@ export function VerdictTable({
 	);
 	return (
 		<div class="overflow-x-auto">
-			<table class="w-full text-xs whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
+			<table class="w-full text-xs whitespace-nowrap [&_tr>:first-child]:pl-3 [&_tr>*]:pr-3 [&_tr>:nth-last-child(2)]:px-14">
 				<caption class="caption-bottom pt-1.5">
 					<IntervalKey confidence={report.confidence} />
 				</caption>
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="align-bottom">
-						<th class={HEAD}>Role</th>
+					<tr class="align-bottom *:pb-1 *:not-nth-last-2:font-medium">
+						<th>Role</th>
 						<th
-							class={cn(HEAD, 'text-right')}
+							class="text-right"
 							title="Cases included in the verdict out of all cases in this role."
 						>
 							Cases
 						</th>
 						<Show when={showMean}>
-							<th class={HEAD}>Mean Score</th>
+							<th>Mean Score</th>
 						</Show>
-						<th class="w-full px-14 pb-1 font-normal">
+						<th class="w-full font-normal">
 							<span class="flex min-w-64 flex-col">
 								<span class="text-center font-medium">Change in Mean Score</span>
 								<IntervalAxis domain={domain} />
 							</span>
 						</th>
-						<th class="pb-1 font-medium">Verdict</th>
+						<th>Verdict</th>
 					</tr>
 				</thead>
 				<For each={groups}>
@@ -140,7 +140,7 @@ export function VerdictTable({
 							<For each={verdicts}>
 								{verdict => (
 									<tr class="border-b border-border/50 last:border-0">
-										<td class="pr-3 font-medium *:align-middle">
+										<td class="font-medium *:align-middle">
 											<RoleLabel role={verdict.role}>
 												{roleTitle(verdict.role)}
 											</RoleLabel>
@@ -183,12 +183,12 @@ function VerdictCells({ id, title, verdict, showMean, domain, report }: CellsPro
 	const { length: excluded } = excludedOf(verdict);
 	return (
 		<>
-			<td class="pr-3 text-right tabular-nums">
+			<td class="text-right tabular-nums">
 				{cases}
 				<span class="text-muted-foreground">/{cases + excluded}</span>
 			</td>
 			<Show when={showMean}>
-				<td class="pr-3">
+				<td>
 					<Show when={measured} keyed>
 						{({ referenceMean, subjectMean }) => (
 							<Means from={referenceMean} to={subjectMean} />
@@ -196,7 +196,7 @@ function VerdictCells({ id, title, verdict, showMean, domain, report }: CellsPro
 					</Show>
 				</td>
 			</Show>
-			<td class="px-14">
+			<td>
 				<IntervalPlot
 					domain={domain}
 					floor={-margin}
@@ -237,14 +237,14 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 	const { label, title, tone, icon } = stateOf(verdict, report);
 	const excluded = excludedOf(verdict);
 	return (
-		<div class="flex flex-col gap-3 text-xs">
-			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center gap-2')}>
+		<div class="flex flex-col gap-3 text-xs [&>div]:flex [&>div:not(:first-child)]:flex-wrap [&>div:not(:first-child)]:gap-1.5">
+			<div class={cn(POPOVER_TITLE, 'mb-0 items-center gap-2')}>
 				<Badge class={tone} icon={icon} title={title}>
 					{label}
 				</Badge>
 				<span title={testText(test)}>{testName(test)}</span>
 			</div>
-			<div class="flex flex-wrap gap-1.5">
+			<div>
 				<Pill kind="Floor" tone="neutral">
 					<ChangeValue delta={-margin} />
 				</Pill>
@@ -269,7 +269,7 @@ function VerdictCard({ verdict, report }: Pick<CellsProps, 'verdict' | 'report'>
 				<p>No new Attempts since this Pin.</p>
 			</Show>
 			<Show when={excluded.length > 0}>
-				<div class="flex flex-wrap gap-1.5">
+				<div>
 					<For each={excluded}>
 						{id => (
 							<Pill
@@ -371,8 +371,6 @@ function testText(test: ShownVerdict['test']) {
 			return `The current run holds when the whole interval lies above the floor. It improves on the pin when the whole interval lies above ${formatChange(0)}.`;
 	}
 }
-
-const HEAD = 'pr-3 pb-1 font-medium';
 
 interface CellsProps {
 	readonly showMean: boolean;

@@ -59,18 +59,18 @@ export { rowsOf, type CaseData } from './runs.ts';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 @case-table:me-6 @max-case-table:empty:hidden @max-xl:max-w-24 @xl:@max-case-table:max-w-none @max-case-table:[&_button]:min-h-8.5';
-const SCORE = '@case-table:col-span-5 @case-table:col-start-3';
-const COST = '@case-table:col-span-4 @case-table:col-start-8 @case-table:ms-6';
-const PASSED = 'col-span-3 col-start-13 row-start-1 @case-table:ms-6';
-const RUNS = '@case-table:col-start-12 @case-table:ms-6';
-const GRADERS = '@case-table:col-start-16 @case-table:ms-6';
-const TRIGGERS = '@case-table:col-start-17 @case-table:ms-6';
-const CACHE = '@case-table:col-start-18 @case-table:ms-6';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 @max-case-table:empty:hidden @max-xl:max-w-24 @xl:@max-case-table:max-w-none @max-case-table:[&_button]:min-h-8.5';
+const SCORE = 'case-score @case-table:col-span-5 @case-table:col-start-3';
+const COST = '@case-table:col-span-4 @case-table:col-start-8';
+const PASSED = 'col-span-3 col-start-13 row-start-1';
+const RUNS = '@case-table:col-start-12';
+const GRADERS = '@case-table:col-start-16';
+const TRIGGERS = '@case-table:col-start-17';
+const CACHE = '@case-table:col-start-18';
 const LABEL = 'text-muted-foreground @case-table:hidden';
 const CASE_ROW = cn(
 	'case-line col-span-full grid min-h-9 items-center border-b text-xs target:bg-muted/50',
-	'grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3.5 pt-2 pb-3.5',
+	'grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3.5 pt-2 pb-3.5 @max-case-table:[&>.case-facets]:mt-1',
 	'@xs:@max-xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]',
 	'@xl:px-4 @xl:py-2.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @2xl:gap-x-3',
 	'@case-table:grid-cols-subgrid @case-table:gap-0 @case-table:whitespace-nowrap',
@@ -80,7 +80,7 @@ const metric = tv({
 	variants: {
 		kind: {
 			score: cn(
-				'case-score justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:@max-case-table:gap-4 @case-table:gap-x-0',
+				'justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:@max-case-table:gap-4 @case-table:gap-x-0',
 				'@2xl:@max-case-table:[grid-area:1/3/2/6] @2xl:@max-case-table:justify-self-end @2xl:@max-case-table:mr-20',
 				SCORE,
 			),
@@ -98,7 +98,7 @@ const metric = tv({
 	},
 });
 const FACETS = cn(
-	'case-facets mt-1 flex flex-wrap gap-3.5 @max-xs:gap-2.5 @case-table:contents',
+	'case-facets flex flex-wrap gap-3.5 @max-xs:gap-2.5 @case-table:contents @case-table:[&>:not([popover])]:ms-6',
 	'@max-xs:[grid-area:5/1/6/-1] @xs:@max-xl:[grid-area:4/1/5/-1] @xl:@max-2xl:[grid-area:3/1/4/3] @2xl:@max-case-table:[grid-area:2/1/3/4]',
 );
 
@@ -180,7 +180,7 @@ export function CaseList({ report, rows }: { report: Report; rows: IteratorObjec
 							</Show>
 							<div
 								class={cn(
-									'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
+									'case-grid grid grid-cols-1 overflow-x-auto contain-[layout] @case-table:[&_:is(.case-diagnostics,.case-name)]:me-6 @case-table:[&_.case-name~:not(.case-score)]:ms-6',
 									columns.has('measured')
 										? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
 										: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
@@ -264,7 +264,7 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 			<Show when={columns.has('diagnostics')}>
 				<span class={DIAGNOSTICS}>Diagnostics</span>
 			</Show>
-			<span class="col-start-2 me-6">Case</span>
+			<span class="case-name col-start-2">Case</span>
 			<Show when={columns.has('measured')}>
 				<span class={SCORE}>{COMPARED}</span>
 			</Show>
@@ -345,7 +345,7 @@ function CaseLine({
 							/>
 						</Show>
 						<PopoverPanel id={target} class="@max-3xl/cases:w-[min(22rem,100cqw)]">
-							<div class="shrink-0 @3xl/cases:min-w-min">
+							<div class="-mt-3 flex shrink-0 flex-col gap-2 @3xl/cases:min-w-min [&>div]:-mx-3">
 								<RequirementTable
 									caseId={summary.id}
 									graders={graders}
@@ -359,7 +359,7 @@ function CaseLine({
 			</Show>
 			<span
 				class={cn(
-					'case-name row-start-1 flex items-center gap-x-2.5 @case-table:me-6 @max-case-table:flex-wrap @max-case-table:wrap-anywhere',
+					'case-name row-start-1 flex items-center gap-x-2.5 @max-case-table:flex-wrap @max-case-table:wrap-anywhere',
 					// An empty first column would still indent the name by its gap.
 					findings.length > 0 || requirements
 						? 'col-start-2'
@@ -521,17 +521,10 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 
 	let badge: JSX.Element;
 	if (from !== null && to !== null) {
-		badge = (
-			<Change
-				class="@max-case-table:ms-0.5"
-				delta={to - from}
-				format={formatDollarChange}
-				lowerIsBetter
-			/>
-		);
+		badge = <Change delta={to - from} format={formatDollarChange} lowerIsBetter />;
 	}
 	return (
-		<span class="flex flex-wrap items-center gap-1 @case-table:contents">
+		<span class="flex flex-wrap items-center gap-1.5 @case-table:contents">
 			<Metric from={costSample(from)} to={costSample(to)} />
 			{badge}
 		</span>
@@ -567,23 +560,23 @@ interface RolePanelProps {
 /** The score scale and the key to the symbols in the Case rows. */
 export function CaseLegend() {
 	return (
-		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5">
 			<For each={SCORE_SCALE}>
 				{({ label, fill }) => (
-					<span class="flex items-center gap-1.5">
+					<span>
 						<span class={cn('size-2.5 rounded-xs', fill)} />
 						{label}
 					</span>
 				)}
 			</For>
-			<span class="flex items-center gap-1.5">
+			<span>
 				<UnavailableMark />
 				Unavailable
 			</span>
 			<PopoverButton
 				id={LEGEND}
 				label="Open the legend of the cases."
-				class="flex h-6 items-center gap-1.5 rounded-md border px-2 text-foreground hover:bg-muted"
+				class="h-6 rounded-md border px-2 text-foreground hover:bg-muted"
 				trigger={
 					<>
 						<span class="icon-[lucide--info]" />
@@ -599,9 +592,9 @@ export function CaseLegend() {
 export function CaseLegendPanel() {
 	return (
 		<PopoverPanel id={LEGEND}>
-			<dl class="grid max-w-[min(24rem,calc(100vw-3rem))] grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
-				<dt class="font-medium">Runs</dt>
-				<dd class={KEY_LIST}>
+			<dl class="grid max-w-[min(24rem,calc(100vw-3rem))] grid-cols-[auto_auto_minmax(0,1fr)] gap-3 text-sm [&>dt]:font-medium [&>dd]:col-span-2 [&>dd]:grid [&>dd]:grid-cols-subgrid [&>dd]:items-center [&>dd]:gap-y-1.5 [&>dd]:text-muted-foreground">
+				<dt>Runs</dt>
+				<dd>
 					<KeyMark mark={<span class={DOT_REFERENCE} />}>Baseline on Top</KeyMark>
 					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin Below</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_BLOCKED} />}>Blocked</KeyMark>
@@ -609,8 +602,8 @@ export function CaseLegendPanel() {
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
 					<KeyMark mark={<UnavailableMark />}>Grader Evidence Unavailable</KeyMark>
 				</dd>
-				<dt class="font-medium">Earlier Messages</dt>
-				<dd class={KEY_LIST}>
+				<dt>Earlier Messages</dt>
+				<dd>
 					<For each={TIMELINE_MARKS}>
 						{mark => {
 							const { icon, color, label } = appearanceOf(mark);
@@ -620,8 +613,8 @@ export function CaseLegendPanel() {
 						}}
 					</For>
 				</dd>
-				<dt class="font-medium">Diagnostics</dt>
-				<dd class={KEY_LIST}>
+				<dt>Diagnostics</dt>
+				<dd>
 					<KeyMark mark={<span class="icon-[lucide--list-checks]" />}>
 						Grader Requirements
 					</KeyMark>
@@ -631,8 +624,8 @@ export function CaseLegendPanel() {
 						)}
 					</For>
 				</dd>
-				<dt class="font-medium">Cache</dt>
-				<dd class={KEY_LIST}>
+				<dt>Cache</dt>
+				<dd>
 					<KeyMark mark={<ReuseBadge reused label="Reused" />}>Reused</KeyMark>
 					<KeyMark mark={<ReuseBadge reused={false} label="Rerun" />}>Rerun</KeyMark>
 				</dd>
@@ -640,8 +633,6 @@ export function CaseLegendPanel() {
 		</PopoverPanel>
 	);
 }
-
-const KEY_LIST = 'col-span-2 grid grid-cols-subgrid items-center gap-y-1.5 text-muted-foreground';
 
 function KeyMark({ mark, children }: { mark: JSX.Element; children: string }) {
 	return (

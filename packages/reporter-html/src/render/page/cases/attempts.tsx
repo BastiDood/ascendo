@@ -80,33 +80,31 @@ export function Attempts({ id, row }: AttemptsProps) {
 	// The same labels head the desktop table and each narrow Condition grid.
 	const headings = (
 		<>
-			<th class="pr-4 font-semibold">Attempt</th>
-			<th class="pr-4 text-right font-semibold">Score</th>
+			<th class="text-left">Attempt</th>
+			<th>Score</th>
 			<Show when={columns.has('triggers')}>
-				<th data-label="Triggers" class="pr-4 pl-3 font-semibold">
-					Triggers
-				</th>
+				<th data-label="Triggers">Triggers</th>
 			</Show>
 			<Show when={columns.has('files')}>
-				<th class="pr-4 text-right font-semibold">Files</th>
+				<th>Files</th>
 			</Show>
 			<Show when={columns.has('turns')}>
-				<th class="pr-4 text-right font-semibold">Turns</th>
+				<th>Turns</th>
 			</Show>
 			<Show when={columns.has('time')}>
-				<th class="pr-4 text-right font-semibold">Time</th>
+				<th>Time</th>
 			</Show>
 			<Show when={columns.has('cost')}>
-				<th class="text-right font-semibold">Cost</th>
+				<th>Cost</th>
 			</Show>
 		</>
 	);
 	return (
-		<div class="text-xs">
-			<table class="attempt-summary w-full whitespace-nowrap @2xl/cases:[&_tr>:last-child]:pr-0 text-[0.8125rem] @max-2xl/cases:block @max-2xl/cases:text-xs @2xl/cases:[&_tr]:h-9.5">
-				<thead class="text-left text-xs @max-2xl/cases:sr-only">
+		<div class="flex flex-col gap-3 text-xs *:w-full [&_thead_th]:font-semibold @2xl/cases:[&_tr]:h-9.5">
+			<table class="attempt-summary text-right whitespace-nowrap @max-2xl/cases:flex @max-2xl/cases:flex-col @max-2xl/cases:gap-3.5 @2xl/cases:text-[0.8125rem] @2xl/cases:[&_tr>:not(:last-child)]:pr-4 [&_[data-label=Triggers]]:text-left @2xl/cases:[&_[data-label=Triggers]]:pl-3">
+				<thead class="text-xs @max-2xl/cases:sr-only">
 					<tr class="h-7 border-b">
-						<th class="w-full pr-4 font-semibold">Condition</th>
+						<th class="w-full text-left">Condition</th>
 						{headings}
 					</tr>
 				</thead>
@@ -116,7 +114,7 @@ export function Attempts({ id, row }: AttemptsProps) {
 							class={cn(
 								'empty:hidden',
 								'@max-2xl/cases:relative @max-2xl/cases:grid @max-2xl/cases:grid-flow-col @max-2xl/cases:grid-cols-[minmax(max-content,1fr)] @max-2xl/cases:auto-cols-max',
-								'@max-2xl/cases:grid-rows-[repeat(7,auto)] @max-2xl/cases:pt-8 @max-2xl/cases:mb-3.5 @max-2xl/cases:overflow-x-auto',
+								'@max-2xl/cases:grid-rows-[repeat(7,auto)] @max-2xl/cases:pt-8 @max-2xl/cases:overflow-x-auto',
 								'@max-2xl/cases:[&_th[scope=rowgroup]]:absolute @max-2xl/cases:[&_th[scope=rowgroup]]:top-0 @max-2xl/cases:[&_th[scope=rowgroup]]:left-0',
 								'@max-2xl/cases:[&:not(:has(td[data-label=Triggers]:not(:empty)))_[data-label=Triggers]]:hidden!',
 							)}
@@ -196,10 +194,10 @@ function Grades({
 
 	return (
 		<Show when={grades.size > 0}>
-			<table class="attempt-grades mt-3 w-full text-xs tabular-nums @max-2xl/cases:block @2xl/cases:[&_tr]:h-9.5">
+			<table class="attempt-grades tabular-nums @max-2xl/cases:block @2xl/cases:[&_th:first-child]:pr-4">
 				<thead class="border-b text-left @max-2xl/cases:static @max-2xl/cases:block">
-					<tr class="h-7 *:font-semibold @max-2xl/cases:flex @max-2xl/cases:justify-between">
-						<th scope="col" class="pr-4 @2xl/cases:w-full">
+					<tr class="h-7 @max-2xl/cases:flex @max-2xl/cases:justify-between">
+						<th scope="col" class="@2xl/cases:w-full">
 							{conditionLabel(condition)} Graders
 						</th>
 						<th scope="colgroup" colspan={attempts.length} class="text-center">
@@ -207,7 +205,7 @@ function Grades({
 						</th>
 					</tr>
 				</thead>
-				<tbody class="@max-2xl/cases:block">
+				<tbody class="@max-2xl/cases:block [&_td]:whitespace-nowrap @2xl/cases:[&_td:not(:last-child)]:border-r @2xl/cases:[&_td:not(:last-child)]:border-border/60 @2xl/cases:[&_td:not(:last-child)]:pr-2 @2xl/cases:[&_td+td]:pl-2">
 					<For each={grades.entries().toArray()}>
 						{([grader, { samples, settings }]) => (
 							<tr
@@ -218,13 +216,13 @@ function Grades({
 							>
 								<th
 									scope="row"
-									class="pr-4 text-left font-normal whitespace-nowrap @max-2xl/cases:whitespace-normal @max-2xl/cases:wrap-anywhere @max-2xl/cases:basis-full @max-2xl/cases:p-0 @max-2xl/cases:text-center"
+									class="text-left font-normal whitespace-nowrap @max-2xl/cases:whitespace-normal @max-2xl/cases:wrap-anywhere @max-2xl/cases:basis-full @max-2xl/cases:text-center"
 								>
 									<code title={settings}>{grader}</code>
 								</th>
 								<For each={attempts}>
 									{run => (
-										<td class="whitespace-nowrap @max-2xl/cases:border-0! @max-2xl/cases:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+										<td>
 											<Show when={samples.get(run.attempt)} keyed>
 												{outcome => (
 													<span
@@ -287,18 +285,18 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 		>
 			{lead}
 			<td
-				class="pr-4"
+				class="text-left"
 				aria-label={`${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 				title={finished?.messages.map(({ directory }) => directory).join('\n')}
 			>
-				<span class="attempt-number flex items-center gap-2 @max-2xl/cases:flex-col @max-2xl/cases:gap-1">
-					<span class="contents @max-2xl/cases:flex @max-2xl/cases:items-center @max-2xl/cases:gap-1.5">
+				<span class="attempt-number flex items-center gap-2 *:contents *:empty:hidden @max-2xl/cases:flex-col @max-2xl/cases:gap-1 @max-2xl/cases:*:flex @max-2xl/cases:*:items-center">
+					<span class="@max-2xl/cases:gap-1.5">
 						<RunCell run={run} />
 						{run.attempt}
 					</span>
 					<Show when={finished} keyed>
 						{run => (
-							<span class="contents @max-2xl/cases:flex @max-2xl/cases:items-center @max-2xl/cases:gap-0.5 @max-xs/cases:text-[11px] @max-xs/cases:gap-px empty:hidden">
+							<span class="@max-2xl/cases:gap-0.5 @max-xs/cases:text-[11px] @max-xs/cases:gap-px">
 								<CachedIcon kind="session" reused={isReused(run)} />
 								<StaleIcon run={run} />
 								<PessimizedIcon sessions={run.messages} />
@@ -308,7 +306,7 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 					</Show>
 				</span>
 			</td>
-			<td data-label="Score" class="pr-4 text-right">
+			<td data-label="Score">
 				<Show when={prerequisite} keyed fallback={<Outcome run={run} />}>
 					{({ id }) => (
 						<PopoverButton
@@ -345,7 +343,7 @@ export function PrerequisitePanels({ runs }: { runs: readonly RunRecord[] }) {
 	return (
 		<For each={origins.values().toArray()}>
 			{cause => (
-				<PopoverPanel id={`prerequisite-${cause.id}`}>
+				<PopoverPanel id={`prerequisite-${cause.id}`} class="text-xs [&>p]:mb-2">
 					<PrerequisiteDetails cause={cause} />
 				</PopoverPanel>
 			)}
@@ -360,13 +358,13 @@ function PrerequisiteDetails({
 	return (
 		<>
 			<div class={POPOVER_TITLE}>Unavailable Blocking Grader Evidence</div>
-			<p class="mb-2 text-xs">
+			<p>
 				The Run ended without a score after <code class="wrap-anywhere">{owner}</code>.
 			</p>
-			<ul class="max-w-lg divide-y text-xs">
+			<ul class="max-w-lg divide-y *:py-2">
 				<For each={checks.filter(grade => creditOf(grade) === null)}>
 					{check => (
-						<li class="py-2">
+						<li>
 							<code class="font-semibold wrap-anywhere">{check.id}</code>
 							{check.kind === 'judge' ? (
 								<Votes votes={check.votes} />
@@ -411,27 +409,25 @@ function FinishedCells({ columns, attempt, run, declared }: FinishedCellsProps) 
 	return (
 		<>
 			<Show when={columns.has('triggers')}>
-				<td class="pr-4 pl-3" data-label="Triggers">
+				<td data-label="Triggers">
 					<AttemptTriggers id={attempt} run={run} declared={declared} />
 				</td>
 			</Show>
 			<Show when={columns.has('files')}>
-				<td data-label="Files" class="pr-4 text-right" title={filesTitle}>
+				<td data-label="Files" title={filesTitle}>
 					{changes?.length}
 				</td>
 			</Show>
 			<Show when={columns.has('turns')}>
-				<td data-label="Turns" class="pr-4 text-right">
-					{sessionTotal(run, 'turns')}
-				</td>
+				<td data-label="Turns">{sessionTotal(run, 'turns')}</td>
 			</Show>
 			<Show when={columns.has('time')}>
-				<td data-label="Time" class="pr-4 text-right" title={timeTitle}>
+				<td data-label="Time" title={timeTitle}>
 					{duration}
 				</td>
 			</Show>
 			<Show when={columns.has('cost')}>
-				<td data-label="Cost" class="text-right" title={costTitle}>
+				<td data-label="Cost" title={costTitle}>
 					{cost}
 				</td>
 			</Show>

@@ -22,19 +22,17 @@ export function Usage({ report }: { report: Report }) {
 	const faceted = harnesses.size > 1;
 	return (
 		<div class="overflow-x-auto">
-			<table class="w-full text-xs whitespace-nowrap">
+			<table class="w-full text-xs whitespace-nowrap [&_tr>:not(:last-child)]:pr-3">
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="h-6 border-b">
+					<tr class="h-6 border-b *:font-medium">
 						<Show when={faceted}>
-							<th class="pr-3 font-medium">Harness</th>
+							<th>Harness</th>
 						</Show>
-						<th class="pr-3 font-medium">Session</th>
-						<th colspan={2} class="pr-3 font-medium">
-							Tokens
-						</th>
+						<th>Session</th>
+						<th colspan={2}>Tokens</th>
 						<For each={TOKENS}>
 							{({ label, fill }) => (
-								<th class="pr-3 text-right font-medium">
+								<th class="text-right">
 									<span class="inline-flex items-center gap-1.5">
 										<span class={cn('size-2 rounded-sm', fill)} />
 										{label}
@@ -43,13 +41,13 @@ export function Usage({ report }: { report: Report }) {
 							)}
 						</For>
 						<Show when={showCost}>
-							<th class="text-right font-medium">Cost</th>
+							<th class="text-right">Cost</th>
 						</Show>
 					</tr>
 				</thead>
 				<For each={harnesses.entries().toArray()}>
 					{([harness, members]) => (
-						<tbody>
+						<tbody class="text-right">
 							<For each={members}>
 								{({ label, totals }, index) => {
 									let cost: string | undefined;
@@ -66,11 +64,8 @@ export function Usage({ report }: { report: Report }) {
 													</Badge>
 												</FacetCell>
 											</Show>
-											<td class="pr-3">{label}</td>
-											<td
-												class="relative w-full min-w-40 pr-3"
-												aria-hidden="true"
-											>
+											<td class="text-left">{label}</td>
+											<td class="relative w-full min-w-40" aria-hidden="true">
 												{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
 												<span
 													class={cn(
@@ -102,18 +97,12 @@ export function Usage({ report }: { report: Report }) {
 													</For>
 												</span>
 											</td>
-											<td class="pr-3 text-right">
-												{formatCompact(tokenCount(totals))}
-											</td>
+											<td>{formatCompact(tokenCount(totals))}</td>
 											<For each={TOKENS}>
-												{({ key }) => (
-													<td class="pr-3 text-right">
-														{formatCompact(totals[key])}
-													</td>
-												)}
+												{({ key }) => <td>{formatCompact(totals[key])}</td>}
 											</For>
 											<Show when={showCost}>
-												<td class="text-right font-medium">{cost}</td>
+												<td class="font-medium">{cost}</td>
 											</Show>
 										</tr>
 									);

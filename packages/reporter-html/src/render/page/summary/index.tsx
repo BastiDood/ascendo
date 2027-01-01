@@ -178,10 +178,8 @@ export function SummaryStrip({ report, issues }: { report: Report; issues: Summa
 				</For>
 				<Show when={baselinePrerequisites} keyed>
 					{groups => (
-						<div class="mt-4">
-							<h2 class="mb-2 border-b pb-1.5 font-semibold">
-								Baseline Blocking Graders
-							</h2>
+						<div class="grid gap-2">
+							<h2 class="border-b pb-1.5 font-semibold">Baseline Blocking Graders</h2>
 							<PrerequisiteBreakdown groups={groups} />
 						</div>
 					)}
@@ -305,8 +303,8 @@ function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[
 					const blocked = status === 'blocked';
 					return (
 						<details class="group/cause rounded-md border">
-							<summary class="cursor-pointer list-none rounded-md px-3 py-2 select-none hover:bg-muted/40">
-								<span class="flex items-center gap-2">
+							<summary class="cursor-pointer list-none grid gap-2 rounded-md px-3 py-2 select-none hover:bg-muted/40 *:flex *:not-first:pl-5">
+								<span class="items-center gap-2">
 									<span
 										aria-hidden="true"
 										class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/cause:rotate-90"
@@ -322,7 +320,7 @@ function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[
 									)}
 									<code class="min-w-0 font-semibold">{owner}</code>
 								</span>
-								<span class="mt-1.5 flex flex-col gap-1 pl-5">
+								<span class="flex-col gap-1">
 									<For each={graders}>
 										{id => (
 											<span class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
@@ -334,7 +332,7 @@ function PrerequisiteBreakdown({ groups }: { groups: readonly PrerequisiteGroup[
 										)}
 									</For>
 								</span>
-								<span class="mt-2 flex flex-wrap gap-1.5 pl-5 tabular-nums">
+								<span class="flex-wrap gap-1.5 tabular-nums">
 									<Pill
 										compact
 										kind={cases.size === 1 ? 'Case' : 'Cases'}
@@ -494,6 +492,7 @@ function Figure({
 			id={id}
 			label={count > 0 ? `${label}: ${value}, ${detail}` : `${label}: ${value}`}
 			class="flex hover:bg-muted"
+			panelClass="[&>table+table]:mt-5 [&>table+div]:mt-4"
 			trigger={
 				<Pill kind={label} tone="neutral">
 					<span class="font-semibold">{value}</span>
@@ -519,20 +518,11 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+		<table class="w-full text-right text-xs [&_code]:whitespace-nowrap [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
 			<caption class={POPOVER_TITLE}>{title}</caption>
-			<thead>
-				<tr>
-					<For each={headings}>
-						{heading => (
-							<th
-								scope="col"
-								class="pb-1.5 font-medium text-muted-foreground capitalize first:w-full"
-							>
-								{heading}
-							</th>
-						)}
-					</For>
+			<thead class="text-muted-foreground capitalize">
+				<tr class="*:pb-1.5 *:font-medium *:first:w-full">
+					<For each={headings}>{heading => <th scope="col">{heading}</th>}</For>
 				</tr>
 			</thead>
 			<tbody class="[&_td]:border-t [&_td]:py-1.5">{children}</tbody>

@@ -74,30 +74,24 @@ function TriggerDetails({
 		<table
 			class={cn(
 				DETAIL_TABLE,
-				'trigger-details w-full text-right text-xs @max-3xl/cases:[&_th]:order-first',
+				'trigger-details @3xl/cases:[&_tr>:not(:last-child)]:pr-4 @max-3xl/cases:[&_th]:order-first',
 			)}
 		>
 			<caption class="sr-only">Trigger Details for {id}</caption>
 			<thead class="border-b">
 				<tr class="h-7 *:font-semibold">
-					<th scope="col" class="pr-4 text-left">
+					<th scope="col" class="text-left">
 						Source
 					</th>
-					<th scope="col" class="pr-4">
-						Fired
-					</th>
+					<th scope="col">Fired</th>
 					<th scope="col" class="w-full text-left">
 						Trigger
 					</th>
 					<Show when={means.fired}>
-						<th scope="col" class="pl-4">
-							Mean When Fired
-						</th>
+						<th scope="col">Mean When Fired</th>
 					</Show>
 					<Show when={means.skipped}>
-						<th scope="col" class="pl-4">
-							Mean When Skipped
-						</th>
+						<th scope="col">Mean When Skipped</th>
 					</Show>
 				</tr>
 			</thead>
@@ -163,21 +157,15 @@ function TriggerCells({
 
 	return (
 		<>
-			<td class="pr-4" data-label="Fired">
-				{count}
-			</td>
+			<td data-label="Fired">{count}</td>
 			<th scope="row" class="text-left font-normal">
 				<code class="wrap-anywhere">{label}</code>
 			</th>
 			<Show when={means.fired}>
-				<td class="pl-4" data-label="Mean When Fired">
-					{firedRate}
-				</td>
+				<td data-label="Mean When Fired">{firedRate}</td>
 			</Show>
 			<Show when={means.skipped}>
-				<td class="pl-4" data-label="Mean When Skipped">
-					{skippedRate}
-				</td>
+				<td data-label="Mean When Skipped">{skippedRate}</td>
 			</Show>
 		</>
 	);

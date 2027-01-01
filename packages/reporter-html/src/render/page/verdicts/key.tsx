@@ -6,23 +6,23 @@ import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 /** What each mark of the interval plots means. It sits under their table. */
 export function IntervalKey({ confidence }: { confidence: number }) {
 	return (
-		<span class="flex items-center gap-4 text-xs text-muted-foreground">
-			<span class="flex items-center gap-1.5">
+		<span class="flex items-center gap-4 text-xs text-muted-foreground [&>:not([popover])]:flex [&>:not([popover])]:items-center [&>:not([popover])]:gap-1.5">
+			<span>
 				<span class={DOT_REFERENCE} />
 				From
 			</span>
-			<span class="flex items-center gap-1.5">
+			<span>
 				<span class={DOT_SUBJECT} />
 				To
 			</span>
-			<span class="flex items-center gap-1.5">
+			<span>
 				<span class="size-2.5 rounded-full bg-muted-foreground" />
 				Estimate
 			</span>
 			<Popover
 				id="interval-method"
 				label={`Explain how the report builds the ${formatRate(confidence)} confidence interval.`}
-				class="flex items-center gap-1.5 underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground"
+				class="underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground"
 				trigger={
 					<>
 						<svg aria-hidden="true" class="h-3 w-6 overflow-visible">
@@ -34,11 +34,11 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 			>
 				<IntervalMethod confidence={confidence} />
 			</Popover>
-			<span class="flex items-center gap-1.5">
+			<span>
 				<span class="h-3 border-l-2 border-dashed border-loss" />
 				Floor
 			</span>
-			<span class="flex items-center gap-1.5">
+			<span>
 				<span class="h-3 w-px bg-foreground/50" />
 				No Change
 			</span>

@@ -20,7 +20,7 @@ import { Change, changeText, MetricValues, RATE_GRID } from '@ascendo/ui/charts.
 import { FACET_ROW } from '@ascendo/ui/facet.tsx';
 import { DecisionBadge } from '@ascendo/ui/grader.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
+import { Popover, PopoverButton, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import {
 	ELEVATED_CAUTION,
 	ELEVATED_BADGE,
@@ -114,6 +114,7 @@ export const DIAGNOSTIC = tv({
 
 const GRADER_TABLE = cn(
 	DETAIL_TABLE,
+	'tabular-nums @3xl/cases:[&_th+th]:pl-4 @3xl/cases:[&_td]:pl-4 @3xl/cases:[&_thead_tr]:h-7 [&_thead_tr]:text-muted-foreground [&_thead_th]:font-medium [&_thead_th:nth-child(-n+3)]:text-left',
 	'@max-3xl/cases:[&_tr]:gap-y-0 @max-3xl/cases:[&_td[data-label]]:border-t @max-3xl/cases:[&_td[data-label]]:py-2 @max-3xl/cases:[&_tbody_th]:pb-2 @max-3xl/cases:[&_tbody_th]:font-semibold',
 );
 
@@ -240,7 +241,7 @@ function DropRows({ drop: { to, baseline, pin, reached, bounded } }: { drop: Sco
 		<>
 			<Show when={bounded}>
 				<tr>
-					<td colspan={2} class="text-muted-foreground">
+					<td colspan={2}>
 						<p class="max-w-78">
 							The minimum drop compares the lowest possible reference score with the
 							highest possible Plugin score.
@@ -278,7 +279,7 @@ function DropRows({ drop: { to, baseline, pin, reached, bounded } }: { drop: Sco
 						{({ attempt, baseline, plugin }) => (
 							<tr class="text-muted-foreground">
 								<td>Attempt #{attempt}</td>
-								<td class="text-right whitespace-nowrap">
+								<td class="whitespace-nowrap">
 									<span class={RATE_GRID}>
 										<MetricValues
 											from={scoreText(baseline)}
@@ -378,36 +379,21 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 	const rows = graders.filter(({ allowances }) => allowances.length > 0);
 	return (
 		<Show when={rows.length > 0}>
-			<div class={POPOVER_TITLE} aria-hidden="true">
+			<div class={POPOVER_HEADING} aria-hidden="true">
 				<span class="sticky left-0">Grader Requirements</span>
 			</div>
-			<table
-				class={cn(
-					GRADER_TABLE,
-					'w-full text-right text-xs tabular-nums @max-3xl/cases:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
-				)}
-			>
+			<table class={cn(GRADER_TABLE, '@max-3xl/cases:[&_td]:gap-3 [&_tr>*]:align-middle')}>
 				<caption class="sr-only">Grader Requirements</caption>
 				<thead class="border-b">
-					<tr class="h-7 text-muted-foreground *:font-medium">
-						<th scope="col" class="w-full text-left">
+					<tr>
+						<th scope="col" class="w-full">
 							Grader
 						</th>
-						<th scope="col" class="pl-4 text-left">
-							Evidence
-						</th>
-						<th scope="col" class="pl-4 text-left">
-							Plugin Requirement
-						</th>
-						<th scope="col" class="pl-4">
-							Limit
-						</th>
-						<th scope="col" class="pl-4">
-							Possible Rate
-						</th>
-						<th scope="col" class="pl-4">
-							Result
-						</th>
+						<th scope="col">Evidence</th>
+						<th scope="col">Plugin Requirement</th>
+						<th scope="col">Limit</th>
+						<th scope="col">Possible Rate</th>
+						<th scope="col">Result</th>
 					</tr>
 				</thead>
 				<For each={rows}>
@@ -442,7 +428,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 								>
 									<code class="wrap-anywhere">{id}</code>
 								</th>
-								<td rowspan={allowances.length} class="pl-4" data-label="Evidence">
+								<td rowspan={allowances.length} data-label="Evidence">
 									<Show when={runs.length > 0 && active} keyed>
 										{finding => (
 											<div class="flex items-center gap-1">
@@ -457,7 +443,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 								</td>
 							</Show>
 							<td
-								class="pl-4 text-left text-muted-foreground"
+								class="text-left text-muted-foreground"
 								data-label="Plugin Requirement"
 								title={`${absoluteLabel(policy)} (${source})`}
 							>
@@ -470,7 +456,7 @@ function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProp
 							>
 								{finding => <RequirementRate finding={finding} />}
 							</Show>
-							<td class="pl-4" data-label="Result">
+							<td data-label="Result">
 								<DecisionBadge class="ml-auto flex w-fit" decision={decision} />
 							</td>
 						</tr>
@@ -502,11 +488,7 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 	const possible = lower === upper ? String(lower) : `${lower} to ${upper}`;
 	return (
 		<>
-			<td
-				class="pl-4"
-				data-label="Limit"
-				aria-label={`${direction} ${threshold} of ${limit.per}`}
-			>
+			<td data-label="Limit" aria-label={`${direction} ${threshold} of ${limit.per}`}>
 				<Badge class={cn(TONE_NEUTRAL, 'ml-auto flex w-fit')}>
 					<span class="text-muted-foreground">{sign}</span>
 					<span>
@@ -516,7 +498,6 @@ function RequirementRate({ finding }: { finding: Requirement }) {
 				</Badge>
 			</td>
 			<td
-				class="pl-4"
 				data-label="Possible Rate"
 				aria-label={`${possible} of ${attempts}`}
 				title={interrupted > 0 ? `${interrupted} of these Attempts were interrupted.` : ''}
@@ -551,28 +532,24 @@ export function ComparisonTable({
 	const hasRecommendations = rows.some(row => hasRecommendation(row));
 	const samples = new Map(graders.values().map(grader => [grader.id, grader]));
 	return (
-		<div class="first:-mt-3 not-first:mt-2">
-			<div class={cn(POPOVER_HEADING, '-mx-3 mb-2')} aria-hidden="true">
+		<>
+			<div class={POPOVER_HEADING} aria-hidden="true">
 				<span class="sticky left-0">Grader Comparisons</span>
 			</div>
 			<table
 				class={cn(
 					GRADER_TABLE,
-					'w-full text-right text-xs tabular-nums @3xl/cases:[&_td]:py-2 @3xl/cases:[&_tr>:not(:first-child)]:pl-4',
+					'@3xl/cases:[&_td]:py-2 [&_tbody_tr>:nth-child(-n+3)]:text-left',
 				)}
 			>
 				<caption class="sr-only">Grader Comparisons</caption>
 				<thead class="border-b">
-					<tr class="h-7 text-muted-foreground *:font-medium">
-						<th scope="col" class={cn('text-left', { 'w-full': !hasRecommendations })}>
+					<tr>
+						<th scope="col" class={cn({ 'w-full': !hasRecommendations })}>
 							Grader
 						</th>
-						<th scope="col" class="text-left">
-							Metric
-						</th>
-						<th scope="col" class="text-left">
-							Comparison
-						</th>
+						<th scope="col">Metric</th>
+						<th scope="col">Comparison</th>
 						<th scope="col">Observed Change</th>
 						<th scope="col">Required Change</th>
 						<th scope="col">Result</th>
@@ -610,19 +587,15 @@ export function ComparisonTable({
 							const compared = historical ? PINNED_TO_CURRENT : COMPARED;
 							return (
 								<tr class={cn(FACET_ROW, 'h-9')}>
-									<th scope="row" class="text-left font-normal">
+									<th scope="row" class="font-normal">
 										<code class="wrap-anywhere" title={source}>
 											{grader}
 										</code>
 									</th>
-									<td class="text-left text-muted-foreground" data-label="Metric">
+									<td class="text-muted-foreground" data-label="Metric">
 										{metricLabel(policy)}
 									</td>
-									<td
-										class="text-left"
-										data-label="Comparison"
-										aria-label={compared}
-									>
+									<td data-label="Comparison" aria-label={compared}>
 										<Badge class={cn(TONE_NEUTRAL, 'bg-muted')}>
 											{compared}
 										</Badge>
@@ -674,7 +647,7 @@ export function ComparisonTable({
 					</For>
 				</tbody>
 			</table>
-		</div>
+		</>
 	);
 }
 
@@ -750,7 +723,7 @@ function Observed({
 		);
 	}
 
-	const delta = <Change class="ms-0 min-w-[9ch]" delta={lower} format={formatPassRateChange} />;
+	const delta = <Change class="min-w-[9ch]" delta={lower} format={formatPassRateChange} />;
 
 	if (typeof sample === 'undefined') return delta;
 

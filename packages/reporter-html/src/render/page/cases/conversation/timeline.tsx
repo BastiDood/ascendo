@@ -36,11 +36,11 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 	// The Plugin is the subject of the report.
 	const initial = lanes.at(-1);
 	return (
-		<div class="group/lanes text-xs">
+		<div class="group/lanes flex flex-col gap-3 text-xs">
 			<Show when={lanes.length > 1}>
 				<fieldset
 					aria-label="Condition"
-					class="sticky top-0 z-2 mb-3 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 @4xl/cases:hidden"
+					class="sticky top-0 z-2 flex min-w-0 gap-0.5 rounded-md bg-muted p-0.5 @4xl/cases:hidden"
 				>
 					<For each={lanes}>
 						{({ condition, steps, preview }) => (
@@ -69,10 +69,10 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 			>
 				<caption class="sr-only">Conversation of {id}</caption>
 				<thead class={cn(GROUP, '@max-4xl/cases:static!')}>
-					<tr class={GROUP}>
+					<tr class={cn(GROUP, '*:pb-1.5')}>
 						<th
 							scope="col"
-							class="pb-1.5 text-left align-bottom font-medium text-muted-foreground @max-4xl/cases:hidden"
+							class="text-left align-bottom font-medium text-muted-foreground @max-4xl/cases:hidden"
 						>
 							Message
 						</th>
@@ -80,10 +80,7 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 							{({ condition, runs }) => (
 								<th
 									scope="col"
-									class={cn(
-										selectedClass(condition),
-										'pb-1.5 text-center font-normal',
-									)}
+									class={cn(selectedClass(condition), 'text-center font-normal')}
 								>
 									<span class="mb-2 block font-semibold @max-4xl/cases:sr-only">
 										{conditionLabel(condition)}
@@ -103,10 +100,10 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 						</For>
 					</tr>
 				</thead>
-				<tbody class={GROUP}>
+				<tbody class={cn(GROUP, '*:border-t *:border-border/60')}>
 					<For each={rows}>
 						{({ owner, index }) => (
-							<tr class={cn(GROUP, ROW)}>
+							<tr class={GROUP}>
 								<th
 									scope="row"
 									class={cn(NAME, 'font-normal text-muted-foreground')}
@@ -128,7 +125,7 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 							</tr>
 						)}
 					</For>
-					<tr class={cn(GROUP, ROW)}>
+					<tr class={GROUP}>
 						<th scope="row" class={cn(NAME, 'font-semibold')}>
 							<code>{id}</code>
 						</th>
@@ -182,7 +179,7 @@ function Stops({ step: { stops }, isFirst }: StopsProps) {
 		<span class="flex shrink-0 self-stretch">
 			<For each={stops}>
 				{stop => (
-					<span class={TRACK}>
+					<span class={cn(TRACK, '*:shrink-0')}>
 						<Show when={stop.mark} keyed>
 							{mark => {
 								const { icon, color, label } = appearanceOf(mark);
@@ -190,10 +187,10 @@ function Stops({ step: { stops }, isFirst }: StopsProps) {
 									<>
 										<span
 											aria-hidden="true"
-											class={cn('h-1.75 shrink-0', { [LINE]: !isFirst })}
+											class={cn('h-1.75', { [LINE]: !isFirst })}
 										/>
 										<span
-											class={cn('flex shrink-0', color)}
+											class={cn('flex', color)}
 											title={`Attempt ${stop.attempt}: ${label}`}
 										>
 											<span
@@ -280,11 +277,11 @@ function Reasons({
 
 	const common = reasons.length === 1 ? reasons[0] : null;
 	return (
-		<section class="w-full rounded-md border">
+		<section class="w-full rounded-md border *:px-2.5">
 			<h4
 				class={cn(
 					POPOVER_HEADING,
-					'flex flex-wrap items-center gap-2 rounded-t-md border-none px-2.5 py-2 text-xs',
+					'flex flex-wrap items-center gap-2 rounded-t-md border-none text-xs',
 				)}
 			>
 				{status === 'errored' ? (
@@ -299,7 +296,7 @@ function Reasons({
 					{({ attempts }) => <AttemptBadges attempts={attempts} tone={TONE_NEUTRAL} />}
 				</Show>
 			</h4>
-			<ul class="divide-y px-2.5">
+			<ul class="divide-y *:flex *:flex-wrap *:items-baseline *:gap-x-3 *:gap-y-1 *:py-2">
 				<For each={reasons}>
 					{({ attempts, text }) => {
 						if (common !== null && text === '') return null;
@@ -324,7 +321,7 @@ function Reasons({
 							);
 						}
 						return (
-							<li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+							<li>
 								<Show when={common === null}>
 									<AttemptBadges attempts={attempts} tone={TONE_NEUTRAL} />
 								</Show>
@@ -358,8 +355,6 @@ interface StopsProps {
 const TABLE = 'block w-full @4xl/cases:grid @4xl/cases:gap-x-3';
 const GROUP = 'block @4xl/cases:col-span-full @4xl/cases:grid @4xl/cases:grid-cols-subgrid';
 const LANE = 'flex min-w-0 items-start text-left';
-/** Separates the messages, so that a name stays with its marks across both Conditions. */
-const ROW = 'border-t border-border/60';
 const NAME = 'min-w-0 pt-1.5 text-left leading-4 wrap-anywhere @max-4xl/cases:sr-only';
 /** The column of one Attempt. */
 const TRACK =
