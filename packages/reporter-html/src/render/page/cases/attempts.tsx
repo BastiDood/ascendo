@@ -8,19 +8,21 @@ import {
 	knownTotal,
 	sessionTotal,
 	type FinishedRun,
+	type InterruptedRun,
 	type RunRecord,
 	type TriggerReading,
 } from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { GraderScore } from '@ascendo/ui/grader.tsx';
+import { GraderScore, Votes } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { PopoverButton } from '@ascendo/ui/popover.tsx';
+import { PopoverPanel, PopoverButton, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TriggerPanel, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
+import { Prose } from '#render/page/ui/prose.tsx';
 
 import { CachedIcon, ReuseIcon, Outcome, RunCell, StaleIcon } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
@@ -266,7 +268,14 @@ const ATTEMPT_COLUMN = cn(
 	'@max-2xl/cases:*:flex @max-2xl/cases:*:items-center @max-2xl/cases:*:min-h-8 @max-2xl/cases:*:border-b @max-2xl/cases:*:py-1 @max-2xl/cases:*:px-1.5 @max-md/cases:*:px-0.5',
 );
 function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
-	const finished = run.status === 'interrupted' ? null : run;
+	let finished: FinishedRun | undefined;
+	let prerequisite: InterruptedRun['prerequisite'];
+	if (run.status === 'interrupted') {
+		({ prerequisite } = run);
+	} else {
+		finished = run;
+	}
+
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
 		<tr
@@ -300,7 +309,16 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 				</span>
 			</td>
 			<td data-label="Score" class="pr-4 text-right">
-				<Outcome run={run} />
+				<Show when={prerequisite} keyed fallback={<Outcome run={run} />}>
+					{({ id }) => (
+						<PopoverButton
+							id={`prerequisite-${id}`}
+							label={`Why ${conditionLabel(run.condition)} Attempt ${run.attempt} has no score`}
+							class={cn(PILL_BUTTON, 'ml-auto')}
+							trigger={<Outcome run={run} />}
+						/>
+					)}
+				</Show>
 			</td>
 			<Show when={finished} keyed>
 				{run => (
@@ -313,6 +331,59 @@ function AttemptRow({ columns, id, run, declared, lead }: AttemptRowProps) {
 				)}
 			</Show>
 		</tr>
+	);
+}
+
+/** Siblings stopped by the same Session share one panel. */
+export function PrerequisitePanels({ runs }: { runs: readonly RunRecord[] }) {
+	const origins = new Map<string, NonNullable<InterruptedRun['prerequisite']>>();
+	for (const run of runs) {
+		if (run.status === 'interrupted' && run.reason === 'prerequisite') {
+			origins.set(run.prerequisite.id, run.prerequisite);
+		}
+	}
+	return (
+		<For each={origins.values().toArray()}>
+			{cause => (
+				<PopoverPanel id={`prerequisite-${cause.id}`}>
+					<PrerequisiteDetails cause={cause} />
+				</PopoverPanel>
+			)}
+		</For>
+	);
+}
+function PrerequisiteDetails({
+	cause: { case: owner, checks },
+}: {
+	cause: NonNullable<InterruptedRun['prerequisite']>;
+}) {
+	return (
+		<>
+			<div class={POPOVER_TITLE}>Unavailable Blocking Grader Evidence</div>
+			<p class="mb-2 text-xs">
+				The Run ended without a score after <code class="wrap-anywhere">{owner}</code>.
+			</p>
+			<ul class="max-w-lg divide-y text-xs">
+				<For each={checks.filter(grade => creditOf(grade) === null)}>
+					{check => (
+						<li class="py-2">
+							<code class="font-semibold wrap-anywhere">{check.id}</code>
+							{check.kind === 'judge' ? (
+								<Votes votes={check.votes} />
+							) : (
+								<Show when={check.rationale} keyed>
+									{text => (
+										<p class="whitespace-pre-line wrap-anywhere">
+											<Prose text={text} />
+										</p>
+									)}
+								</Show>
+							)}
+						</li>
+					)}
+				</For>
+			</ul>
+		</>
 	);
 }
 
@@ -461,7 +532,7 @@ function AttemptGrade({ attempt, outcome }: { attempt: string; outcome: GraderOu
 /** A sentence that gives the weight of a grader and whether it must pass. */
 function weightText({ weight, zeroOnFailure }: GraderOutcome) {
 	const note = `Weight ${weight}.`;
-	return zeroOnFailure ? `${note} A failure zeros the Run Score.` : note;
+	return zeroOnFailure ? `${note} A failure zeros the Run score.` : note;
 }
 
 type AttemptColumn = 'files' | 'triggers' | 'turns' | 'time' | 'cost';

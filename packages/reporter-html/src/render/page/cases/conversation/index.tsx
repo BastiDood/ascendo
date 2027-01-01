@@ -26,6 +26,13 @@ export function ConversationButton({ id, before, runs }: ConversationProps) {
 	if (lanes.some(({ runs }) => runs.some(({ status }) => status === 'blocked'))) {
 		label.push('A Grader blocked at least one Run.');
 	}
+	if (
+		lanes.some(({ runs }) =>
+			runs.some(run => run.status === 'interrupted' && run.reason === 'prerequisite'),
+		)
+	) {
+		label.push('A Run ended when Blocking Grader Evidence was Unavailable.');
+	}
 	return (
 		<Popover
 			id={`conversation-${id}`}

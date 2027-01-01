@@ -2,9 +2,10 @@ import {
 	creditOf,
 	messageResult,
 	triggerName,
+	type InterruptedRun,
 	type FinishedRun,
 	type EvaluatedGrade,
-	type MessageMark,
+	type JudgeGrade,
 	type RunRecord,
 	type Trigger,
 } from '@ascendo/reporter';
@@ -17,23 +18,25 @@ export interface Stop {
 	readonly mark?: TimelineMark;
 }
 
-/** The same text of several Attempts. */
+type Explanation = string | NonNullable<InterruptedRun['prerequisite']> | JudgeGrade;
+
+/** Attempts can share a rationale. A Judge can also have distinct Votes. */
 export interface Reason {
 	readonly attempts: readonly number[];
-	readonly text: string;
+	readonly text: Explanation;
 }
 
 export interface CheckReading {
 	readonly id: string;
-	/** Empty when every Attempt passed. */
 	readonly failures: readonly Reason[];
+	readonly unavailable: readonly Reason[];
 }
 
 export interface TriggerCount {
 	readonly name: string;
 	readonly kind: Trigger['kind'];
 	readonly fired: number;
-	/** The Attempts that sent the message. */
+	/** The Attempts with recorded Triggers at this message. */
 	readonly runs: number;
 }
 
@@ -46,86 +49,58 @@ export interface Step {
 	readonly errors: readonly Reason[];
 }
 
+type AttemptsByReason = Map<Explanation, number[]>;
+
 /** The Attempts of one Condition at the message with `index` before the one of their Case. */
 export function stepOf(runs: readonly RunRecord[], index: number) {
-	const answers = answersAt(runs, index);
-	const errored = answers.filter(({ mark }) => mark === 'errored');
-	return {
-		stops: runs.map(run => stopOf(run, index)),
-		checks: checksOf(answers),
-		triggers: triggersOf(answers),
-		errors: grouped(
-			errored.map(({ attempt, message: { session } }) => ({
-				attempt,
-				text: session.errors.join('\n'),
-			})),
-		),
-	} satisfies Step;
-}
+	const stops: Stop[] = [];
+	const checks = new Map<string, { failures: AttemptsByReason; unavailable: AttemptsByReason }>();
+	const triggers = new Map<string, { kind: Trigger['kind']; attempts: Set<number> }>();
+	const errors = new Map<string, number[]>();
+	let observed = 0;
+	for (const run of runs) {
+		const { attempt } = run;
+		const { mark, checks: grades } = messageResult(run, index);
+		switch (mark) {
+			case 'unsent':
+				stops.push({ attempt });
+				continue;
+			case 'interrupted':
+				stops.push(index === 0 ? { attempt, mark } : { attempt });
+				continue;
+			case 'passed':
+			case 'answered':
+			case 'errored':
+			case 'unavailable':
+			case 'failed':
+				break;
+		}
+		stops.push({ attempt, mark });
+		for (const grade of grades) {
+			const { unavailable, failures } = checks.getOrInsertComputed(grade.id, () => ({
+				failures: new Map<Explanation, number[]>(),
+				unavailable: new Map<Explanation, number[]>(),
+			}));
 
-function answersAt(runs: readonly RunRecord[], index: number) {
-	return runs.reduce<Answer[]>((answers, run) => {
-		if (run.status === 'interrupted') return answers;
+			const credit = creditOf(grade);
+			if (credit === 1) continue;
+
+			const reasons = credit === null ? unavailable : failures;
+			const explanation =
+				run.status === 'interrupted' && run.reason === 'prerequisite'
+					? run.prerequisite
+					: reasonOf(grade, credit);
+			reasons.getOrInsertComputed(explanation, () => []).push(attempt);
+		}
+
+		if (run.status === 'interrupted') continue;
 
 		const message = run.messages[index];
-		if (typeof message !== 'undefined') {
-			const { mark } = messageResult(run, index);
-			answers.push({ attempt: run.attempt, mark, message });
+		if (typeof message === 'undefined') continue;
+		++observed;
+		if (mark === 'errored') {
+			errors.getOrInsertComputed(message.session.errors.join('\n'), () => []).push(attempt);
 		}
-		return answers;
-	}, []);
-}
-
-function stopOf(run: RunRecord, index: number): Stop {
-	const { attempt } = run;
-	const { mark } = messageResult(run, index);
-	switch (mark) {
-		case 'unsent':
-			return { attempt };
-		case 'interrupted':
-			// A stopped Attempt says nothing about its messages. One mark at the top is enough.
-			return index === 0 ? { attempt, mark } : { attempt };
-		case 'answered':
-		case 'passed':
-		case 'failed':
-		case 'errored':
-			return { attempt, mark };
-	}
-}
-
-function checksOf(answers: readonly Answer[]) {
-	const failures = new Map<string, Failure[]>();
-	for (const { attempt, message } of answers) {
-		for (const check of message.checks) {
-			const own = failures.getOrInsertComputed(check.id, () => []);
-			const credit = creditOf(check);
-			if (credit !== 1) own.push({ attempt, text: reasonOf(check, credit) });
-		}
-	}
-	return failures
-		.entries()
-		.map(([id, own]) => ({ id, failures: grouped(own) }) satisfies CheckReading)
-		.toArray();
-}
-
-/** Judges often give the same reason in several Votes. */
-function reasonOf(outcome: EvaluatedGrade, credit: number | null) {
-	switch (outcome.kind) {
-		case 'assertion':
-		case 'metric':
-			return outcome.rationale;
-		case 'judge': {
-			const decision = credit === null ? null : false;
-			const failed = outcome.votes.filter(({ value }) => value === decision);
-			return [...new Set(failed.map(({ rationale }) => rationale))].join('\n');
-		}
-	}
-}
-
-function triggersOf(answers: readonly Answer[]) {
-	const { length: runs } = answers;
-	const triggers = new Map<string, { kind: Trigger['kind']; attempts: Set<number> }>();
-	for (const { attempt, message } of answers) {
 		for (const trigger of message.triggers) {
 			const { attempts } = triggers.getOrInsertComputed(triggerName(trigger), () => ({
 				kind: trigger.kind,
@@ -134,34 +109,50 @@ function triggersOf(answers: readonly Answer[]) {
 			attempts.add(attempt);
 		}
 	}
-	return triggers
+	return {
+		stops,
+		checks: checks
+			.entries()
+			.map(([id, { failures, unavailable }]) => ({
+				id,
+				failures: grouped(failures),
+				unavailable: grouped(unavailable),
+			}))
+			.toArray(),
+		triggers: triggers
+			.entries()
+			.map(([name, { kind, attempts }]) => ({
+				name,
+				kind,
+				fired: attempts.size,
+				runs: observed,
+			}))
+			.toArray(),
+		errors: grouped(errors),
+	} satisfies Step;
+}
+
+function grouped(reasons: ReadonlyMap<Explanation, number[]>) {
+	return reasons
 		.entries()
-		.map(
-			([name, { kind, attempts }]) =>
-				({ name, kind, fired: attempts.size, runs }) satisfies TriggerCount,
-		)
+		.map(([text, attempts]) => ({ text, attempts }))
 		.toArray();
 }
 
-function grouped(failures: readonly Failure[]) {
-	return Map.groupBy(failures, ({ text }) => text)
-		.entries()
-		.map(
-			([text, own]) =>
-				({ text, attempts: own.map(({ attempt }) => attempt) }) satisfies Reason,
-		)
-		.toArray();
-}
+/** A shared rationale needs only the Grader status. Distinct Votes keep their own labels. */
+function reasonOf(outcome: EvaluatedGrade, credit: number | null) {
+	if (outcome.kind !== 'judge') return outcome.rationale;
 
-interface Answer {
-	readonly attempt: number;
-	readonly mark: MessageMark;
-	readonly message: FinishedRun['messages'][number];
-}
-
-interface Failure {
-	readonly attempt: number;
-	readonly text: string;
+	let reason: string | undefined;
+	const decision = credit === null ? null : false;
+	for (const { value, rationale } of outcome.votes) {
+		if (value === true) continue;
+		if (value !== decision || (typeof reason !== 'undefined' && reason !== rationale)) {
+			return outcome;
+		}
+		reason = rationale;
+	}
+	return reason ?? '';
 }
 
 export type CaseCells = ReturnType<typeof caseCells>;
@@ -192,4 +183,11 @@ export function worstOf(stops: readonly Stop[]) {
 	return WORST_FIRST.find(mark => marks.has(mark));
 }
 
-const WORST_FIRST = ['failed', 'errored', 'passed', 'answered', 'interrupted'] as const;
+const WORST_FIRST = [
+	'failed',
+	'errored',
+	'unavailable',
+	'passed',
+	'answered',
+	'interrupted',
+] as const;

@@ -26,7 +26,7 @@ import { cn, tv } from 'tailwind-variants';
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON } from '#render/page/ui/marks.ts';
 
-import { Attempts } from './attempts.tsx';
+import { Attempts, PrerequisitePanels } from './attempts.tsx';
 import { appearanceOf, ConversationButton, TIMELINE_MARKS } from './conversation/index.tsx';
 import {
 	ComparisonTable,
@@ -129,79 +129,82 @@ export function CaseList({ report }: { report: Report }) {
 	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
 
 	return (
-		<For each={ROLES}>
-			{role => {
-				const members = byRole.get(role);
-				if (typeof members === 'undefined') return null;
+		<>
+			<PrerequisitePanels runs={report.runs} />
+			<For each={ROLES}>
+				{role => {
+					const members = byRole.get(role);
+					if (typeof members === 'undefined') return null;
 
-				const columns = columnsOf(members);
-				const reliability = reliabilityOf(report, role);
-				let preview: JSX.Element;
-				if (typeof reliability !== 'undefined') {
-					const { curves, depth } = reliability;
-					preview = <AllPassPreview curves={curves} depth={depth} />;
-				}
+					const columns = columnsOf(members);
+					const reliability = reliabilityOf(report, role);
+					let preview: JSX.Element;
+					if (typeof reliability !== 'undefined') {
+						const { curves, depth } = reliability;
+						preview = <AllPassPreview curves={curves} depth={depth} />;
+					}
 
-				const shifts = shiftsOf(members.values().map(({ row }) => row));
+					const shifts = shiftsOf(members.values().map(({ row }) => row));
 
-				const ordered = members.sort((a, b) => {
-					if (a.severity !== b.severity) return a.severity - b.severity;
+					const ordered = members.sort((a, b) => {
+						if (a.severity !== b.severity) return a.severity - b.severity;
 
-					const first = a.row.summary.id;
-					const second = b.row.summary.id;
-					if (first === second) return 0;
-					return first < second ? -1 : 1;
-				});
+						const first = a.row.summary.id;
+						const second = b.row.summary.id;
+						if (first === second) return 0;
+						return first < second ? -1 : 1;
+					});
 
-				return (
-					<details open class="group/role @container/cases text-xs">
-						<summary class="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-4 text-xs text-muted-foreground select-none hover:bg-muted/60">
-							<span class="flex w-4">
-								<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
-								<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
-							</span>
-							<span class="font-semibold text-foreground">
-								<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
-							</span>
-							<Pill compact kind="Cases" tone="neutral">
-								<span class="font-semibold text-foreground tabular-nums">
-									{members.length}
+					return (
+						<details open class="group/role @container/cases text-xs">
+							<summary class="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-4 text-xs text-muted-foreground select-none hover:bg-muted/60">
+								<span class="flex w-4">
+									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
+									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
 								</span>
-							</Pill>
-							<span class="ml-auto empty:hidden group-open/role:hidden">
-								{preview}
-							</span>
-						</summary>
-						<Show when={typeof reliability !== 'undefined' || shifts.length > 0}>
-							<RolePanel role={role} reliability={reliability} shifts={shifts} />
-						</Show>
-						<div
-							class={cn(
-								'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
-								columns.has('measured')
-									? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
-									: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
-							)}
-						>
-							<ColumnHeader columns={columns} />
-							<For each={ordered}>
-								{({ row, triggerRows, graders, findings, requirements }) => (
-									<CaseLine
-										row={row}
-										report={report}
-										columns={columns}
-										triggerRows={triggerRows}
-										graders={graders}
-										findings={findings}
-										requirements={requirements}
-									/>
+								<span class="font-semibold text-foreground">
+									<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+								</span>
+								<Pill compact kind="Cases" tone="neutral">
+									<span class="font-semibold text-foreground tabular-nums">
+										{members.length}
+									</span>
+								</Pill>
+								<span class="ml-auto empty:hidden group-open/role:hidden">
+									{preview}
+								</span>
+							</summary>
+							<Show when={typeof reliability !== 'undefined' || shifts.length > 0}>
+								<RolePanel role={role} reliability={reliability} shifts={shifts} />
+							</Show>
+							<div
+								class={cn(
+									'case-grid grid grid-cols-1 overflow-x-auto contain-[layout]',
+									columns.has('measured')
+										? '@case-table:grid-cols-[max-content_max-content_minmax(8rem,1fr)_repeat(15,max-content)]'
+										: '@case-table:grid-cols-[max-content_minmax(max-content,1fr)_repeat(16,max-content)]',
 								)}
-							</For>
-						</div>
-					</details>
-				);
-			}}
-		</For>
+							>
+								<ColumnHeader columns={columns} />
+								<For each={ordered}>
+									{({ row, triggerRows, graders, findings, requirements }) => (
+										<CaseLine
+											row={row}
+											report={report}
+											columns={columns}
+											triggerRows={triggerRows}
+											graders={graders}
+											findings={findings}
+											requirements={requirements}
+										/>
+									)}
+								</For>
+							</div>
+						</details>
+					);
+				}}
+			</For>
+		</>
 	);
 }
 

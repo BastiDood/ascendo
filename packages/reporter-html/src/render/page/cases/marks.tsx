@@ -1,20 +1,22 @@
-import { formatRate } from '@ascendo/format';
+import { formatRate, formatScore } from '@ascendo/format';
 import {
+	creditOf,
 	conditionLabel,
 	dependencyLabel,
 	lastMessage,
-	unavailableChecks,
+	prerequisiteText,
 	voteErrorText,
 	type FinishedRun,
 	type Reuse,
 	type RunRecord,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
+import { DecisionBadge } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { badge, TONE_INFO } from '@ascendo/ui/tone.ts';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import {
@@ -37,15 +39,40 @@ export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
 export const CELL_BLOCKED =
 	'bg-score-fail bg-linear-to-r from-background to-background bg-size-[60%_25%] bg-center bg-no-repeat';
 
+export function AttemptBadges({ attempts, tone }: { attempts: readonly number[]; tone: string }) {
+	return (
+		<span class="flex flex-wrap gap-1 tabular-nums">
+			<For each={attempts}>
+				{attempt => (
+					<Badge class={tone} title={`Attempt #${attempt}`}>
+						#{attempt}
+					</Badge>
+				)}
+			</For>
+		</span>
+	);
+}
+
 /** One attempt as a cell in the color of its score. */
 export function RunCell({ run }: { run: RunRecord }) {
-	const { length: unavailable } = unavailableChecks(run);
-	if (run.status !== 'completed' || unavailable === 0) {
-		return <Cell fill={cellFill(run)} title={cellTitle(run)} />;
+	const title = cellTitle(run);
+	let label: string | undefined;
+	switch (run.status) {
+		case 'interrupted':
+			if (run.reason === 'prerequisite') label = title;
+			break;
+		case 'completed':
+			if (run.graders.some(grade => creditOf(grade) === null)) {
+				label = `${title} Some Grader Evidence is Unavailable.`;
+			}
+			break;
+		case 'errored':
+		case 'blocked':
+			break;
 	}
-
-	const label = `${cellTitle(run)} Check Evidence Unavailable.`;
-	return (
+	return typeof label === 'undefined' ? (
+		<Cell fill={cellFill(run)} title={title} />
+	) : (
 		<span class="inline-flex" title={label}>
 			<UnavailableMark />
 			<span class="sr-only">{label}</span>
@@ -56,13 +83,13 @@ export function RunCell({ run }: { run: RunRecord }) {
 function cellFill(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return CELL_INTERRUPTED;
+			return run.reason === 'vote-error' ? CELL_ERRORED : CELL_INTERRUPTED;
 		case 'errored':
 			return CELL_ERRORED;
 		case 'blocked':
 			return CELL_BLOCKED;
 		case 'completed':
-			return scoreFill(run.score);
+			return typeof run.scoreUpper === 'undefined' ? scoreFill(run.score) : 'bg-caution';
 	}
 }
 
@@ -197,12 +224,21 @@ function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 /** The outcome of an attempt: its score, or an icon when it has none. */
 export function Outcome({ run }: { run: RunRecord }) {
 	switch (run.status) {
-		case 'interrupted':
+		case 'interrupted': {
+			if (run.reason === 'prerequisite') {
+				return <DecisionBadge decision="unavailable" />;
+			}
+
+			const [color, icon] =
+				run.reason === 'vote-error'
+					? [OUTCOME_ERRORED_TEXT, OUTCOME_ERRORED_ICON]
+					: [OUTCOME_INTERRUPTED_TEXT, OUTCOME_INTERRUPTED_ICON];
 			return (
-				<span class={cn('inline-flex items-center align-middle', OUTCOME_INTERRUPTED_TEXT)}>
-					<Icon class={OUTCOME_INTERRUPTED_ICON} label={cellTitle(run)} />
+				<span class={cn('inline-flex items-center align-middle', color)}>
+					<Icon class={icon} label={cellTitle(run)} />
 				</span>
 			);
+		}
 		case 'errored': {
 			const { session } = lastMessage(run);
 			return (
@@ -221,10 +257,12 @@ export function Outcome({ run }: { run: RunRecord }) {
 				</span>
 			);
 		case 'completed':
-			return (
+			return typeof run.scoreUpper === 'undefined' ? (
 				<span class={run.score === 1 ? 'text-gain' : 'text-loss'}>
 					{formatRate(run.score)}
 				</span>
+			) : (
+				<span class="text-caution">{formatScore(run.score, run.scoreUpper)}</span>
 			);
 	}
 }
@@ -232,9 +270,13 @@ export function Outcome({ run }: { run: RunRecord }) {
 function cellTitle(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return typeof run.voteError === 'undefined'
-				? `${attemptLabel(run)} was interrupted by a stop request or a run error.`
-				: voteErrorText(run.voteError);
+			if (run.reason !== 'prerequisite') {
+				return run.reason === 'vote-error'
+					? voteErrorText(run.voteError)
+					: `${attemptLabel(run)} was interrupted by a stop request or a run error.`;
+			}
+
+			return `${attemptLabel(run)} has no score ${prerequisiteText(run.prerequisite)}.`;
 		case 'errored':
 			return `${attemptLabel(run)} ended with an error.`;
 		case 'blocked': {
@@ -242,6 +284,8 @@ function cellTitle(run: RunRecord) {
 			return `A grader for \`${owner}\` blocked ${attemptLabel(run)}.`;
 		}
 		case 'completed':
-			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;
+			return typeof run.scoreUpper === 'undefined'
+				? `${attemptLabel(run)} scored ${formatRate(run.score)}.`
+				: `${attemptLabel(run)} scored between ${formatRate(run.score)} and ${formatRate(run.scoreUpper)}.`;
 	}
 }

@@ -6,18 +6,6 @@ import { caseCells, stepOf, worstOf } from './steps.ts';
 const PASSED = { checks: [checkOf(1)] };
 const FAILED = { checks: [checkOf(0)] };
 
-function checkOf(score: number) {
-	return {
-		kind: 'metric',
-		id: 'order.ts',
-		value: score,
-		rationale: 'It names no order.',
-		reused: false,
-		weight: 1,
-		zeroOnFailure: false,
-	} satisfies GraderOutcome;
-}
-
 describe(stepOf, () => {
 	test('a line ends where its Attempt ended', () => {
 		expect.assertions(2);
@@ -31,12 +19,26 @@ describe(stepOf, () => {
 				status: 'interrupted',
 				reason: 'stopped',
 			} as const,
+			{
+				case: 'yes',
+				condition: 'plugin',
+				attempt: 4,
+				status: 'interrupted',
+				reason: 'prerequisite',
+				prerequisite: {
+					case: 'confirm',
+					index: 0,
+					id: 'session',
+					checks: [{ ...checkOf(0), value: null }],
+				},
+			} as const,
 		];
 		const { stops: first } = stepOf(runs, 0);
 		expect(first).toStrictEqual([
 			{ attempt: 1, mark: 'passed' },
 			{ attempt: 2, mark: 'failed' },
 			{ attempt: 3, mark: 'interrupted' },
+			{ attempt: 4, mark: 'unavailable' },
 		]);
 		const longer = [run(1, 'completed', {}, {}, {}), ...runs.slice(1)];
 		const { stops: second } = stepOf(longer, 1);
@@ -44,6 +46,7 @@ describe(stepOf, () => {
 			{ attempt: 1, mark: 'answered' },
 			{ attempt: 2 },
 			{ attempt: 3 },
+			{ attempt: 4 },
 		]);
 	});
 
@@ -56,7 +59,30 @@ describe(stepOf, () => {
 		];
 		const { checks } = stepOf(runs, 0);
 		expect(checks).toStrictEqual([
-			{ id: 'order.ts', failures: [{ attempts: [1, 3], text: 'It names no order.' }] },
+			{
+				id: 'order.ts',
+				unavailable: [],
+				failures: [{ attempts: [1, 3], text: 'It names no order.' }],
+			},
+		]);
+	});
+
+	test('a failed Judge keeps an Unavailable Vote distinct from a failed Vote', () => {
+		expect.assertions(1);
+		const judge = {
+			kind: 'judge',
+			id: 'order.md',
+			reused: false,
+			weight: 1,
+			zeroOnFailure: false,
+			votes: [
+				{ value: false, rationale: 'An item is missing.' },
+				{ value: null, rationale: 'The receipt is absent.' },
+			],
+		} satisfies GraderOutcome;
+		const { checks } = stepOf([run(1, 'blocked', { checks: [judge] })], 0);
+		expect(checks[0]?.failures).toMatchObject([
+			{ attempts: [1], text: { votes: judge.votes } },
 		]);
 	});
 
@@ -71,6 +97,18 @@ describe(stepOf, () => {
 		expect(triggers).toMatchObject([{ kind: 'skill', fired: 1, runs: 2 }]);
 	});
 });
+
+function checkOf(score: number) {
+	return {
+		kind: 'metric',
+		id: 'order.ts',
+		value: score,
+		rationale: 'It names no order.',
+		reused: false,
+		weight: 1,
+		zeroOnFailure: false,
+	} satisfies GraderOutcome;
+}
 
 describe(caseCells, () => {
 	const passed = { ...run(1, 'completed', PASSED, {}), score: 1 };
@@ -123,25 +161,6 @@ describe(caseCells, () => {
 	});
 });
 
-test('a failure stands for every other mark of a message', () => {
-	expect.assertions(3);
-	expect(
-		worstOf([
-			{ attempt: 1, mark: 'passed' },
-			{ attempt: 2, mark: 'failed' },
-		]),
-	).toBe('failed');
-	expect(
-		worstOf([
-			{ attempt: 1, mark: 'interrupted' },
-			{ attempt: 2, mark: 'passed' },
-		]),
-	).toBe('passed');
-	expect(worstOf([{ attempt: 1 }])).toBeUndefined();
-});
-
-type Reply = Partial<Pick<FinishedRun['messages'][number], 'checks' | 'triggers'>>;
-
 function run<Status extends FinishedRun['status']>(
 	attempt: number,
 	status: Status,
@@ -176,3 +195,22 @@ function answer({ checks = [], triggers = [] }: Reply): FinishedRun['messages'][
 		directory: 'session',
 	};
 }
+
+test('a failure stands for every other mark of a message', () => {
+	expect.assertions(3);
+	expect(
+		worstOf([
+			{ attempt: 1, mark: 'passed' },
+			{ attempt: 2, mark: 'failed' },
+		]),
+	).toBe('failed');
+	expect(
+		worstOf([
+			{ attempt: 1, mark: 'interrupted' },
+			{ attempt: 2, mark: 'passed' },
+		]),
+	).toBe('passed');
+	expect(worstOf([{ attempt: 1 }])).toBeUndefined();
+});
+
+type Reply = Partial<Pick<FinishedRun['messages'][number], 'checks' | 'triggers'>>;

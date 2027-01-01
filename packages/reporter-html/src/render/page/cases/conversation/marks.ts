@@ -22,7 +22,7 @@ export function appearanceOf(mark: TimelineMark) {
 			return {
 				icon: 'icon-[lucide--circle-dot]',
 				color: 'text-muted-foreground',
-				label: 'Answered without a Blocking Grader',
+				label: 'Answered',
 			};
 		case 'passed':
 			return {
@@ -35,6 +35,12 @@ export function appearanceOf(mark: TimelineMark) {
 				icon: OUTCOME_BLOCKED_ICON,
 				color: OUTCOME_BLOCKED_TEXT,
 				label: 'Failed a Blocking Grader',
+			};
+		case 'unavailable':
+			return {
+				icon: 'icon-[lucide--square-minus]',
+				color: 'text-caution',
+				label: 'Blocking Grader Evidence Unavailable',
 			};
 		case 'errored':
 			return {

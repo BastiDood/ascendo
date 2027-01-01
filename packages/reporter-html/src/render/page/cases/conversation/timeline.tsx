@@ -1,14 +1,17 @@
 import { conditionLabel, type Condition, type RunRecord } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { TONE_INFO, TONE_NEGATIVE, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
+import { DecisionBadge, Votes } from '@ascendo/ui/grader.tsx';
+import { PopoverButton, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
+import { TONE_INFO, TONE_NEUTRAL, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
+import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { RunCell } from '#render/page/cases/marks.tsx';
+import { AttemptBadges, RunCell } from '#render/page/cases/marks.tsx';
 import { Prose } from '#render/page/ui/prose.tsx';
 
-import { appearanceOf } from './marks.ts';
-import { sentAt, type CaseCells, type Reason, type Step } from './steps.ts';
+import { appearanceOf, type TimelineMark } from './marks.ts';
+import type { CaseCells, Reason, Step } from './steps.ts';
 import { Track } from './track.tsx';
 
 interface Lane extends CaseCells {
@@ -67,8 +70,11 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 				<caption class="sr-only">Conversation of {id}</caption>
 				<thead class={cn(GROUP, '@max-4xl/cases:static!')}>
 					<tr class={GROUP}>
-						<th scope="col" class="@max-4xl/cases:hidden">
-							<span class="sr-only">Message</span>
+						<th
+							scope="col"
+							class="pb-1.5 text-left align-bottom font-medium text-muted-foreground @max-4xl/cases:hidden"
+						>
+							Message
 						</th>
 						<For each={lanes}>
 							{({ condition, runs }) => (
@@ -108,19 +114,11 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 									<code>{owner}</code>
 								</th>
 								<For each={lanes}>
-									{({ condition, runs, steps }) => (
+									{({ condition, steps }) => (
 										<Show when={steps[index]} keyed>
 											{step => (
 												<td class={cn(selectedClass(condition), LANE)}>
-													<Stops
-														step={step}
-														isFirst={index === 0}
-														continues={runs.map(
-															run =>
-																typeof sentAt(run, index + 1) !==
-																'undefined',
-														)}
-													/>
+													<Stops step={step} isFirst={index === 0} />
 													<Details step={step} name={owner} />
 												</td>
 											)}
@@ -169,19 +167,21 @@ export function Timeline({ id, before, lanes }: TimelineProps) {
 	);
 }
 
-interface StopsProps {
-	readonly step: Step;
-	readonly isFirst: boolean;
-	/** Whether each Attempt sent the next message. */
-	readonly continues: readonly boolean[];
+/** Hides the timeline of the Condition whose tab is off. */
+function selectedClass(condition: Condition) {
+	switch (condition) {
+		case 'baseline':
+			return '@max-4xl/cases:group-has-[input[value=plugin]:checked]/lanes:hidden';
+		case 'plugin':
+			return '@max-4xl/cases:group-has-[input[value=baseline]:checked]/lanes:hidden';
+	}
 }
 
-function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
-	const tracks = stops.map((stop, index) => ({ stop, isOpen: continues[index] === true }));
+function Stops({ step: { stops }, isFirst }: StopsProps) {
 	return (
 		<span class="flex shrink-0 self-stretch">
-			<For each={tracks}>
-				{({ stop, isOpen }) => (
+			<For each={stops}>
+				{stop => (
 					<span class={TRACK}>
 						<Show when={stop.mark} keyed>
 							{mark => {
@@ -204,7 +204,7 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 												Attempt {stop.attempt}: {label}.{' '}
 											</span>
 										</span>
-										<Show when={isOpen}>
+										<Show when={continues(mark)}>
 											<span aria-hidden="true" class={cn(LINE, 'flex-1')} />
 										</Show>
 									</>
@@ -217,36 +217,39 @@ function Stops({ step: { stops }, isFirst, continues }: StopsProps) {
 		</span>
 	);
 }
+function continues(mark: TimelineMark) {
+	switch (mark) {
+		case 'answered':
+		case 'passed':
+			return true;
+		case 'failed':
+		case 'errored':
+		case 'unavailable':
+		case 'interrupted':
+			return false;
+	}
+}
 
 /** What happened at one message. A narrow panel names the message here. */
 function Details({ step: { checks, triggers, errors }, name }: { step: Step; name: string }) {
 	return (
-		<div class="flex min-h-10 min-w-0 flex-col items-start gap-1.5 pt-1.5 pb-4 pl-3 @max-md/cases:pl-2 wrap-anywhere">
+		<div class="flex min-h-10 min-w-0 flex-1 flex-col items-start gap-2 py-2 pl-3 @max-md/cases:pl-2 wrap-anywhere">
 			<code class="text-muted-foreground @4xl/cases:hidden">{name}</code>
 			<For each={checks}>
-				{({ id, failures }) => {
-					let tone = TONE_POSITIVE;
-					let label = 'Passed';
-					if (failures.length > 0) {
-						tone = TONE_NEGATIVE;
-						label = 'Failed';
-					}
-
-					return (
-						<>
-							<Badge class={cn(tone, PILL)} title={label}>
-								<span class="sr-only">{label} </span>
-								<code>{id}</code>
-							</Badge>
-							<Reasons reasons={failures} />
-						</>
-					);
-				}}
+				{({ id, failures, unavailable }) => (
+					<>
+						<Show when={failures.length === 0 && unavailable.length === 0}>
+							<div class="flex flex-wrap items-center gap-2">
+								<DecisionBadge decision="passed" />
+								<code class="min-w-0">{id}</code>
+							</div>
+						</Show>
+						<Reasons id={id} reasons={failures} status="failed" />
+						<Reasons id={id} reasons={unavailable} status="unavailable" />
+					</>
+				)}
 			</For>
-			<Show when={errors.length > 0}>
-				<Badge class={cn(TONE_NEGATIVE, PILL)}>Session Errored</Badge>
-				<Reasons reasons={errors} />
-			</Show>
+			<Reasons reasons={errors} status="errored" />
 			<For each={triggers}>
 				{({ name, kind, fired, runs }) => (
 					<Badge class={cn(TONE_INFO, PILL)} title="Fired" icon={triggerIcon(kind)}>
@@ -264,20 +267,74 @@ function Details({ step: { checks, triggers, errors }, name }: { step: Step; nam
 	);
 }
 
-function Reasons({ reasons }: { reasons: readonly Reason[] }) {
+function Reasons({
+	reasons,
+	id,
+	status,
+}: {
+	reasons: readonly Reason[];
+	id?: string;
+	status: 'failed' | 'unavailable' | 'errored';
+}) {
+	if (reasons.length === 0) return null;
+
+	const common = reasons.length === 1 ? reasons[0] : null;
 	return (
-		<For each={reasons}>
-			{({ attempts, text }) => (
-				<p class="flex w-full flex-wrap gap-1.5 leading-normal text-muted-foreground">
-					<span class="text-loss tabular-nums">
-						{attempts.map(attempt => `#${attempt}`).join(' ')}
-					</span>
-					<span class="min-w-0 flex-[1_1_10rem] whitespace-pre-line text-pretty">
-						<Prose text={text} />
-					</span>
-				</p>
-			)}
-		</For>
+		<section class="w-full rounded-md border">
+			<h4
+				class={cn(
+					POPOVER_HEADING,
+					'flex flex-wrap items-center gap-2 rounded-t-md border-none px-2.5 py-2 text-xs',
+				)}
+			>
+				{status === 'errored' ? (
+					<Badge class={TONE_NEGATIVE}>Session Errored</Badge>
+				) : (
+					<DecisionBadge decision={status} />
+				)}
+				<Show when={id}>
+					<code class="min-w-0 flex-auto">{id}</code>
+				</Show>
+				<Show when={common} keyed>
+					{({ attempts }) => <AttemptBadges attempts={attempts} tone={TONE_NEUTRAL} />}
+				</Show>
+			</h4>
+			<ul class="divide-y px-2.5">
+				<For each={reasons}>
+					{({ attempts, text }) => {
+						if (common !== null && text === '') return null;
+
+						let content: JSX.Element;
+						if (typeof text === 'string') {
+							content = (
+								<p class="min-w-0 whitespace-pre-line text-pretty text-muted-foreground">
+									<Prose text={text} />
+								</p>
+							);
+						} else if ('votes' in text) {
+							content = <Votes votes={text.votes} />;
+						} else {
+							content = (
+								<PopoverButton
+									id={`prerequisite-${text.id}`}
+									class="underline underline-offset-2"
+									label={`View Blocking Grader Evidence for ${text.case}`}
+									trigger="View Evidence"
+								/>
+							);
+						}
+						return (
+							<li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+								<Show when={common === null}>
+									<AttemptBadges attempts={attempts} tone={TONE_NEUTRAL} />
+								</Show>
+								{content}
+							</li>
+						);
+					}}
+				</For>
+			</ul>
+		</section>
 	);
 }
 
@@ -292,14 +349,9 @@ function triggerIcon(kind: Step['triggers'][number]['kind']) {
 	}
 }
 
-/** Hides the timeline of the Condition whose tab is off. */
-function selectedClass(condition: Condition) {
-	switch (condition) {
-		case 'baseline':
-			return '@max-4xl/cases:group-has-[input[value=plugin]:checked]/lanes:hidden';
-		case 'plugin':
-			return '@max-4xl/cases:group-has-[input[value=baseline]:checked]/lanes:hidden';
-	}
+interface StopsProps {
+	readonly step: Step;
+	readonly isFirst: boolean;
 }
 
 /** The columns of every row stay aligned. A narrow panel shows the timeline of one Condition. */

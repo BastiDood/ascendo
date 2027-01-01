@@ -49,6 +49,7 @@ export const MESSAGE_MARKS = [
 	'answered',
 	'passed',
 	'failed',
+	'unavailable',
 	'errored',
 	'unsent',
 	'interrupted',
@@ -61,8 +62,17 @@ export interface MessageResult {
 
 /** The result of a Run at an earlier message. The root Case has the index 0. */
 export function messageResult(run: RunRecord, index: number): MessageResult {
-	// The report does not know which messages a stopped Attempt sent.
-	if (run.status === 'interrupted') return { mark: 'interrupted', checks: [] };
+	if (run.status === 'interrupted') {
+		if (run.reason !== 'prerequisite') return { mark: 'interrupted', checks: [] };
+
+		const { prerequisite } = run;
+		if (index === prerequisite.index) {
+			return { mark: 'unavailable', checks: prerequisite.checks };
+		}
+
+		const mark = index < prerequisite.index ? 'answered' : 'unsent';
+		return { mark, checks: [] };
+	}
 
 	const { messages } = run;
 	const checks = messages[index]?.checks;

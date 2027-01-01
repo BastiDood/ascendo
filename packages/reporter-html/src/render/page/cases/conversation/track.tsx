@@ -1,4 +1,5 @@
 import type { FinishedRun } from '@ascendo/reporter';
+import { UNAVAILABLE_MARK } from '@ascendo/ui/score.tsx';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
@@ -6,7 +7,7 @@ import { RunCell } from '#render/page/cases/marks.tsx';
 
 import { worstOf, type Step, type Stop } from './steps.ts';
 
-/** The messages of one Condition as dots on a line. The square at its end stands for the Case. */
+/** The messages of one Condition as marks on a line. The square at its end stands for the Case. */
 export function Track({
 	steps,
 	preview,
@@ -55,6 +56,8 @@ function markClass(mark: Stop['mark']) {
 			return 'bg-loss';
 		case 'errored':
 			return 'border border-loss';
+		case 'unavailable':
+			return cn(UNAVAILABLE_MARK, 'size-1.5 after:w-0.75');
 		case 'interrupted':
 			return 'border border-caution';
 	}

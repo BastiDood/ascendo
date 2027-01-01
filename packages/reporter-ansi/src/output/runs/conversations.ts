@@ -52,6 +52,7 @@ export function wentOn(marks: Iterable<MessageMark>) {
 				++sent;
 				++went;
 				break;
+			case 'unavailable':
 			case 'failed':
 			case 'errored':
 				++sent;
