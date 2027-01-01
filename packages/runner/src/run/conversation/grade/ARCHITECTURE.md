@@ -65,7 +65,9 @@ If any Vote exhausts its retries without a valid result, the Judge supplies no s
 
 The working directory is the shared read-only Evidence root. This lets concurrent Votes read one copy of the Workspace without exposing each other's analysis. Each Harness sets `TEMP` to the private directory of the Vote. The Judge can save a script there and run it by its full path without changing the directory that file searches start in. Using a private working directory instead would require a separate view of the Evidence for each Vote or a path outside the working directory.
 
-The Runner supplies identical instructions across Votes. They name the files at the Evidence root and describe optional files and database Tools even when absent. A file tool can require an absolute path even when a search returns a relative one. The Judge resolves relative search hits from the directory searched. The primary working directory supplied by the Harness identifies the Evidence root. Neither `HOME` nor `TEMP` does. Only the rubric travels in the user message. The Harness can still limit prefix reuse through its own context and Tool definitions.
+The Runner supplies identical instructions across Votes. They name the files at the Evidence root and describe optional files and database Tools even when absent. Only the rubric travels in the user message. The Harness can still limit prefix reuse through its own context and Tool definitions.
+
+A relative glob without a directory argument starts at the Evidence root even when the Judge mistakes `HOME` or another directory for it. The same search can recover from a denied read without repeating the mistaken path. A reader that requires an absolute path can use the match resolved from the primary working directory.
 
 The Case can assume a date or time zone that differs from the one at execution. A Judge interprets relative dates using the scenario established by the rubric or the original task. A later Vote on the same Evidence must not change the meaning of "today".
 
