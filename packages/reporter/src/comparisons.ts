@@ -18,28 +18,31 @@ export function policyLabel(policy: Policy) {
 
 export function comparisonReason(reason: ComparisonReason) {
 	switch (reason) {
-		case 'uncertain':
-			return 'Unresolved Runs Could Change the Decision';
+		case 'uncertain-plugin':
+			return 'Unresolved Plugin Runs could change the decision.';
+		case 'uncertain-reference':
+			return 'Unresolved Baseline or Pin Evidence could change the decision.';
 		case 'incomplete-plugin':
-			return 'Incomplete Plugin Runs';
+			return 'There are no Plugin Runs to compare.';
 		case 'incomplete-baseline':
-			return 'Incomplete Baseline Runs';
+			return 'There are no Baseline Runs to compare.';
 		case 'missing-pin':
-			return 'No Current Pin';
+			return 'There is no current Pin.';
 		case 'unmatched-case':
-			return 'No Matching Case in Pin';
+			return 'The Pin has no matching Case.';
 		case 'missing-pinned-plugin':
-			return 'Missing Pinned Plugin Pass Rate';
+			return 'The Pin has no Plugin pass rate for this Grader.';
 		case 'missing-pinned-baseline':
-			return 'Missing Pinned Baseline Pass Rate';
+			return 'The Pin has no Baseline pass rate for this Grader.';
 		case 'unattainable':
-			return 'Unattainable';
+			return 'The requirement is unattainable.';
 	}
 }
 
 export type ComparisonReason = (typeof GAPS)[number] | 'unattainable';
 const GAPS = [
-	'uncertain',
+	'uncertain-plugin',
+	'uncertain-reference',
 	'incomplete-plugin',
 	'incomplete-baseline',
 	'missing-pin',

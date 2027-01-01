@@ -232,7 +232,11 @@ describe('comparison evidence', () => {
 			pin,
 		});
 		expect(comparisons).toMatchObject([
-			{ decision: 'unresolved', reason: 'uncertain', change: { lower: 0, upper: 0.5 } },
+			{
+				decision: 'unresolved',
+				reason: 'uncertain-reference',
+				change: { lower: 0, upper: 0.5 },
+			},
 			{ decision: 'passed', change: { lower: 1 / 3, upper: 1 / 3 } },
 			{ decision: 'passed', change: { lower: 0, upper: 0.5 } },
 		]);
@@ -273,7 +277,10 @@ describe('comparison evidence', () => {
 			reason: 'stopped',
 		} as const;
 		const { comparisons: open } = caseEnforcement([], [interrupted], input);
-		expect(open).toMatchObject([{ decision: 'unresolved' }, { decision: 'unresolved' }]);
+		expect(open).toMatchObject([
+			{ decision: 'unresolved', reason: 'uncertain-plugin' },
+			{ decision: 'unresolved', reason: 'incomplete-baseline' },
+		]);
 	});
 
 	test('carries unavailable results through a Pin', () => {
@@ -294,7 +301,11 @@ describe('comparison evidence', () => {
 		});
 		expect(comparisons).toMatchObject([
 			{ decision: 'passed', change: { lower: 0, upper: 0.5 } },
-			{ decision: 'unresolved', reason: 'uncertain', change: { lower: -0.5, upper: 0 } },
+			{
+				decision: 'unresolved',
+				reason: 'uncertain-reference',
+				change: { lower: -0.5, upper: 0 },
+			},
 		]);
 	});
 

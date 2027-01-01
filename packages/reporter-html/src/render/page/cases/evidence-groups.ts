@@ -1,10 +1,4 @@
-import {
-	creditOf,
-	type ComparisonDecision,
-	type Finding,
-	type GraderOutcome,
-	type RunRecord,
-} from '@ascendo/reporter';
+import type { ComparisonDecision, Finding, GraderOutcome, RunRecord } from '@ascendo/reporter';
 
 /** Unavailable Attempts are a subset of incomplete Attempts. Show each Attempt once. */
 export function* evidenceGroups<T extends Pick<RunRecord, 'attempt'>>(
@@ -60,34 +54,17 @@ export function attemptDetails(grader: string, attempts: readonly AttemptGrades[
 }
 
 /** Only gaps in the current Plugin Evidence raise the priority of a Case. */
-export function hasPluginGap(
-	comparison: Extract<ComparisonDecision, { decision: 'unresolved' }>,
-	runs: readonly AttemptGrades[],
-	fresh: number | undefined,
-) {
+export function hasPluginGap(comparison: Extract<ComparisonDecision, { decision: 'unresolved' }>) {
 	switch (comparison.reason) {
 		case 'incomplete-plugin':
+		case 'uncertain-plugin':
 			return true;
+		case 'uncertain-reference':
 		case 'incomplete-baseline':
 		case 'missing-pin':
 		case 'unmatched-case':
 		case 'missing-pinned-baseline':
 		case 'missing-pinned-plugin':
 			return false;
-		case 'uncertain': {
-			// An interruption can hide a new Attempt. Otherwise unchanged Runs cancel against the Pin.
-			const held = comparison.policy !== 'minPassRateChange' && fresh === 0;
-			return runs.some(({ status, graders }) => {
-				if (status === 'interrupted') return true;
-				if (held) return false;
-
-				const grade = graders?.find(({ id }) => id === comparison.grader);
-				// A miss is conclusive even when the Session errored.
-				if (typeof grade === 'undefined') return true;
-
-				const credit = creditOf(grade);
-				return credit === null || (status !== 'completed' && credit === 1);
-			});
-		}
 	}
 }

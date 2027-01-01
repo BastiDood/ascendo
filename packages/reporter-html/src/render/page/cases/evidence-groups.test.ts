@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { attemptDetails, evidenceGroups, hasPluginGap } from './evidence-groups.ts';
+import { attemptDetails, evidenceGroups } from './evidence-groups.ts';
 
 test('each Plugin Attempt contributes to one Evidence pill even when Unavailable', () => {
 	expect.assertions(1);
@@ -50,50 +50,4 @@ test('only identical checks with the same Run status share an explanation', () =
 			{ ...second, graders: [{ ...grade, rationale: 'File unreadable.' }] },
 		]),
 	).toHaveLength(2);
-});
-
-const COMPARISON = {
-	grader: 'files.ts',
-	source: 'Suite',
-	policy: 'maxEffectDrop',
-	limit: { passes: 1, per: 4 },
-	decision: 'unresolved',
-	reason: 'uncertain',
-} as const;
-
-test('a missing reference stays in Grader details even when a Plugin Attempt has a gap', () => {
-	expect.assertions(3);
-	const runs = [{ attempt: 1, status: 'interrupted' }] as const;
-	expect(hasPluginGap({ ...COMPARISON, reason: 'incomplete-baseline' }, runs, 1)).toBe(false);
-	expect(hasPluginGap({ ...COMPARISON, reason: 'missing-pinned-baseline' }, runs, 1)).toBe(false);
-	expect(hasPluginGap({ ...COMPARISON, reason: 'incomplete-plugin' }, [], void 0)).toBe(true);
-});
-
-test('only current Plugin gaps raise an uncertain comparison in the Case row', () => {
-	expect.assertions(6);
-	const grade = {
-		id: COMPARISON.grader,
-		kind: 'assertion',
-		value: false,
-		weight: 1,
-		reused: false,
-		zeroOnFailure: false,
-		rationale: 'File absent.',
-	} as const;
-	const run = { attempt: 1, status: 'errored', graders: [grade] } as const;
-	expect(hasPluginGap(COMPARISON, [run], 1)).toBe(false);
-	expect(hasPluginGap(COMPARISON, [{ ...run, graders: [{ ...grade, value: true }] }], 1)).toBe(
-		true,
-	);
-	const unavailable = {
-		...run,
-		status: 'completed',
-		graders: [{ ...grade, value: null }],
-	} as const;
-	expect(hasPluginGap(COMPARISON, [unavailable], 1)).toBe(true);
-	expect(hasPluginGap(COMPARISON, [unavailable], 0)).toBe(false);
-	expect(hasPluginGap({ ...COMPARISON, policy: 'minPassRateChange' }, [unavailable], 0)).toBe(
-		true,
-	);
-	expect(hasPluginGap(COMPARISON, [{ attempt: 1, status: 'interrupted' }], 0)).toBe(true);
 });

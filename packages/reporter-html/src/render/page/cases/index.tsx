@@ -112,12 +112,7 @@ export function CaseList({ report }: { report: Report }) {
 		const { summary } = row;
 		const readings = pluginReadings(summary, report.pin);
 		const current = readings.find(({ source }) => source === 'Current');
-		const findings = diagnosticsOf(
-			row,
-			current,
-			report.pin?.cases[summary.id]?.fresh.plugin,
-			drops.get(summary.id),
-		);
+		const findings = diagnosticsOf(row, current, drops.get(summary.id));
 		const [primary] = findings;
 		const severity = primary?.severity ?? UNFLAGGED_RANK;
 

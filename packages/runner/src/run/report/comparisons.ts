@@ -318,9 +318,15 @@ export function decideComparison(
 	}
 
 	const decision = decide(range, { numerator, denominator });
-	return decision === 'unresolved'
-		? { ...active, decision, reason: 'uncertain', change }
-		: { ...active, decision, change };
+	if (decision !== 'unresolved') return { ...active, decision, change };
+
+	const { unknown = 0 } = evidence.plugin;
+	return {
+		...active,
+		decision,
+		change,
+		reason: unknown > 0 ? 'uncertain-plugin' : 'uncertain-reference',
+	};
 }
 
 function bounds({ runs, passes, unknown = 0 }: Sample) {

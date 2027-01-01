@@ -146,10 +146,8 @@ export function diagnosticsOf(
 				summary: { passes: baselinePasses, runs: baselineRuns },
 			},
 		},
-		runs: pluginRuns,
-	}: Pick<CaseRow, 'summary' | 'runs'>,
+	}: Pick<CaseRow, 'summary'>,
 	current: PluginReading | undefined,
-	freshPlugin: number | undefined,
 	drop: ScoreDrop | undefined,
 ) {
 	let failed = enforcement.failed.length > 0;
@@ -161,7 +159,7 @@ export function diagnosticsOf(
 				failed = true;
 				break;
 			case 'unresolved':
-				unresolved ||= hasPluginGap(comparison, pluginRuns, freshPlugin);
+				unresolved ||= hasPluginGap(comparison);
 				break;
 			case 'passed':
 			case 'cleared':
