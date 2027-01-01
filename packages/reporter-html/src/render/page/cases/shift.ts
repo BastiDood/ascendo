@@ -10,6 +10,13 @@ export type ShiftViews = ReturnType<typeof shiftsOf>;
 export function shiftsOf(rows: Iterable<CaseRow>) {
 	const views = MEASURES.map(measure => ({ measure, shifts: new Array<CaseShift>() }));
 	for (const { summary, baseline, means } of rows) {
+		if (
+			typeof summary.baseline.summary.totalUpper === 'number' ||
+			typeof summary.plugin.summary.totalUpper === 'number'
+		) {
+			continue;
+		}
+
 		const from = summary.baseline.summary.mean;
 		const to = summary.plugin.summary.mean;
 		if (typeof from !== 'number' || typeof to !== 'number') continue;

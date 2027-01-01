@@ -47,7 +47,7 @@ import {
 	ReuseIcon,
 	RunCell,
 } from './marks.tsx';
-import { costSample, passSample, scoreSample } from './metrics.ts';
+import { costSample, passSample, meanSample } from './metrics.ts';
 import { AllPassPreview } from './reliability.tsx';
 import { reliabilityOf, type RoleCurves } from './role-curves.ts';
 import { rowsOf, type CaseRow } from './runs.ts';
@@ -374,11 +374,7 @@ function CaseLine({
 			<Show when={columns.has('measured')}>
 				<div class={metric({ kind: 'score' })}>
 					<span class={LABEL}>{COMPARED}</span>
-					<Metric
-						track
-						from={scoreSample(reference.mean)}
-						to={scoreSample(current.mean)}
-					/>
+					<Metric track from={meanSample(reference)} to={meanSample(current)} />
 				</div>
 			</Show>
 			<Show when={columns.has('cost')}>
@@ -607,7 +603,7 @@ export function CaseLegendPanel() {
 					<KeyMark mark={<Cell fill={CELL_BLOCKED} />}>Blocked</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
-					<KeyMark mark={<UnavailableMark />}>Check Evidence Unavailable</KeyMark>
+					<KeyMark mark={<UnavailableMark />}>Grader Evidence Unavailable</KeyMark>
 				</dd>
 				<dt class="font-medium">Earlier Messages</dt>
 				<dd class={KEY_LIST}>

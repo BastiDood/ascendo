@@ -1,4 +1,10 @@
-import { formatChange, formatDollars, formatPassCount, formatRate } from '@ascendo/format';
+import {
+	formatChange,
+	formatDollars,
+	formatPassCount,
+	formatRate,
+	formatScore,
+} from '@ascendo/format';
 
 interface PassCount {
 	readonly passes: number;
@@ -51,7 +57,28 @@ export function passBounds(
 	return rows;
 }
 
-export type MetricSample = ReturnType<typeof scoreSample>;
+export type MetricSample = Observation | null;
+interface Observation {
+	readonly value: number;
+	readonly text: string;
+	readonly bounded?: true;
+}
+
+export function meanSample(sample?: {
+	readonly mean?: number;
+	readonly totalUpper?: number;
+	readonly unavailable?: number;
+	readonly runs: number;
+}): MetricSample {
+	if (typeof sample?.mean === 'undefined') return null;
+
+	const { mean, totalUpper, runs, unavailable = 0 } = sample;
+	if (typeof totalUpper === 'undefined' && unavailable === 0) return scoreSample(mean);
+
+	const upper =
+		typeof totalUpper === 'number' ? totalUpper / runs : Math.min(1, mean + unavailable / runs);
+	return { value: mean, text: formatScore(mean, upper), bounded: true };
+}
 
 export const scoreSample = sampleWith(formatRate);
 export const changeSample = sampleWith(formatChange);
@@ -74,8 +101,6 @@ interface LoneObservation {
 	readonly text: string;
 	readonly title: string;
 }
-
-type Observation = NonNullable<MetricSample>;
 
 interface CompleteComparison {
 	readonly from: Observation;

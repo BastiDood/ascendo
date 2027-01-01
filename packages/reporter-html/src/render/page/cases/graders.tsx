@@ -1,4 +1,3 @@
-import { formatRate } from '@ascendo/format';
 import type { GraderChange, GraderComparison } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Change, MetricValues, Shift, SHIFT_GRID, SHIFT_VALUES } from '@ascendo/ui/charts.tsx';
@@ -19,7 +18,7 @@ import {
 	comparisonOf,
 	passBounds,
 	passSample,
-	scoreSample,
+	meanSample,
 	type ComparisonProps,
 	type PassRange,
 } from './metrics.ts';
@@ -303,9 +302,10 @@ function GraderName({ grader }: { grader: GraderComparison }) {
 }
 
 function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
-	const { mean, unavailable = 0, runs } = plugin ?? {};
+	const { unavailable = 0, runs } = plugin ?? {};
+	const sample = meanSample(plugin);
 	if (unavailable > 0 && unavailable === runs) {
-		const label = `${id} \u00B7 Check Evidence Unavailable in ${unavailable} Plugin Runs`;
+		const label = `${id} \u00B7 Grader Evidence is Unavailable in ${unavailable} Plugin ${unavailable === 1 ? 'Run' : 'Runs'}.`;
 		return (
 			<span class="inline-flex" title={label}>
 				<UnavailableMark />
@@ -316,12 +316,12 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 
 	let fill: string;
 	let label: string;
-	if (typeof mean === 'undefined') {
+	if (sample === null) {
 		fill = 'border border-muted-foreground';
 		label = 'No Counted Plugin Runs';
 	} else {
-		fill = scoreFill(mean);
-		label = `Plugin Mean Score ${formatRate(mean)}`;
+		fill = sample.bounded ? 'bg-caution' : scoreFill(sample.value);
+		label = `Plugin Mean Score ${sample.text}`;
 	}
 	if (unavailable > 0) label += ` \u00B7 ${unavailable} Unavailable`;
 
@@ -339,8 +339,8 @@ function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 			<td data-comparison={comparison}>
 				<Metric
 					historical={historical}
-					from={scoreSample(from?.mean)}
-					to={scoreSample(to?.mean)}
+					from={meanSample(from)}
+					to={meanSample(to)}
 					delta={change?.meanChange}
 				/>
 			</td>
@@ -416,7 +416,13 @@ export function Metric({ delta, track, ...props }: MetricProps) {
 		if (track !== true) return null;
 	} else if (!('text' in pair)) {
 		const { from, to } = pair;
-
+		if (from.bounded || to.bounded) {
+			return (
+				<span class="whitespace-nowrap text-caution">
+					<MetricValues from={from.text} to={to.text} />
+				</span>
+			);
+		}
 		if (track === true) return <Shift from={from.value} to={to.value} change />;
 
 		let badge: JSX.Element;
