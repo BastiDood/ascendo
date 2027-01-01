@@ -5,7 +5,7 @@ import { Change, MetricValues, Shift, SHIFT_GRID, SHIFT_VALUES } from '@ascendo/
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
-import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
+import { TONE_CAUTION } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
@@ -373,7 +373,7 @@ function PassRateDetails({ id, rows, change }: PassRateDetailsProps) {
 			class={cn(PILL_BUTTON, 'col-start-4 ms-1.25 justify-self-stretch @max-xl/cases:ms-0.5')}
 			trigger={
 				<Badge
-					class={cn(TONE_NEUTRAL, 'w-full justify-center rounded-md px-1 py-1')}
+					class={cn(TONE_CAUTION, 'w-full justify-center rounded-md px-1 py-1')}
 					title="Possible Pass Rates"
 				>
 					<UnavailableMark />

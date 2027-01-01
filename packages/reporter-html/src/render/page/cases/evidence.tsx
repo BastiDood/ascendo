@@ -4,7 +4,7 @@ import { Badge } from '@ascendo/ui/badge.tsx';
 import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { UNAVAILABLE_MARK } from '@ascendo/ui/score.tsx';
-import { ELEVATED_BADGE, TONE_NEGATIVE, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
+import { TONE_CAUTION, TONE_NEGATIVE, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
@@ -137,10 +137,10 @@ const evidenceStyle = tv({
 			Pass: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
 			Fail: { badge: TONE_NEGATIVE, icon: 'icon-[lucide--x]' },
 			Unavailable: {
-				badge: cn(TONE_NEUTRAL, 'bg-muted text-muted-foreground'),
+				badge: TONE_CAUTION,
 				icon: UNAVAILABLE_MARK,
 			},
-			Incomplete: { badge: ELEVATED_BADGE, icon: 'icon-[lucide--circle-pause]' },
+			Incomplete: { badge: TONE_CAUTION, icon: 'icon-[lucide--circle-pause]' },
 		},
 	},
 });

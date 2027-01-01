@@ -31,7 +31,7 @@ import { attemptLabel } from './runs.ts';
 
 /** The fills of an attempt without a score. */
 export const CELL_INTERRUPTED =
-	'bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_2px,transparent_2px_4px)]';
+	'bg-[repeating-linear-gradient(45deg,var(--color-caution)_0_2px,transparent_2px_4px)]';
 export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
 /** A bar crosses the color of a failed Run. A blocked Run of a Target counts as 0. */
 export const CELL_BLOCKED =
