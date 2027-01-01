@@ -28,6 +28,8 @@ Each message adds one Session to the longest path that depends on its reply. A B
 
 A requested Run makes all its eligible Graders ready together. A known missing score can start while the Runner reads other scores from the Store. Follow-ups wait only for the Blocking Graders. The Run waits for every grade and for cleanup of the shared Evidence. A failed premise can therefore stop the branch without losing the other grades of the reply that failed it.
 
+A prerequisite can have no Run of its own to wait for cleanup. The Conversation waits for that cleanup under the Chain lock before it publishes any Blocked records. A cleanup failure then leaves no record that would let another Invocation skip the branch.
+
 Before the Runner knows which stored Attempts count, it can need a Blocking Grader to decide whether a branch ended. Starting other Judges on a candidate could spend Votes on an Attempt that no Role uses. All requested Runs in the Conversation wait for this decision. The Runner estimates the remaining depth from the requested Cases. This can overestimate the work through a particular reply when a Role rules out that Attempt. Once the decision is known, only the Cases that need a Run of that Attempt contribute.
 
 Each group of concurrent Judges contributes the longest sequence of dependent Votes. Three Votes that can start together add one step. If the first must succeed before the other two start, they add two steps. A Blocking Judge gets credit for the work it can release even when another Blocking Judge could end the branch. This estimates dependencies assuming success. Reuse can shorten the path.

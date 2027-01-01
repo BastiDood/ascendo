@@ -10,12 +10,16 @@ A later `full` counts the Attempts from `lite` toward its minimum. It evaluates 
 
 Targets need both Conditions. For a perfect Canary, even a perfect Baseline cannot show a loss. The Plugin Condition can therefore run alone unless a requirement needs a Baseline. A requested Baseline contributes to the Verdict even when the Plugin earns full credit. Waiting for it can save the next Attempt. The Enforcement Policy itself runs after execution.
 
-Once any Canary loses credit, every Canary's Baseline catches up through the current Attempt even at the limit. The next decision uses all of these Runs. Checking an earlier depth again could discard the loss that prompted the comparison.
+A possible loss of Canary credit prompts a check at each requested depth. A comparison at one depth does not commit the next Attempt to another Baseline. If `SUSTAINED` holds even against perfect optional Baselines, the Role needs no catch-up. Otherwise every missing Canary Baseline catches up through the current Attempt even at the limit. The next decision uses all of these Runs. Checking an earlier depth again could discard the loss that prompted the comparison.
 
 ## Independence from Completion Order
 
-The only facts that expand a request are a complete Attempt without a Verdict and a loss of credit. Neither can be undone by a later completion. Never withdraw a requested Run even if reuse changes which Attempt serves it. A busy Conversation picks up additions when it finishes. No Role speculates past its next decision. Different completion orders therefore request the same work from the same Store.
+Waiting for every Plugin Run can leave slots idle. To test whether catch-up is already necessary, give pending Plugin Runs full credit and pending requested Baselines zero. A later completion can only weaken the case for `SUSTAINED` or strengthen the case for `REGRESSED`. Once this best outcome fails against perfect optional Baselines, catch-up can start immediately. Otherwise wait for the requested Runs. A projection never awards a Verdict or advances the Role.
 
-Roles need not finish together. A decided Role can still supply a prerequisite message to the other Role. That dependency requires the Blocking Graders alone. It does not add a Run to the decided Role.
+Never withdraw a requested Run even if reuse changes which Attempt serves it. A busy Conversation picks up additions when it finishes. No Role speculates past its next decision. Different completion orders therefore request the same work from the same Store.
+
+Roles with separate Conversations advance independently. When the Roles share a Conversation, a new request for one can replace an earlier Attempt of the other. Acting on its old score while the replacement runs would make the next request depend on which Conversation finished first. Hide the scores of a busy Conversation. Let catch-up start as soon as it is unavoidable. Wait for both Roles to finish their current requests before increasing either depth. A Vote that interrupts one Condition says nothing about the progress of the other. Once Targets reach the limit, their separate Conversations can no longer cause another request. Canaries can advance while those Conversations finish.
+
+A decided Role can still supply a prerequisite message to the other Role. That dependency requires the Blocking Graders alone. It does not add a Run to the decided Role.
 
 A stop can leave a busy Conversation unable to accept a request for the other Role. The Conversation accounts for every Run that it accepted. The Scheduler marks only the remaining requested Runs as interrupted. Otherwise a missing Baseline could look deliberately skipped or a shorter series could hide the loss that triggered catch-up.

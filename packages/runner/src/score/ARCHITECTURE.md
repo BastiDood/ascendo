@@ -93,15 +93,21 @@ $B$ decides how much a single long Conversation weakens all others. With the lar
 
 ### Missing Scores
 
-[Horowitz and Manski (1998)](https://doi.org/10.1016/S0304-4076%2897%2900077-8) describe how to bound a quantity when missing observations prevent a point estimate. For each missing Canary score the Verdict allows the whole unit interval. Each direction uses the endpoint least favorable to its claim. Every factor is nonnegative and monotone in that direction. Its product therefore cannot exceed the product for any completion of the same Attempts. This argument requires no assumption that missing scores resemble observed scores. The bounds describe missing information before accounting for sampling uncertainty. The same argument applies to a partially measured Run. A gain uses the lower Plugin score minus the upper reference score. A loss uses the upper Plugin score minus the lower reference score. The Scheduler uses these same bounds. A possible Canary loss requests Baseline catch-up.
+[Horowitz and Manski (1998)](https://doi.org/10.1016/S0304-4076%2897%2900077-8) describe how to bound a quantity when missing observations prevent a point estimate. For each missing Canary score the Verdict allows the whole unit interval. Each direction uses the endpoint least favorable to its claim. Every factor is nonnegative and monotone in that direction. Its product therefore cannot exceed the product for any completion of the same Attempts. This argument requires no assumption that missing scores resemble observed scores. The bounds describe missing information before accounting for sampling uncertainty. The same argument applies to a partially measured Run. A gain uses the lower Plugin score minus the upper reference score. A loss uses the upper Plugin score minus the lower reference score. The Scheduler uses these same bounds.
 
 - **Blocked Target.** It scores 0.
 - **Blocked Canary.** The evidence uses the score that is worst for the Verdict in question. The reported means leave the Run out. A Canary that no Plugin Attempt reached prevents `SUSTAINED`.
 - **Canary without a Baseline Run.** Its Baseline counts as 1 for `SUSTAINED`. No Baseline can score more. For `REGRESSED`, it counts as 0. A Canary thus never regresses against a Baseline that did not run.
 
+### Optional Canary Baselines
+
+To decide whether a loss of credit requires catch-up, set each optional missing Baseline score to 1 in both directions. This minimizes the evidence for `SUSTAINED` and maximizes the evidence for `REGRESSED`. Both tests can cross their thresholds together. A proven loss takes precedence even within the margin. Checking only non-inferiority could therefore hide a regression.
+
+If the Verdict is still `SUSTAINED`, no possible result of those Baseline Runs can change it at this depth. Keep the observed bounds of any Baseline that ran. The projection supplies no measurement to the report or a Pin. Skipping the Runs can widen the interval and leave the estimate absent.
+
 ### Interval
 
-The interval of a Verdict holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. At an eligible decision point a Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. Without a Baseline Run, nothing bounds the change of a Canary from above.
+The interval of a Verdict holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. At an eligible decision point a Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. If every Plugin Run passes and no Baseline runs, the upper bound stays at 1.
 
 ### Against the Pin
 

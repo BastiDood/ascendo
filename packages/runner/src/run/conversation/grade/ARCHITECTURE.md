@@ -2,6 +2,8 @@
 
 A stored score requires no Evidence read. For a new grade, the declared Evidence determines both what must be available and what can be loaded lazily. Code Graders can share immutable snapshots. Votes can proceed independently. All Judges requested together for one reply share one Evidence root. A Blocking Grader publishes its result as soon as its score is recorded. The group retains its resources until all its readers finish even when a check fails.
 
+Database handles open synchronously. A Code Grader that also requests a Transcript or a Workspace starts those reads together after its handles open. Otherwise a database error could release the Evidence while a copy is still being written.
+
 ## Requirements
 
 The Runner applies the Enforcement Policy once when it builds the report. Each Grader of each Case and Harness has its own requirements. A zero-weight Grader can enforce a hard requirement. A finding changes neither score nor reuse. During execution a failure can zero the Run through `zeroOnFailure` or block later messages through `blockOnFailure`.
