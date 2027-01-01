@@ -7,21 +7,21 @@
 
 /* The prose of the docs reads the tokens of the theme. It therefore follows the system theme as the components do. The body sits a step below the headings, the bold text, and the code. */
 .prose {
-	--tw-prose-body: color-mix(in oklab, var(--foreground) 82%, var(--background));
-	--tw-prose-headings: var(--foreground);
-	--tw-prose-lead: var(--muted-foreground);
-	--tw-prose-links: var(--info);
-	--tw-prose-bold: var(--foreground);
-	--tw-prose-counters: var(--muted-foreground);
-	--tw-prose-bullets: var(--ring);
-	--tw-prose-hr: var(--border);
-	--tw-prose-quotes: var(--foreground);
-	--tw-prose-quote-borders: var(--border);
-	--tw-prose-captions: var(--muted-foreground);
-	--tw-prose-kbd: var(--foreground);
-	--tw-prose-code: var(--foreground);
-	--tw-prose-th-borders: var(--border);
-	--tw-prose-td-borders: var(--border);
+	--tw-prose-body: color-mix(in oklab, var(--color-foreground) 82%, var(--color-background));
+	--tw-prose-headings: var(--color-foreground);
+	--tw-prose-lead: var(--color-muted-foreground);
+	--tw-prose-links: var(--color-info);
+	--tw-prose-bold: var(--color-foreground);
+	--tw-prose-counters: var(--color-muted-foreground);
+	--tw-prose-bullets: var(--color-ring);
+	--tw-prose-hr: var(--color-border);
+	--tw-prose-quotes: var(--color-foreground);
+	--tw-prose-quote-borders: var(--color-border);
+	--tw-prose-captions: var(--color-muted-foreground);
+	--tw-prose-kbd: var(--color-foreground);
+	--tw-prose-code: var(--color-foreground);
+	--tw-prose-th-borders: var(--color-border);
+	--tw-prose-td-borders: var(--color-border);
 }
 
 .prose :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *)) {
@@ -41,16 +41,16 @@
 /* Blueprint paper: a major grid every 56px over a minor grid every 14px. */
 @utility bg-blueprint {
 	background-image:
-		linear-gradient(to right, var(--border) 1px, transparent 1px),
-		linear-gradient(to bottom, var(--border) 1px, transparent 1px),
+		linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--color-border) 1px, transparent 1px),
 		linear-gradient(
 			to right,
-			color-mix(in oklab, var(--border) 40%, transparent) 1px,
+			color-mix(in oklab, var(--color-border) 40%, transparent) 1px,
 			transparent 1px
 		),
 		linear-gradient(
 			to bottom,
-			color-mix(in oklab, var(--border) 40%, transparent) 1px,
+			color-mix(in oklab, var(--color-border) 40%, transparent) 1px,
 			transparent 1px
 		);
 	background-size:
