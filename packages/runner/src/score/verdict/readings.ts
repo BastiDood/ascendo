@@ -1,4 +1,4 @@
-import type { Condition, Role, RunRecord } from '@ascendo/reporter';
+import type { Condition, Role, RunRecord, InterruptedRun } from '@ascendo/reporter';
 import { ascending } from 'd3-array';
 
 /**
@@ -40,7 +40,7 @@ interface CompletedRun extends RunIdentity {
 	readonly score: number;
 }
 
-interface UnscoredRun extends RunIdentity {
+interface UnscoredRun extends RunIdentity, Pick<InterruptedRun, 'prerequisite'> {
 	readonly status: 'blocked' | 'errored' | 'interrupted';
 }
 

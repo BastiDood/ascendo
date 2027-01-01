@@ -5,7 +5,7 @@ import { caseFacts, type ConversationFacts, type ReplyFacts } from './facts.ts';
 import { repliesTo, type Attempt, type Replies } from './link.ts';
 import type { Request } from './requests.ts';
 
-export { messageFacts, type Gate, type MessageFacts } from './facts.ts';
+export { gateOf, messageFacts, type Gate, type MessageFacts } from './facts.ts';
 export { lastOf } from './link.ts';
 export { missingRecord } from './records.ts';
 export { requestsFor, wantedRuns, type WantedRun } from './requests.ts';
@@ -20,7 +20,7 @@ export {
 	type Request,
 };
 export type { Decided } from './decide.ts';
-export { reusableAttempts, type Chosen, type FinalStanding } from './decide.ts';
+export { hasEnded, reusableAttempts, type Chosen, type FinalStanding } from './decide.ts';
 
 /** How a caller finds the facts that a decision lacks. The facts have each answer once it settles. */
 export interface Lookups<Reply> {

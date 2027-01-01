@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { messageFacts, type BlockedFacts, type ReplyFacts } from './facts.ts';
+import { gateOf, messageFacts, type BlockedFacts, type ReplyFacts } from './facts.ts';
 
 const GONE = 'probe:file:shared/old.md';
 const STATE = { [GONE]: 'before the deletion' };
@@ -38,3 +38,29 @@ function reachedWith(sessions: readonly ReplyFacts[], blocked: readonly BlockedF
 	);
 	return chain.reached;
 }
+
+test('a confirmed miss takes precedence over an Unavailable prerequisite', () => {
+	expect.assertions(3);
+	const check = {
+		id: 'exists.ts',
+		kind: 'check',
+		value: null,
+		score: 0,
+		reused: false,
+		weight: 1,
+		zeroOnFailure: false,
+	} as const;
+	const judge = {
+		...check,
+		id: 'approval.md',
+		kind: 'judge',
+		votes: [{ value: null, rationale: 'Missing records.' }],
+	} as const;
+	const checks = [check, judge];
+	expect(gateOf('ask', 'reply', 0, checks)).toStrictEqual({
+		prerequisite: { case: 'ask', id: 'reply', index: 0, checks },
+	});
+	const partial = { ...check, value: 0.5, score: 0.5 };
+	expect(gateOf('ask', 'reply', 0, [judge, partial])).toBe('blocked');
+	expect(gateOf('ask', 'reply', 0, [{ ...check, value: true, score: 1 }])).toBe('open');
+});

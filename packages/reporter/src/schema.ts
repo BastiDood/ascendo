@@ -263,14 +263,45 @@ const VoteError = z.strictObject({
 	]),
 });
 
-export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
-const InterruptedRun = z.strictObject({
-	...Run,
-	status: z.literal('interrupted'),
-	voteError: VoteError.exactOptional(),
+const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();
+const Prerequisite = z.strictObject({
+	case: z.string(),
+	id: z.string(),
+	index: z.int().nonnegative(),
+	checks: Grades,
 });
 
-const Grades = z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly();
+export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
+const InterruptedRun = z
+	.strictObject({
+		...Run,
+		status: z.literal('interrupted'),
+		voteError: VoteError.exactOptional(),
+		prerequisite: Prerequisite.exactOptional(),
+	})
+	.check(({ value: run, issues }) => {
+		if (typeof run.prerequisite === 'undefined') return;
+
+		if (typeof run.voteError !== 'undefined') {
+			issues.push({
+				code: 'custom',
+				message: 'A Run has only one interruption cause.',
+				input: run,
+			});
+		}
+
+		const { checks } = run.prerequisite;
+		if (
+			!checks.some(({ value }) => value === null) ||
+			checks.some(({ value, score }) => value !== null && score < 1)
+		) {
+			issues.push({
+				code: 'custom',
+				message: 'A prerequisite must be Unavailable.',
+				input: checks,
+			});
+		}
+	});
 
 export type AnsweredMessage = Readonly<z.infer<typeof AnsweredMessage>>;
 /** The Session of a Run that answered the message of one Case. */

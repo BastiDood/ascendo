@@ -258,6 +258,33 @@ function missed(blocked: readonly BlockedFacts[], ...sessions: readonly ReplyFac
 }
 
 describe(endOf, () => {
+	test('a stored Attempt retains the Unavailable prerequisite for the Scheduler', () => {
+		expect.assertions(1);
+		const facts = caseFacts(factsOf([message(['gate']), message(['last'])]), 1);
+		const standing = {
+			prerequisite: {
+				case: 'ask',
+				id: 'a1',
+				index: 0,
+				checks: [
+					{
+						kind: 'check',
+						id: 'gate',
+						score: 0,
+						value: null,
+						weight: 1,
+						reused: true,
+						zeroOnFailure: false,
+					},
+				],
+			},
+		} as const;
+		const { standing: actual } = endOf({ ...facts, gates: gates(standing, 'a1') }, [
+			reply('a1'),
+		]);
+		expect(actual).toBe(standing);
+	});
+
 	test('a message without Blocking Graders is no open question', () => {
 		expect.assertions(2);
 		const facts = caseFacts(factsOf([message([]), message(['gate']), message(['last'])]), 2);

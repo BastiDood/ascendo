@@ -1,6 +1,7 @@
 import { settleAll } from '@ascendo/adapter/settle';
 
 import {
+	gateOf,
 	lastOf,
 	messageFacts,
 	requestsFor,
@@ -96,13 +97,14 @@ export class StoredConversation {
 				const reply = lastOf(replies);
 				const { blocking } = this.#scoresAt(index);
 				const { graders, isComplete } = await this.#scoresOf(reply, blocking);
-				if (graders.some(({ score }) => score < 1)) {
-					gates.set(reply.id, 'blocked');
-					return;
+				const message = planned.messages[index];
+				if (typeof message === 'undefined') {
+					throw new TypeError('Missing prerequisite message.');
 				}
 
-				gates.set(reply.id, 'open');
-				if (!isComplete) this.#unchecked.add(reply.id);
+				const gate = gateOf(message.case.id, reply.id, replies.length - 1, graders);
+				gates.set(reply.id, gate);
+				if (gate !== 'blocked' && !isComplete) this.#unchecked.add(reply.id);
 			},
 		});
 	}
@@ -157,9 +159,16 @@ export class StoredConversation {
 		if (typeof stored === 'undefined') return { lacks: 'session', run };
 
 		const { standing, replies } = await this.#resolver.endFor(index, stored);
+		if (typeof standing === 'object') {
+			return !('prerequisite' in standing) ||
+				replies.some(({ id }) => this.#unchecked.has(id))
+				? { lacks: 'score', run }
+				: {
+						lacks: 'nothing',
+						run: { ...run, status: 'interrupted', prerequisite: standing.prerequisite },
+					};
+		}
 		switch (standing) {
-			case 'unscored':
-				return { lacks: 'score', run };
 			case 'open':
 				return { lacks: 'session', run };
 			case 'blocked':

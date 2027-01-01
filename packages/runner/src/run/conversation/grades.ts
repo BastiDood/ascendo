@@ -1,7 +1,7 @@
 import { settleAll } from '@ascendo/adapter/settle';
 import type { NonEmptyTuple } from 'type-fest';
 
-import { lastOf, type Gate, type Replies } from '#attempts/index.ts';
+import { gateOf, lastOf, type Gate, type Replies } from '#attempts/index.ts';
 import {
 	blocks,
 	gradesOf,
@@ -147,10 +147,10 @@ export class ConversationGrades {
 		{ blocking }: MessageScores,
 		known: KnownScores,
 	) {
+		const { id } = lastOf(request.replies);
 		let batch = known.all;
 		if (typeof batch === 'undefined') {
 			batch = this.#complete(chains, request, blocking, known);
-			const { id } = lastOf(request.replies);
 			this.#closing.set(id, batch);
 		}
 		if (known.remaining > 0) {
@@ -162,7 +162,7 @@ export class ConversationGrades {
 		const result = resultsOf(blocking, known);
 		if (result instanceof InvalidVoteError) return result;
 		known.checks = result;
-		return result.graders.some(({ score }) => score < 1) ? 'blocked' : 'open';
+		return gateOf(request.message.case.id, id, request.replies.length - 1, result.graders);
 	}
 
 	#scoresOf({ path }: Pick<PlannedMessage, 'path'>) {

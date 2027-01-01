@@ -82,9 +82,9 @@ export interface GraderSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
 	readonly zeroOnFailure?: boolean;
 	/**
-	 * No later message makes sense when this Grader scores below 1. Each Run of a later Case then ends
-	 * with a score of 0 in either Condition. A Plugin Run also fails `asc run`. It has no effect on the
-	 * Runs of its own Case.
+	 * Send later messages only after this Grader earns full credit. A confirmed miss blocks
+	 * dependent Runs. Without a confirmed miss an Unavailable prerequisite leaves them unscored.
+	 * The setting does not affect the Run of the graded Case.
 	 */
 	readonly blockOnFailure?: boolean;
 	readonly enforcement?: GraderEnforcement;

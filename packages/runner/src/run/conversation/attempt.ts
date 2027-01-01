@@ -6,6 +6,7 @@ import type { Writable } from 'type-fest';
 import {
 	caseFacts,
 	endOf,
+	hasEnded,
 	lastOf,
 	repliesTo,
 	type Attempt,
@@ -121,17 +122,8 @@ export class AttemptRunner {
 /** Absent while the Attempt goes on. */
 function keyOf(facts: Facts, index: number, attempt: StoredAttempt) {
 	const view = caseFacts(facts, index);
-	const { standing, replies } = endOf(view, repliesTo(attempt, view.path));
-	switch (standing) {
-		case 'unknown':
-		case 'open':
-			break;
-		case 'completed':
-		case 'blocked':
-		case 'unscored':
-		case 'errored':
-			return recordKey(index, lastOf(replies));
-	}
+	const end = endOf(view, repliesTo(attempt, view.path));
+	if (hasEnded(end)) return recordKey(index, lastOf(end.replies));
 }
 
 /** Two Cases can share the reply that ended their Runs. */
@@ -184,7 +176,16 @@ class OpenAttempt {
 		const message = messageAt(planned, index);
 		const { path } = message;
 
-		if (typeof standing === 'object') return unscored(standing.voteError);
+		if (typeof standing === 'object') {
+			return 'voteError' in standing
+				? unscored(standing.voteError)
+				: ({
+						case: message.case.id,
+						condition: planned.condition,
+						status: 'interrupted',
+						prerequisite: standing.prerequisite,
+					} as const);
+		}
 
 		let graders: SessionGrades['graders'] = [];
 		let votes: Answer['votes'] = NO_VOTES;

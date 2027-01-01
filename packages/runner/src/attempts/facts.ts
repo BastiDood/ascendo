@@ -1,4 +1,4 @@
-import type { VoteError } from '@ascendo/reporter';
+import type { InterruptedRun, GraderOutcome, VoteError } from '@ascendo/reporter';
 import type { NonEmptyTuple } from 'type-fest';
 
 import {
@@ -41,7 +41,26 @@ export interface BlockedFacts {
 }
 
 /** Where the Blocking Graders of a reply leave its Attempt. */
-export type Gate = 'open' | 'blocked' | Unscored;
+export type Gate = 'open' | 'blocked' | Unscored | MissingPrerequisite;
+
+interface MissingPrerequisite {
+	readonly prerequisite: NonNullable<InterruptedRun['prerequisite']>;
+}
+
+/** One confirmed failure settles the premise even if another Blocking Grader lacks Evidence. */
+export function gateOf(
+	subject: string,
+	id: string,
+	index: number,
+	checks: readonly GraderOutcome[],
+): Gate {
+	let unavailable = false;
+	for (const { score, value } of checks) {
+		if (value === null) unavailable = true;
+		else if (score < 1) return 'blocked';
+	}
+	return unavailable ? { prerequisite: { case: subject, id, index, checks } } : 'open';
+}
 
 interface Unscored {
 	readonly voteError: VoteError;

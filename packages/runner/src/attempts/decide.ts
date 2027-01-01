@@ -12,6 +12,7 @@ import {
 import {
 	caseFacts,
 	covers,
+	type Gate,
 	type CaseFacts,
 	type ConversationFacts,
 	type ReplyFacts,
@@ -192,18 +193,10 @@ function endedWorth<Reply extends ReplyFacts>(
 	replies: Replies<Reply>,
 	reason: IgnoredReason,
 ): Worth<Reply> {
-	const { standing } = endOf(facts, replies);
-	switch (standing) {
-		case 'unknown':
-			return { kind: 'follow', replies };
-		case 'open':
-			return { kind: 'ignored', reason };
-		case 'completed':
-		case 'blocked':
-		case 'unscored':
-		case 'errored':
-			return { kind: 'usable' };
-	}
+	const end = endOf(facts, replies);
+	if (hasEnded(end)) return { kind: 'usable' };
+
+	return end.standing === 'unknown' ? { kind: 'follow', replies } : { kind: 'ignored', reason };
 }
 
 // oxlint-disable-next-line slopstopper/no-inferrable-return-type -- the report owns the closed set of reasons
@@ -240,16 +233,16 @@ function reuseOf<Reply extends ReplyFacts>(
 	return answered > 0 ? { type: 'reused' } : rerunOf(next.chain, digests);
 }
 
-function hasEnded({ standing }: Pick<End<unknown>, 'standing'>) {
+export function hasEnded({ standing }: Pick<End<unknown>, 'standing'>) {
+	if (typeof standing === 'object') return true;
 	switch (standing) {
-		case 'completed':
-		case 'blocked':
-		case 'unscored':
-		case 'errored':
-			return true;
 		case 'open':
 		case 'unknown':
 			return false;
+		case 'completed':
+		case 'blocked':
+		case 'errored':
+			return true;
 	}
 }
 
@@ -269,7 +262,6 @@ export function endOf<Reply extends ReplyFacts>(
 		if (messages[index]?.scores.length === 0) continue;
 
 		const gate = gates.get(id);
-		if (typeof gate === 'object') return { standing: 'unscored', replies: reached };
 		if (gate !== 'open') return { standing: gate ?? 'unknown', replies: reached };
 	}
 	return { standing: 'open', replies };
@@ -306,7 +298,7 @@ interface ReusableMessage<Reply extends ReplyFacts> {
 }
 
 /** Where a reply leaves its Attempt. Only an `open` one gets another message. */
-export type Standing = 'open' | 'unscored' | FinalStanding;
+export type Standing = Gate | FinalStanding;
 
 export type FinalStanding = 'completed' | 'blocked' | 'errored';
 
