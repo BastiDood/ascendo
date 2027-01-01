@@ -45,6 +45,7 @@ export {
 	lowerBoundOf,
 	pinVerdictOf,
 	baselineVerdictOf,
+	canSustainWithoutCatchUp,
 	type Decision,
 } from './verdict/index.ts';
 

@@ -200,6 +200,40 @@ function boundOf(role: Role, attempts: readonly AttemptResults[], direction: Dir
 	return ruledOut;
 }
 
+/**
+ * Only a negative answer is final before the requested Runs finish. Give pending
+ * Plugin Runs full credit and pending requested Baselines zero. Perfect optional
+ * Baselines then test both non-inferiority and a possible loss within the margin.
+ */
+export function canSustainWithoutCatchUp(
+	members: readonly JudgedCase[],
+	depth: number,
+	requested: ReadonlyMap<string, number>,
+) {
+	const perfect = Array.from({ length: depth }, () => 1);
+	const projected = members.map(({ id, root, role, subject, reference }) => {
+		const count = requested.get(id) ?? 0;
+		return {
+			id,
+			root,
+			role,
+			subject: subject.length === 0 ? perfect : filled(subject, depth, 0),
+			reference: count === 0 ? perfect : filled(reference, depth, count),
+		};
+	});
+	const { verdict } = baselineVerdictOf('canary', projected, depth);
+	return verdict === 'SUSTAINED';
+}
+
+/** Keep every observed bound. Only the missing suffix receives projected scores. */
+function filled(readings: readonly Reading[], depth: number, zeroes: number) {
+	if (readings.length === depth) return readings;
+
+	const projected = readings.slice();
+	while (projected.length < depth) projected.push(projected.length < zeroes ? 0 : 1);
+	return projected;
+}
+
 /** Decide at the current depth. A Baseline collected after a loss must include the Attempt that exposed it. */
 export function baselineVerdictOf(role: Role, members: readonly JudgedCase[], minRuns: number) {
 	return decide(role, resultsOf(role, members), minRuns);
@@ -308,7 +342,7 @@ function scaleOf(sizes: Iterable<number>) {
 	} satisfies Scale;
 }
 
-/** A Canary needs no Baseline until one of its Runs loses credit. */
+/** A skipped Canary Baseline leaves the Plugin Attempt comparable. */
 function comparableAttempts(
 	role: Role,
 	{ subject, reference }: Pick<JudgedCase, 'subject' | 'reference'>,

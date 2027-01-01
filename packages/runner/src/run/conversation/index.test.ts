@@ -234,14 +234,6 @@ describe(Conversation, () => {
 		expect(suite.stored).toBe(2);
 	});
 
-	test('a step that asks for nothing more returns the same Runs', async () => {
-		expect.assertions(2);
-		const suite = new StubSuite([ASK]);
-		const before = await suite.records({ ask: 2 });
-		expect(before.map(({ attempt }) => attempt)).toStrictEqual([1, 2]);
-		await expect(suite.records({ ask: 1 })).resolves.toStrictEqual(before);
-	});
-
 	test('copies the Workspace only when a Session needs it', async () => {
 		expect.assertions(4);
 		const stored = ['a', 'b'].map(id => replyOf(id, { scores: ['gate.ts', 'tone.ts'] }));
@@ -300,6 +292,7 @@ class StubSuite {
 	/** The sender ends it as soon as a Session errors. */
 	readonly #opening = new AbortController();
 	readonly #conversation: Conversation;
+	#previous = new Map<string, number>();
 
 	/** Every Case follows the first one. */
 	constructor([root, ...others]: Readonly<NonEmptyTuple<Case>>, fixture: Fixture = {}) {
@@ -338,8 +331,11 @@ class StubSuite {
 	}
 
 	async records(counts: Readonly<Record<string, number>>) {
+		const previous = this.#previous;
+		this.#previous = new Map(Object.entries(counts));
 		return await this.#conversation.run({
-			runs: new Map(Object.entries(counts)),
+			runs: this.#previous,
+			previous,
 			fail: error => {
 				if (this.#fixture.cut?.stop.signal.aborted !== true) throw error;
 			},

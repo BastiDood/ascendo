@@ -27,7 +27,7 @@ describe(demandOf, () => {
 		expect(last).toStrictEqual({ a: 3, b: 3 });
 	});
 
-	test('asks for the Baseline of every Canary once one of them loses credit', () => {
+	test('asks for every Canary Baseline when partial credit leaves the Role undecided', () => {
 		expect.assertions(3);
 		const cases = [canary('a'), canary('b')];
 		const passed = [...runsOf('a', [], [1, 1]), ...runsOf('b', [], [1, 1])];
@@ -97,18 +97,21 @@ describe(demandOf, () => {
 		});
 	});
 
-	test('a Canary with uncertain credit needs a Baseline', () => {
+	test('an upper score of 1 can rule out catch-up when an exact score would not', () => {
 		expect.assertions(1);
-		const run = {
-			case: 'a',
-			condition: 'plugin',
-			attempt: 1,
-			status: 'completed',
-			score: 0.5,
-			scoreUpper: 1,
-		} as const;
-		const { baseline } = countsOf(demandFor([canary('a')], [run], LIMIT));
-		expect(baseline).toStrictEqual({ a: 3 });
+		const cases = Array.from({ length: 60 }, (_, i) => canary(String(i)));
+		const runs = cases.flatMap(({ id }) =>
+			Array.from({ length: 3 }, (_, index): ReadRun => ({
+				case: id,
+				condition: 'plugin',
+				attempt: index + 1,
+				status: 'completed',
+				score: 0.96,
+				scoreUpper: 1,
+			})),
+		);
+		const { baseline } = demandFor(cases, runs, LIMIT);
+		expect(baseline.size).toBe(0);
 	});
 
 	test('never asks for fewer Attempts than before', () => {

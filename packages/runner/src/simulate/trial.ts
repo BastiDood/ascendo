@@ -70,16 +70,15 @@ export async function runTrial<Subject>({
 		cases: scheduled,
 		limits,
 		conversations: CONDITIONS.map(condition => {
-			const known = new Map<string, number>();
 			const drawn: ReadRun[] = [];
 			return { condition, cases: scheduled.map(({ id }) => id), run };
 
-			async function run(demand: AttemptDemand) {
-				for (const [id, count] of demand) {
+			async function run({ runs, previous }: AttemptDemand) {
+				for (const [id, count] of runs) {
 					const subject = cases[Number(id)];
 					if (typeof subject === 'undefined') throw new TypeError(`No Case \`${id}\`.`);
 
-					const before = known.get(id) ?? 0;
+					const before = previous.get(id) ?? 0;
 					for (let attempt = before + 1; attempt <= count; ++attempt) {
 						const { score, scoreUpper, reused, triggered } = draw(
 							subject,
@@ -99,7 +98,6 @@ export async function runTrial<Subject>({
 								: { ...run, status: 'completed', score, scoreUpper },
 						);
 					}
-					known.set(id, count);
 				}
 				return await Promise.resolve(drawn);
 			}

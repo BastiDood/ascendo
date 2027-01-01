@@ -40,7 +40,7 @@ export async function pendingCases(
 			return {
 				condition,
 				cases: messages.map(({ case: { id } }) => id),
-				async run(demand) {
+				async run({ runs: demand }) {
 					reading ??= StoredConversation.read(planned, parts);
 					const conversation = await reading;
 					const runs: ReadRun[] = [];

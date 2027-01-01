@@ -211,7 +211,7 @@ export class HarnessRun {
 				return {
 					condition,
 					cases: messages.map(({ case: { id } }) => id),
-					run: async runs => await conversation.run({ ...progress, runs, fail }),
+					run: async demand => await conversation.run({ ...progress, ...demand, fail }),
 				};
 			}),
 			signal: AbortSignal.any([signal, this.#opening]),

@@ -16,6 +16,7 @@ import {
 } from '#attempts/index.ts';
 import { planScores, type GraderDigests } from '#grading/index.ts';
 import type { Reuse } from '#reuse/index.ts';
+import type { AttemptDemand } from '#schedule/index.ts';
 import type { OpenChains, ResumeData, Store, StoredReply } from '#store/index.ts';
 import type { PlannedConversation } from '#suite/index.ts';
 
@@ -38,9 +39,7 @@ import { interruptedRun, type UnnumberedRun } from './record.ts';
 export type { ProgressEvents };
 
 /** What one step of the Scheduler asks of a conversation. */
-export interface ConversationStep extends ProgressEvents {
-	/** The Runs that each Case needs by its ID. Those of earlier steps count too. */
-	readonly runs: ReadonlyMap<string, number>;
+export interface ConversationStep extends ProgressEvents, AttemptDemand {
 	/** Stops the Invocation. An error that follows a stop is only its consequence. */
 	readonly fail: (error: unknown) => void;
 }
@@ -78,10 +77,6 @@ export class Conversation {
 	readonly #reuse = new Map<string, Reuse>();
 	readonly #parts: ConversationParts;
 	readonly #isRefreshed: boolean;
-	/** The Runs that earlier steps asked for by the ID of the Case. */
-	readonly #asked = new Map<string, number>();
-	/** What the last step returned. */
-	#records: readonly RunRecord[] = [];
 	#opened?: OpenedConversation;
 
 	/** `isRefreshed` replaces the stored Attempts. */
@@ -104,45 +99,30 @@ export class Conversation {
 	}
 
 	/** Brings each Case to the Runs that the step wants. Returns the record of each one by Case and Attempt. */
-	async run({ fail, runs, ...events }: ConversationStep) {
-		const requests = requestsFor(this.planned.messages, runs);
-		if (!requests.some(request => this.#asksForMore(request))) return this.#records;
-
+	async run(step: ConversationStep) {
+		const requests = requestsFor(this.planned.messages, step.runs);
 		using resources = new DisposableStack();
-		const progress = this.#track(resources, requests, events);
+		const progress = this.#track(resources, requests, step);
 
 		try {
-			await this.#bring(requests, progress, fail);
+			await this.#bring(requests, progress, step.fail);
 		} catch (error) {
-			fail(error);
+			step.fail(error);
 		}
-		this.#records = await this.#recorded(requests);
-		return this.#records;
-	}
-
-	#asksForMore({ runs }: Pick<Request, 'runs'>) {
-		return runs.entries().some(([index, count]) => {
-			const {
-				case: { id },
-			} = messageAt(this.planned, index);
-			const asked = this.#asked.get(id) ?? 0;
-			return count > asked;
-		});
+		return await this.#recorded(requests);
 	}
 
 	/** The progress of each Case by the index of its message. */
-	#track(resources: DisposableStack, requests: Iterable<Request>, events: ProgressEvents) {
+	#track(resources: DisposableStack, requests: Iterable<Request>, step: ConversationStep) {
 		const progress = new Map<number, RunProgress>();
 		for (const { runs } of requests) {
 			for (const [index, count] of runs) {
 				const subject = subjectAt(this.planned, index);
-				const { id } = subject.case;
-				const before = this.#asked.get(id) ?? 0;
-				this.#asked.set(id, count);
+				const before = step.previous.get(subject.case.id) ?? 0;
 				progress.set(
 					index,
 					resources.use(
-						new RunProgress({ runs: count, before }, events, attempt =>
+						new RunProgress({ runs: count, before }, step, attempt =>
 							interruptedRun(subject, attempt),
 						),
 					),

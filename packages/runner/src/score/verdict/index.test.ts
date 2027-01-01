@@ -313,7 +313,7 @@ describe('the interval', () => {
 		expect(upper).toBeCloseTo(0.5963, 3);
 	});
 
-	test('has no upper bound and no estimate without a Baseline', () => {
+	test('a perfect Plugin without a Baseline has an upper bound of one and no estimate', () => {
 		expect.assertions(2);
 		const { measured } = canaries(cases(40, { subject: [1], reference: [] }));
 		expect(measured?.interval.upper).toBe(1);
