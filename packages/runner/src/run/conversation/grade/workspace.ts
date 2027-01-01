@@ -5,9 +5,8 @@ import { once } from '@ascendo/adapter/settle';
 import type { Workspace, WorkspaceChange, WorkspaceView } from '@ascendo/core';
 import { workspacePath } from '@ascendo/core/presets';
 
-import type { StoredEvidence } from '#store/index.ts';
-
-import type { Beginning, FinalWorkspaces, WorkspacePlan } from './workspaces/index.ts';
+import type { GradedSession } from './session.ts';
+import type { WorkspacePlan } from './workspaces/index.ts';
 
 /** The Workspace at each boundary of a Session. A view reads single files where they already are. */
 export class SessionWorkspace implements Workspace {
@@ -15,18 +14,22 @@ export class SessionWorkspace implements Workspace {
 	readonly start: WorkspaceView;
 	readonly end: WorkspaceView;
 	readonly changes: readonly WorkspaceChange[];
-	readonly #finals: FinalWorkspaces;
-	readonly #final: () => Promise<WorkspacePlan>;
-	#opening?: Promise<string>;
+	readonly openRoot: () => Promise<void>;
 	#root?: string;
 
-	constructor(finals: FinalWorkspaces, before: Beginning, evidence: StoredEvidence) {
-		this.#finals = finals;
-		this.#final = once(async () => await finals.after(before, evidence));
-		this.initial = new PlannedView(async () => await finals.initial(before));
-		this.start = new PlannedView(async () => await finals.before(before));
-		this.end = new PlannedView(this.#final);
+	constructor(
+		resources: AsyncDisposableStack,
+		{ workspaces, conversation, earlier, evidence }: GradedSession,
+	) {
+		const before = { start: conversation.start, earlier };
+		const final = once(async () => await workspaces.after(before, evidence));
+		this.initial = new PlannedView(once(async () => await workspaces.initial(before)));
+		this.start = new PlannedView(once(async () => await workspaces.before(before)));
+		this.end = new PlannedView(final);
 		this.changes = evidence.changes;
+		this.openRoot = once(async () => {
+			this.#root = await workspaces.open(resources, await final());
+		});
 	}
 
 	/** Only a check that declared the whole Workspace can use it. */
@@ -35,22 +38,6 @@ export class SessionWorkspace implements Workspace {
 			throw new TypeError('The final Workspace is not loaded.');
 		}
 		return this.#root;
-	}
-
-	/** Every check that needs a directory shares one copy. */
-	async openRoot(disposables: AsyncDisposableStack) {
-		this.#opening ??= this.#copyRoot(disposables);
-		this.#root = await this.#opening;
-	}
-
-	async #copyRoot(disposables: AsyncDisposableStack) {
-		return await this.#finals.open(disposables, await this.#final());
-	}
-
-	/** The private copy of a Judge. */
-	async copyTo(target: string) {
-		const plan = await this.#final();
-		await plan.copyTo(target);
 	}
 }
 
@@ -64,7 +51,7 @@ export class PlannedView implements WorkspaceView {
 	#last?: { path: string; text: Text };
 
 	constructor(plan: () => Promise<WorkspacePlan>) {
-		this.#plan = once(plan);
+		this.#plan = plan;
 	}
 
 	async exists(path: string) {

@@ -108,6 +108,18 @@ describe(Conversation, () => {
 		await expect(pending).resolves.toHaveLength(1);
 	});
 
+	test('failed prerequisite cleanup prevents a Blocked record', async () => {
+		expect.assertions(2);
+		const cleanup: PromiseWithResolvers<void> = Promise.withResolvers();
+		const suite = new StubSuite([ASK, YES], { failing: ['gate.ts'], cleanup: cleanup.promise });
+		const pending = suite.run({ yes: 1 });
+		await setImmediate();
+		const failure = new Error('Evidence cleanup failed.');
+		cleanup.reject(failure);
+		await expect(pending).rejects.toBe(failure);
+		expect(suite.blocked).toStrictEqual([]);
+	});
+
 	test('one Attempt sends the first message once for every Case that follows it', async () => {
 		expect.assertions(2);
 		const suite = new StubSuite([ASK, YES, NO]);

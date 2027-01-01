@@ -34,13 +34,33 @@ export interface GradedReply {
 }
 
 /** What this Invocation knows of the scores of one reply. */
-interface KnownScores {
-	readonly scored: Map<PlannedScore, Scored | InvalidVoteError>;
-	remaining: number;
-	ready: PromiseWithResolvers<void> | null;
+class KnownScores {
+	readonly scored = new Map<PlannedScore, Scored | InvalidVoteError>();
 	checking?: Promise<Gate>;
 	checks?: SessionGrades;
 	all?: Promise<void>;
+	#remaining: number;
+	#ready: PromiseWithResolvers<void> | null = null;
+
+	constructor({ blocking }: MessageScores) {
+		this.#remaining = blocking.length;
+	}
+
+	/** A follow-up can start before the other Graders finish or the Evidence closes. */
+	async waitForBlocking(batch: Promise<void>) {
+		if (this.#remaining === 0) return;
+		this.#ready = Promise.withResolvers();
+		// A failed batch may never supply every score.
+		await Promise.race([this.#ready.promise, batch]);
+	}
+
+	readonly record = (plan: PlannedScore, score: Scored | InvalidVoteError) => {
+		this.scored.set(plan, score);
+		if (this.#remaining > 0 && blocks(plan) && --this.#remaining === 0) {
+			this.#ready?.resolve();
+			this.#ready = null;
+		}
+	};
 }
 
 interface RequestedReply extends GradedReply {
@@ -85,7 +105,11 @@ export class ConversationGrades {
 			return 'open';
 		}
 
-		const known = this.#start(chains, reply, message);
+		const known = this.#known.getOrInsertComputed(id, () => new KnownScores(message));
+		// A child can ask first. The Run owns the whole batch through cleanup either way.
+		if (typeof reply.attempt !== 'undefined') {
+			known.all ??= this.#complete(chains, reply, message.scores, known);
+		}
 		known.checking ??= this.#blocking(chains, reply, message, known);
 		const gate = await known.checking;
 		this.#gates.set(id, gate);
@@ -118,27 +142,14 @@ export class ConversationGrades {
 		const message = this.#scoresOf(request.message);
 		if (message.scores.length === 0) return EMPTY;
 
-		const known = this.#start(chains, request, message);
+		const { id } = lastOf(request.replies);
+		const known = this.#known.getOrInsertComputed(id, () => new KnownScores(message));
+		known.all ??= this.#complete(chains, request, message.scores, known);
 		await known.all;
 		return message.blocking.length === message.scores.length &&
 			typeof known.checks !== 'undefined'
 			? known.checks
 			: resultsOf(message.scores, known);
-	}
-
-	#start(chains: ScoreWriter, request: GradedReply, message: MessageScores) {
-		const { id } = lastOf(request.replies);
-		const known = this.#known.getOrInsertComputed(id, () => ({
-			scored: new Map<PlannedScore, Scored | InvalidVoteError>(),
-			remaining: message.blocking.length,
-			ready: null,
-		}));
-
-		// A child can ask first. The Run owns the whole batch through cleanup either way.
-		if (typeof request.attempt !== 'undefined') {
-			known.all ??= this.#complete(chains, request, message.scores, known);
-		}
-		return known;
 	}
 
 	async #blocking(
@@ -153,11 +164,7 @@ export class ConversationGrades {
 			batch = this.#complete(chains, request, blocking, known);
 			this.#closing.set(id, batch);
 		}
-		if (known.remaining > 0) {
-			known.ready = Promise.withResolvers();
-			// A failure can end the batch without a score for every Blocking Grader.
-			await Promise.race([known.ready.promise, batch]);
-		}
+		await known.waitForBlocking(batch);
 
 		const result = resultsOf(blocking, known);
 		if (result instanceof InvalidVoteError) return result;
@@ -217,7 +224,7 @@ export class ConversationGrades {
 
 		async function read(plan: PlannedScore) {
 			const stored = await readScored(store, reply, plan);
-			if (typeof stored !== 'undefined') return onScore(plan, stored);
+			if (typeof stored !== 'undefined') return known.record(plan, stored);
 			unreadable ??= [];
 			unreadable.push(plan);
 		}
@@ -237,19 +244,11 @@ export class ConversationGrades {
 				subject: message.case.id,
 				replies,
 				missing: batch,
-				onScore,
+				onScore: known.record,
 				downstream,
 				attempt,
 				sharedTurns,
 			});
-		}
-
-		function onScore(plan: PlannedScore, score: Scored | InvalidVoteError) {
-			known.scored.set(plan, score);
-			if (known.remaining > 0 && blocks(plan) && --known.remaining === 0) {
-				known.ready?.resolve();
-				known.ready = null;
-			}
 		}
 	}
 }

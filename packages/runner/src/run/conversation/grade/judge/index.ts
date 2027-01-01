@@ -19,7 +19,6 @@ import {
 } from '#grading/index.ts';
 import { EvidenceError, JudgeError } from '#run/conversation/grade/errors.ts';
 import type { GradedSession } from '#run/conversation/grade/session.ts';
-import { SessionWorkspace } from '#run/conversation/grade/workspace.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/conversation/homes.ts';
 import type { StartedHarness, StartedJudge } from '#run/usage.ts';
 import { describeSession, ReportedDescription, Totals } from '#session/index.ts';
@@ -107,17 +106,17 @@ async function stageEvidence(
 		throw new TypeError('This machine lacks the Evidence of an earlier message.');
 	}
 
-	const workspace = new SessionWorkspace(
-		workspaces,
-		{ start: conversation.start, earlier },
-		evidence,
-	);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
 		transcripts.stage(join(cwd, '+transcripts'), [...earlier, evidence], sharedTurns),
 		writeFile(join(cwd, '+transcript.md'), REFERENCE),
-		workspace.copyTo(join(cwd, '+workspace')),
+		copyWorkspace(),
 	]);
+
+	async function copyWorkspace() {
+		const plan = await workspaces.after({ start: conversation.start, earlier }, evidence);
+		await plan.copyTo(join(cwd, '+workspace'));
+	}
 }
 
 export interface JudgeContext {

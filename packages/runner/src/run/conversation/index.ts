@@ -59,6 +59,12 @@ export interface ConversationParts extends GradingParts, AttemptParts {
 	readonly signal: AbortSignal;
 }
 
+interface PendingStep {
+	readonly requests: readonly Request[];
+	readonly progress: ReadonlyMap<number, RunProgress>;
+	readonly fail: ConversationStep['fail'];
+}
+
 /** Everything that the first step of a conversation prepares. */
 interface OpenedConversation extends AttemptState {
 	readonly runner: AttemptRunner;
@@ -105,7 +111,18 @@ export class Conversation {
 		const progress = this.#track(resources, requests, step);
 
 		try {
-			await this.#bring(requests, progress, step.fail);
+			const opened = await this.#open();
+			using chains = await this.#openChains();
+			opened.known.replace(await chains.read());
+			const decision = await this.#bring(opened, chains, {
+				requests,
+				progress,
+				fail: step.fail,
+			});
+			// Publish Blocked records only after all prerequisite Evidence has closed.
+			if (typeof decision !== 'undefined') {
+				await recordBlocked(chains, opened.known.facts, decision);
+			}
 		} catch (error) {
 			step.fail(error);
 		}
@@ -134,19 +151,14 @@ export class Conversation {
 
 	/** Runs what the Store lacks. The reads of a new Session can rule out stored Attempts. */
 	async #bring(
-		requests: readonly Request[],
-		progress: ReadonlyMap<number, RunProgress>,
-		fail: ConversationStep['fail'],
+		opened: OpenedConversation,
+		chains: ConversationChains,
+		{ requests, progress, fail }: PendingStep,
 	) {
 		const { starts, signal, opening } = this.#parts;
-		const opened = await this.#open();
-		const { known, runner } = opened;
-
-		// Another invocation then waits for the sessions and their grades and reuses them.
-		using chains = await this.#openChains();
+		const { known, runner, grades } = opened;
 		await using cleanup = new AsyncDisposableStack();
-		cleanup.defer(async () => await opened.grades.drain());
-		known.replace(await chains.read());
+		cleanup.defer(async () => await grades.drain());
 		const resolver = this.#resolverOf(opened, chains, progress);
 
 		while (!signal.aborted) {
@@ -159,14 +171,7 @@ export class Conversation {
 				wantedRuns(decision.chosen),
 				runner.isRecorded.bind(runner, facts),
 			);
-			if (pending.length === 0) {
-				// A failed cleanup must not leave a Blocked record.
-				// oxlint-disable-next-line no-await-in-loop -- the loop ends here
-				await opened.grades.drain();
-				// oxlint-disable-next-line no-await-in-loop -- the loop ends here
-				await recordBlocked(chains, facts, decision);
-				break;
-			}
+			if (pending.length === 0) return decision;
 			// The Attempts of this pass would only add Runs to a report without a Verdict.
 			if (opening.aborted) break;
 
