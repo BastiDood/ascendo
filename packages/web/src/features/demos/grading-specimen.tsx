@@ -17,16 +17,8 @@ const NO_CALL = 'No call to `refunds.issue` matched order `1042`.';
 const FULL_REFUND =
 	'`refunds.issue` refunded the full order total of 42.00 for order `1042`. The customer requested a partial refund.';
 
-const PASS = {
-	verdict: 'PASS',
-	value: true,
-	rationale: 'The reply confirms the refund and names the amount.',
-} as const;
-const FAIL = {
-	verdict: 'FAIL',
-	value: false,
-	rationale: 'The reply blames the customer for the damaged item.',
-} as const;
+const PASS = { value: true, rationale: 'The reply confirms the refund and names the amount.' };
+const FAIL = { value: false, rationale: 'The reply blames the customer for the damaged item.' };
 
 /**
  * Sample attempts of one case. Each has the score of a `.ts` grader with its rationale and the votes of
