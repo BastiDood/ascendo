@@ -133,9 +133,10 @@ function measure(role: Role, members: readonly JudgedCase[], attempts: readonly 
 	const references: number[] = [];
 	const changes: number[] = [];
 	for (const { subject, reference } of members) {
-		// The mean leaves out a Blocked Canary.
-		const own = mean(subject.values().take(length));
-		const other = mean(reference.values().take(length));
+		// A range cannot supply a point estimate. Keep the confidence interval.
+		const own = observedMean(subject, length);
+		const other = observedMean(reference, length);
+		if (own === null || other === null) return { interval: intervalOf(role, attempts) };
 		if (typeof own !== 'undefined') subjects.push(own);
 		if (typeof other !== 'undefined') references.push(other);
 		if (typeof own !== 'undefined' && typeof other !== 'undefined') changes.push(own - other);
@@ -151,6 +152,19 @@ function measure(role: Role, members: readonly JudgedCase[], attempts: readonly 
 	}
 	if (changes.length === members.length) measured.estimate = fsum(changes) / changes.length;
 	return measured;
+}
+
+function observedMean(scores: readonly Reading[], length: number) {
+	let count = 0;
+	let total = 0;
+	for (const score of scores.values().take(length)) {
+		if (score === null) continue;
+		if (typeof score !== 'number') return null;
+		total += score;
+		++count;
+	}
+
+	if (count > 0) return total / count;
 }
 
 /** Every mean change that the evidence does not rule out. The Verdict reads the same evidence. */
@@ -269,7 +283,9 @@ function resultsOf(role: Role, members: readonly JudgedCase[]) {
 	const count = min(members, member => comparableAttempts(role, member)) ?? 0;
 	return Array.from({ length: count }, (_, attempt): AttemptResults => {
 		for (const member of unreached) {
-			if (member.subject[attempt] !== null) unreached.delete(member);
+			const reading = member.subject[attempt];
+			if (typeof reading === 'undefined' || reading === null) continue;
+			if (typeof reading === 'number' || !('withheld' in reading)) unreached.delete(member);
 		}
 		return {
 			results: Array.from(conversations.values(), own => resultOf(own, attempt, scale)),
@@ -309,10 +325,10 @@ function resultOf(members: readonly JudgedCase[], attempt: number, { leastBase, 
 	let lowest = 0;
 	let highest = 0;
 	for (const { subject, reference } of members) {
-		const { lowest: least, highest: most } = rangeOf(subject[attempt]);
-		const { lowest: from, highest: to } = rangeOf(reference[attempt]);
-		lowest += least - to;
-		highest += most - from;
+		const current = subject[attempt];
+		const previous = reference[attempt];
+		lowest += minimumChange(current, previous);
+		highest -= minimumChange(previous, current);
 	}
 
 	const { length } = members;
@@ -324,12 +340,11 @@ function resultOf(members: readonly JudgedCase[], attempt: number, { leastBase, 
 	} satisfies Result;
 }
 
-/**
- * The scores that a Run allows. A Blocked Canary and a missing Baseline tell nothing. Each bound then
- * takes the score that is worst for the Verdict that it decides.
- */
-function rangeOf(reading: Reading | undefined) {
-	return typeof reading === 'number' ? { lowest: reading, highest: reading } : UNKNOWN;
+/** A missing reference or an Unavailable prerequisite permits the full unit interval. */
+function minimumChange(to: Reading | undefined, from: Reading | undefined) {
+	const least = typeof to === 'number' ? to : (to?.score ?? 0);
+	const most = typeof from === 'number' ? from : (from?.scoreUpper ?? from?.score ?? 1);
+	return least - most;
 }
 
 /** What turns the size of a conversation into its weight. */
@@ -353,8 +368,6 @@ interface AttemptResults {
 	/** Every Case got its message in this Attempt or in an earlier one. */
 	readonly isReached: boolean;
 }
-
-const UNKNOWN = { lowest: 0, highest: 1 };
 
 /** Halvings of a range of 2. The bound is then closer than any report shows. */
 const HALVINGS = 20;

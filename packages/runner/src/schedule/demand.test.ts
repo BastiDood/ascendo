@@ -97,6 +97,20 @@ describe(demandOf, () => {
 		});
 	});
 
+	test('a Canary with uncertain credit needs a Baseline', () => {
+		expect.assertions(1);
+		const run = {
+			case: 'a',
+			condition: 'plugin',
+			attempt: 1,
+			status: 'completed',
+			score: 0.5,
+			scoreUpper: 1,
+		} as const;
+		const { baseline } = countsOf(demandFor([canary('a')], [run], LIMIT));
+		expect(baseline).toStrictEqual({ a: 3 });
+	});
+
 	test('never asks for fewer Attempts than before', () => {
 		expect.assertions(1);
 		const last = { baseline: new Map([['a', 2]]), plugin: new Map([['a', 2]]) };

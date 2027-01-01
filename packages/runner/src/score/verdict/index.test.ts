@@ -2,7 +2,7 @@ import type { Role } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
 import { judgeAgainstBaseline, judgeAgainstPin, judgeRoles, limitedRoles } from './index.ts';
-import type { JudgedCase } from './readings.ts';
+import { judgedCases, type JudgedCase } from './readings.ts';
 
 describe('the advisory at the Attempt limit', () => {
 	test('counts independent Root Cases and required Baselines', () => {
@@ -67,6 +67,73 @@ describe('a Verdict against the Baseline', () => {
 	] as const)('%i Targets that only pass with the Plugin are %s', ([count, verdict]) => {
 		expect.assertions(1);
 		expect(targetVerdict(cases(count, { subject: [1], reference: [0] }))).toBe(verdict);
+	});
+
+	test('a possible full score prevents a false regression', () => {
+		expect.assertions(1);
+		const members = Array.from({ length: 7 }, (_, index) => caseOf(String(index)));
+		const runs = members.flatMap(
+			({ id }) =>
+				[
+					{
+						case: id,
+						condition: 'plugin',
+						attempt: 1,
+						status: 'completed',
+						score: 0,
+						scoreUpper: 1,
+					},
+					{ case: id, condition: 'baseline', attempt: 1, status: 'completed', score: 1 },
+				] as const,
+		);
+		expect(targetVerdict(judgedCases(members, runs))).toBe('INCONCLUSIVE');
+	});
+
+	test('an Unavailable prerequisite keeps the interval without a point estimate', () => {
+		expect.assertions(2);
+		const member = caseOf('follow');
+		const plugin = {
+			case: member.id,
+			condition: 'plugin',
+			status: 'completed',
+			attempt: 1,
+			score: 1,
+		} as const;
+		const baseline = { ...plugin, condition: 'baseline' } as const;
+		const { measured } = targets(
+			judgedCases(
+				[member],
+				[
+					plugin,
+					{
+						case: member.id,
+						condition: 'plugin',
+						attempt: 2,
+						status: 'interrupted',
+						prerequisite: {
+							case: 'ask',
+							id: 'reply',
+							index: 0,
+							checks: [
+								{
+									kind: 'check',
+									id: 'gate',
+									value: null,
+									weight: 1,
+									score: 0,
+									zeroOnFailure: false,
+									reused: true,
+								},
+							],
+						},
+					},
+					{ ...baseline, score: 0 },
+					{ ...baseline, attempt: 2 },
+				],
+			),
+		);
+		expect(measured).toHaveProperty('interval');
+		expect(measured).not.toHaveProperty('estimate');
 	});
 
 	test('a Target regresses on any proven loss', () => {

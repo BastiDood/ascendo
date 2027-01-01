@@ -2,10 +2,11 @@ import type { Condition, Role, RunRecord, InterruptedRun } from '@ascendo/report
 import { ascending } from 'd3-array';
 
 /**
- * The score of one Run. A Blocked Target scores 0. A Blocked Canary never received its message and has
- * no score. It is null.
+ * Exact credit is a number. A partially graded Run supplies both endpoints. A Blocked Canary
+ * has no measurement (`null`). An Unavailable prerequisite leaves credit unknown.
  */
-export type Reading = number | null;
+export type Reading = number | null | Pick<CompletedRun, 'score' | 'scoreUpper'> | typeof WITHHELD;
+const WITHHELD = { score: 0, scoreUpper: 1, withheld: true } as const;
 
 /** A Case with what groups its Runs. */
 export interface ReadCase {
@@ -38,6 +39,7 @@ type RunIdentity = Pick<RunRecord, 'case' | 'condition' | 'attempt'>;
 interface CompletedRun extends RunIdentity {
 	readonly status: 'completed';
 	readonly score: number;
+	readonly scoreUpper?: number | undefined;
 }
 
 interface UnscoredRun extends RunIdentity, Pick<InterruptedRun, 'prerequisite'> {
@@ -83,13 +85,18 @@ export function readingsOf(role: Role, runs: Iterable<ReadRun>) {
 	for (const run of Array.from(runs).sort(byAttempt)) {
 		switch (run.status) {
 			case 'completed':
-				readings.push(run.score);
+				readings.push(typeof run.scoreUpper === 'undefined' ? run.score : run);
 				break;
 			case 'blocked':
 				readings.push(role === 'target' ? 0 : null);
 				break;
-			case 'errored':
 			case 'interrupted':
+				if (typeof run.prerequisite !== 'undefined') {
+					readings.push(WITHHELD);
+					break;
+				}
+				return readings;
+			case 'errored':
 				return readings;
 		}
 	}

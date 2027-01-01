@@ -39,8 +39,7 @@ export function demandOf(
 
 	for (const [role, members] of byRole(judgedCases(cases, runs))) {
 		const compare =
-			role === 'target' ||
-			members.some(({ subject }) => subject.some(score => score === null || score < 1));
+			role === 'target' || members.some(({ subject }) => subject.some(score => score !== 1));
 		const depth = max(members, ({ id }) => previous.plugin.get(id)) ?? 0;
 		let next = Math.max(depth, minRuns);
 		if (depth >= minRuns && depth < maxRuns) {
