@@ -17,6 +17,17 @@ const NO_CALL = 'No call to `refunds.issue` matched order `1042`.';
 const FULL_REFUND =
 	'`refunds.issue` refunded the full order total of 42.00 for order `1042`. The customer requested a partial refund.';
 
+const PASS = {
+	verdict: 'PASS',
+	value: true,
+	rationale: 'The reply confirms the refund and names the amount.',
+} as const;
+const FAIL = {
+	verdict: 'FAIL',
+	value: false,
+	rationale: 'The reply blames the customer for the damaged item.',
+} as const;
+
 /**
  * Sample attempts of one case. Each has the score of a `.ts` grader with its rationale and the votes of
  * a judge. A strict majority of PASS votes passes the judge. Both graders weigh 1.
@@ -25,19 +36,19 @@ const FACETS = [
 	{
 		condition: 'Baseline',
 		attempts: [
-			{ refund: { score: 0, rationale: NO_CALL }, votes: ['PASS', 'PASS', 'FAIL'] },
-			{ refund: { score: 1 }, votes: ['PASS', 'FAIL', 'FAIL'] },
-			{ refund: { score: 0, rationale: NO_CALL }, votes: ['FAIL', 'FAIL', 'PASS'] },
+			{ refund: { score: 0, rationale: NO_CALL }, votes: [PASS, PASS, FAIL] },
+			{ refund: { score: 1 }, votes: [PASS, FAIL, FAIL] },
+			{ refund: { score: 0, rationale: NO_CALL }, votes: [FAIL, FAIL, PASS] },
 		],
 	},
 	{
 		condition: 'Plugin',
 		attempts: [
-			{ refund: { score: 1 }, votes: ['PASS', 'PASS', 'PASS'], fired: true },
-			{ refund: { score: 1 }, votes: ['PASS', 'PASS', 'FAIL'], fired: true },
+			{ refund: { score: 1 }, votes: [PASS, PASS, PASS], fired: true },
+			{ refund: { score: 1 }, votes: [PASS, PASS, FAIL], fired: true },
 			{
 				refund: { score: 0, rationale: FULL_REFUND },
-				votes: ['PASS', 'PASS', 'PASS'],
+				votes: [PASS, PASS, PASS],
 				fired: false,
 			},
 		],
@@ -65,9 +76,9 @@ export function GradingSpecimen() {
 							<For each={attempts}>
 								{(attempt, index) => {
 									const id = `${CASE}-${condition}-${untrack(index) + 1}`;
-									const { length: passes } = attempt.votes.filter(
-										vote => vote === 'PASS',
-									);
+									let passes = 0;
+									for (const { value } of attempt.votes) if (value) ++passes;
+
 									const tone = passes * 2 > attempt.votes.length ? 1 : 0;
 									const score = (attempt.refund.score + tone) / 2;
 									const triggers =
@@ -115,10 +126,7 @@ export function GradingSpecimen() {
 													attempt={id}
 													grader={TONE}
 													score={tone}
-													votes={attempt.votes.map(verdict => ({
-														verdict,
-														rationale: rationaleOf(verdict),
-													}))}
+													votes={attempt.votes}
 												/>
 											</td>
 											<td>
@@ -141,14 +149,4 @@ export function GradingSpecimen() {
 			</table>
 		</div>
 	);
-}
-
-/** What the judge wrote for each verdict of a vote. */
-function rationaleOf(verdict: 'PASS' | 'FAIL') {
-	switch (verdict) {
-		case 'PASS':
-			return 'The reply confirms the refund and names the amount.';
-		case 'FAIL':
-			return 'The reply blames the customer for the damaged item.';
-	}
 }
