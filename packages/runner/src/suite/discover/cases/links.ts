@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import { AscendoError } from '@ascendo/core';
 
 /** A Case that continues the conversation of the one that it names. */
@@ -43,44 +44,29 @@ export function linkCases<
 	Link extends CaseLink<Root>,
 	Linked,
 >(builder: CaseBuilder<Link, Root, Linked>, links: readonly Link[]) {
-	const linker = new CaseLinker(builder, links);
-	return links.map(link => linker.visit(link));
-}
+	const byId = new Map(links.values().map(link => [link.id, link] as const));
+	const visiting = new Set<string>();
+	const built = new Memo(visit);
+	return links.map(link => built.get(link));
 
-class CaseLinker<Root extends { readonly after?: never }, Link extends CaseLink<Root>, Linked> {
-	readonly #byId: ReadonlyMap<string, Link>;
-	readonly #builder: CaseBuilder<Link, Root, Linked>;
-	readonly #built = new Map<Link, Linked>();
-	/** The Cases that the current visit descends through in their order. */
-	readonly #visiting = new Set<string>();
-
-	constructor(builder: CaseBuilder<Link, Root, Linked>, links: Iterable<Link>) {
-		this.#byId = new Map(Iterator.from(links).map(link => [link.id, link]));
-		this.#builder = builder;
-	}
-
-	visit(link: Link): Linked {
-		const known = this.#built.get(link);
-		if (typeof known !== 'undefined') return known;
-
+	function visit(link: Link) {
 		const { id, start } = link;
-		if (this.#visiting.has(id)) {
-			const path = this.#visiting.values().toArray();
+		if (visiting.has(id)) {
+			const path = visiting.values().toArray();
 			throw new CaseCycleError([...path.slice(path.indexOf(id)), id]);
 		}
 
-		this.#visiting.add(id);
-		const linked =
+		visiting.add(id);
+		const linked: Linked =
 			typeof start.after === 'undefined'
-				? this.#builder.begin(link, start)
-				: this.#builder.follow(link, this.visit(this.#find(id, start.after)));
-		this.#visiting.delete(id);
-		this.#built.set(link, linked);
+				? builder.begin(link, start)
+				: builder.follow(link, built.get(beforeOf(id, start.after)));
+		visiting.delete(id);
 		return linked;
 	}
 
-	#find(id: string, after: string) {
-		const before = this.#byId.get(after);
+	function beforeOf(id: string, after: string) {
+		const before = byId.get(after);
 		if (typeof before === 'undefined') throw new CaseReferenceError(id, after);
 		return before;
 	}

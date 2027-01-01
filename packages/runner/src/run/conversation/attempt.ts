@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Scheduling } from '@ascendo/core/harness';
 import type { RunRecord, VoteError } from '@ascendo/reporter';
@@ -105,7 +106,7 @@ export class AttemptRunner {
 		await settleAll(
 			pending.cases.entries().map(async ([index, number]) => {
 				try {
-					const reached = await attempt.reach(index);
+					const reached = await attempt.reached.get(index);
 					const record = await this.#records.getOrInsertComputed(
 						recordKey(index, lastOf(reached.replies)),
 						async () => await attempt.record(index, reached, number),
@@ -152,7 +153,6 @@ class OpenAttempt {
 	readonly #priorityAt;
 	readonly #cases: PendingAttempt['cases'];
 	readonly #shared: SharedParts;
-	readonly #reached = new Map<number, Promise<Reached>>();
 	/** The Attempt then finishes even when another one errors. */
 	#hasStarted = false;
 
@@ -165,12 +165,7 @@ class OpenAttempt {
 	}
 
 	/** Sends every message on the way to the one at `index` and then that one. An ended Attempt sends none. */
-	async reach(index: number) {
-		return await this.#reached.getOrInsertComputed(
-			index,
-			async () => await this.#answer(index),
-		);
-	}
+	readonly reached = new Memo(async (index: number) => await this.#answer(index));
 
 	/** Only a reply to the message of the Case itself has every Grader to run. */
 	async record(index: number, { standing, replies }: Reached, number: number) {
@@ -265,7 +260,7 @@ class OpenAttempt {
 			return { standing: standingOf(first), replies: [first] };
 		}
 
-		const { standing, replies } = await this.reach(before);
+		const { standing, replies } = await this.reached.get(before);
 		if (standing !== 'completed') return { standing, replies };
 
 		const { after } = this.#priorityAt(before);

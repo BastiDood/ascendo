@@ -1,9 +1,11 @@
+import { Memo } from '@ascendo/adapter/memo';
+
 import { schedule, scheduledCases } from '#schedule/index.ts';
 import type { AttemptLimits } from '#schedule/limits.ts';
 import type { ReadRun } from '#score/index.ts';
 import { Store } from '#store/index.ts';
 import type { Case } from '#suite/discover/index.ts';
-import type { PreparedHarness } from '#suite/index.ts';
+import type { PlannedConversation, PreparedHarness } from '#suite/index.ts';
 
 import { StoredConversation } from './stored.ts';
 
@@ -29,6 +31,9 @@ export async function pendingCases(
 	const store = new Store(root, harness.id);
 	const version = await harness.version();
 	const parts = { store, graders, version };
+	const stored = new Memo(
+		async (planned: PlannedConversation) => await StoredConversation.read(planned, parts),
+	);
 
 	const pending = new Set<string>();
 	await schedule<ReadRun>({
@@ -36,13 +41,11 @@ export async function pendingCases(
 		limits,
 		conversations: conversations.map(planned => {
 			const { condition, messages } = planned;
-			let reading: Promise<StoredConversation> | undefined;
 			return {
 				condition,
 				cases: messages.map(({ case: { id } }) => id),
 				async run({ runs: demand }) {
-					reading ??= StoredConversation.read(planned, parts);
-					const conversation = await reading;
+					const conversation = await stored.get(planned);
 					const runs: ReadRun[] = [];
 					for (const { lacks, run } of await conversation.runs(demand)) {
 						switch (lacks) {

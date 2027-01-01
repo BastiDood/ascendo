@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import type { ExcerptId } from '@ascendo/core/harness';
 import { CONDITIONS, type Condition } from '@ascendo/reporter';
 import type { NonEmptyTuple, Writable } from 'type-fest';
@@ -109,9 +110,9 @@ function planConversation(
 		declared: declaredBy(root),
 	};
 	const messages: Writable<NonEmptyTuple<PlannedMessage>> = [first];
-	const known = new Map([[root, first]]);
+	const planned = new Memo(visit);
 
-	for (const evalCase of selected) visit(evalCase);
+	for (const evalCase of selected) planned.get(evalCase);
 
 	return {
 		condition,
@@ -121,13 +122,12 @@ function planConversation(
 	};
 
 	function visit(evalCase: Case): PlannedMessage {
-		const planned = known.get(evalCase);
-		if (typeof planned !== 'undefined') return planned;
+		if (evalCase === root) return first;
 		if (typeof evalCase.after === 'undefined') {
 			throw new TypeError(`Case \`${evalCase.id}\` starts another conversation.`);
 		}
 
-		const { key: before, path } = visit(evalCase.after);
+		const { key: before, path } = planned.get(evalCase.after);
 		const settings = settingsOf(run, evalCase.overrides);
 		const message: PlannedMessage = {
 			case: evalCase,
@@ -139,7 +139,6 @@ function planConversation(
 			declared: declaredBy(evalCase),
 		};
 		messages.push(message);
-		known.set(evalCase, message);
 		return message;
 	}
 

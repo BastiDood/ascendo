@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import type { Horizon } from '@ascendo/core';
 
 /** The last known step of each agent by its ID. */
@@ -21,9 +22,9 @@ const NONE: readonly Horizon[] = [];
  */
 export class Causality {
 	readonly #known = new Map<string, Map<string, number>>();
-	readonly #releases = new Map<string, Release[]>();
+	readonly #releases = new Memo<string, Release[]>(() => []);
 	/** The next release of each sender for each receiver. */
-	readonly #next = new Map<string, Map<string, number>>();
+	readonly #next = new Memo((_agentId: string) => new Map<string, number>());
 	readonly #horizons = new Map<string, Horizon[]>();
 
 	/** The step `order` of the parent started the child. */
@@ -34,18 +35,18 @@ export class Causality {
 	/** The agent sent a message at the step `order`. */
 	send(agentId: string, order: number, to: string | null) {
 		const known = this.#knownAt(agentId, order);
-		this.#releasesOf(agentId).push({ known, to, ended: false });
+		this.#releases.get(agentId).push({ known, to, ended: false });
 	}
 
 	/** The final answer of the agent. It can be the last thing that tells of its end. */
 	answer(agentId: string, order: number) {
 		const known = this.#knownAt(agentId, order);
-		this.#releasesOf(agentId).push({ known, to: null, ended: true });
+		this.#releases.get(agentId).push({ known, to: null, ended: true });
 	}
 
 	/** The harness ended the agent. Its final answer already released the same end. */
 	end(agentId: string, order: number) {
-		const releases = this.#releasesOf(agentId);
+		const releases = this.#releases.get(agentId);
 		const known = this.#knownAt(agentId, order);
 		const last = releases.at(-1);
 		if (last?.ended === true) last.known = known;
@@ -57,8 +58,8 @@ export class Causality {
 	 * the n-th release for this agent or from a later one. The agent learns only what the n-th one knew.
 	 */
 	receive(agentId: string, senderId: string, order: number) {
-		const releases = this.#releasesOf(senderId);
-		const next = this.#nextOf(agentId);
+		const releases = this.#releases.get(senderId);
+		const next = this.#next.get(agentId);
 		const start = next.get(senderId) ?? 0;
 		const index = releases.findIndex(
 			({ to }, at) => at >= start && (to === null || to === agentId),
@@ -68,7 +69,7 @@ export class Causality {
 
 	/** The agent learned that the child ended. It then knows everything that the child did until then. */
 	join(agentId: string, childId: string, order: number) {
-		const index = this.#releasesOf(childId).findLastIndex(({ ended }) => ended);
+		const index = this.#releases.get(childId).findLastIndex(({ ended }) => ended);
 		this.#take(agentId, childId, { index, order });
 	}
 
@@ -77,23 +78,15 @@ export class Causality {
 	}
 
 	#take(agentId: string, senderId: string, { index, order }: Taken) {
-		const releases = this.#releasesOf(senderId);
+		const releases = this.#releases.get(senderId);
 		const release = releases[index];
 		if (typeof release === 'undefined') return;
 
-		const next = this.#nextOf(agentId);
+		const next = this.#next.get(agentId);
 		const start = next.get(senderId) ?? 0;
 		if (index < start) return;
 		next.set(senderId, index + 1);
 		this.#learn(agentId, release.known, order);
-	}
-
-	#releasesOf(agentId: string) {
-		return this.#releases.getOrInsertComputed(agentId, () => []);
-	}
-
-	#nextOf(agentId: string) {
-		return this.#next.getOrInsertComputed(agentId, () => new Map<string, number>());
 	}
 
 	#knownAt(agentId: string, order: number) {

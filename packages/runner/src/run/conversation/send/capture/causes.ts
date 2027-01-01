@@ -1,4 +1,5 @@
 import type { PathMap } from '@ascendo/adapter/locations';
+import { Memo } from '@ascendo/adapter/memo';
 
 import type { Cause, Disclosure, Observed, Pessimization } from './observe/index.ts';
 
@@ -12,7 +13,7 @@ export function scrubbedCauses(
 	scrub: PathMap,
 ) {
 	// A cause that pessimizes every plugin repeats once per plugin. Each distinct text is scrubbed once.
-	const texts = new Map<string, string>();
+	const texts = new Memo(scrub);
 	const scrubbed = {
 		pessimized: new Array<Pessimization>(),
 		disclosed: new Array<Disclosure>(),
@@ -37,7 +38,7 @@ export function scrubbedCauses(
 	function scrubbedCause({ kind, text }: Cause) {
 		return {
 			kind,
-			text: texts.getOrInsertComputed(text, scrub.bind(null, text)),
+			text: texts.get(text),
 		};
 	}
 }

@@ -30,7 +30,7 @@ export class StartStates {
 	readonly #directory: string;
 	#copies = 0;
 	readonly #workspaces = new Memo(async (start: Start) => await this.#copy(start));
-	readonly #templates = new Memo(async (server: Server) => await createTemplate(server));
+	readonly #templates = new Memo(createTemplate);
 
 	/** The copies of the Workspaces go below `directory`. */
 	constructor(directory: string) {

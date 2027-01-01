@@ -1,3 +1,4 @@
+import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 
 import {
@@ -65,7 +66,9 @@ export class StoredConversation {
 	readonly #scores: readonly MessageScores[];
 	readonly #resolver: Resolver<StoredRecord>;
 	/** The stored scores by their plan and the ID of the Session. The Store stays as it was read. */
-	readonly #read = new Map<PlannedScore, Map<string, Promise<Scored | undefined>>>();
+	readonly #read = new Memo(
+		(_plan: PlannedScore) => new Map<string, Promise<Scored | undefined>>(),
+	);
 	/** The Sessions whose Blocking Graders still have to run. No stored score blocks them. */
 	readonly #unchecked = new Set<string>();
 
@@ -211,10 +214,7 @@ export class StoredConversation {
 			plans.map(
 				async plan =>
 					await this.#read
-						.getOrInsertComputed(
-							plan,
-							() => new Map<string, Promise<Scored | undefined>>(),
-						)
+						.get(plan)
 						.getOrInsertComputed(
 							reply.id,
 							async () => await readScored(this.#store, reply, plan),
