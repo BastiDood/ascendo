@@ -25,7 +25,7 @@ interface GraderSample extends PassCount {
 }
 
 export interface GraderChange {
-	readonly meanChange: number;
+	readonly meanChange?: number;
 	readonly passRateChange: number;
 }
 
@@ -151,12 +151,18 @@ export function graderComparisons(
 
 		row.compared = { ...row.compared, change: compared.metrics };
 		const { value: passRateChange } = difference(compared.exact, previous.exact);
-		row.effectChange = {
+		const effect: Writable<EffectChange> = {
 			from: previous.metrics,
 			to: compared.metrics,
 			passRateChange,
-			meanChange: compared.metrics.meanChange - previous.metrics.meanChange,
 		};
+		if (
+			typeof compared.metrics.meanChange === 'number' &&
+			typeof previous.metrics.meanChange === 'number'
+		) {
+			effect.meanChange = compared.metrics.meanChange - previous.metrics.meanChange;
+		}
+		row.effectChange = effect;
 	}
 
 	return rows.values().toArray();
@@ -166,10 +172,11 @@ function graderChange(from: GraderSample | undefined, to: GraderSample | undefin
 	if (typeof from === 'undefined' || typeof to === 'undefined') return;
 
 	const exact = difference(rate(to), rate(from));
-	return {
-		exact,
-		metrics: { meanChange: to.mean - from.mean, passRateChange: exact.value },
-	};
+	const metrics: Writable<GraderChange> = { passRateChange: exact.value };
+	const { unavailable: before = 0 } = from;
+	const { unavailable: after = 0 } = to;
+	if (before === 0 && after === 0) metrics.meanChange = to.mean - from.mean;
+	return { exact, metrics };
 }
 
 interface LabeledTrigger extends TriggerCount {
