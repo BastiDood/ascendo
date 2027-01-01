@@ -5,7 +5,6 @@ const PERCENT_RATE_FORMAT = percentFormats('auto');
 const PERCENT_CHANGE_FORMAT = percentFormats('exceptZero');
 
 type PercentFormats = ReturnType<typeof percentFormats>;
-
 function percentFormats(signDisplay: 'auto' | 'exceptZero') {
 	return { whole: format(0), tenths: format(1), hundredths: format(2) };
 	function format(digits: number) {
@@ -43,6 +42,29 @@ const duration = new Intl.DurationFormat('en-US', { style: 'narrow' });
  * stay cached for the process; the distinct rates of a few reports bound the cache.
  */
 const rates = new Map<number, string>();
+
+/** The range of mean credit across counted Runs. */
+export function formatMeanScore({
+	mean,
+	totalUpper,
+	runs,
+}: {
+	readonly mean?: number;
+	readonly totalUpper?: number;
+	readonly runs: number;
+}) {
+	if (typeof mean === 'undefined') return '';
+
+	return typeof totalUpper === 'undefined'
+		? formatRate(mean)
+		: formatScore(mean, totalUpper / runs);
+}
+
+/** Exact credit or the endpoints that the Evidence permits. */
+export function formatScore(score: number, upper?: number) {
+	const lower = formatRate(score);
+	return typeof upper === 'undefined' ? lower : `${lower.slice(0, -1)}\u2013${formatRate(upper)}`;
+}
 
 /**
  * A whole percent prints bare, such as 0%, 50%, or 100%. Any other rate prints rounded to 3 digits,
