@@ -207,13 +207,13 @@ For the verdict, a blocked canary's score can range from 0 to 1. This is an exam
 
 For example, a plugin score of 0.8 against a missing baseline allows a change from $0.8-1=-0.2$ to $0.8-0=0.8$. This range describes one comparison before accounting for sampling uncertainty. The [confidence interval](#confidence-interval) addresses uncertainty about the mean across repeated runs.
 
-The same rule covers a canary without a baseline run. Its baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. With no baseline runs, the interval has no upper limit tighter than 1.
+The same rule covers a canary without a baseline run. Its baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. To decide whether to collect optional baselines after a loss of credit, Ascendo also tests a baseline score of 1 in both directions. This gives the weakest evidence for `SUSTAINED` and the strongest for `REGRESSED`. If the verdict is still `SUSTAINED`, no baseline result can overturn it. The report keeps the bounds for missing scores.
 
 For each direction, the worst allowed score can only reduce its factor. All factors are nonnegative. At every attempt, the evidence is therefore at most what it would have been for any completion of the missing scores. A crossing still requires a crossing in that complete sequence. Ascendo also withholds `SUSTAINED` until every canary has been reached in a plugin run at least once.
 
 ## Assumptions
 
-**Choose the plugin, cases, and graders before inspecting scores.** In 2,000 simulated `full` evaluations where no edit helped, the first edit earned `IMPROVED` 0.35% of the time. The best of eight earned it 1.05% of the time. Fresh confirmation gave 0.15%. [Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028) found that a skill with no benefit passed at least once in 42.4% of simulations over 20 submissions. Confirm the final edit with `asc run full --refresh all`. If you tuned it to the cases, try [unseen cases](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned) too.
+**Choose the plugin, cases, and graders before inspecting scores.** In 2,000 simulated `full` evaluations where no edit helped, the first edit earned `IMPROVED` 0% of the time. The best of eight earned it 0.60% of the time. Fresh confirmation gave 0.15%. [Chettupalli and Dingari (2026)](https://arxiv.org/abs/2611.40028) found that a skill with no benefit passed at least once in 42.4% of simulations over 20 submissions. Confirm the final edit with `asc run full --refresh all`. If you tuned it to the cases, try [unseen cases](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned) too.
 
 **Keep conversations independent.** Cases that share a reply belong in [one conversation](/docs/cases/#conversations). Cases within a conversation may be dependent. An outage or a rate limit can affect many conversations together. Ascendo cannot detect that dependence. Check the run history and repeat the comparison under stable conditions.
 
@@ -227,34 +227,34 @@ For each direction, the worst allowed score can only reduce its factor. All fact
 
 ## Calibration
 
-We used `simulate:calibration` to run the scheduler and verdict calculation on 2,000 synthetic suites per scenario. The highest observed false verdict rate was 1.30%. It occurred in `lite` for `SUSTAINED` at exactly the canary margin. The 95% confidence interval for that simulated rate was 0.89% to 1.90%.
+We used `simulate:calibration` to run the scheduler and verdict calculation on 2,000 synthetic suites per scenario. The highest observed false verdict rate was 1.80%. It occurred in `lite` for `SUSTAINED` at exactly the canary margin. The 95% confidence interval for that simulated rate was 1.30% to 2.48%.
 
 The table shows `full` evaluations at the default limit of five attempts. The mean includes suites that stopped without a decisive verdict.
 
 | Scenario                                               | Mean Attempts | `INCONCLUSIVE` |
 | ------------------------------------------------------ | ------------: | -------------: |
 | 8 of 40 canaries fall from 100% to 20%                 |          3.00 |             0% |
-| 40 canaries pass 99% of the time in both conditions    |          3.07 |          0.00% |
-| 20 targets gain 40 points from baselines of 10% to 40% |          3.12 |          0.45% |
-| 40 canaries pass 90% of the time in both conditions    |          4.55 |         62.05% |
-| 20 targets have no gain at pass rates of 20% to 80%    |          5.00 |         99.70% |
+| 40 canaries pass 99% of the time in both conditions    |          3.06 |          0.05% |
+| 20 targets gain 40 points from baselines of 10% to 40% |          3.12 |          0.10% |
+| 40 canaries pass 90% of the time in both conditions    |          4.58 |         61.95% |
+| 20 targets have no gain at pass rates of 20% to 80%    |          5.00 |         99.90% |
 
 ### Repeatability
 
 We simulated 2,000 suites of 529 targets. A single grader gave each run a pass or a fail. The first attempt passed with probability 90% for the plugin and 40% for the baseline. Every suite reached `IMPROVED`. The `lite` evaluations stopped after one attempt. The `full` evaluations used three.
 
-**The same score can hide different behavior.** We kept the number of plugin passes identical on every attempt. In one version the same cases failed every time. In the other we shifted the results by one case on each successive attempt. Both versions averaged 90.01% credit. In the first version no case had both a pass and a miss. In the second, 26.99% of cases did. This controlled comparison illustrates the difference. Its attempts are deliberately dependent.
+**The same score can hide different behavior.** We kept the number of plugin passes identical on every attempt. In one version the same cases failed every time. In the other we shifted the results by one case on each successive attempt. Both versions averaged 90.01% credit. In the first version no case had both a pass and a miss. In the second, 26.97% of cases did. This controlled comparison illustrates the difference. Its attempts are deliberately dependent.
 
-We also drew each result independently. Across three attempts, 27.00% of cases had both a pass and a miss. The [grader requirement](/docs/graders/#enforcement-recipes) determines how many cases fall short.
+We also drew each result independently. Across three attempts, 26.90% of cases had both a pass and a miss. The [grader requirement](/docs/graders/#enforcement-recipes) determines how many cases fall short.
 
-- **At least two passes in three.** One miss is allowed. Only 2.82% of cases fell short.
-- **Every run must pass.** One miss is enough to fail. Here 27.09% of cases fell short.
+- **At least two passes in three.** One miss is allowed. Only 2.80% of cases fell short.
+- **Every run must pass.** One miss is enough to fail. Here 27.00% of cases fell short.
 
 After one attempt either requirement fails on a single miss. That happened to 9.99% of cases in `lite`. More attempts can reveal inconsistent behavior even when the average barely changes.
 
 ### One Long Conversation
 
-In the [conversation size comparison](#conversation-sizes), each canary had a 99% chance of passing. In `full`, 40 single canaries needed 3.07 attempts on average. Adding one conversation of six canaries raised the mean to 4.07. The share that reached `SUSTAINED` fell from 99.80% to 96.15%.
+In the [conversation size comparison](#conversation-sizes), each canary had a 99% chance of passing. In `full`, 40 single canaries needed 3.06 attempts on average. Adding one conversation of six canaries raised the mean to 4.07. The share that reached `SUSTAINED` fell from 99.45% to 95.15%.
 
 ### A Small Gain
 

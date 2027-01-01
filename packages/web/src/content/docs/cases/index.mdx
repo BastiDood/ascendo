@@ -218,7 +218,7 @@ In this example, an unblocked attempt uses three sessions in one condition. The 
 
 <ConversationAttempts />
 
-Targets run in both conditions. Canaries skip the baseline until a canary loses credit unless a grader requirement needs it earlier. For each role, the [verdict](/docs/verdicts/#evidence) treats the runs from one conversation in one attempt as one result.
+Targets run in both conditions. Canaries run the baseline when a grader requirement needs it or a loss of credit requires a [comparison](/docs/verdicts/#skipped-baselines). For each role, the [verdict](/docs/verdicts/#evidence) treats the runs from one conversation in one attempt as one result.
 
 After an edit, each attempt resumes at the first message that the edit affects. [Cache Reuse](/docs/cache-reuse/#conversations) lists what each edit repeats.
 

@@ -56,7 +56,7 @@ If a prerequisite was unavailable, open the blocking grader details and check th
 
 ### Check the Coverage
 
-Every case runs with the plugin (**Plugin**). Targets also run without it (**Baseline**). Until one canary loses credit, Ascendo skips canary baselines unless a grader requirement needs one. Skipped baselines have blank scores.
+Every case runs with the plugin (**Plugin**). Targets also run without it (**Baseline**). Ascendo can [skip optional canary baselines](/docs/verdicts/#skipped-baselines) even when a canary loses credit. Skipped baselines have blank scores.
 
 If any run errored, **No Verdict** shows the count. The report has no verdict or pin comparison and cannot become a pin. After you fix the cause, repeat the command without `--refresh` to reuse valid replies.
 

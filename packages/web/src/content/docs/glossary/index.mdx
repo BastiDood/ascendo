@@ -31,9 +31,8 @@ A [case](#case) defines a task. A [run](#run) records its graded outcome. The [v
 - <strong id="attempt">Attempt</strong>: one execution of a [conversation](#conversation) in one
   condition. It sends each message at most once. Its cases share the replies before their own
   messages. No two attempts share a session.
-- <strong id="scheduler">Scheduler</strong>: the part of Ascendo that schedules attempts
-  independently for each role. Once all cases of a role finish an attempt, the scheduler starts the
-  next one unless the role has a verdict or has reached its limit. See
+- <strong id="scheduler">Scheduler</strong>: the part of Ascendo that decides which attempts to run.
+  Targets and canaries advance independently when they use separate conversations. See
   [Verdicts](/docs/verdicts/#attempts-per-role).
 - <strong id="store">Store</strong>: the sessions, scores, and evidence Ascendo saves in
   `.ascendo/+cache/` for reuse across evaluations. Parts that only your machine can use stay in

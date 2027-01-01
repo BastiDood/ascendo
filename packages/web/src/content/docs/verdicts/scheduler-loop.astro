@@ -10,7 +10,7 @@ const OUTCOMES = [
 	},
 	{
 		when: 'Undecided with Attempts Left',
-		result: 'Start the next attempt without waiting for the other role.',
+		result: 'Start the next attempt when shared conversations permit it.',
 		tone: 'text-info',
 	},
 	{
@@ -22,7 +22,7 @@ const OUTCOMES = [
 ---
 
 <figure class="not-prose @container my-6 rounded-lg border bg-card px-4 py-5 text-sm text-foreground">
-	<figcaption class="font-semibold">Independent Schedule for Each Role</figcaption>
+	<figcaption class="font-semibold">Scheduling Attempts by Role</figcaption>
 	<ol class="mt-4 grid justify-items-center gap-2 text-center">
 		<li class={STEP}>
 			<strong class="block font-semibold">Start Every Case in the Role</strong>
@@ -31,7 +31,8 @@ const OUTCOMES = [
 		<li aria-hidden="true" class={ARROW}></li>
 		<li class={STEP}>
 			<strong class="block font-semibold">Grade the Runs</strong>
-			As soon as one canary loses credit, start all missing canary baselines.
+			After a canary loses credit, start missing baselines unless even perfect baselines would
+			leave the verdict <code>SUSTAINED</code>.
 		</li>
 		<li aria-hidden="true" class={ARROW}></li>
 		<li class={STEP}>

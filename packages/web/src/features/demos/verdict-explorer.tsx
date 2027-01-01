@@ -126,7 +126,7 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 					label="Score Change"
 					min={-1}
 					max={role() === 'canary' ? 0 : 1}
-					step={0.05}
+					step={0.01}
 					value={shown}
 					format={formatChange}
 					setValue={setChange}
@@ -150,14 +150,14 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.
-					const { interval, verdict } = reading();
+					const { interval, verdict, measured } = reading();
 					const { margin } = criteria();
 					const { fill } = VERDICT_TONE[verdict];
 					return (
 						<IntervalPlot
 							domain={DOMAIN}
 							floor={-margin}
-							change={{ estimate: shown(), interval }}
+							change={measured === 0 ? { interval } : { estimate: shown(), interval }}
 							fill={fill}
 							confidence={0.95}
 						/>
@@ -172,13 +172,18 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 }
 
 /** Where the evidence stopped and what the Verdict says besides its name. */
-function summaryOf(
-	{ verdict, attempts, withinMargin }: Pick<Reading, 'verdict' | 'attempts' | 'withinMargin'>,
-	limit: number,
-) {
-	if (verdict === 'INCONCLUSIVE') return `Attempt limit reached (${attempts} of ${limit}).`;
+function summaryOf({ verdict, attempts, withinMargin, measured }: Reading, limit: number) {
+	const stop =
+		verdict === 'INCONCLUSIVE'
+			? `Attempt limit reached (${attempts} of ${limit}).`
+			: `Ascendo stops after attempt ${attempts} of ${limit}.`;
 
-	const stop = `Ascendo stops after attempt ${attempts} of ${limit}.`;
+	if (measured < attempts && measured > 0) {
+		return `${stop} The last attempt skipped the baseline.`;
+	}
+	if (measured === 0) {
+		return `${stop} The baseline was skipped. The interval has no point estimate.`;
+	}
 	return withinMargin ? `${stop} The loss is below the margin.` : stop;
 }
 
@@ -215,8 +220,6 @@ type Reading = ReturnType<typeof readingOf>;
  */
 function readingOf({ role, cases, limit, change }: Inputs) {
 	const { margin, pass, above, below } = criteriaOf(role);
-	// A Canary that passes every Run never runs its Baseline. Nothing then bounds its change from above.
-	const highest = role === 'canary' && change === 0 ? 1 : change;
 	let attempts = 2;
 	let holds = 1;
 	let regressed = 1;
@@ -224,7 +227,7 @@ function readingOf({ role, cases, limit, change }: Inputs) {
 		++attempts;
 		const results = cases * attempts;
 		holds = evidenceOf(above, (change + margin) / (1 - margin), results);
-		regressed = evidenceOf(below, -highest, results);
+		regressed = evidenceOf(below, -change, results);
 	}
 
 	let verdict: 'IMPROVED' | 'SUSTAINED' | 'REGRESSED' | 'INCONCLUSIVE' = 'INCONCLUSIVE';
@@ -232,7 +235,18 @@ function readingOf({ role, cases, limit, change }: Inputs) {
 	else if (holds >= DECISIVE) verdict = pass;
 
 	const results = cases * attempts;
+	// After an inconclusive comparison, the last Attempt alone can skip its Baseline.
+	let measured = attempts;
+	if (role === 'canary') {
+		if (change === 0 || (attempts === 3 && verdict === 'SUSTAINED')) measured = 0;
+		else if (verdict === 'SUSTAINED') --measured;
+	}
+
+	const observed = measured * cases;
+	const missing = results - observed;
+	regressed = lossAt(0);
 	return {
+		measured,
 		verdict,
 		attempts,
 		holds,
@@ -241,17 +255,29 @@ function readingOf({ role, cases, limit, change }: Inputs) {
 		// The interval holds every mean change that neither evidence rules out.
 		interval: {
 			lower: boundOf(-1, bound => evidenceOf(above, (change - bound) / (1 + bound), results)),
-			upper: boundOf(1, bound => evidenceOf(below, (bound - highest) / (1 - bound), results)),
+			upper: boundOf(1, lossAt),
 		},
 	};
+	function lossAt(bound: number) {
+		const gain = (bound - change) / (1 - bound);
+		return evidenceOf(below, gain, observed, { missing, possible: gain - 1 / (1 - bound) });
+	}
 }
 
 /** The evidence after `results` results that each gain `gain` for the claim. It starts at 1. */
-function evidenceOf(stakes: readonly Stake[], gain: number, results: number) {
-	return stakes.reduce(
-		(sum, [size, share]) => sum + share * Math.max(0, 1 + size * gain) ** results,
-		0,
-	);
+function evidenceOf(
+	stakes: readonly Stake[],
+	gain: number,
+	results: number,
+	skipped?: { missing: number; possible: number },
+) {
+	return stakes.reduce((sum, [size, share]) => {
+		let term = share * Math.max(0, 1 + size * gain) ** results;
+		if (typeof skipped !== 'undefined') {
+			term *= Math.max(0, 1 + size * skipped.possible) ** skipped.missing;
+		}
+		return sum + term;
+	}, 0);
 }
 
 /** Bisects between `end`, which the evidence rules out, and the far end of the range of changes. */

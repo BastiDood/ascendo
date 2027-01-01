@@ -61,7 +61,7 @@ Each [conversation](/docs/glossary/#conversation) contributes one result per att
 
 Each complete attempt contributes evidence. If the plugin makes no difference, the chance that the evidence for a gain ever reaches **40** is at most 1 in 40 under [these assumptions](/docs/the-math/#assumptions). [The Math](/docs/the-math/) explains why Ascendo can stop at the first verdict.
 
-The explorer shows `full`. It assumes one case per conversation and the same score change on every run. Larger, consistent effects usually require fewer results. Mixed results accumulate evidence more slowly. For canaries that always pass, the explorer skips the baseline. The upper bound then stays at +100%.
+The explorer shows `full`. It assumes one case per conversation and the same score change on every run. Larger, consistent effects usually require fewer results. Mixed results accumulate evidence more slowly. For canaries the slider assumes a perfect baseline. When Ascendo skips every baseline, the plot shows only the interval. If it skips just the last attempt, the estimate uses the earlier baselines.
 
 <VerdictExplorer client:visible role="target" cases={10} attempts={5} change={0.2} />
 
@@ -71,7 +71,7 @@ Plan for about 20 targets and 40 canaries. Prefer new root cases to repeated att
 
 ## Attempts per Role
 
-The [scheduler](/docs/glossary/#scheduler) advances targets and canaries independently. Each role stops at its first verdict or its attempt limit. A role that needs another attempt starts it without waiting for the other role.
+The [scheduler](/docs/glossary/#scheduler) checks each role for a verdict and stops at its attempt limit. Targets and canaries can advance independently when they use separate conversations.
 
 <SchedulerLoop />
 
@@ -84,7 +84,7 @@ The [scheduler](/docs/glossary/#scheduler) advances targets and canaries indepen
 
 `full` counts [reused attempts](/docs/cache-reuse/) toward its minimum. Even if `lite` found a gain after one attempt, `full` checks the evidence across all three. The gain can disappear. Repeating each case also shows [how consistently it passes](/docs/the-math/#repeatability).
 
-The scheduler requests the first three attempts together in `full`. It waits for all requested baselines before deciding whether to add one more attempt. A baseline collected to check a grader requirement counts toward the verdict too.
+The scheduler requests the first three attempts together in `full`. It waits for all requested baselines before deciding whether to add one more attempt. A baseline collected to check a grader requirement counts toward the verdict too. Resuming a shared conversation can change which stored replies count for either role. Both roles therefore finish their current requests before starting another attempt. Once targets reach their limit, canaries can advance while target-only conversations finish.
 
 After `lite`, run `full` or add root cases if the verdict is `INCONCLUSIVE`. **Run Limit Reached** means the evidence was inconclusive at the limit. **Needs More Cases** means even a perfect plugin against zero credit on every requested baseline would fall short at this limit. Add independent root cases or raise `maxRuns`. Ascendo flags this scenario before a `full` run. A canary loss can bring in more baselines and change the comparison.
 
@@ -99,9 +99,11 @@ While every canary passes with the plugin, no baseline can score higher than the
 
 For a passing refund canary, a passing baseline would give exactly the assumed change of 0 for `SUSTAINED`. A failing baseline would imply a gain. Neither outcome can weaken the [limit on false verdicts](/docs/the-math/#missing-scores).
 
-As soon as one canary loses credit, Ascendo starts the missing baseline runs for all canaries without waiting for the remaining plugin runs to finish. Ascendo checks the evidence again before starting the next canary attempt.
+After a canary loses credit, Ascendo checks at each attempt whether perfect scores on all remaining optional baselines would still give `SUSTAINED`. If so, it skips those runs. Otherwise it collects the missing baselines for all canaries through the current attempt. It can start early if even perfect remaining plugin runs and zero credit on pending required baselines cannot avoid that comparison.
 
-Without any baseline runs, the report shows an interval without an estimate. Its lower end tells you which loss is ruled out. Its upper end stays at +100%. To measure a gain, make the case a target.
+For example, suppose 19 independent canaries pass all three attempts. One more earns half credit each time. Even perfect baselines would leave the verdict `SUSTAINED`. Without any grader requirements for the baseline, Ascendo saves 60 runs. A smaller but more consistent loss can require the comparison. If 60 independent canaries each earn 96% on all three attempts, perfect baselines would establish `REGRESSED` within the margin. Ascendo collects the baselines to find out.
+
+Without any baseline runs, the report shows an interval without an estimate. Its lower end tells you which loss is ruled out. Its upper end stays at +100% if every plugin run passes. To measure a gain, make the case a target.
 
 ## Reused Runs
 
