@@ -223,7 +223,7 @@ function VerdictCells({ id, title, verdict, showMean, domain, report }: CellsPro
 function Means({ from, to }: { from: number | undefined; to: number | undefined }) {
 	if (typeof to === 'undefined') return null;
 	return typeof from === 'undefined' ? (
-		<span title="No baseline score is available. Passing canaries do not need a baseline comparison.">
+		<span title="The baseline mean is unavailable because at least one case lacks a measured baseline score.">
 			{formatRate(to)}
 		</span>
 	) : (
