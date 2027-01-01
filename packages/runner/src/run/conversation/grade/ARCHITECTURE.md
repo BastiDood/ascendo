@@ -67,7 +67,7 @@ The working directory is the shared read-only Evidence root. This lets concurren
 
 The Runner supplies identical instructions across Votes. They name the files at the Evidence root and describe optional files and database Tools even when absent. Only the rubric travels in the user message. The Harness can still limit prefix reuse through its own context and Tool definitions.
 
-A relative glob without a directory argument starts at the Evidence root even when the Judge mistakes `HOME` or another directory for it. The same search can recover from a denied read without repeating the mistaken path. A reader that requires an absolute path can use the match resolved from the primary working directory.
+The Evidence tree identifies `+run/` as the Judge's current working directory. This distinguishes it from its parent without putting a Vote-specific path or Harness-specific search instructions in the shared prompt.
 
 The Case can assume a date or time zone that differs from the one at execution. A Judge interprets relative dates using the scenario established by the rubric or the original task. A later Vote on the same Evidence must not change the meaning of "today".
 
