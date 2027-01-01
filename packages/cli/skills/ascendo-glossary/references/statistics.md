@@ -78,7 +78,7 @@ A stake $s$ says how large an effect the product looks for. A large one proves a
 
 These shares are scaled by 0.99. The remaining 0.01 goes to six smaller stakes. They start at half of the first stake of the row. Each one is half of the one before.
 
-As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume that every Conversation holds the same number of Cases of the Role. A longer one costs evidence. In `full` simulations, 40 single Canaries at a pass rate of 99% needed 3.07 Attempts on average. One more Conversation with 6 Canaries raised that to 4.07.
+As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37 Canaries that pass give `SUSTAINED`. Both numbers count Runs with different Root Cases or different Attempts. They assume that every Conversation holds the same number of Cases of the Role. A longer one costs evidence. In `full` simulations, 40 single Canaries at a pass rate of 99% needed 3.06 Attempts on average. One more Conversation with 6 Canaries raised that to 4.07.
 
 ### Reading Order
 
@@ -90,11 +90,11 @@ As a rule of thumb, 7 Targets that pass only with the plugin give `IMPROVED`. 37
 
 - **Blocked Target.** It scores 0.
 - **Blocked Canary.** The evidence uses the score that is worst for the Verdict in question. The reported means leave the Run out. A Canary that no Plugin Attempt reached prevents `SUSTAINED`.
-- **Canary without a Baseline Run.** Its Baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. Each is the worst case for the Verdict that it decides. The evidence is thus never overstated. `lite` and `full` both skip these Runs while every Canary passes. The report has no estimate for them. Never call their change 0. To learn whether the plugin improves such a Case, suggest a Target.
+- **Canary without a Baseline Run.** Its Baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. Each is the worst case for the Verdict that it decides. The evidence is thus never overstated. Both Modes skip optional Baselines while every Canary passes. After a loss of credit, check the Verdict with each missing optional Baseline set to 1 in both directions. Only `SUSTAINED` permits skipping them. A proven loss takes precedence even within the margin. A Case without a Baseline mean prevents a Role estimate. Skipping only the last Attempt can leave a mean from earlier Runs. Never call a missing change 0. To learn whether the plugin improves such a Case, suggest a Target.
 
 ### Interval
 
-`measured.interval` holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. A Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. Without a Baseline Run, nothing bounds the change of a Canary from above.
+`measured.interval` holds every mean change $m$ that neither $E_{>m}$ nor $E_{<m}$ rules out with a value of 40. It comes from the same evidence as the Verdict. A Target is `IMPROVED` exactly when the lower bound lies above 0. Its confidence is 95% with 2.5% on each side. The upper bound stays at 1 when all Plugin Runs pass and no Baseline runs.
 
 ## Flags
 

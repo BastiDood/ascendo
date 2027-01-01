@@ -40,7 +40,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Role**: what a Case asks of the plugin. Set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
 - **Target**: a Case where the plugin should help. It should score low without the plugin and high with it.
 - **Saturated Target**: a Target whose Runs all pass in both Conditions. The plugin cannot improve it.
-- **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior. It runs without the plugin only after a Canary loses credit with it or when its own Grader requirement reads the Baseline.
+- **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior. Its Baseline runs when a Grader requirement needs it or a possible loss requires a comparison.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader with nullable Boolean Votes. A strict majority of `true` values scores 1. A `null` Vote means Unavailable. If it could change the majority, the Judge outcome is Unavailable.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
