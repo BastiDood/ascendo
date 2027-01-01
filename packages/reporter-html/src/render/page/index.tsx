@@ -7,7 +7,7 @@ import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
-import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
+import { CaseLegend, CaseLegendPanel, CaseList, rowsOf, type CaseData } from './cases/index.tsx';
 import { hiddenConditions } from './cases/reliability.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
@@ -19,20 +19,24 @@ interface ReportProps {
 	readonly report: Report;
 }
 
+interface HeaderProps extends ReportProps, Pick<CaseData, 'issues'> {}
+interface CasesProps extends ReportProps, Pick<CaseData, 'rows'> {}
+
 export function Page({ report }: ReportProps) {
+	const { rows, issues } = rowsOf(report);
 	return (
 		<div class="min-h-screen bg-background text-pretty text-foreground tabular-nums">
-			<Header report={report} />
+			<Header report={report} issues={issues} />
 			<main class="space-y-2 px-3 py-2">
 				<Verdicts report={report} />
-				<Cases report={report} />
+				<Cases report={report} rows={rows} />
 			</main>
 		</div>
 	);
 }
 
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */
-function Header({ report }: ReportProps) {
+function Header({ report, issues }: HeaderProps) {
 	const { id, settings, globs, stopped, stale } = report;
 	return (
 		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
@@ -68,7 +72,7 @@ function Header({ report }: ReportProps) {
 				>
 					<Settings report={report} />
 				</Popover>
-				<SummaryStrip report={report} />
+				<SummaryStrip report={report} issues={issues} />
 			</div>
 			<Show when={stopped} keyed>
 				{stop => <StopNotice stop={stop} report={report} />}
@@ -216,10 +220,10 @@ function Verdicts({ report }: ReportProps) {
 	);
 }
 
-function Cases({ report }: ReportProps) {
+function Cases({ report, rows }: CasesProps) {
 	return (
 		<Section title="Cases" flush aside={<CaseLegend />} detached={<CaseLegendPanel />}>
-			<CaseList report={report} />
+			<CaseList report={report} rows={rows} />
 		</Section>
 	);
 }

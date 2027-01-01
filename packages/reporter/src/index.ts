@@ -28,10 +28,12 @@ export {
 	type VerdictProgress,
 } from './verdicts.ts';
 export {
+	caseIssues,
 	absoluteEvidence,
 	commandOutcome,
 	type CommandOutcome,
-	enforcementFindings,
+	summaryIssues,
+	type SummaryIssues,
 	type GateInput,
 	type EnforcementIssue,
 } from './enforcement.ts';
@@ -140,10 +142,13 @@ export {
 	lastMessage,
 	MESSAGE_MARKS,
 	messageResult,
+	isPrerequisiteRun,
+	prerequisiteGroups,
 	prerequisiteText,
+	type PrerequisiteGroup,
+	type PrerequisiteRun,
 	ownMessage,
 	sessionTotal,
-	unavailableChecks,
 	type MessageMark,
 	type MessageResult,
 } from './messages.ts';

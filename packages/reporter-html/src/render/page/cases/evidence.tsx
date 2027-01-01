@@ -11,6 +11,7 @@ import { cn, tv } from 'tailwind-variants';
 import { PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 import { attemptDetails, evidenceGroups } from './evidence-groups.ts';
+import { AttemptBadges } from './marks.tsx';
 
 interface EvidenceProps {
 	readonly id: string;
@@ -71,20 +72,6 @@ export function EvidencePills({ id, finding, runs }: EvidenceProps) {
 				}}
 			</For>
 		</>
-	);
-}
-
-function AttemptBadges({ attempts, tone }: { attempts: readonly number[]; tone: string }) {
-	return (
-		<span class="flex flex-wrap gap-1 tabular-nums">
-			<For each={attempts}>
-				{attempt => (
-					<Badge class={tone} title={`Plugin Attempt #${attempt}`}>
-						#{attempt}
-					</Badge>
-				)}
-			</For>
-		</span>
 	);
 }
 

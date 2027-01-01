@@ -1,12 +1,12 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
-import { isReused, messageResult, sessionTotal, unavailableChecks } from './messages.ts';
+import { prerequisiteGroups, isReused, messageResult, sessionTotal } from './messages.ts';
 import type { AnsweredMessage, FinishedRun } from './schema.ts';
 
 const GRADE = {
 	kind: 'assertion',
-	id: 'asks.ts',
 	rationale: '',
+	id: 'asks.ts',
 	weight: 1,
 	zeroOnFailure: false,
 	reused: false,
@@ -70,31 +70,32 @@ test('a Session without a price leaves the cost of the Attempt unknown', () => {
 	expect(sessionTotal({ messages: [priced, answerTo('yes')] }, 'costUsd')).toBeUndefined();
 });
 
-test('a blocked Run lacks no Evidence', () => {
-	expect.assertions(2);
-	const graders = [UNAVAILABLE, PASS];
-	const messages = [answerTo('yes')] as const;
-	const blocked = run('blocked', messages);
-	expect(unavailableChecks({ ...blocked, status: 'completed', graders })).toStrictEqual([
-		UNAVAILABLE,
+test('siblings share the cause of a stopped branch without counting one Run per failed check', () => {
+	expect.assertions(4);
+	const checks = [UNAVAILABLE, { ...FAIL, id: 'limit.ts' }, { ...FAIL, id: 'amount.ts' }];
+	const failed = run('blocked', [answerTo('ask', checks)]);
+	const unavailable = {
+		case: 'yes',
+		condition: 'plugin',
+		attempt: 2,
+		status: 'interrupted',
+		reason: 'prerequisite',
+		prerequisite: { case: 'ask', id: 'another', index: 1, checks: [UNAVAILABLE] },
+	} as const;
+	const groups = prerequisiteGroups([failed, { ...failed, case: 'no' }, unavailable]).toArray();
+	expect(groups).toMatchObject([
+		{ case: 'ask', graders: ['amount.ts', 'limit.ts'], runs: 2, status: 'blocked' },
+		{ case: 'ask', graders: ['asks.ts'], runs: 1, status: 'interrupted' },
 	]);
-	expect(unavailableChecks(blocked)).toStrictEqual([]);
+	const [blocked] = groups;
+	assert(typeof blocked !== 'undefined');
+	expect(blocked.cases.get('yes')).toStrictEqual([failed]);
+	expect(messageResult(unavailable, 0)).toMatchObject({ mark: 'answered' });
+	expect(messageResult(unavailable, 1)).toStrictEqual({
+		mark: 'unavailable',
+		checks: [UNAVAILABLE],
+	});
 });
-
-function answerTo(owner: string, checks: AnsweredMessage['checks'] = []) {
-	return {
-		case: owner,
-		id: owner,
-		checks,
-		triggers: [],
-		reused: false,
-		session: { errors: [] },
-		judgeSessions: [],
-		pessimized: [],
-		disclosed: [],
-		directory: '',
-	} satisfies AnsweredMessage;
-}
 
 // oxlint-disable-next-line slopstopper/prefer-class-over-factory -- a fixture of a plain contract
 function run(status: FinishedRun['status'], messages: FinishedRun['messages']) {
@@ -110,4 +111,19 @@ function run(status: FinishedRun['status'], messages: FinishedRun['messages']) {
 		stale: false,
 		observed: {},
 	} satisfies FinishedRun;
+}
+
+function answerTo(owner: string, checks: AnsweredMessage['checks'] = []) {
+	return {
+		case: owner,
+		id: owner,
+		checks,
+		triggers: [],
+		reused: false,
+		session: { errors: [] },
+		judgeSessions: [],
+		pessimized: [],
+		disclosed: [],
+		directory: '',
+	} satisfies AnsweredMessage;
 }

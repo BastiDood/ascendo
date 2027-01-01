@@ -39,13 +39,10 @@ import {
 	DETAIL_TABLE,
 	PILL_BUTTON,
 	CRITICAL,
-	OUTCOME_BLOCKED_ICON,
-	OUTCOME_BLOCKED_TEXT,
 	OUTCOME_ERRORED_ICON,
 	OUTCOME_ERRORED_TEXT,
 } from '#render/page/ui/marks.ts';
 
-import { hasPluginGap } from './evidence-groups.ts';
 import { EvidencePills } from './evidence.tsx';
 import { Metric } from './graders.tsx';
 import { changeSample, passSample, scoreSample, type MetricSample } from './metrics.ts';
@@ -62,20 +59,15 @@ const FAILED_FINDING = {
 	label: 'Grader Requirements Failed',
 	icon: CRITICAL,
 } as const;
-const BLOCKED_FINDING = {
-	severity: CRITICAL_RANK,
-	label: 'Blocked Plugin Runs',
-	icon: cn(OUTCOME_BLOCKED_ICON, OUTCOME_BLOCKED_TEXT),
-} as const;
 const ERRORS_FINDING = {
 	severity: CRITICAL_RANK,
-	label: 'Errored / Finished Plugin Runs',
+	label: 'Plugin Run Errors',
 	icon: cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT),
 } as const;
 const UNRESOLVED_FINDING = {
 	severity: ELEVATED_RANK,
 	label: 'Unresolved Evidence',
-	icon: UNRESOLVED,
+	icon: cn(UNRESOLVED, ELEVATED_CAUTION),
 } as const;
 const REPEATED_FINDING = {
 	severity: ELEVATED_RANK,
@@ -100,7 +92,6 @@ const SATURATED_FINDING = {
 type DiagnosticSeverity = (typeof DIAGNOSTIC_KEY)[number]['severity'];
 export const DIAGNOSTIC_KEY = [
 	FAILED_FINDING,
-	BLOCKED_FINDING,
 	ERRORS_FINDING,
 	UNRESOLVED_FINDING,
 	REPEATED_FINDING,
@@ -141,7 +132,6 @@ export interface Finding {
 export function diagnosticsOf(
 	{
 		summary: {
-			enforcement,
 			flags,
 			triggers,
 			plugin: {
@@ -151,58 +141,38 @@ export function diagnosticsOf(
 				summary: { passes: baselinePasses, runs: baselineRuns },
 			},
 		},
-	}: Pick<CaseRow, 'summary'>,
+		runs: pluginRuns,
+		failed,
+		gap,
+	}: CaseRow,
 	current: PluginReading | undefined,
 	drop: ScoreDrop | undefined,
 ) {
-	let failed = enforcement.failed.length > 0;
-	let unresolved = enforcement.unresolved.length > 0;
-	for (const comparison of enforcement.comparisons) {
-		switch (comparison.decision) {
-			case 'unattainable':
-			case 'failed':
-				failed = true;
-				break;
-			case 'unresolved':
-				unresolved ||= hasPluginGap(comparison);
-				break;
-			case 'passed':
-			case 'cleared':
-				break;
-		}
-		if (failed && unresolved) break;
-	}
-
 	const findings: Finding[] = [];
 	if (failed) findings.push({ ...FAILED_FINDING, requirements: true });
-	if (unresolved) findings.push({ ...UNRESOLVED_FINDING, requirements: true });
+	if (gap === 'requirement') findings.push({ ...UNRESOLVED_FINDING, requirements: true });
 
-	const { blocked } = enforcement;
-	if (blocked.length > 0) {
-		findings.push({
-			...BLOCKED_FINDING,
-			count: blocked.length,
-			children: (
-				<tr>
-					<td>
-						Attempts {blocked.map(attempt => `#${attempt}`).join(' ')} failed a check of
-						an earlier message.
-					</td>
-				</tr>
-			),
-		});
-	}
-	if (typeof current !== 'undefined' && current.errors > 0) {
-		const { errors, finished: total } = current;
-
+	const voteErrors = pluginRuns.reduce(
+		(count, run) => count + Number(run.status === 'interrupted' && run.reason === 'vote-error'),
+		0,
+	);
+	const sessionErrors = current?.errors ?? 0;
+	if (sessionErrors + voteErrors > 0) {
+		const details: string[] = [];
+		if (sessionErrors > 0) {
+			details.push(`${sessionErrors} Session ${sessionErrors === 1 ? 'Error' : 'Errors'}`);
+		}
+		if (voteErrors > 0) {
+			details.push(`${voteErrors} Vote ${voteErrors === 1 ? 'Error' : 'Errors'}`);
+		}
 		findings.push({
 			...ERRORS_FINDING,
-			label: `Plugin Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
-			count: `${errors}/${total}`,
+			title: details.join(', '),
+			count: sessionErrors + voteErrors,
 		});
 	}
 
-	if (runs === 0 && !unresolved) {
+	if (gap === 'missing') {
 		findings.push({
 			...UNRESOLVED_FINDING,
 			children: (
@@ -213,7 +183,7 @@ export function diagnosticsOf(
 		});
 	}
 
-	if (typeof drop !== 'undefined') {
+	if (typeof drop !== 'undefined' && drop.reached.plugin.completed > 0) {
 		findings.push({
 			...(isRepeated(drop) ? REPEATED_FINDING : DROP_FINDING),
 			children: <DropRows drop={drop} />,
@@ -325,13 +295,6 @@ function DropRows({ drop: { to, baseline, pin, reached, bounded } }: { drop: Sco
 	);
 }
 
-interface FallRowProps {
-	readonly source: string;
-	readonly fall: NonNullable<ScoreDrop['pin']>;
-	/** The mean score with the Plugin. */
-	readonly to: number;
-}
-
 function FallRow({ source, fall: { from, change }, to }: FallRowProps) {
 	return (
 		<tr>
@@ -357,6 +320,13 @@ function bySeverity(
 	return a - b;
 }
 
+interface FallRowProps {
+	readonly source: string;
+	readonly fall: NonNullable<ScoreDrop['pin']>;
+	/** The mean score with the Plugin. */
+	readonly to: number;
+}
+
 export function Diagnostic({
 	id,
 	finding: { label, title = label, severity, icon, count, children, requirements },
@@ -375,8 +345,8 @@ export function Diagnostic({
 	return (
 		<Switch
 			fallback={
-				<Badge class={badge} title={label} icon={icon}>
-					<span class="sr-only">{label}</span>
+				<Badge class={badge} title={title} icon={icon}>
+					<span class="sr-only">{title}</span>
 					<span aria-hidden="true" class="contents">
 						{mark}
 					</span>

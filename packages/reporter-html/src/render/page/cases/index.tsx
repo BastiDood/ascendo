@@ -50,9 +50,11 @@ import {
 import { costSample, passSample, meanSample } from './metrics.ts';
 import { AllPassPreview } from './reliability.tsx';
 import { reliabilityOf, type RoleCurves } from './role-curves.ts';
-import { rowsOf, type CaseRow } from './runs.ts';
+import type { CaseRow } from './runs.ts';
 import { shiftsOf, type ShiftViews } from './shift.ts';
 import { TriggerPills } from './triggers.tsx';
+
+export { rowsOf, type CaseData } from './runs.ts';
 
 const LEGEND = 'legend-cases';
 
@@ -104,8 +106,7 @@ const FACETS = cn(
  * Cases within a Role share columns. Only the score track grows.
  * Its two rates, arrow, and Change align independently across Cases.
  */
-export function CaseList({ report }: { report: Report }) {
-	const rows = rowsOf(report);
+export function CaseList({ report, rows }: { report: Report; rows: IteratorObject<CaseRow> }) {
 	const drops = new Map(scoreDrops(report).map(drop => [drop.id, drop]));
 
 	const lines = rows.map(row => {

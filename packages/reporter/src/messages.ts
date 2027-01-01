@@ -1,4 +1,4 @@
-import type { NonEmptyTuple } from 'type-fest';
+import type { GuardedType, NonEmptyTuple } from 'type-fest';
 
 import type { Role } from './role.ts';
 import {
@@ -9,15 +9,6 @@ import {
 	type InterruptedRun,
 } from './schema.ts';
 import { knownTotal } from './totals.ts';
-
-/** The message whose Session ended the Run. */
-export function lastMessage<Message>({
-	messages: [first, ...rest],
-}: {
-	readonly messages: NonEmptyTuple<Message>;
-}) {
-	return rest.at(-1) ?? first;
-}
 
 /** The answer to the message of the Case itself. Absent when the Run ended before it. */
 export function ownMessage({ case: id, messages }: Pick<FinishedRun, 'case' | 'messages'>) {
@@ -116,17 +107,65 @@ export function prerequisiteText({
 	return `after \`${owner}\`: Unavailable ${names}`;
 }
 
-/**
- * The checks of a Run that lacked their Evidence. A blocked Run lacks none. Its Graders never saw a
- * reply.
- */
-export function unavailableChecks(run: RunRecord) {
-	switch (run.status) {
-		case 'interrupted':
-		case 'blocked':
-			return [];
-		case 'completed':
-		case 'errored':
-			return run.graders.filter(grade => creditOf(grade) === null);
+interface Group {
+	readonly condition: RunRecord['condition'];
+	readonly case: string;
+	readonly graders: readonly string[];
+	readonly status: 'blocked' | 'interrupted';
+	readonly cases: Map<string, PrerequisiteRun[]>;
+	runs: number;
+}
+
+export interface PrerequisiteGroup extends Readonly<Omit<Group, 'cases'>> {
+	readonly cases: ReadonlyMap<string, readonly PrerequisiteRun[]>;
+}
+/** Group by the complete set of causes so a Run counts once even when several checks failed. */
+export function prerequisiteGroups(runs: Iterable<RunRecord>) {
+	const groups = new Map<string, Group>();
+	const sessions = new Map<string, Group>();
+	for (const run of runs) {
+		if (!isPrerequisiteRun(run)) continue;
+
+		const { condition, status } = run;
+		const origin = status === 'interrupted' ? run.prerequisite : lastMessage(run);
+		let group = sessions.get(origin.id);
+		if (typeof group === 'undefined') {
+			const graders: string[] = [];
+			for (const grade of origin.checks) {
+				const { id } = grade;
+				const value = creditOf(grade);
+				if (status === 'blocked' ? value !== null && value < 1 : value === null) {
+					graders.push(id);
+				}
+			}
+			graders.sort();
+			const key = JSON.stringify([condition, status, origin.case, graders]);
+			group = groups.getOrInsertComputed(key, () => ({
+				condition,
+				status,
+				case: origin.case,
+				graders,
+				cases: new Map<string, PrerequisiteRun[]>(),
+				runs: 0,
+			}));
+			sessions.set(origin.id, group);
+		}
+
+		group.cases.getOrInsertComputed(run.case, () => []).push(run);
+		++group.runs;
 	}
+
+	const result: ReadonlyMap<string, PrerequisiteGroup> = groups;
+	return result.values();
+}
+
+export type PrerequisiteRun = GuardedType<typeof isPrerequisiteRun>;
+/** A dependent Run ended at a prerequisite that failed or lacked Evidence. */
+export function isPrerequisiteRun(run: RunRecord) {
+	return run.status === 'blocked' || ('reason' in run && run.reason === 'prerequisite');
+}
+
+/** The message whose Session ended the Run. */
+export function lastMessage<Message>({ messages }: { readonly messages: NonEmptyTuple<Message> }) {
+	return messages.at(-1) ?? messages[0];
 }

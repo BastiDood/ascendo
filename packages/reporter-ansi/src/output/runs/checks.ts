@@ -1,13 +1,17 @@
-import { formatRate } from '@ascendo/format';
+import { formatRate, formatScore } from '@ascendo/format';
 import {
 	creditOf,
+	conditionLabel,
+	isPrerequisiteRun,
 	lastMessage,
 	type AnsweredMessage,
 	type FinishedRun,
 	type Report,
 	type RunRecord,
+	type PrerequisiteGroup,
+	type PrerequisiteRun,
 	triggerName,
-	unavailableChecks,
+	voteErrorText,
 } from '@ascendo/reporter';
 
 import { UNAVAILABLE, formatAttempts } from '#output/notation.ts';
@@ -41,16 +45,12 @@ export function checkLines(
 				{ score: Cell; details: string[]; attempts: number[] }
 			>();
 			for (const run of caseRuns) {
-				if (run.condition !== condition) continue;
+				if (run.condition !== condition || isPrerequisiteRun(run)) continue;
 
-				const { length: unavailable } = unavailableChecks(run);
-				if (role === 'target' && condition === 'baseline' && unavailable === 0) continue;
-
-				const missed = condition === 'plugin' && flagged.has(run.attempt);
-				if (unavailable === 0 && !missed && isClean(run, wanted)) continue;
+				const details = detailLines(run, wanted, role === 'target', flagged);
+				if (typeof details === 'undefined') continue;
 
 				const score = scoreCell(run);
-				const details = detailLines(run, wanted);
 				outcomes
 					.getOrInsertComputed([run.status, score.text, ...details].join('\n'), () => ({
 						score,
@@ -73,29 +73,73 @@ export function checkLines(
 	return entryLines('Runs to Check', paint, entries);
 }
 
-function isClean(run: RunRecord, expected: readonly string[]) {
-	switch (run.status) {
-		case 'interrupted':
-		case 'blocked':
-		case 'errored':
-			return false;
-		case 'completed': {
-			const { triggers } = lastMessage(run);
-			const silent = silentOf(triggers, expected);
-			return run.score === 1 && silent.length === 0;
+/** Name each originating Case once per Condition and outcome. Keep the Attempts with their reasons. */
+export function prerequisiteLines(groups: readonly PrerequisiteGroup[], paint: Paint) {
+	const entries: Entry[] = [];
+	for (const { case: owner, condition, status, cases, graders, runs } of groups) {
+		const reasons = new Map<string, Map<string, number[]>>();
+		const descriptions = new Map<string, string>();
+		for (const [id, dependents] of cases) {
+			for (const run of dependents) {
+				const origin = run.status === 'interrupted' ? run.prerequisite : lastMessage(run);
+
+				const text = descriptions.getOrInsertComputed(origin.id, () =>
+					failingGraderLines(origin.checks).join('\n'),
+				);
+				const matching = reasons.getOrInsertComputed(
+					text,
+					() => new Map<string, number[]>(),
+				);
+				matching.getOrInsertComputed(id, () => []).push(run.attempt);
+			}
 		}
+
+		const details: string[] = [];
+		for (const [reason, affected] of reasons) {
+			details.push(
+				affected
+					.entries()
+					.map(
+						([id, attempts]) =>
+							`\`${id}\` ${formatAttempts(attempts.sort((a, b) => a - b))}`,
+					)
+					.toArray()
+					.join(', '),
+			);
+			if (reason !== '') details.push(...reason.split('\n'));
+		}
+
+		const names = graders.map(id => `\`${id}\``).join(', ');
+		const [outcome, tone] =
+			status === 'blocked'
+				? (['Blocked', 'red'] as const)
+				: (['Unscored (Unavailable)', 'yellow'] as const);
+		entries.push({
+			label: `${conditionLabel(condition)} \`${owner}\`  ${names}`,
+			score: {
+				text: `${outcome}: ${cases.size} ${cases.size === 1 ? 'Case' : 'Cases'}, ${runs} ${runs === 1 ? 'Run' : 'Runs'}`,
+				format: condition === 'baseline' ? 'dim' : tone,
+			},
+			details,
+		});
 	}
+	return entryLines('Blocking Graders', paint, entries);
 }
 
-function scoreCell(run: RunRecord) {
+type IndependentRun = Exclude<RunRecord, PrerequisiteRun>;
+
+function scoreCell(run: IndependentRun) {
 	switch (run.status) {
 		case 'interrupted':
-			return { text: 'Interrupted', format: 'yellow' } satisfies Cell;
+			return run.reason === 'vote-error'
+				? ({ text: 'Vote Error', format: 'red' } satisfies Cell)
+				: ({ text: 'Interrupted', format: 'yellow' } satisfies Cell);
 		case 'errored':
 			return { text: 'Errored', format: 'red' } satisfies Cell;
-		case 'blocked':
-			return { text: 'Blocked', format: 'red' } satisfies Cell;
 		case 'completed':
+			if (typeof run.scoreUpper !== 'undefined') {
+				return { text: formatScore(run.score, run.scoreUpper) };
+			}
 			return run.score === 1
 				? { text: formatRate(run.score) }
 				: ({ text: formatRate(run.score), format: 'red' } satisfies Cell);
@@ -103,25 +147,36 @@ function scoreCell(run: RunRecord) {
 }
 
 /** The failing graders with their rationales, the expected triggers that did not fire, and the session errors. */
-function detailLines(run: RunRecord, expected: readonly string[]) {
-	if (run.status === 'interrupted') return [];
-
-	const message = lastMessage(run);
+function detailLines(
+	run: IndependentRun,
+	expected: readonly string[],
+	target: boolean,
+	flagged: ReadonlySet<number>,
+) {
 	switch (run.status) {
-		case 'blocked':
-			return [`At \`${message.case}\``, ...failingGraderLines(message.checks)];
-		case 'errored':
+		case 'interrupted':
+			return run.reason === 'vote-error' ? [voteErrorText(run.voteError)] : [];
+		case 'errored': {
+			const message = lastMessage(run);
 			return [
 				...message.session.errors.map(
 					error => `Session Error at \`${message.case}\`: ${error}`,
 				),
 				...failingGraderLines(run.graders),
 			];
-		case 'completed':
+		}
+		case 'completed': {
+			const missed = run.condition === 'plugin' && flagged.has(run.attempt);
+			const baseline = target && run.condition === 'baseline';
+			const { triggers } = lastMessage(run);
+			const silent = expected.length === 0 ? expected : silentOf(triggers, expected);
+			const clean = !missed && run.score === 1 && silent.length === 0;
+			if ((baseline || clean) && !run.graders.some(grade => creditOf(grade) === null)) return;
 			return [
 				...failingGraderLines(run.graders),
-				...silentOf(message.triggers, expected).map(name => `\`${name}\`: Did Not Fire`),
+				...silent.map(name => `\`${name}\` did not fire.`),
 			];
+		}
 	}
 }
 

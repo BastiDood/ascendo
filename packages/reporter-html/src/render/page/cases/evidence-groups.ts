@@ -1,14 +1,15 @@
-import type { ComparisonDecision, Finding, GraderOutcome, RunRecord } from '@ascendo/reporter';
+import type { Finding, GraderOutcome, RunRecord } from '@ascendo/reporter';
 
 /** Unavailable Attempts are a subset of incomplete Attempts. Show each Attempt once. */
-export function* evidenceGroups<T extends Pick<RunRecord, 'attempt'>>(
+export function* evidenceGroups<T extends Pick<RunRecord, 'attempt' | 'status'>>(
 	{ misses, incomplete, unavailable }: Pick<Finding, 'misses' | 'incomplete' | 'unavailable'>,
 	runs: Iterable<T>,
 ) {
 	const failed = new Set(misses);
 	const gaps = new Set(incomplete);
 	const unknown = new Set(unavailable);
-	const groups = Map.groupBy(runs, ({ attempt }) => {
+	const groups = Map.groupBy(runs, ({ attempt, status }) => {
+		if (status === 'interrupted') return 'Incomplete';
 		if (failed.has(attempt)) return 'Fail';
 		if (unknown.has(attempt)) return 'Unavailable';
 		return gaps.has(attempt) ? 'Incomplete' : 'Pass';
@@ -51,20 +52,4 @@ export function attemptDetails(grader: string, attempts: readonly AttemptGrades[
 	}
 
 	return runs.map(({ attempt, status, grade }) => ({ attempts: [attempt], status, grade }));
-}
-
-/** Only gaps in the current Plugin Evidence raise the priority of a Case. */
-export function hasPluginGap(comparison: Extract<ComparisonDecision, { decision: 'unresolved' }>) {
-	switch (comparison.reason) {
-		case 'incomplete-plugin':
-		case 'uncertain-plugin':
-			return true;
-		case 'uncertain-reference':
-		case 'incomplete-baseline':
-		case 'missing-pin':
-		case 'unmatched-case':
-		case 'missing-pinned-baseline':
-		case 'missing-pinned-plugin':
-			return false;
-	}
 }

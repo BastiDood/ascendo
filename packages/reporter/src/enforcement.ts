@@ -1,6 +1,7 @@
-import type { Merge, Writable } from 'type-fest';
+import type { IterableElement, Writable } from 'type-fest';
 
-import type { ComparisonReason, ComparisonDecision } from './comparisons.ts';
+import type { ComparisonReason } from './comparisons.ts';
+import { isPrerequisiteRun } from './messages.ts';
 import type { Role } from './role.ts';
 import type { Finding, PinComparison, Report, ReportedCase } from './schema.ts';
 import { erroredRuns, type ErroredRuns, type RunStatus } from './verdicts.ts';
@@ -34,8 +35,6 @@ interface Detail<T extends GateInput> {
 	/** Absent for a stopped report and without a regression. */
 	readonly regressed?: Regression;
 }
-
-type LocatedFinding = Merge<Finding, UnresolvedCase>;
 
 /**
  * Counts over all Attempts with the interrupted ones. Every unavailable outcome is also incomplete. An
@@ -77,12 +76,6 @@ export function absoluteEvidence({
 	}
 }
 
-interface LocatedComparison extends Pick<ComparisonDecision, 'grader' | 'policy'> {
-	readonly case: string;
-	/** Absent when the change alone explains the decision. */
-	readonly reason?: ComparisonReason;
-}
-
 type Reason = (typeof PRIORITY)[number];
 const PRIORITY = [
 	'interrupt',
@@ -107,14 +100,22 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 			reasons.add(stopped.reason === 'interrupt' ? 'interrupt' : 'stopped');
 		}
 
-		const { failed, unresolved } = enforcementFindings(cases);
-		if (failed.length > 0) reasons.add('failed');
-		if (unresolved.length > 0) reasons.add('unresolved');
+		let failed = 0;
+		let unresolved = 0;
+		for (const entry of cases) {
+			for (const issue of enforcementFindings(entry)) {
+				if (issue.severity === 'failed') ++failed;
+				else ++unresolved;
+			}
+		}
+
+		if (failed > 0) reasons.add('failed');
+		if (unresolved > 0) reasons.add('unresolved');
 
 		const detail: Writable<Detail<T>> = {
 			input,
-			failed: failed.length,
-			unresolved: unresolved.length,
+			failed,
+			unresolved,
 		};
 		const errored = erroredRuns(runs);
 		if (typeof errored !== 'undefined') {
@@ -138,54 +139,108 @@ export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 	};
 }
 
-interface UnresolvedCase {
-	readonly case: string;
-}
-
-/** The next message made no sense in these Plugin Attempts. */
-interface BlockedCase extends UnresolvedCase {
-	readonly blocked: readonly number[];
-}
-
-type FailedIssue = LocatedFinding | LocatedComparison | BlockedCase;
-
-export type EnforcementIssue = FailedIssue | UnresolvedCase;
-
-/** Include Cases omitted from comparisons. No Counted Plugin Run leaves the Case unresolved even without a requirement. */
-export function enforcementFindings(cases: Iterable<Evidence>) {
-	const failed: FailedIssue[] = [];
-	const unresolved: EnforcementIssue[] = [];
-	for (const {
-		id,
-		enforcement: { blocked, comparisons, failed: breaches, unresolved: gaps },
-		plugin,
-	} of cases) {
-		if (blocked.length > 0) failed.push({ case: id, blocked });
-
-		for (const finding of breaches) failed.push({ case: id, ...finding });
-
-		for (const finding of gaps) unresolved.push({ case: id, ...finding });
-
-		if (plugin.summary.runs === 0) unresolved.push({ case: id });
-
-		for (const comparison of comparisons) {
-			const { grader, policy } = comparison;
-
-			switch (comparison.decision) {
-				case 'passed':
-				case 'cleared':
-					break;
+export type SummaryIssues = ReturnType<typeof summaryIssues>;
+export function summaryIssues(
+	cases: Iterable<Evidence>,
+	runsOf: (id: string) => Report['runs'] | undefined,
+) {
+	const failed: EnforcementIssue[] = [];
+	const pluginGaps: EnforcementIssue[] = [];
+	const referenceGaps: EnforcementIssue[] = [];
+	for (const entry of cases) {
+		for (const issue of caseIssues(entry, runsOf(entry.id) ?? [])) {
+			switch (issue.severity) {
 				case 'failed':
-					failed.push({ case: id, grader, policy });
+					failed.push(issue);
 					break;
-				case 'unattainable':
-					failed.push({ case: id, grader, policy, reason: 'unattainable' });
+				case 'plugin':
+					pluginGaps.push(issue);
 					break;
-				case 'unresolved':
-					unresolved.push({ case: id, grader, policy, reason: comparison.reason });
+				case 'reference':
+					referenceGaps.push(issue);
 					break;
 			}
 		}
 	}
-	return { failed, unresolved };
+	return { failed, pluginGaps, referenceGaps };
+}
+
+export type EnforcementIssue = IterableElement<ReturnType<typeof caseIssues>>;
+/** A prerequisite explains its dependent Runs together. Keep independent failures and missing references. */
+export function* caseIssues(entry: Evidence, runs: Report['runs']) {
+	let explained = false;
+	let onlyPrerequisites: boolean | undefined;
+	for (const issue of enforcementFindings(entry)) {
+		if ('blocked' in issue) continue;
+		if (issue.severity === 'plugin') {
+			onlyPrerequisites ??=
+				runs.some(({ condition }) => condition === 'plugin') &&
+				runs.every(run => run.condition === 'baseline' || isPrerequisiteRun(run));
+			if (onlyPrerequisites || (explained && !('grader' in issue))) continue;
+			explained = true;
+		}
+		yield issue;
+	}
+}
+
+/** Enforcement counts every independent reason even when the report groups affected Cases. */
+function* enforcementFindings({
+	id,
+	enforcement: { blocked, comparisons, failed, unresolved },
+	plugin,
+}: Evidence) {
+	if (blocked.length > 0) yield { case: id, blocked, severity: 'failed' } as const;
+	for (const finding of failed) yield { case: id, ...finding, severity: 'failed' } as const;
+
+	for (const finding of unresolved) yield { case: id, ...finding, severity: 'plugin' } as const;
+
+	for (const comparison of comparisons) {
+		const { grader, policy } = comparison;
+
+		switch (comparison.decision) {
+			case 'passed':
+			case 'cleared':
+				break;
+			case 'failed':
+				yield { case: id, grader, policy, severity: 'failed' } as const;
+				break;
+			case 'unattainable':
+				yield {
+					case: id,
+					grader,
+					policy,
+					severity: 'failed',
+					reason: 'unattainable',
+					ceiling: comparison.ceiling,
+				} as const;
+				break;
+			case 'unresolved':
+				yield {
+					case: id,
+					grader,
+					policy,
+					severity: hasPluginGap(comparison.reason) ? 'plugin' : 'reference',
+					reason: comparison.reason,
+				} as const;
+				break;
+		}
+	}
+
+	if (plugin.summary.runs === 0) yield { case: id, severity: 'plugin' } as const;
+}
+
+/** A comparison without reference data cannot establish a current Plugin gap. */
+function hasPluginGap(reason: Exclude<ComparisonReason, 'unattainable'>) {
+	switch (reason) {
+		case 'incomplete-plugin':
+		case 'uncertain-plugin':
+			return true;
+		case 'uncertain-reference':
+		case 'incomplete-baseline':
+		case 'missing-pin':
+		case 'unmatched-case':
+		case 'missing-pinned-plugin':
+		case 'missing-pinned-baseline':
+			return false;
+	}
 }

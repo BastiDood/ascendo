@@ -1,10 +1,16 @@
-import { missingVerdictText, scoreDrops, staleText, type Report } from '@ascendo/reporter';
+import {
+	missingVerdictText,
+	prerequisiteGroups,
+	scoreDrops,
+	staleText,
+	type Report,
+} from '@ascendo/reporter';
 
 import { comparisonLines } from './graders/comparisons.ts';
 import { issueSections } from './graders/issues.ts';
 import { graderLines } from './graders/rates.ts';
 import { requirementLines } from './graders/requirements.ts';
-import { checkLines } from './runs/checks.ts';
+import { checkLines, prerequisiteLines } from './runs/checks.ts';
 import { conversationLines } from './runs/conversations.ts';
 import { dropLines } from './runs/drops.ts';
 import { readingLines } from './runs/readings.ts';
@@ -33,11 +39,13 @@ export function reportLines(report: Report, paint: Paint) {
 function* sectionsOf(report: Report, paint: Paint) {
 	const { cases, runs, pin } = report;
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
+	const prerequisite = Map.groupBy(prerequisiteGroups(runs), ({ condition }) => condition);
 	yield staleLines(report, paint);
 	yield globLines(report, paint);
-	yield* issueSections(cases, paint);
-	yield dropLines(scoreDrops(report), paint);
 	yield missingLines(report, paint);
+	yield* issueSections(report, byCase, paint);
+	yield prerequisiteLines(prerequisite.get('plugin') ?? [], paint);
+	yield dropLines(scoreDrops(report), paint);
 	yield* roleSections(report, paint);
 	yield saturatedLines(cases, paint);
 	yield graderLines(report, paint);
@@ -45,6 +53,7 @@ function* sectionsOf(report: Report, paint: Paint) {
 	yield requirementLines(cases, paint);
 	yield readingLines(report, paint);
 	yield conversationLines(cases, byCase, paint);
+	yield prerequisiteLines(prerequisite.get('baseline') ?? [], paint);
 	yield checkLines(cases, byCase, paint);
 	yield reuseLines(report, paint);
 	yield warnedLines('Pessimized Runs', report, pessimizationLines, paint);

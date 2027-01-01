@@ -4,23 +4,19 @@ import { attemptDetails, evidenceGroups } from './evidence-groups.ts';
 
 test('each Plugin Attempt contributes to one Evidence pill even when Unavailable', () => {
 	expect.assertions(1);
-	const runs = [{ attempt: 7 }, { attempt: 4 }, { attempt: 9 }, { attempt: 2 }, { attempt: 6 }];
+	const pass = { attempt: 2, status: 'completed' } as const;
+	const fail = { ...pass, attempt: 4 };
+	const unavailable = { ...pass, attempt: 7 };
+	const incomplete = { attempt: 9, status: 'errored' } as const;
+	const interrupted = { attempt: 10, status: 'interrupted', reason: 'stopped' } as const;
+	const runs = [unavailable, fail, incomplete, pass, interrupted];
 	expect(
 		evidenceGroups({ misses: [4], incomplete: [7, 9], unavailable: [7] }, runs).toArray(),
 	).toStrictEqual([
-		{ kind: 'Pass', attempts: [{ attempt: 2 }, { attempt: 6 }] },
-		{ kind: 'Fail', attempts: [{ attempt: 4 }] },
-		{ kind: 'Unavailable', attempts: [{ attempt: 7 }] },
-		{ kind: 'Incomplete', attempts: [{ attempt: 9 }] },
-	]);
-});
-
-test('empty categories produce no Evidence pills', () => {
-	expect.assertions(2);
-	const evidence = { misses: [], incomplete: [], unavailable: [] };
-	expect(evidenceGroups(evidence, []).toArray()).toStrictEqual([]);
-	expect(evidenceGroups(evidence, [{ attempt: 1 }]).toArray()).toStrictEqual([
-		{ kind: 'Pass', attempts: [{ attempt: 1 }] },
+		{ kind: 'Pass', attempts: [pass] },
+		{ kind: 'Fail', attempts: [fail] },
+		{ kind: 'Unavailable', attempts: [unavailable] },
+		{ kind: 'Incomplete', attempts: [incomplete, interrupted] },
 	]);
 });
 
