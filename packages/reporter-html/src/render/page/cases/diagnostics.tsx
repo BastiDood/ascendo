@@ -121,6 +121,11 @@ export const DIAGNOSTIC = tv({
 	},
 })();
 
+const GRADER_TABLE = cn(
+	DETAIL_TABLE,
+	'@max-3xl/cases:[&_tr]:gap-y-0 @max-3xl/cases:[&_td[data-label]]:border-t @max-3xl/cases:[&_td[data-label]]:py-2 @max-3xl/cases:[&_tbody_th]:pb-2 @max-3xl/cases:[&_tbody_th]:font-semibold',
+);
+
 export interface Finding {
 	readonly severity: DiagnosticSeverity;
 	readonly label: string;
@@ -408,7 +413,7 @@ export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
 			</div>
 			<table
 				class={cn(
-					DETAIL_TABLE,
+					GRADER_TABLE,
 					'w-full text-right text-xs tabular-nums @max-3xl/cases:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle',
 				)}
 			>
@@ -573,6 +578,7 @@ export function ComparisonTable({
 }) {
 	if (rows.length === 0) return null;
 
+	const hasRecommendations = rows.some(row => hasRecommendation(row));
 	const samples = new Map(graders.values().map(grader => [grader.id, grader]));
 	return (
 		<div class="first:-mt-3 not-first:mt-2">
@@ -581,14 +587,14 @@ export function ComparisonTable({
 			</div>
 			<table
 				class={cn(
-					DETAIL_TABLE,
+					GRADER_TABLE,
 					'w-full text-right text-xs tabular-nums @3xl/cases:[&_td]:py-2 @3xl/cases:[&_tr>:not(:first-child)]:pl-4',
 				)}
 			>
 				<caption class="sr-only">Grader Comparisons</caption>
 				<thead class="border-b">
 					<tr class="h-7 text-muted-foreground *:font-medium">
-						<th scope="col" class="w-full text-left">
+						<th scope="col" class={cn('text-left', { 'w-full': !hasRecommendations })}>
 							Grader
 						</th>
 						<th scope="col" class="text-left">
@@ -600,6 +606,11 @@ export function ComparisonTable({
 						<th scope="col">Observed Change</th>
 						<th scope="col">Required Change</th>
 						<th scope="col">Result</th>
+						<Show when={hasRecommendations}>
+							<th scope="col" class="w-full text-left">
+								Recommendation
+							</th>
+						</Show>
 					</tr>
 				</thead>
 				<tbody class="divide-y">
@@ -607,12 +618,22 @@ export function ComparisonTable({
 						{comparison => {
 							const { grader, policy, limit, decision, source } = comparison;
 							let explanation: string | undefined;
-							if (comparison.decision === 'unattainable') {
-								const maximum = formatChange(comparison.ceiling);
-								explanation =
-									policy === 'minPassRateChange'
-										? `Failed. Even if every Plugin Run passed, the Plugin Effect could reach only ${maximum}.`
-										: `Failed. Even if every Plugin Run passed, the best possible Change in Plugin Effect since the Pin would be ${maximum}.`;
+							let recommendation: string | undefined;
+							switch (comparison.decision) {
+								case 'unattainable': {
+									const maximum = formatChange(comparison.ceiling);
+									explanation = `A perfect Plugin pass rate would yield a Change of ${maximum}.`;
+									recommendation = `Reconsider this requirement. The maximum possible Change is ${maximum}.`;
+									break;
+								}
+								case 'unresolved':
+									explanation = comparisonReason(comparison.reason);
+									recommendation = recommendationFor(comparison);
+									break;
+								case 'passed':
+								case 'failed':
+								case 'cleared':
+									break;
 							}
 
 							const historical = policy !== 'minPassRateChange';
@@ -664,27 +685,19 @@ export function ComparisonTable({
 										</Show>
 									</td>
 									<td data-label="Result">
-										<div>
-											<DecisionBadge
-												decision={decision}
-												explanation={explanation}
-											/>
-											<Show
-												when={
-													comparison.decision === 'unresolved'
-														? comparison.reason
-														: null
-												}
-												keyed
-											>
-												{reason => (
-													<div class="max-w-48 whitespace-normal text-muted-foreground">
-														{comparisonReason(reason)}
-													</div>
-												)}
-											</Show>
-										</div>
+										<DecisionBadge
+											decision={decision}
+											explanation={explanation}
+										/>
 									</td>
+									<Show when={hasRecommendations}>
+										<td
+											data-label="Recommendation"
+											class="whitespace-normal text-muted-foreground @3xl/cases:text-left"
+										>
+											{recommendation}
+										</td>
+									</Show>
 								</tr>
 							);
 						}}
@@ -693,6 +706,39 @@ export function ComparisonTable({
 			</table>
 		</div>
 	);
+}
+
+function hasRecommendation({ decision }: ComparisonDecision) {
+	switch (decision) {
+		case 'unattainable':
+		case 'unresolved':
+			return true;
+		case 'passed':
+		case 'failed':
+		case 'cleared':
+			return false;
+	}
+}
+
+function recommendationFor({ reason }: Extract<ComparisonDecision, { decision: 'unresolved' }>) {
+	switch (reason) {
+		case 'uncertain-plugin':
+			return 'Review the unresolved Plugin Runs.';
+		case 'uncertain-reference':
+			return 'Check the missing Baseline or Pin Evidence.';
+		case 'incomplete-plugin':
+			return 'Complete the Plugin Runs.';
+		case 'incomplete-baseline':
+			return 'Complete the Baseline Runs.';
+		case 'missing-pin':
+			return 'Establish a Pin for this comparison.';
+		case 'unmatched-case':
+			return 'Check whether the Pin covers this Case.';
+		case 'missing-pinned-plugin':
+			return 'Check the Plugin pass rate in the Pin.';
+		case 'missing-pinned-baseline':
+			return 'Check the Baseline pass rate in the Pin.';
+	}
 }
 
 function metricLabel(policy: ComparisonDecision['policy']) {

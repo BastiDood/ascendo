@@ -344,7 +344,7 @@ function CaseLine({
 							/>
 						</Show>
 						<PopoverPanel id={target} class="@max-3xl/cases:w-[min(22rem,100cqw)]">
-							<div class="shrink-0 @3xl/cases:w-max">
+							<div class="shrink-0 @3xl/cases:min-w-min">
 								<RequirementTable
 									caseId={summary.id}
 									graders={graders}

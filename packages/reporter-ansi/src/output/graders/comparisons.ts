@@ -55,7 +55,7 @@ function comparisonNote(comparison: ComparisonDecision) {
 		case 'unresolved':
 			return comparisonReason(comparison.reason);
 		case 'unattainable':
-			return `Maximum ${formatChange(comparison.ceiling)}`;
+			return `Even if every Plugin Run passed, the Change would be only ${formatChange(comparison.ceiling)}. Reconsider this requirement.`;
 		case 'passed':
 		case 'failed':
 		case 'cleared':
