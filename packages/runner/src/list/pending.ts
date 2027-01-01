@@ -1,5 +1,3 @@
-import { settleAll } from '@ascendo/adapter/settle';
-
 import { schedule, scheduledCases } from '#schedule/index.ts';
 import type { AttemptLimits } from '#schedule/limits.ts';
 import type { ReadRun } from '#score/index.ts';
@@ -30,22 +28,21 @@ export async function pendingCases(
 ) {
 	const store = new Store(root, harness.id);
 	const version = await harness.version();
-	const stored = await settleAll(
-		conversations.map(
-			async planned => await StoredConversation.read(planned, { store, graders, version }),
-		),
-	);
+	const parts = { store, graders, version };
 
 	const pending = new Set<string>();
 	await schedule<ReadRun>({
 		cases: scheduledCases(cases),
 		limits,
-		conversations: stored.map(conversation => {
-			const { condition, messages } = conversation.planned;
+		conversations: conversations.map(planned => {
+			const { condition, messages } = planned;
+			let reading: Promise<StoredConversation> | undefined;
 			return {
 				condition,
 				cases: messages.map(({ case: { id } }) => id),
 				async run(demand) {
+					reading ??= StoredConversation.read(planned, parts);
+					const conversation = await reading;
 					const runs: ReadRun[] = [];
 					for (const { lacks, run } of await conversation.runs(demand)) {
 						switch (lacks) {

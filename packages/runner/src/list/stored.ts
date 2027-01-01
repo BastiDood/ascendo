@@ -60,7 +60,7 @@ interface StoredScores {
 
 /** The Runs of one conversation as far as the Store tells them. */
 export class StoredConversation {
-	readonly planned: PlannedConversation;
+	readonly #planned: PlannedConversation;
 	readonly #store: ReadStore;
 	readonly #scores: readonly MessageScores[];
 	readonly #resolver: Resolver<StoredRecord>;
@@ -84,7 +84,7 @@ export class StoredConversation {
 			resumable,
 			own: new Set<string>(),
 		} satisfies Facts;
-		this.planned = planned;
+		this.#planned = planned;
 		this.#store = store;
 		this.#scores = scores;
 		this.#resolver = new Resolver(() => facts, {
@@ -138,7 +138,9 @@ export class StoredConversation {
 
 	/** The Runs that `wanted` asks for by the ID of the Case. */
 	async runs(wanted: ReadonlyMap<string, number>) {
-		const { chosen } = await this.#resolver.resolve(requestsFor(this.planned.messages, wanted));
+		const { chosen } = await this.#resolver.resolve(
+			requestsFor(this.#planned.messages, wanted),
+		);
 		return await settleAll(
 			wantedRuns(chosen).map(
 				async ({ index, number, attempt }) => await this.#runOf(index, number, attempt),
@@ -151,10 +153,10 @@ export class StoredConversation {
 		attempt: number,
 		stored: Attempt<StoredRecord> | undefined,
 	): Promise<ListedRun> {
-		const message = this.planned.messages[index];
+		const message = this.#planned.messages[index];
 		if (typeof message === 'undefined') throw new TypeError(`No message \`${index}\`.`);
 
-		const run = { case: message.case.id, condition: this.planned.condition, attempt };
+		const run = { case: message.case.id, condition: this.#planned.condition, attempt };
 
 		if (typeof stored === 'undefined') return { lacks: 'session', run };
 
