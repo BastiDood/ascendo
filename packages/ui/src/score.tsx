@@ -23,7 +23,7 @@ export function Cell({ fill, title }: { fill: string; title?: string }) {
 }
 
 export const UNAVAILABLE_MARK =
-	'inline-grid size-2.5 shrink-0 place-items-center rounded-xs border border-muted-foreground bg-muted text-muted-foreground after:h-px after:w-1.5 after:bg-current';
+	'inline-grid size-2.5 shrink-0 place-items-center rounded-xs border border-current text-caution after:h-px after:w-1.5 after:bg-current';
 
 /** A check could not be evaluated with the available Evidence. */
 export function UnavailableMark() {

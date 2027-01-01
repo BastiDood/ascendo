@@ -5,8 +5,15 @@ import { cn, tv } from 'tailwind-variants';
 
 import { Badge } from './badge.tsx';
 import { Popover } from './popover.tsx';
-import { scoreFill, UnavailableMark } from './score.tsx';
-import { ELEVATED_BADGE, UNRESOLVED, TONE_POSITIVE, TONE_NEUTRAL, TONE_NEGATIVE } from './tone.ts';
+import { scoreFill, UNAVAILABLE_MARK } from './score.tsx';
+import {
+	ELEVATED_BADGE,
+	UNRESOLVED,
+	TONE_POSITIVE,
+	TONE_CAUTION,
+	TONE_NEUTRAL,
+	TONE_NEGATIVE,
+} from './tone.ts';
 
 interface Vote {
 	readonly verdict: 'PASS' | 'FAIL';
@@ -25,10 +32,7 @@ interface GraderScoreProps {
 export function GraderScore({ attempt, grader, score, votes, rationale }: GraderScoreProps) {
 	const mark =
 		score === null ? (
-			<span class="flex items-center gap-1.5 text-muted-foreground">
-				<UnavailableMark />
-				Unavailable
-			</span>
+			<DecisionBadge decision="unavailable" />
 		) : (
 			<span class="flex items-center gap-1.5">
 				<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
@@ -126,6 +130,7 @@ export function ScoreRationale({
 	);
 }
 
+type Decision = keyof typeof decisionStyle.variants.decision;
 const decisionStyle = tv({
 	slots: { badge: 'capitalize', icon: '' },
 	variants: {
@@ -133,13 +138,17 @@ const decisionStyle = tv({
 			passed: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
 			failed: { badge: TONE_NEGATIVE, icon: 'icon-[lucide--circle-x]' },
 			unresolved: { badge: ELEVATED_BADGE, icon: UNRESOLVED },
+			unavailable: {
+				badge: TONE_CAUTION,
+				icon: UNAVAILABLE_MARK,
+			},
 			cleared: { badge: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' },
 		},
 	},
 });
 
 interface DecisionProps {
-	readonly decision: 'passed' | 'failed' | 'unresolved' | 'cleared' | 'unattainable';
+	readonly decision: Decision | 'unattainable';
 	readonly explanation?: string | undefined;
 	readonly class?: string;
 }
