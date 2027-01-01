@@ -1,4 +1,4 @@
-import { formatCount, formatRate } from '@ascendo/format';
+import { formatCount, formatRate, formatMeanScore } from '@ascendo/format';
 import {
 	conditionLabel,
 	progressOf,
@@ -11,10 +11,10 @@ import {
 	type VerdictLimits,
 } from '@ascendo/reporter';
 
-import { changeCell, rateText } from '#output/cells.ts';
+import { changeCell } from '#output/cells.ts';
 import { alignedWidths, prepareTable, type Paint } from '#output/table.ts';
 
-import { measuredCells, reference, titleLine, verdictCell } from './cells.ts';
+import { measuredCells, titleLine, verdictCell } from './cells.ts';
 
 /** The scores of each Role from the Targets to the Canaries. Its Verdict follows when the report has one. */
 export function* roleSections(report: Report, paint: Paint) {
@@ -49,8 +49,8 @@ function comparedRoleLines(
 		numeric: [false, true, true, true, false],
 		rows: members.map(({ id, baseline, plugin, difference, flags }) => [
 			{ text: `\`${id}\`` },
-			reference(baseline.summary.mean),
-			{ text: rateText(plugin.summary.mean) },
+			{ text: formatMeanScore(baseline.summary), format: 'dim' as const },
+			{ text: formatMeanScore(plugin.summary) },
 			changeCell(difference),
 			{ text: flags.length > 0 ? 'Saturated' : '' },
 		]),
@@ -100,13 +100,13 @@ export function attemptLine(
 		case 'decided':
 			return used;
 		case 'stopped':
-			return `${used} \u00B7 Stopped before a Verdict.`;
+			return `${used} \u00B7 The Evidence is incomplete.`;
 		case 'lite':
 			return `${used} \u00B7 Use \`asc run full\` or add Root Cases.`;
 		case 'full':
-			return `${used} \u00B7 Run Limit Reached. Add Root Cases or raise \`maxRuns\`.`;
+			return `${used} \u00B7 The Run limit was reached. Add Root Cases or raise \`maxRuns\`.`;
 		case 'cases':
-			return `${used} \u00B7 Needs More Cases. Even a perfect Plugin falls short at this limit. Add Root Cases or raise \`maxRuns\`.`;
+			return `${used} \u00B7 Even a perfect Plugin falls short at this limit. Add Root Cases or raise \`maxRuns\`.`;
 	}
 }
 

@@ -306,7 +306,7 @@ function stateOf(verdict: ShownVerdict, report: Report) {
 		case 'decided':
 			return DECIDED;
 		case 'stopped':
-			return { ...UNDECIDED, title: 'The invocation stopped before a verdict.' };
+			return { ...UNDECIDED, title: 'The Role has incomplete Evidence for a Verdict.' };
 		case 'lite':
 			return {
 				label: 'Undecided in Lite',

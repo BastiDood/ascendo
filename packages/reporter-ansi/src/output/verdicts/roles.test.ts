@@ -16,9 +16,9 @@ describe(attemptLine, () => {
 			7,
 			'INCONCLUSIVE',
 			7,
-			'7 Attempts per Case \u00B7 Run Limit Reached. Add Root Cases or raise `maxRuns`.',
+			'7 Attempts per Case \u00B7 The Run limit was reached. Add Root Cases or raise `maxRuns`.',
 		],
-		['full', 7, 'INCONCLUSIVE', 2, '2 Attempts per Case \u00B7 Stopped before a Verdict.'],
+		['full', 7, 'INCONCLUSIVE', 2, '2 Attempts per Case \u00B7 The Evidence is incomplete.'],
 		['lite', 3, 'IMPROVED', 1, '1 Attempt per Case'],
 	] as const)(
 		'%s with %i allowed Attempts and %s after %i',
@@ -36,7 +36,7 @@ describe(attemptLine, () => {
 			{ test: 'superiority', verdict: 'INCONCLUSIVE', attempts: 3, insufficientCases: true },
 		);
 		expect(line).toBe(
-			'3 Attempts per Case \u00B7 Needs More Cases. Even a perfect Plugin falls short at this limit. Add Root Cases or raise `maxRuns`.',
+			'3 Attempts per Case \u00B7 Even a perfect Plugin falls short at this limit. Add Root Cases or raise `maxRuns`.',
 		);
 	});
 });

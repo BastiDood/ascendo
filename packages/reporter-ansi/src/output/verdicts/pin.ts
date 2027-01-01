@@ -125,7 +125,9 @@ function pinRow(condition: string, comparison: PinVerdict) {
 	const { cases, attempts, verdict, excluded } = comparison;
 	const others = excluded.map(id => `\`${id}\``).join(', ');
 	const note =
-		cases === 0 ? 'No new Attempts since this Pin.' : `Too Few New Attempts: ${others}`;
+		cases === 0
+			? 'There are no new Attempts since this Pin.'
+			: `There are too few new Attempts for ${others}.`;
 	return [
 		{ text: condition },
 		...measuredCells(comparison),
