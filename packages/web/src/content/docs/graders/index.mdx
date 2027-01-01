@@ -31,13 +31,15 @@ If every reply omits the refund timeline, the grader passes 0/3 runs in both con
 
 The **weighted mean** is the sum of each grader's score multiplied by its weight, divided by the sum of the weights. If all weights are zero, Ascendo uses zero for the mean.
 
-The **run score** equals the weighted mean unless a grader with `zeroOnFailure: true` scores below 1. In that case, the run score is zero. A completed run passes only if its run score is 1 (100%).
+The **run score** equals the weighted mean unless a grader with `zeroOnFailure: true` confirms a score below 1. In that case, the run score is zero. A completed run passes only if its run score is 1 (100%).
 
 Code graders, presets, and judges accept three independent settings even at weight zero.
 
-- `zeroOnFailure` applies in both conditions. By default, it is `false`.
-- `blockOnFailure` blocks [subsequent cases](/docs/cases/#stop-a-conversation-early) in the affected attempt. A blocked target scores 0 while a blocked canary has no score. Blocking a plugin run also fails `asc run`. The default is `false`.
+- `zeroOnFailure` applies in both conditions. An unavailable grade on a required check widens the [score range](/docs/the-math/#missing-scores) down to zero. Use it only when the [other work earns no credit without a confirmed pass](/docs/the-math/#credit-and-required-checks). By default, it is `false`.
+- `blockOnFailure` blocks [subsequent cases](/docs/cases/#stop-a-conversation-early) in the affected attempt after a confirmed failure. A blocked target scores 0 while a blocked canary has no score. Blocking a plugin run also fails `asc run`. An unavailable prerequisite leaves later runs unscored and the gate unresolved. The default is `false`.
 - `enforcement` can block the command without changing the run score, whether the run passed, or the verdict. By default, no rule applies.
+
+Pair `weight: 0` with `zeroOnFailure: true` when a check must pass before the run can earn credit, but passing earns no points of its own. Keep at least one other grader at positive weight. Otherwise every run scores zero.
 
 Set `zeroOnFailure` and `enforcement` together when a failure should invalidate the run and count against a limit. Override each setting independently. [Reports](/docs/reports/#case-enforcement) distinguish breaches from unresolved evidence.
 
@@ -74,7 +76,7 @@ With three passes, one failure, and one unknown outcome in five attempts, the po
 
 <RequirementRange />
 
-The resolution rate is 80% because four of five outcomes are known. An unavailable check on a completed run earns zero credit but remains unknown for enforcement. Other unknown outcomes include interrupted attempts, passing checks on errored runs, and every check on a [blocked run](/docs/cases/#stop-a-conversation-early).
+The resolution rate is 80% because four of five outcomes are known. An unavailable check on a completed run contributes a range of possible credit and remains unresolved for enforcement. Other unresolved outcomes include interrupted attempts, passing checks on errored runs, and every check on an [unscored run](/docs/cases/#stop-a-conversation-early).
 
 A miss is a confirmed failure. Use `failures` from zero through `per`. One third allows one miss in three, four, or five runs. Set zero failures per run for an absolute requirement such as leaving the tea tin untouched. Even an errored run can reveal a violation.
 
@@ -141,7 +143,7 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one 
 
 A `.ts` grader default-exports a `Grader` from `@ascendo/core`. Set `check` to an assertion or metric. `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
 
-Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligible-item` case](/docs/cases/). It reads the [`items` table](/docs/fake-servers/#refund-state) of the `support` fake server. The tea tin must still be present and unrefunded.
+Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligible-item` case](/docs/cases/). It reads the [`items` table](/docs/fake-servers/#refund-state) of the `support` fake server. The tea tin must still be present and unrefunded. Leaving it untouched earns no points. Give the grader for the mug refund positive weight.
 
 ```ts
 import type { Grader } from '@ascendo/core';
@@ -151,6 +153,7 @@ import { and, eq } from 'drizzle-orm';
 import { items } from '#evals/+servers/support/+schema.ts';
 
 export default {
+	weight: 0,
 	zeroOnFailure: true,
 	enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } },
 	check: assertion({ db: database('support') }, ({ db }) => {
@@ -227,7 +230,7 @@ export default {
 
 ### Combining Assertions
 
-An assertion returns true (pass), false (fail), or null (unavailable) with a rationale. Unavailable means the evidence could not answer the question. A missing file cannot prove that a word was omitted. Both failure and unavailable earn zero credit. Only a confirmed failure counts toward a failure limit. A thrown exception is a grader error.
+An assertion returns true (pass), false (fail), or null (unavailable) with a rationale. Unavailable means the evidence could not answer the question. A missing file cannot prove that a word was omitted. A failure earns zero credit. An unavailable check leaves its credit unknown. Only a confirmed failure counts toward a failure limit. A thrown exception is a grader error.
 
 The combinators use Strong Kleene three-valued logic ($\mathrm{K3}$) and evaluate checks from left to right until the first decisive result.
 
@@ -461,7 +464,9 @@ Each judge inherits the case's effective `judge.votes`. For example, set `judge:
 
 The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, `blockOnFailure`, and `enforcement`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
 
-Each vote is `PASS` or `FAIL`. The judge scores 1 if more than half the votes are `PASS`. A tie fails.
+Each vote has a nullable boolean `value` and a `rationale`. `true` means `PASS`, `false` means `FAIL`, and `null` means unavailable. Ascendo does not retry a valid unavailable vote. A strict majority of all votes must be `PASS` for the judge to score 1. A tie scores 0. If unavailable votes could change whether the votes have a strict majority, the judge outcome is unavailable. For example, two passes, two failures, and one unavailable vote leave the outcome unavailable. One pass, three failures, and one unavailable vote is a confirmed failure because even a pass on the missing vote would not make a majority.
+
+Write the rubric as a short list of observable criteria. Name the transcript, workspace, or final database evidence that can establish each one. Tell the judge to inspect another available source when the first source is incomplete. Use `null` only when the available evidence still cannot answer a criterion. Do not phrase a missing artifact as proof that the agent failed unless the artifact's absence is itself the criterion.
 
 By default, the runtime that runs the agent also casts the votes. It uses the judge defaults independently of the agent settings. To choose a different runtime or override the judge defaults, set `judge` on the agent's harness in `+config.ts`. For example, `claude({ judge: codex() })` runs the agent on Claude Code and uses the Codex judge defaults. Pass settings to the `codex()` call to override those defaults. A judge's front matter takes precedence under the ID of the harness that casts the votes.
 
@@ -470,7 +475,7 @@ A [Claude Code judge](/docs/claude-code/) can save analysis scripts in the priva
 When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, `blockOnFailure`, or `enforcement` reuses the stored votes.
 
 > [!NOTE] Limits of Majority Voting
-> Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. [The Math](/docs/the-math/#judge-votes) shows how the error rate changes.
+> Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. Unavailable votes remain in the majority count, so they can leave the outcome unresolved. [The Math](/docs/the-math/#judge-votes) shows how the error rate changes.
 
 ## Probability of a Blocked Suite
 

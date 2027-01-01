@@ -234,7 +234,9 @@ import { asksForConfirmation } from './_checks.ts';
 export default { check: asksForConfirmation, blockOnFailure: true } satisfies Grader;
 ```
 
-If this grader scores below 1 in an attempt, Ascendo never sends "Yes" or "No." The runs of both cases are **blocked**. An unavailable check blocks too.
+If this grader confirms a failure below 1 in an attempt, Ascendo never sends "Yes" or "No." The runs of later cases are **blocked**. A confirmed failure takes precedence even when another blocking grader is unavailable. If no blocking grader confirms failure and at least one is unavailable, Ascendo does not send the next message. The dependent runs stay unscored, and the report identifies the unresolved prerequisite. Fix the missing evidence and regrade the stored reply; do not treat it as a Blocked Run.
+
+In the JSON report, an interrupted dependent run has `status: "interrupted"` and `prerequisite` with the originating `case`, `id`, and `checks`. Use those fields to group the affected later cases under one source. A confirmed failure has `status: "blocked"` instead.
 
 - A blocked target scores 0. A blocked canary has no score and contributes nothing to the means. If no plugin attempt reaches a canary, the role cannot earn `SUSTAINED`.
 - A blocked plugin run fails `asc run` with exit code 3. Blocking a baseline run does not itself fail the command. The baseline runs without the plugin.

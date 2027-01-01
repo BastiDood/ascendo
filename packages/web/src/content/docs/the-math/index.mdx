@@ -27,6 +27,16 @@ For targets, Ascendo tests superiority ($\mu > 0$). For canaries, it tests non-i
 
 An attempt gives every case of the role one run in each condition that the role needs. [Gao et al. (2026)](https://arxiv.org/abs/2609.32248) call a full pass over a fixed benchmark a complete replicate. More attempts sharpen the estimate for these cases. They say nothing about tasks that the suite does not cover.
 
+### Credit and Required Checks
+
+The score defines what you are comparing. With a weighted mean, credit on one grader can offset a loss on another. The [OECD and JRC handbook on composite indicators](https://doi.org/10.1787/9789264043466-en) calls this compensability. Use [`zeroOnFailure`](/docs/graders/) when the rest of the work has no value unless a check passes. For example, a refund to the wrong account earns no credit even if the amount is correct.
+
+Let $W$ be the weighted mean and let $G$ equal 1 if every check marked `zeroOnFailure` earns full credit and 0 otherwise. The run scores $G W$. This product stays between 0 and 1 even when the check and the other grades depend on each other. For unavailable grades, evaluate the product twice. Give all unknown grades zero for the lower bound and full credit for the upper bound. For example, a pass worth 40%, an unavailable grade worth 40%, and a failure worth 20% give a score between 40% and 80%. A confirmed failure on a required check keeps both bounds at zero. An unavailable required check alone leaves zero possible even at weight zero. Use [enforcement](/docs/reports/#case-enforcement) alone if you want to stop the command while keeping partial credit.
+
+### Unavailable Votes
+
+A judge needs a strict majority of all votes. Count passes twice, first assuming every unavailable vote fails and then assuming every unavailable vote passes. If both counts give the same decision, it stands. Otherwise the result is unavailable. This is the [strong Kleene](https://plato.stanford.edu/entries/logic-manyvalued/) interpretation of a majority written as combinations of AND and OR. A vote with an unknown outcome earns no fractional credit. The judge contributes one grade to the run.
+
 ## False Positives under Repeated Testing
 
 A fixed-sample test controls the probability of a false claim at one predetermined sample size. Stopping as soon as the test detects a gain requires controlling that probability over every opportunity to stop.
@@ -41,7 +51,7 @@ For the normal approximation, we divided the mean of all paired score changes to
 
 ## Betting against the Null Hypothesis
 
-The test for a target gain starts from the null hypothesis that the plugin does no better than the baseline. In the betting formulation, evidence is the wealth of a bettor starting with 1. Each result multiplies that wealth by a factor. Under the null hypothesis, the expected wealth cannot increase over a complete attempt.
+The test for a target gain starts from the null hypothesis that the plugin does no better than the baseline. In the [betting formulation of Waudby-Smith and Ramdas](https://arxiv.org/abs/2010.09686), evidence is the wealth of a bettor starting with 1. Each result multiplies that wealth by a factor. Under the null hypothesis, the expected wealth cannot increase over a complete attempt.
 
 For independent single-case targets at a 90% stake, a plugin score of 1 against a baseline of 0 multiplies wealth by 1.9. Reversing the scores gives a factor of 0.1. A tie leaves wealth unchanged. Partial credit scales the gain or loss.
 
@@ -187,11 +197,15 @@ At the true mean, each direction has at most a 2.5% chance of ever excluding it.
 
 ## Missing Scores
 
-An errored run supplies no result and prevents a verdict.
+An errored run supplies no result and prevents a verdict. An unavailable prerequisite leaves the next run unscored. Its score can lie anywhere from 0 to 1 for the verdict. Later attempts can still supply evidence.
+
+Let $[P_L,P_U]$ and $[A_L,A_U]$ be the possible plugin and reference scores. The change lies in $[P_L-A_U,P_U-A_L]$. The same subtraction applies when a pin supplies a range of mean scores. These bounds describe missing evidence. They are separate from the confidence interval for the mean change.
 
 A blocked run ends before the case's message because an earlier reply failed a blocking check. A blocked target scores 0 to avoid restricting the comparison to attempts that continued. A blocked canary has no observed score. The report excludes it from the mean.
 
-For the verdict, a blocked canary's score can range from 0 to 1. Evidence for a gain uses the lowest possible plugin score and the highest possible baseline score. Evidence for a loss reverses those choices.
+For the verdict, a blocked canary's score can range from 0 to 1. This is an example of [partial identification under missing data](https://doi.org/10.1016/S0304-4076%2897%2900077-8). You can bound the change without assuming the missing scores resemble the observed ones. Evidence for a gain uses the lowest possible plugin score and the highest possible baseline score. Evidence for a loss reverses those choices.
+
+For example, a plugin score of 0.8 against a missing baseline allows a change from $0.8-1=-0.2$ to $0.8-0=0.8$. This range describes one comparison before accounting for sampling uncertainty. The [confidence interval](#confidence-interval) addresses uncertainty about the mean across repeated runs.
 
 The same rule covers a canary without a baseline run. Its baseline counts as 1 for `SUSTAINED` and as 0 for `REGRESSED`. With no baseline runs, the interval has no upper limit tighter than 1.
 
@@ -265,7 +279,7 @@ The [comparison with the pin](/docs/reports/#comparisons) substitutes the pinned
 | $E_{>-0.1} \ge 40$ and every case reached | `SUSTAINED`    |
 | Otherwise                                 | `INCONCLUSIVE` |
 
-The comparison treats the pinned mean as exact. A pin based on one unusually poor attempt can make even an unchanged plugin look better as the new scores accumulate. The 2.5% bound does not cover that uncertainty.
+The comparison holds the pinned score bounds fixed. They account for unavailable evidence within the pin. They do not account for sampling uncertainty. A pin based on one unusually poor attempt can make even an unchanged plugin look better as the new scores accumulate. The 2.5% bound does not cover that uncertainty.
 
 With one pinned attempt and five new attempts per case, an unchanged plugin earned `REGRESSED` in at most 2.4% of the simulated reports. With twenty new attempts, it earned `IMPROVED` in up to 11%. Check a gain against the current baseline.
 
@@ -279,7 +293,7 @@ Let $k$ be the number of runs of a case. The probability of at least one pass is
 
 ### Judge Votes
 
-With an odd number of votes, a [judge](/docs/graders/#judges) makes the wrong decision when a majority of votes are wrong. This calculation assumes independent errors.
+With an odd number of votes, a [judge](/docs/graders/#judges) makes the wrong decision when a majority of votes are wrong, provided every vote has a value. This calculation assumes errors are independent. An unavailable vote stays in the full vote count. If it could swing the majority, the judge outcome is unresolved instead of pass or fail.
 
 Let $n$ be the odd vote count and $e$ the probability of an incorrect vote. Let $j$ count incorrect votes in a majority. There are $\binom{n}{j}$ ways to choose those votes.
 

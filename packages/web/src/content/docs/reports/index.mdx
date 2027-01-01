@@ -36,13 +36,13 @@ Above the verdicts, **Grader Requirements Failed** and **Unresolved Evidence** i
 
 In the case row, select the failed requirement or unresolved evidence pill under **Diagnostics**. If neither applies, select the checklist. **Grader Requirements** groups rules that share the same plugin attempts. Select an icon beside the grader name to see the outcome and the numbered attempts that contributed to it. **Unavailable** identifies checks that lacked evidence. **Incomplete** covers the other attempts that could not establish a pass or a failure.
 
-For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. If the worst possible rate meets the limit, the requirement passes. Otherwise, the decision is unresolved. A gray mark with a horizontal line identifies an unavailable check. Read its explanation to see which evidence is missing. A case with only errored plugin runs also blocks the command even without a limit.
+For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. If the worst possible rate meets the limit, the requirement passes. Otherwise, the decision is unresolved. An amber square with a horizontal line identifies an unavailable check. Read its explanation to see which evidence is missing. A case with only errored plugin runs also blocks the command even without a limit.
 
-In **Grader Comparisons**, the badge shows the difference between the two values in percentage points. **Observed Change** must meet or exceed **Required Change**. With an allowed drop of 10 points, the minimum is **-10%**. A change of **-5%** passes while **-20%** fails.
+In **Grader Comparisons**, the badge shows the difference between the two values in percentage points. **Observed Change** must meet or exceed **Required Change**. **Result** shows the decision. **Recommendation** explains what to check when the comparison is unresolved or the requirement is unattainable. With an allowed drop of 10 points, the minimum is **-10%**. A change of **-5%** passes while **-20%** fails.
 
 Hover over the required change for the rule and its exact fraction. Ascendo checks the exact values before rounding them for display. Hover over the grader name for the file that set or cleared the rule. The terminal lists the source directly.
 
-The red **Unattainable** badge means the requirement failed. Even a perfect plugin pass rate cannot reach the required plugin effect at the observed baseline. Hover over the badge to see the best possible result.
+The red **Unattainable** badge means the requirement failed. Even a perfect plugin pass rate cannot reach the required plugin effect at the observed baseline. The Recommendation shows the largest possible change.
 
 - A comparison against the baseline needs a run in both conditions.
 - A plugin pass rate comparison with the pin needs a plugin run and a pinned plugin pass rate.
@@ -50,9 +50,9 @@ The red **Unattainable** badge means the requirement failed. Even a perfect plug
 - A missing or unavailable outcome widens the possible rate. The rule is unresolved only when that range does not settle it.
 - Without a new run since the pin, a comparison with the pin finds no change.
 
-In the JSON report, `runs[].voteError` identifies the judge, vote, last retry, and reason when a judge runs out of retries. The first session has `retry` set to `0`. If a grader threw an exception, look for the affected case and grader in `stopped.graderErrors`.
+In the JSON report, `runs[].voteError` identifies the judge, vote, last retry, and reason when a judge runs out of retries for invalid output. A valid unavailable vote is recorded with its rationale and is not retried. The initial session has `retry` set to `0`. The first retry uses `1`. If a grader threw an exception, look for the affected case and grader in `stopped.graderErrors`.
 
-If a required current run did not complete, inspect the error and run again without `--refresh`. A requirement reports how many of its attempts were interrupted. Pin requirements compare the possible rates of the attempts that ran. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
+If a prerequisite was unavailable, open the blocking grader details and check the missing evidence. An unchanged rerun reuses valid unavailable votes. If a session errored, correct the cause and run again without `--refresh`. A requirement reports how many of its attempts were interrupted. Pin requirements compare the possible rates of the attempts that ran. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
 
 ### Check the Coverage
 
@@ -86,7 +86,7 @@ Hover over a point or focus it with the keyboard to compare both conditions at t
 
 ### Score Drops
 
-A drop in one to three cases rarely changes a role's verdict. **Score Drops** lists cases whose mean fell below the baseline or pin and shows scores for attempts that ran in both conditions. A **Repeated Drop** requires a baseline mean of at least 90% and a loss of at least 50 points in three or more attempts. The diagnostic affects neither the verdict nor the exit code.
+A drop in one to three cases rarely changes a role's verdict. **Score Drops** lists cases whose mean fell below the baseline or pin and shows scores for attempts that ran in both conditions. When a score is uncertain, the report shows the minimum drop from the lowest reference score to the highest plugin score. A **Repeated Drop** requires a baseline mean of at least 90% and a loss of at least 50 points in three or more attempts. The diagnostic affects neither the verdict nor the exit code.
 
 ### Saturated Targets
 
@@ -94,23 +94,27 @@ A [saturated target](/docs/suite-design/#saturated-targets) passes every run in 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a failed grader requirement, a blocked plugin run, or errored runs. Orange marks **Unresolved Evidence** or a **Repeated Drop**. Amber marks a **Score Drop** or an **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. Red fractions show errored runs over finished runs. Select a failed requirement, unresolved evidence, score drop, or trigger pill to inspect its evidence.
+Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a failed grader requirement or a plugin session or vote error. Orange marks **Unresolved Evidence** or a **Repeated Drop**. Amber marks a **Score Drop** or an **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. The error pill shows a count when there is more than one error. Hover over it for the separate session and vote counts. Select a failed requirement, unresolved evidence, score drop, or trigger pill to inspect its evidence.
 
-The pass rate is the fraction of counted runs that scored 1. Ascendo counts completed runs and blocked targets. The error fraction uses all finished runs as its denominator, including blocked runs.
+When an unavailable prerequisite interrupts a conversation, the HTML report groups the affected later cases under the originating prerequisite. Start with its plugin run and the named checks. A baseline or pin gap can still leave a grader requirement unresolved and block the command, but it is secondary to a plugin failure that you can fix.
 
-Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Under **Graders**, **Pass Rate** shows confirmed passes over counted runs. If a check was unavailable, select the gray mark beside the fractions to see the possible range for each sample and the change in confirmed pass rates. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means that only errored plugin runs exist.
+A baseline error can prevent a verdict without changing the case color or order. Open **Runs** to inspect the affected attempts. If a comparison is unresolved only because baseline or pin evidence is missing, open **Grader Requirements** to see the reason. The report summary still counts the unresolved requirement.
+
+The pass rate is the fraction of counted runs that scored 1. Ascendo counts completed runs and blocked targets.
+
+Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Under **Graders**, **Pass Rate** shows confirmed passes over counted runs. If a check was unavailable, select the amber square beside the fractions to see the possible range for each sample and the change in confirmed pass rates. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means the grader has no counted plugin runs.
 
 Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Read each row from left to right. The badge shows the [change](/docs/glossary/#change) in percentage points. In **This Run**, **Plugin Effect** compares baseline to plugin. The **Changes since Pin** view compares pinned to current values. It appears only for graders with both conditions in both reports. Hover over a lone gray value to identify its source.
 
 The terminal lists pass counts and signed changes under **Grader Pass Rates**. Square brackets mark changes. Both the terminal and HTML reports leave the cell blank when a value is missing. A change of **0%** means the difference is zero or rounds to zero. Check the [requirement for that grader](/docs/graders/#requirements) before accepting a tie. Both conditions can fail every run.
 
-Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. The report omits the mean for an empty group or a group with uncertain scores. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
 A change alone leaves the verdict and exit code unchanged. A configured grader requirement can block the command.
 
 ### Follow a Conversation
 
-A case that [follows another one](/docs/cases/#conversations) has a small timeline beside its ID. A red dot means that a grader blocked at least one run at that message. The final square shows the lowest score among runs that reached the case. An empty square means no run recorded a reply to that case. Select the timeline to see every attempt.
+A case that [follows another one](/docs/cases/#conversations) has a small timeline beside its ID. A red dot means that a grader blocked at least one run at that message. An amber square with a horizontal line at an earlier message means a blocking grader lacked evidence. The final square shows the lowest score among runs that reached the case. An empty square means no run recorded a reply to that case. Select the timeline to see every attempt.
 
 <ConversationTimeline />
 
@@ -204,7 +208,7 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 ### Promote an Accepted Report
 
-Ascendo never pins automatically. Only a completed `asc run full` covering the entire suite without case filters qualifies. Passed, failed, and blocked runs are eligible. A `lite` evaluation, an early stop, an errored run, or a missing vote at the retry limit prevents promotion. After an error, repeat `asc run full` without `--refresh` to retry the failed work.
+Ascendo never pins automatically. Only a completed `asc run full` covering the entire suite without case filters qualifies. Passed, failed, and blocked runs are eligible. A `lite` evaluation, an early stop, an errored run, an unavailable prerequisite that stopped a later run, or a missing vote at the retry limit prevents promotion. After an error, repeat `asc run full` without `--refresh` to retry the failed work.
 
 Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it matches exactly one ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
 

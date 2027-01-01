@@ -16,9 +16,9 @@ You can set `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for ag
 > [!WARNING] Use the Full Model ID
 > Set `model` to a [full ID](https://platform.claude.com/docs/en/models/overview) in `+config.ts` and in any case front matter that overrides it. Never use a [Claude Code alias](https://code.claude.com/docs/en/model-config) such as `opus`, `sonnet`, `haiku`, `best`, or `default`. An alias can move to a newer model while Ascendo still reuses runs from the earlier one. [Refresh both conditions](/docs/reports/#change-the-model) if you used an alias.
 
-The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs#error-handling). If a judge returns missing or invalid output, Ascendo retries that vote once by default. Each extra session can incur charges.
+The Claude Agent SDK can [exhaust its retries without valid structured output](https://code.claude.com/docs/en/agent-sdk/structured-outputs#error-handling). If a judge returns invalid structured output, Ascendo retries that vote once by default. Each extra session can incur charges. A valid vote with `value: null` is unavailable and is not retried.
 
-Set `maxJudgeVoteRetries` on the `claude()` that casts votes in `+config.ts`. Use `claude({ maxJudgeVoteRetries: 0 })` to disable retries by Ascendo. This leaves the SDK's own retries unchanged. The judge still needs the number of verdicts set by `votes`.
+Set `maxJudgeVoteRetries` on the `claude()` that casts votes in `+config.ts`. Use `claude({ maxJudgeVoteRetries: 0 })` to disable retries by Ascendo for invalid structured output. This leaves the SDK's own retries unchanged. The judge still casts the number of votes set by `votes`.
 
 Only agents accept `tools` and `allowedDomains`. A judge can use `Read`, `Grep`, `Glob`, `Write`, `Edit`, and `Bash`. It can create and correct analysis scripts only in the private temporary directory of its vote.
 

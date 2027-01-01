@@ -190,9 +190,9 @@ Return `error(...)` for expected failures. An exception in a tool handler stops 
 
 #### A judge fails to return a verdict.
 
-If a judge returns missing or invalid output, Ascendo retries that vote once by default. Each extra session can incur charges. For [Claude Code](/docs/claude-code/#settings), set `maxJudgeVoteRetries` to change the limit. If the judge reaches the limit without valid output, the run gets no score. A blocking judge also leaves dependent runs unscored. Independent work continues.
+Each judge vote is `{ value: boolean | null, rationale: string }`. A `null` value is unavailable and is not retried. If it could change the majority, the judge outcome is unavailable. That outcome leaves the credit unknown and the check unresolved for enforcement. An unavailable blocking judge stops dependent messages. A confirmed miss on another blocking grader makes the dependent run blocked. The report names the prerequisite and the checks that could not be resolved. Independent work continues.
 
-Run the same command again without `--refresh` to reuse completed work. Ascendo repeats all votes of the incomplete judge. If the judge crashes, evaluation stops. Check the judge settings and rubric before trying again.
+Check which evidence the judge could access. An unchanged rerun reuses valid unavailable votes. Correct the rubric to regrade stored replies or request fresh runs with `--refresh` if you need new evidence. If the judge crashes, evaluation stops. Check the judge settings and rubric before trying again.
 
 </FailureCard>
 

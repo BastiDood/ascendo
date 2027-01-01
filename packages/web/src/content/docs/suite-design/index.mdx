@@ -67,7 +67,9 @@ Use `requested` to count a request even if it was rejected. For sequences, choos
 
 Separate checks for distinct outcomes allow partial credit. The verdict compares mean run scores. Checking the same fact twice increases its weight within one run without adding evidence.
 
-Use `weight` to set the relative importance of a check. Set `zeroOnFailure: true` if a wrong amount should zero the run. To block the command for any refund on the ineligible tea tin, set [`enforcement.plugin.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run. Verify that the starting order includes the tea tin and shows no refund for it.
+Use `weight` to set the relative importance of a check. If refunding the ineligible tea tin invalidates the whole run, pair [`weight: 0` with `zeroOnFailure: true`](/docs/graders/#run-scores) on the check that it stayed untouched. This lets you award credit for refunding the mug without giving the agent points for doing nothing. To block the command as well, set [`enforcement.plugin.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run. Verify that the starting order includes the tea tin and shows no refund for it.
+
+Check whether the refund happened separately from whether its amount was correct. If the final database confirms that the required refund never happened, the first check fails. The amount check is unavailable. Apply the same rule to the baseline even if you expect it to miss the refund. If the evidence cannot establish whether the refund happened, the first check is unavailable too.
 
 Prefer code graders for facts you can verify directly. A [judge](/docs/graders/#judges) can make random mistakes or systematically favor the plugin's writing style. Limit each rubric to one yes-or-no question answerable from the transcript, workspace, or accessible final databases. More votes can reduce random errors. Use an odd number to avoid ties. A narrower rubric can reduce bias shared by votes from the same model.
 
@@ -83,7 +85,7 @@ A case can [follow another case](/docs/cases/#conversations) with `after`. An at
 
 ### Choose the Blocking Graders
 
-Set `blockOnFailure: true` only when a failure invalidates the next message. A score below 1 [ends that branch](/docs/cases/#stop-a-conversation-early) in the affected condition. A blocked target scores 0. A blocked canary has no score. A blocked plugin run also fails `asc run`.
+Set `blockOnFailure: true` only when a confirmed failure invalidates the next message. A score below 1 [ends that branch](/docs/cases/#stop-a-conversation-early) in the affected condition. A blocked target scores 0. A blocked canary has no score. A blocked plugin run also fails `asc run`. If the check is unavailable and no blocking grader confirms failure, later messages stay unscored behind an unresolved prerequisite.
 
 | First Message and Its Check                                         | Next Message               | `blockOnFailure`                                                     |
 | ------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- |
@@ -95,7 +97,7 @@ Set `blockOnFailure: true` only when a failure invalidates the next message. A s
 
 - **Ask whether a user would still send the next message.** If so, leave the setting out. The next case then shows how the agent recovers.
 - **Block only on what must hold every time.** One failure in any plugin attempt fails the command. With 100 such attempts and a 1% chance each, about 63% of the commands fail. For anything that may fail sometimes, set a [requirement](/docs/graders/#enforcement-recipes) with a limit.
-- **Block on facts.** Prefer a code grader on a row, a file, or an order ID. A judge that votes wrong ends a good conversation. If only a judge can decide, ask one narrow question and use at least three votes.
+- **Block on facts.** Prefer a code grader on a row, a file, or an order ID. A judge that confirms a failure ends a good conversation. If only a judge can decide, give it clear criteria and name the evidence sources. It should inspect another available source when the first is incomplete. Use at least three votes.
 - **Set it on single graders.** Most graders check quality. A default for the whole suite would fail `asc run` over a clumsy sentence.
 
 > [!WARNING] Plugin-Specific Checks
